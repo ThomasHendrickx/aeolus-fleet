@@ -54,6 +54,7 @@ const SHIP_TOOLS = [
   'endMeeting',
   'schedule',
   'schedules',
+  'readSchedule',
   'pauseSchedule',
   'resumeSchedule',
   'cancelSchedule',

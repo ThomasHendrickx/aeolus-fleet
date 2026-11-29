@@ -184,6 +184,7 @@ describe('the OpenAPI spec at /api/v1/openapi.json', () => {
       ['/ship/endMeeting', ['post']],
       ['/ship/schedule', ['post']],
       ['/ship/schedules', ['post']],
+      ['/ship/readSchedule', ['post']],
       ['/ship/pauseSchedule', ['post']],
       ['/ship/resumeSchedule', ['post']],
       ['/ship/cancelSchedule', ['post']],
