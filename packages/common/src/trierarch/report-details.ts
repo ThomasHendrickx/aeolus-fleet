@@ -139,6 +139,13 @@ export const trierarchReportDetailsSchema = z.strictObject({
        * before crew-time MCP servers, which offers none.
        */
       mcpServers: z.array(trierarchNameSchema).optional(),
+      /**
+       * The MCP servers on its list that need a sign-in the harness has not
+       * done, by name (#2112). A subset of mcpServers: a name may be in both
+       * lists. None from a
+       * trierarch before it sends the field.
+       */
+      mcpServersNotSignedIn: z.array(trierarchNameSchema).optional(),
       login: z.strictObject({ default: sessionLoginSchema, key: z.enum(KEY_STATES), keyStateAt: z.iso.datetime().optional() }).optional(),
     }),
   ),

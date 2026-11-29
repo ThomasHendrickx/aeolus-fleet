@@ -120,6 +120,45 @@ describe('trierarchReportDetailsSchema', () => {
     expect(trierarchReportDetailsSchema.parse(details)).toEqual(details);
   });
 
+  it('takes the MCP servers each harness offers that are not signed in, by name (#2112)', () => {
+    const details = {
+      harnesses: [{ harness: 'claude-code', options: {}, flags: [], mcpServers: ['jira'], mcpServersNotSignedIn: ['company-graph'] }],
+      workspaces: { repositories: [], folders: [] },
+      caps: { ships: 2, running: 1 },
+      kept: [],
+      orphans: [],
+      version: '0.38.0',
+    };
+
+    expect(trierarchReportDetailsSchema.parse(details)).toEqual(details);
+  });
+
+  it('accepts a not signed in name that is also in mcpServers, the producer shape (#2112)', () => {
+    const details = {
+      harnesses: [{ harness: 'claude-code', options: {}, flags: [], mcpServers: ['jira', 'company-graph'], mcpServersNotSignedIn: ['company-graph'] }],
+      workspaces: { repositories: [], folders: [] },
+      caps: { ships: 2, running: 1 },
+      kept: [],
+      orphans: [],
+      version: '0.38.0',
+    };
+
+    expect(trierarchReportDetailsSchema.parse(details)).toEqual(details);
+  });
+
+  it('refuses a not signed in MCP server named by a path (#2112)', () => {
+    const details = {
+      harnesses: [{ harness: 'claude-code', options: {}, flags: [], mcpServersNotSignedIn: ['/etc/mcp.json'] }],
+      workspaces: { repositories: [], folders: [] },
+      caps: { ships: 2, running: 1 },
+      kept: [],
+      orphans: [],
+      version: '0.38.0',
+    };
+
+    expect(trierarchReportDetailsSchema.safeParse(details).success).toBe(false);
+  });
+
   it('refuses an offered MCP server named by a path (crew-time MCP servers, M2)', () => {
     const details = {
       harnesses: [{ harness: 'claude-code', options: {}, flags: [], mcpServers: ['/etc/mcp.json'] }],
