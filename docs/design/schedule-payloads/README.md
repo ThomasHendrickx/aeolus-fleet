@@ -1,6 +1,6 @@
 # A ship reads its own schedules' payloads
 
-Not yet ready for build. Approved by Thomas: the purpose and his seven answers (the call's shape, scope, states, one payload per answer, key and model, sealed fleets, old one-shots). Proposed, not approved: the read's concrete contract (D1, D2) and the flow's details beyond his answers; a question on the contract is with Thomas. For workflow-runner's backup and restore ([workflow-runner #265](https://github.com/ThomasHendrickx/workflow-runner/issues/265), draft [workflow-runner #331](https://github.com/ThomasHendrickx/workflow-runner/pull/331)).
+Ready for build. Approved by Thomas: the purpose, his seven answers (the call's shape, scope, states, one payload per answer, key and model, sealed fleets, old one-shots) and the read's contract (`ship.readSchedule`, D1 to D6). For workflow-runner's backup and restore ([workflow-runner #265](https://github.com/ThomasHendrickx/workflow-runner/issues/265), draft [workflow-runner #331](https://github.com/ThomasHendrickx/workflow-runner/pull/331)).
 
 ## 1. Purpose
 
@@ -40,11 +40,11 @@ Not the purpose: changing a stored schedule (no edit, 0062 S10: cancel and creat
 
 | # | Decision | Checked against |
 | --- | --- | --- |
-| D1 | **One schedule per read, listed ids first** (approved). `ship.schedules` stays as it is, without payloads: a ship lists its schedule ids there, then reads one schedule with its payload by its id. REST and MCP map onto the same procedure. Proposed, not approved: the procedure's name `ship.readSchedule` and its input `{ scheduleId }` | K2, K10 |
-| D2 | **Scope `messages:send`** (approved), as listing one's own schedules needs. "Own" is the caller's ship id from its crew token: the read filters on `fleet_id` and that ship id. No other actor reads a payload: `fleet.schedules` and the console stay without it. Proposed, not approved: a schedule id of another ship, or of none, is refused `SCHEDULE_NOT_FOUND`, as `cancelSchedule` refuses it | K1, K3, K8 |
+| D1 | **One schedule per read, listed ids first** (approved). `ship.schedules` stays as it is, without payloads: a ship lists its schedule ids there, then reads one schedule with its payload by its id. REST and MCP map onto the same procedure. The procedure is `ship.readSchedule` with one input field, `scheduleId` | K2, K10 |
+| D2 | **Scope `messages:send`** (approved), as listing one's own schedules needs. "Own" is the caller's ship id from its crew token: the read filters on `fleet_id` and that ship id. No other actor reads a payload: `fleet.schedules` and the console stay without it. A schedule id of another ship, or of none, is refused `SCHEDULE_NOT_FOUND`, as `cancelSchedule` refuses it | K1, K3, K8 |
 | D3 | **Any state.** The read answers a schedule in any state: active, paused, ended or cancelled. The list takes the states the caller names, as `states` does today (active and paused unless it names others) | 0062 S10 |
 | D4 | **One payload per answer.** A read answers one schedule and its one payload, at most 256 KB, never a page of them; paging stays on the list | K2, K6 |
-| D5 | **The read answers what a restore needs.** Its payload as sent (unsealed), its idempotency key and the model stated at creation (none when none was stated). Proposed, not approved: beside the list's fields for that schedule. A restore creates each schedule again with its original key and the same request, so a schedule the ship still holds, in any state, is answered as it is and nothing is doubled, once the request passes the scope and input checks and, in a sealed fleet, the stored payload's key is available to compare it (else `KEY_UNAVAILABLE`) | K7, K11, 0062 S13 |
+| D5 | **The read answers what a restore needs.** The fields `ship.schedules` lists, plus its payload as sent (unsealed), its idempotency key and the model stated at creation (none when none was stated). A restore creates each schedule again with its original key and the same request, so a schedule the ship still holds, in any state, is answered as it is and nothing is doubled, once the request passes the scope and input checks and, in a sealed fleet, the stored payload's key is available to compare it (else `KEY_UNAVAILABLE`) | K7, K11, 0062 S13 |
 | D6 | **Sealed fleets.** What decides is the stored payload, not the fleet: a plain payload is answered as stored; a sealed one is unsealed on the way out through the `KeyVault`, as a receive does, and the read is refused `KEY_UNAVAILABLE` when its data key is not available (0068) | K4 |
 | D7 | **An old backup skips past one-shots.** A once schedule whose send time is past and whose key the ship does not hold is skipped by the restore and listed, never fired again. The restore learns it from core: when the ship holds the key, the same request is answered (unless refused first, as D5 says), and a once in the past is refused `INVALID_TIMING` when it does not. This is the restore's behaviour in workflow-runner; core adds nothing on the write side. How workflow-runner reports every other refusal, at backup or restore, stays its own choice and is left open here | K7, K11, K12, K13 |
 | D8 | **A read changes nothing**: no event of its own, no state, no stored send input touched. Unsealing still records `FleetKeyUnavailable` or `FleetKeyAvailable` when a key's availability changes, as 0068 requires of every unseal; the schedule stays as it is | K4, K5 |
@@ -58,11 +58,11 @@ flowchart TD
     listScope -->|no| listRefused["Refused: no schedule listed"]
     listScope -->|yes| ids{"Any schedule ids? (D1)"}
     ids -->|none| empty["Answered: an empty list; the backup holds no schedule"]
-    ids -->|some| read["Read one schedule by its id (D1, D4; name and input proposed)"]
+    ids -->|some| read["Read one schedule by its id (D1, D4)"]
     read --> readScope{"Holds messages:send? (D2)"}
     readScope -->|no| readRefused["Refused: nothing read"]
     readScope -->|yes| own{"A schedule of the caller's own ship, in this fleet? (D2)"}
-    own -->|no| notFound["Refused (SCHEDULE_NOT_FOUND proposed): another ship's schedule is never read"]
+    own -->|no| notFound["Refused (SCHEDULE_NOT_FOUND): another ship's schedule is never read"]
     own -->|yes| stored{"Stored payload sealed? (D6)"}
     stored -->|"no, plain"| answer["Answered: the schedule, its payload, its idempotency key and model, in any state (D3, D5); no event of its own (D8)"]
     stored -->|yes| key{"Its data key available (held or unwrapped)? (D6)"}
@@ -100,4 +100,4 @@ Every refusal but the old one-shot's ends in core's outcome only: what workflow-
 
 ## 5. Docs
 
-Decision 0062 names who may read a schedule's payload, beside who may list and cancel. Ships learn the read (its name proposed as `ship.readSchedule`) from the ship contract; people learn it from the guide's schedule page.
+Decision 0062 names who may read a schedule's payload, beside who may list and cancel. Ships learn the read (`ship.readSchedule`) from the ship contract; people learn it from the guide's schedule page.
