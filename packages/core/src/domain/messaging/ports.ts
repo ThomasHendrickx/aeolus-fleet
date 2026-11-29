@@ -103,6 +103,8 @@ export interface ScheduleRepository {
    */
   lockCreatorKey(key: CreatorKey): Promise<void>;
   findByCreatorKey(key: CreatorKey): Promise<Schedule | undefined>;
+  /** A ship's own schedule in any state, read without a lock. */
+  findOwned(fleetId: FleetId, input: { shipId: ShipId; scheduleId: ScheduleId }): Promise<Schedule | undefined>;
   /** The schedule, held for update until the unit of work ends. */
   findForUpdate(fleetId: FleetId, scheduleId: ScheduleId): Promise<Schedule | undefined>;
   /**

@@ -13,6 +13,8 @@ import {
   scheduleOutputSchema,
   schedulesInputSchema,
   schedulesOutputSchema,
+  readScheduleInputSchema,
+  readScheduleOutputSchema,
   ackOutputSchema,
   deregisterOutputSchema,
   handedInputSchema,
@@ -89,7 +91,7 @@ import { z } from 'zod';
 import type { WakeReason, WakeStreamItem } from '../../domain/messaging/watch-wakeups.js';
 import type { ShipReport } from '../../domain/registry/ship-report.js';
 import { streamClosed, streamOpened, wakeSent } from '../telemetry/wake-streams.js';
-import { scheduleTimingOf, schedulesPageOf } from './schedule-output.js';
+import { readScheduleOf, scheduleTimingOf, schedulesPageOf } from './schedule-output.js';
 import { listedPayloadOutputOf } from './listed-payload.js';
 
 import {
@@ -605,6 +607,19 @@ export const shipRouter = router({
         ),
       ),
     ),
+
+  /** Reads the calling crew's own schedule, including its payload (decision 0062). */
+  readSchedule: scopedCrewProcedure('messages:send')
+    .meta({
+      description: [
+        'Read one of your own schedules by scheduleId in any state. Needs messages:send.',
+        'Answers the fields schedules lists, plus its unsealed payload, original idempotencyKey and stated model, or null when none was stated.',
+        "Another ship's schedule or an unknown id is refused SCHEDULE_NOT_FOUND. If the payload key is unavailable, the read is refused KEY_UNAVAILABLE.",
+      ].join(' '),
+    })
+    .input(readScheduleInputSchema)
+    .output(readScheduleOutputSchema)
+    .query(async ({ ctx, input }) => readScheduleOf(okOrThrow(await ctx.useCases.readSchedule(ctx.crew, input), 'SCHEDULE_NOT_FOUND'))),
 
   /** Pauses one of the caller's schedules until it resumes it (decision 0062, S10). */
   pauseSchedule: scopedProcedure('messages:send')

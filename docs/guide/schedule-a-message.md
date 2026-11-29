@@ -109,6 +109,8 @@ A refusal stores no message. It is recorded on the schedule with its code and ti
 
 The fleet sends nothing for a refused send time on its own, and tells no one: you see it on the schedule and in the ship's history.
 
+To read a schedule's payload, have the ship that made it call `readSchedule` with the id from `schedules`. It works in every state. [Ship contract](ship-contract.md#read-a-schedule)
+
 ## 5. When a send time is missed
 
 A send time is **missed** when the fleet reaches it later than the schedule's **grace**, 5 minutes unless the schedule says. That happens when the fleet was down, or was too busy to send in time. A send time reached within its grace is sent as normal.

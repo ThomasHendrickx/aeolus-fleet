@@ -1603,6 +1603,10 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
         const found = state.schedules.find((held) => held.fleetId === fleetId && held.shipId === shipId && held.idempotencyKey === idempotencyKey);
         return Promise.resolve(found && structuredClone(found));
       },
+      findOwned: (fleetId, { shipId, scheduleId }) => {
+        const found = state.schedules.find((held) => held.fleetId === fleetId && held.shipId === shipId && held.id === scheduleId);
+        return Promise.resolve(found && structuredClone(found));
+      },
       findForUpdate: (fleetId, scheduleId) => {
         const found = state.schedules.find((held) => held.fleetId === fleetId && held.id === scheduleId);
         return Promise.resolve(found && structuredClone(found));

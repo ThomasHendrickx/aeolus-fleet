@@ -10,7 +10,7 @@ import { pageInputOf, pageOutputOf } from './page.js';
 /**
  * Inputs and outputs of scheduled messages (decision 0062): making a schedule
  * (`ship.schedule`), listing a ship's schedules (`ship.schedules`,
- * `fleet.schedules`), pausing one (`ship.pauseSchedule`,
+ * `fleet.schedules`), reading one whole (`ship.readSchedule`), pausing one (`ship.pauseSchedule`,
  * `fleet.pauseSchedule`), resuming one (`ship.resumeSchedule`) and cancelling
  * one (`ship.cancelSchedule`, `fleet.cancelSchedule`).
  */
@@ -160,6 +160,16 @@ export type SchedulesInput = z.infer<typeof schedulesInputSchema>;
 export const fleetSchedulesInputSchema = schedulesInputSchema.extend({ shipId: idSchema('ship') });
 
 export const schedulesOutputSchema = pageOutputOf(scheduleItemSchema, idSchema('schedule'));
+
+/** Input of `ship.readSchedule` (messages:send): one schedule of the calling ship, in any state. */
+export const readScheduleInputSchema = z.strictObject({ scheduleId: idSchema('schedule') });
+
+/** The listed fields, with the schedule's plain payload, original key and stated model. */
+export const readScheduleOutputSchema = scheduleItemSchema.extend({
+  payload: payloadSchema,
+  idempotencyKey: idempotencyKeySchema,
+  model: z.string().nullable(),
+});
 
 /** Input of `ship.pauseSchedule` and `fleet.pauseSchedule`. */
 export const pauseScheduleInputSchema = z.object({ scheduleId: idSchema('schedule') });

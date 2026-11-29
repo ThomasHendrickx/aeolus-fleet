@@ -77,6 +77,7 @@ import { createAddToMeeting } from '../../src/domain/messaging/add-to-meeting.js
 import { createTellOverdueDeliveries } from '../../src/domain/messaging/tell-overdue-deliveries.js';
 import { createScheduleMessage } from '../../src/domain/messaging/schedule-message.js';
 import { createListSchedules } from '../../src/domain/messaging/list-schedules.js';
+import { createReadSchedule } from '../../src/domain/messaging/read-schedule.js';
 import { createCancelSchedule } from '../../src/domain/messaging/cancel-schedule.js';
 import { createPauseSchedule } from '../../src/domain/messaging/pause-schedule.js';
 import { createResumeSchedule } from '../../src/domain/messaging/resume-schedule.js';
@@ -462,6 +463,7 @@ export function messagingUseCases(core: InMemoryCore) {
     tellOverdueDeliveries: createTellOverdueDeliveries({ ...deps, fleets: core.fleets, pushedCrews: core.pushedCrews }),
     scheduleMessage: createScheduleMessage({ ...deps, hasher: core.hasher, sealing }),
     listSchedules: createListSchedules(deps),
+    readSchedule: createReadSchedule({ uow: core.uow, sealing }),
     cancelSchedule: createCancelSchedule(deps),
     pauseSchedule: createPauseSchedule(deps),
     resumeSchedule: createResumeSchedule(deps),

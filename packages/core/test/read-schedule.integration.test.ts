@@ -1,14 +1,16 @@
 /** A ship reads only its own schedules through the ship contract on Postgres. */
-import { createIdGenerator, SCOPES, type FleetId, type ScheduleId, type ShipKind } from '@aeolus-fleet/common';
+import { createIdGenerator, SCOPES, type FleetId, type ScheduleId, type CommissionedShipKind } from '@aeolus-fleet/common';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { createPrismaClientTellingStatements } from '../src/adapters/prisma/client.js';
+import { createPrismaLabelRepository } from '../src/adapters/prisma/registry.js';
 import { createPrismaScheduleRepository } from '../src/adapters/prisma/schedules.js';
 import { buildHttpServer } from '../src/adapters/http/server.js';
 import { DATA_KEY_CACHE_MS } from '../src/domain/messaging/data-keys.js';
+import { createReadSchedule } from '../src/domain/messaging/read-schedule.js';
 import type { ShipCaller } from '../src/domain/shared/caller.js';
 import { newKey } from '../src/testing/keys.js';
 import { unwrap } from '../src/testing/result.js';
@@ -16,12 +18,13 @@ import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 import { FLEET_URL, SESSION_MODEL, secretOf } from './support/core-fixtures.js';
 import { createInMemoryKeyVault } from './support/in-memory-key-vault.js';
 import { createPostgresCore, type PostgresCore } from './support/postgres-core.js';
+import { unsealedFleetsOnly } from './support/sealing.js';
 
 const newId = createIdGenerator();
 const keyVault = createInMemoryKeyVault();
 const PAYLOAD = 'Check in at the café';
 const FUTURE = '2090-09-30T12:01:00.000Z';
-const schedulesPage = z.object({ items: z.array(z.record(z.string(), z.unknown())) });
+const schedulesPage = z.object({ items: z.array(z.record(z.string(), z.unknown())).length(1), nextCursor: z.null() });
 
 let core: PostgresCore;
 let server: FastifyInstance;
@@ -35,13 +38,14 @@ async function aFleet(): Promise<ShipCaller> {
   return { fleetId, shipId: operatorShipId, kind: 'operator', scopes: SCOPES };
 }
 
-async function aCrew(owner: ShipCaller, kind: ShipKind = 'agent') {
+async function aCrew(owner: ShipCaller, kind: CommissionedShipKind = 'agent') {
   const { shipId, secret } = unwrap(await core.useCases.commissionShip(owner, { name: newKey(), type: 'scheduling', kind, idempotencyKey: newKey() }));
   const { crewToken } = unwrap(await core.useCases.claimShip({ shipId, secret: secretOf(secret), location: { kind: 'SERVER' }, harness: 'codex' }));
-  return { shipId, crewToken, crew: unwrap(await core.useCases.authenticate.byCrewToken(crewToken)) };
+  return { crewToken, crew: unwrap(await core.useCases.authenticate.byCrewToken(crewToken)) };
 }
 
-async function aSchedule(ship: ShipCaller, at = FUTURE, payload = PAYLOAD) {
+async function aSchedule(ship: ShipCaller, options: { at?: string; payload?: string } = {}) {
+  const { at = FUTURE, payload = PAYLOAD } = options;
   const idempotencyKey = newKey();
   const model = ship.kind === 'agent' ? SESSION_MODEL : undefined;
   const { scheduleId } = unwrap(await core.useCases.scheduleMessage(ship, {
@@ -52,13 +56,13 @@ async function aSchedule(ship: ShipCaller, at = FUTURE, payload = PAYLOAD) {
   return { scheduleId, idempotencyKey, payload, model: model ?? null };
 }
 
-async function post(name: string, crewToken: string, payload: Record<string, unknown>) {
+async function post(name: string, { crewToken, payload }: { crewToken: string; payload: Record<string, unknown> }) {
   const response = await server.inject({ method: 'POST', url: `/api/v1/ship/${name}`, headers: { authorization: `Bearer ${crewToken}` }, payload });
   const body: unknown = response.json();
   return { status: response.statusCode, body };
 }
 
-const read = (crewToken: string, scheduleId: ScheduleId) => post('readSchedule', crewToken, { scheduleId });
+const read = (crewToken: string, scheduleId: ScheduleId) => post('readSchedule', { crewToken, payload: { scheduleId } });
 
 const stored = (fleetId: FleetId, id: ScheduleId) => core.prisma.schedule.findFirstOrThrow({ where: { fleetId, id } });
 
@@ -67,7 +71,7 @@ beforeAll(async () => {
   argo = await aFleet();
   server = buildHttpServer({
     fleetUrl: FLEET_URL, useCases: core.useCases, clock: core.clock,
-    checkDatabase: () => Promise.resolve(), latestMigration: () => Promise.resolve(null), logger: false,
+    checkDatabase: () => Promise.resolve(), latestMigration: () => Promise.resolve(null), consoleOrigin: FLEET_URL, logger: false,
   });
   address = await server.listen({ host: '127.0.0.1', port: 0 });
 });
@@ -86,16 +90,17 @@ describe('ship.readSchedule on Postgres', () => {
     const cancelled = await aSchedule(crew);
     unwrap(await core.useCases.cancelSchedule(crew, cancelled));
     const sendTime = '2026-09-29T12:01:00.000Z';
-    const ended = await aSchedule(crew, sendTime);
+    const ended = await aSchedule(crew, { at: sendTime });
     core.clock.set(sendTime);
     await core.useCases.sendDueSchedules();
 
     const rows = await core.prisma.schedule.findMany({ where: { fleetId: crew.fleetId, shipId: crew.shipId }, orderBy: { id: 'asc' } });
     const events = await core.prisma.event.count({ where: { fleetId: crew.fleetId } });
     for (const [state, schedule] of Object.entries({ active, paused, ended, cancelled })) {
-      const listed = await post('schedules', crewToken, { states: [state] });
-      expect(listed).toEqual({ status: 200, body: { items: [expect.objectContaining({ scheduleId: schedule.scheduleId, state })], nextCursor: null } });
+      const listed = await post('schedules', { crewToken, payload: { states: [state] } });
+      expect(listed.status).toBe(200);
       const [item] = schedulesPage.parse(listed.body).items;
+      expect(item).toMatchObject({ scheduleId: schedule.scheduleId, state });
       expect(item).not.toHaveProperty('payload');
 
       const detail = await read(crewToken, schedule.scheduleId);
@@ -115,7 +120,8 @@ describe('ship.readSchedule on Postgres', () => {
       const rest = await read(crewToken, schedule.scheduleId);
       const result = await mcp.callTool({ name: 'readSchedule', arguments: { crewToken, scheduleId: schedule.scheduleId } });
 
-      expect(rest).toEqual({ status: 200, body: expect.objectContaining(schedule) });
+      expect(rest.status).toBe(200);
+      expect(rest.body).toMatchObject(schedule);
       expect(result).toMatchObject({ structuredContent: rest.body });
     } finally {
       await mcp.close();
@@ -125,16 +131,18 @@ describe('ship.readSchedule on Postgres', () => {
   it('refuses a crew without messages:send before reading its own schedule', async () => {
     const { crew, crewToken } = await aCrew(argo);
     const { scheduleId } = await aSchedule(crew);
+    // The fleet does not revoke base scopes through its normal procedures.
     await core.prisma.ship.update({ where: { fleetId_id: { fleetId: crew.fleetId, id: crew.shipId } }, data: { scopes: ['fleet:read'] } });
 
     const answer = await read(crewToken, scheduleId);
 
-    expect(answer).toMatchObject({ status: 403, body: { code: 'FORBIDDEN', message: expect.stringContaining('messages:send') } });
+    expect(answer).toEqual({ status: 403, body: { code: 'FORBIDDEN', message: 'This call needs the messages:send scope' } });
   });
 
   it.each(['another ship', 'another fleet', 'an unknown id'])('refuses %s as SCHEDULE_NOT_FOUND', async (foreign) => {
     const { crewToken } = await aCrew(argo);
-    const scheduleId = foreign === 'an unknown id' ? newId('schedule') : (await aSchedule((await aCrew(foreign === 'another fleet' ? await aFleet() : argo)).crew)).scheduleId;
+    const owner = foreign === 'another fleet' ? await aFleet() : argo;
+    const scheduleId = foreign === 'an unknown id' ? newId('schedule') : (await aSchedule((await aCrew(owner)).crew)).scheduleId;
 
     const answer = await read(crewToken, scheduleId);
 
@@ -145,7 +153,7 @@ describe('ship.readSchedule on Postgres', () => {
     const { crew, crewToken } = await aCrew(argo);
     const { scheduleId } = await aSchedule(crew);
 
-    const answer = await post('readSchedule', crewToken, { scheduleId, shipId: crew.shipId });
+    const answer = await post('readSchedule', { crewToken, payload: { scheduleId, shipId: crew.shipId } });
 
     expect(answer).toMatchObject({ status: 400, body: { code: 'BAD_REQUEST' } });
   });
@@ -157,14 +165,17 @@ describe('ship.readSchedule on Postgres', () => {
     const companyKey = await keyVault.aCompanyKey();
     await keyVault.bindToFleet(companyKey, owner.fleetId);
     unwrap(await core.useCases.turnOnSealing(owner, { companyKey }));
-    const schedule = await aSchedule(crew, FUTURE, 'ø'.repeat(131_072));
+    const schedule = await aSchedule(crew, { payload: 'ø'.repeat(131_072) });
     const row = await stored(crew.fleetId, schedule.scheduleId);
     const keyChanges = () => core.prisma.event.findMany({
       where: { fleetId: crew.fleetId, type: { in: ['FleetKeyUnavailable', 'FleetKeyAvailable'] } },
       orderBy: { id: 'asc' }, select: { type: true },
     });
     expect(row).toMatchObject({ payload: null, sealedPayloadBytes: 262_144 });
-    expect(await read(crewToken, schedule.scheduleId)).toEqual({ status: 200, body: expect.objectContaining(schedule) });
+    const available = await read(crewToken, schedule.scheduleId);
+    expect(available.status).toBe(200);
+    expect(available.body).toMatchObject({ scheduleId: schedule.scheduleId, model: schedule.model, idempotencyKey: schedule.idempotencyKey });
+    expect(z.object({ payload: z.string() }).parse(available.body).payload === schedule.payload).toBe(true);
 
     await keyVault.disable(companyKey);
     core.clock.advance(DATA_KEY_CACHE_MS + 1);
@@ -174,11 +185,12 @@ describe('ship.readSchedule on Postgres', () => {
 
     expect(unavailable).toMatchObject({ status: 503, body: { code: 'KEY_UNAVAILABLE' } });
     expect(unavailableAgain).toEqual(unavailable);
-    expect(plain).toEqual({ status: 200, body: expect.objectContaining(legacy) });
+    expect(plain.status).toBe(200);
+    expect(plain.body).toMatchObject(legacy);
     expect(await keyChanges()).toEqual([{ type: 'FleetKeyUnavailable' }]);
 
     await keyVault.enable(companyKey);
-    expect(await read(crewToken, schedule.scheduleId)).toEqual({ status: 200, body: expect.objectContaining(schedule) });
+    expect(await read(crewToken, schedule.scheduleId)).toEqual(available);
     expect(await keyChanges()).toEqual([{ type: 'FleetKeyUnavailable' }, { type: 'FleetKeyAvailable' }]);
     expect(await stored(crew.fleetId, schedule.scheduleId)).toEqual(row);
   });
@@ -198,16 +210,21 @@ describe('ship.readSchedule on Postgres', () => {
     const statements: { query: string; params: string }[] = [];
     const telling = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => statements.push({ query, params }));
     try {
-      const found = await createPrismaScheduleRepository(telling).findOwned(fleetId, { shipId, scheduleId });
+      const readSchedule = createReadSchedule({
+        uow: { run: (work) => work({ schedules: createPrismaScheduleRepository(telling), labels: createPrismaLabelRepository(telling) }) },
+        sealing: unsealedFleetsOnly,
+      });
 
-      expect(found?.id).toBe(scheduleId);
+      const found = unwrap(await readSchedule(crew, { scheduleId }));
+
+      expect(found.schedule.id).toBe(scheduleId);
       expect(statements).toHaveLength(1);
       const [statement] = statements;
       if (statement === undefined) throw new Error('No schedule lookup ran');
       expect(statement.query.split(' WHERE ')[1]).toMatch(/"fleet_id".*"ship_id".*"id"/);
       const plan = await assertIndexedPlan(core.prisma, statement);
-      expect(plan).toMatch(/"Index Name":"schedules_(?:pkey|fleet_id_id_key|fleet_id_ship_id_id_idx)"/);
-      expect(plan).toContain('"Plan Rows":1');
+      expect(plan).toMatch(/"Index Name":\s*"schedules_(?:pkey|fleet_id_id_key|fleet_id_ship_id_id_idx)"/);
+      expect(plan).toMatch(/"Plan Rows":\s*1\b/);
     } finally {
       await telling.$disconnect();
     }

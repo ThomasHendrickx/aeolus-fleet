@@ -1,6 +1,7 @@
 import type { LabelValueId, ScheduleItem, ScheduleTiming as ScheduleTimingInputText, ScheduleTimingItem } from '@aeolus-fleet/common';
 
 import type { SchedulesPage } from '../../domain/messaging/list-schedules.js';
+import type { ReadScheduleOutput } from '../../domain/messaging/read-schedule.js';
 import type { Schedule, ScheduleOutcome, ScheduleTiming, ScheduleTimingInput } from '../../domain/messaging/schedule.js';
 import type { HistoryLabelValue } from '../../domain/shared/history.js';
 import type { ScheduleSelector } from '../../domain/shared/selector.js';
@@ -64,6 +65,15 @@ function outcomeOf(outcome: ScheduleOutcome): ScheduleItem['lastOutcome'] {
 export function schedulesPageOf(page: SchedulesPage) {
   const labelValues = new Map(page.labelValues.map((value) => [value.valueId, value]));
   return { items: page.items.map((schedule) => scheduleItemOf(schedule, labelValues)), nextCursor: page.nextCursor };
+}
+
+export function readScheduleOf({ schedule, payload, labelValues }: ReadScheduleOutput) {
+  return {
+    ...scheduleItemOf(schedule, new Map(labelValues.map((value) => [value.valueId, value]))),
+    payload,
+    idempotencyKey: schedule.idempotencyKey,
+    model: schedule.send.model,
+  };
 }
 
 /** The timing a creator gave, its instants as dates; what it leaves out stays out, for the domain's defaults. */

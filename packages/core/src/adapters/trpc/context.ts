@@ -44,6 +44,7 @@ import type { SendFormattedMessage } from '../../domain/messaging/send-formatted
 import type { OpenMeeting } from '../../domain/messaging/open-meeting.js';
 import type { ScheduleMessage } from '../../domain/messaging/schedule-message.js';
 import type { ListSchedules } from '../../domain/messaging/list-schedules.js';
+import type { ReadSchedule } from '../../domain/messaging/read-schedule.js';
 import type { CancelSchedule } from '../../domain/messaging/cancel-schedule.js';
 import type { PauseSchedule } from '../../domain/messaging/pause-schedule.js';
 import type { ResumeSchedule } from '../../domain/messaging/resume-schedule.js';
@@ -280,6 +281,7 @@ export interface UseCases {
   openMeeting: OpenMeeting;
   scheduleMessage: ScheduleMessage;
   listSchedules: ListSchedules;
+  readSchedule: ReadSchedule;
   cancelSchedule: CancelSchedule;
   pauseSchedule: PauseSchedule;
   resumeSchedule: ResumeSchedule;
