@@ -1,6 +1,6 @@
 # A ship reads its own schedules' payloads
 
-Purpose proposed, awaiting Thomas's approval. For workflow-runner's backup and restore ([workflow-runner #265](https://github.com/ThomasHendrickx/workflow-runner/issues/265), draft [workflow-runner #331](https://github.com/ThomasHendrickx/workflow-runner/pull/331)). Docs only: purpose, the lessons and decisions to check against, and the questions. No detailed decision is taken here before the purpose is agreed.
+Purpose approved by Thomas. For workflow-runner's backup and restore ([workflow-runner #265](https://github.com/ThomasHendrickx/workflow-runner/issues/265), draft [workflow-runner #331](https://github.com/ThomasHendrickx/workflow-runner/pull/331)). Docs only: purpose, the lessons and decisions to check against, and the questions, each a card to Thomas. No detailed decision is taken yet.
 
 ## 1. Purpose
 
@@ -32,15 +32,20 @@ Not the purpose: changing a stored schedule (no edit, 0062 S10: cancel and creat
 | K8 | **A manager's list.** `fleet.schedules` lists a ship's schedules for `fleet:manage` "as it lists its own"; the payload must not follow it there | 0062 S10 |
 | K9 | **Breaking changes are allowed before 1.0.0**, so the shape may change without a compatibility layer | [0013](../../decisions/0013-breaking-changes-before-1-0.md) |
 | K10 | **One door.** tRPC holds the logic; REST and MCP map onto the same ship procedure | AGENTS.md |
+| K11 | **A repeated create is answered, not doubled.** A schedule's idempotency key is unique per fleet and ship. `ship.schedule` with the same key and the same request answers the existing schedule, whatever its state (active, paused, ended, cancelled); the same key with a different request is refused `IDEMPOTENCY_KEY_REUSED` | 0062 S1, [schedule-message.ts](../../../packages/core/src/domain/messaging/schedule-message.ts), `schedules` unique `(fleet_id, ship_id, idempotency_key)` |
+| K12 | **Schedules have no retention of their own.** The pruning pass never removes a schedule: an ended or cancelled one, with its key, is kept while its ship is. A ship's schedules are cancelled when it is retired and go only when the retired ship is removed, after the fleet's retention (none by default, then kept for good). A new ship has an empty key space of its own | [0066](../../decisions/0066-retention.md), [0070](../../decisions/0070-retired-ships.md) D2, `history-pruner.ts` |
+| K13 | **The runner fires a past timer at once.** Restore schedules each timer again, and a send time already past fires now (runner design 4.9) | [draft workflow-runner #331](https://github.com/ThomasHendrickx/workflow-runner/pull/331) |
 
-## 3. Questions, for after the purpose is agreed
+## 3. Questions
 
-Each becomes a question card once Thomas approves the purpose.
+Each question is a card to Thomas, titled "Schedule payloads n/7".
 
 1. **Which call.** A flag on `ship.schedules` (the draft PR's `includePayload: true`), or a read of one schedule by its id with its payload, listed ids first?
 2. **Which scope.** `messages:send`, as listing one's own schedules needs today, or a scope of its own?
 3. **Which schedules.** Active and paused only, or any state the caller names?
 4. **How big an answer.** With payloads, a smaller page (by count or by bytes), or one payload per call (K2)?
-5. **Sealed fleets.** Unseal on the way out as a receive does, refusing the read with `KEY_UNAVAILABLE` when a key is gone (K4)?
-6. **What else a restore needs.** The payload alone, or with it everything else a create takes that the list does not answer today (the send input is answered but the payload; the model stated at creation, 0062 S13)?
-7. **Docs.** The ship contract, the guide's schedule page and 0062's line name the payload read.
+5. **What else the read answers for a restore.** Beside the payload, each schedule's idempotency key and the model stated at creation (0062 S13). Restore then creates each schedule again with its original key and the same request, so a schedule that still exists, active, paused, ended or cancelled, is answered as it is and nothing is doubled (K11). Asked: answer the key and model with the payload, or the payload alone and the restore gives new keys (every restore then makes new schedules)?
+6. **Sealed fleets.** Unseal on the way out as a receive does, refusing the read with `KEY_UNAVAILABLE` when a key is gone (K4)?
+7. **An old backup.** The key stops a double only while the original schedule is kept. Core keeps ended schedules while their ship lives (K12), so on the same ship any backup, however old, restores without a double. On a new ship, after the old one was retired or removed, or in a new fleet, every key is free: a one-shot in the backup that already fired, or whose time passed, fires again at once (K13). Asked: what restore does with such one-shots: refuse a backup older than a set age; warn and go on; skip one-shots whose send time is past and whose key the ship does not hold, and list them; or skip them only when the backup comes from another ship?
+
+When decided, the ship contract, the guide's schedule page and 0062's line name the payload read.
