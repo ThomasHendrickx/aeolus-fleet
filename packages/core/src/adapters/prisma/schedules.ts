@@ -200,6 +200,10 @@ export function createPrismaScheduleRepository(db: Db): ScheduleRepository {
       const row = await db.schedule.findFirst({ where: { fleetId, shipId, idempotencyKey } });
       return row ? toSchedule(row) : undefined;
     },
+    findOwned: async (fleetId, { shipId, scheduleId }) => {
+      const row = await db.schedule.findFirst({ where: { fleetId, shipId, id: scheduleId } });
+      return row ? toSchedule(row) : undefined;
+    },
     findForUpdate: async (fleetId, scheduleId) => {
       await db.$queryRaw`SELECT 1 FROM schedules WHERE fleet_id = ${fleetId} AND id = ${scheduleId} FOR UPDATE`;
       return find(fleetId, scheduleId);

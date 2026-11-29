@@ -90,6 +90,7 @@ import { createReportNotHandled, type ReportNotHandled } from './domain/messagin
 import { createTellOverdueDeliveries, type TellOverdueDeliveries } from './domain/messaging/tell-overdue-deliveries.js';
 import { createScheduleMessage, type ScheduleMessage } from './domain/messaging/schedule-message.js';
 import { createListSchedules, type ListSchedules } from './domain/messaging/list-schedules.js';
+import { createReadSchedule, type ReadSchedule } from './domain/messaging/read-schedule.js';
 import { createCancelSchedule, type CancelSchedule } from './domain/messaging/cancel-schedule.js';
 import { createPauseSchedule, type PauseSchedule } from './domain/messaging/pause-schedule.js';
 import { createResumeSchedule, type ResumeSchedule } from './domain/messaging/resume-schedule.js';
@@ -352,6 +353,7 @@ export interface UseCases {
   tellOverdueDeliveries: TellOverdueDeliveries;
   scheduleMessage: ScheduleMessage;
   listSchedules: ListSchedules;
+  readSchedule: ReadSchedule;
   cancelSchedule: CancelSchedule;
   pauseSchedule: PauseSchedule;
   resumeSchedule: ResumeSchedule;
@@ -650,6 +652,7 @@ export function createUseCases(options: {
     tellOverdueDeliveries: createTellOverdueDeliveries({ fleets: createPrismaFleetRepository(prisma), pushedCrews: createPrismaPushedCrews(prisma), uow, clock, ids }),
     scheduleMessage: createScheduleMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     listSchedules: createListSchedules({ uow, clock, ids }),
+    readSchedule: createReadSchedule({ uow, sealing }),
     cancelSchedule: createCancelSchedule({ uow, clock, ids }),
     pauseSchedule: createPauseSchedule({ uow, clock, ids }),
     resumeSchedule: createResumeSchedule({ uow, clock, ids }),

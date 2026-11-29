@@ -168,6 +168,7 @@ describe('the ship calls at /api/v1', () => {
       '/ship/endMeeting',
       '/ship/schedule',
       '/ship/schedules',
+      '/ship/readSchedule',
       '/ship/pauseSchedule',
       '/ship/resumeSchedule',
       '/ship/cancelSchedule',

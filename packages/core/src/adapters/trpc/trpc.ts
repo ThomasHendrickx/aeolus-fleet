@@ -283,9 +283,9 @@ const SHIP_REFUSAL_CODES = [
   'PLUGIN_NOT_FOUND',
 ] as const satisfies readonly DomainErrorKind[];
 
-type ShipRefusalCodeKind = (typeof SHIP_REFUSAL_CODES)[number];
+type ShipRefusalCodeKind = (typeof SHIP_REFUSAL_CODES)[number] | 'SCHEDULE_NOT_FOUND';
 
-function isShipRefusalCode(kind: DomainErrorKind): kind is ShipRefusalCodeKind {
+function isShipRefusalCode(kind: DomainErrorKind): kind is (typeof SHIP_REFUSAL_CODES)[number] {
   return SHIP_REFUSAL_CODES.some((code) => code === kind);
 }
 
@@ -316,16 +316,16 @@ class RefusalKind extends Error {
 }
 
 /** A refusal as the matching tRPC error, keeping its message and naming its kind: the one place domain error kinds meet API errors. */
-function apiErrorOf(error: DomainError): TRPCError {
+function apiErrorOf(error: DomainError, namedRefusal?: ShipRefusalCodeKind): TRPCError {
   const { kind, message } = error;
-  const cause = isShipRefusalCode(kind) ? new ShipRefusalCode(kind) : new RefusalKind(kind);
+  const cause = kind === namedRefusal || isShipRefusalCode(kind) ? new ShipRefusalCode(kind) : new RefusalKind(kind);
   return new TRPCError({ code: ERROR_CODES[kind], message, cause });
 }
 
-/** The value of a use case's result. A refusal becomes the matching tRPC error. */
-export function okOrThrow<T>(result: Result<T, DomainError>): T {
+/** The value of a use case's result. A call can name an additional refusal to expose on the ship doors. */
+export function okOrThrow<T>(result: Result<T, DomainError>, namedRefusal?: ShipRefusalCodeKind): T {
   if (!result.isOk) {
-    throw apiErrorOf(result.error);
+    throw apiErrorOf(result.error, namedRefusal);
   }
   return result.value;
 }
