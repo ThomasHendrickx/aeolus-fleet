@@ -442,7 +442,15 @@ A failure of the proof leaves Claude Code unreported for that version. A failure
 
 ### 7.4 Ask-first (4.6)
 
-A call an `ask` rule matches is refused at once with `asked your owner`. The session never waits (section 2). The trierarch sends the ship's owner a question naming the call, the rule, the set and the commit. A yes allows that exact call (the same tool and input) once, for that session, so the session's retry passes. A no, or no answer, leaves it refused. The owner answers or escalates to its own owner. No rule names a person or a ship. This is the first piece of one approval path for every session, which gets its own design: waking a session that ended its turn, recording which owner approved or denied what, and a chain topped by an agent staying visibly stuck.
+A call an `ask` rule matches is refused at once with `asked your owner`. The session never waits (section 2). The trierarch sends the ship's owner a question. A yes allows that exact call once, for that session, so the session's retry passes. A no, or no answer, leaves it refused. The owner answers or escalates to its own owner. No rule names a person or a ship.
+
+This is the first piece of one approval path for every session, which gets its own design. This amendment fixes only the three parts above: refuse at once, ask the owner with escalation, and allow the exact call once after a yes. Deferred to the approval path design, and not decided here:
+
+- what the question carries to the owner;
+- whether and when an unanswered question or an unused yes expires;
+- waking a session that ended its turn, recording which owner approved or denied what, and a chain topped by an agent staying visibly stuck.
+
+The exact-call comparison is the guard's own and stays local: the trierarch compares the retry with the refused call (the same tool and input). That comparison is separate from what the question discloses to the owner, which the approval path design decides.
 
 ### 7.5 Uncommitted work at release (4.5)
 
@@ -456,7 +464,7 @@ When the trierarch has not reached the fleet for longer than its `guard.oversigh
 
 - Each new rule kind with every bypass class of section 2: a push through `sh -c`, a remote from a variable, `git -c`, a `git stash` in an alias.
 - A background start by each form.
-- The ask refusal, the one-time allowance and its expiry.
+- The ask refusal, and the one-time allowance of the exact call only. Expiry is the approval path design's (7.4) and has no test here.
 - The scratch folder removed on release.
 - The Claude Code proof and per-session check failing closed.
 - The uncommitted-work report.
