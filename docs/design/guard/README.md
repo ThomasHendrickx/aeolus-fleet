@@ -411,7 +411,9 @@ Thomas chose its details each on its own question: the shapes of `git.push`, `ba
 ### 7.1 Rule set file (4.1)
 
 - `git.push`: push destinations. `allow` and `deny` list `{ remote, branch }` pairs with globs, matched on the push's resolved remote name and destination branch. When `allow` is not empty, only those destinations are pushed to. A push whose remote or branch cannot be resolved before it runs is refused as `unresolvable: push destination` while any set applies. The `push` action in `git.deny` stays and still refuses every push.
-- Two git actions join the closed list. `commit` covers any `git commit`. `discard-work` covers `clean`, `restore`, `stash`, `checkout --`, `checkout <commit> -- <path>`, and every `reset` (soft, mixed and hard).
+- Two git actions join the closed list. The guard checks what a command does, not how it is spelled.
+  - `commit` covers every command that creates a commit: `commit`, `merge`, `pull`, `cherry-pick`, `revert`, `am` and `commit-tree`. The intent is no commits in read-only stages. Thomas decided this widening of 7.1.
+  - `discard-work` covers `clean`, `restore`, `stash`, every `reset` (soft, mixed and hard), and the `checkout` and `switch` forms that discard work, with or without `--`: `checkout --`, `checkout <commit> -- <path>`, `checkout -f`, `checkout .`, `switch -f` and `switch --discard-changes`.
 - `background.deny: true` refuses a call that starts a background process: the harness's own background flag (Claude Code's `run_in_background`), a trailing `&`, `nohup`, `setsid` and `disown`.
 - `ask`: the same matchers as `commands.deny` and `git.deny`, whose calls are refused with `asked your owner` and sent as a question to the ship's owner (7.4). A call that a deny in any set and an `ask` both match is denied: ask never loosens a deny, the floor's included.
 
