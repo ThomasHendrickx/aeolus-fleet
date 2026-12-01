@@ -3,13 +3,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createPrismaClientTellingStatements, type PrismaClient } from '../src/adapters/prisma/client.js';
 import { createPrismaFleetRemoval } from '../src/adapters/prisma/fleet-removal.js';
 import { createPrismaReleaseReportRepository } from '../src/adapters/prisma/release-reports.js';
-import { createPrismaFleetListing, createPrismaFleetRepository } from '../src/adapters/prisma/registry.js';
+import { createPrismaFleetListing } from '../src/adapters/prisma/registry.js';
+import { createPrismaHistoryPruner } from '../src/adapters/prisma/history-pruner.js';
 import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
 import { createConfirmCrewRelease } from '../src/domain/registry/confirm-crew-release.js';
 import { createReleaseShip } from '../src/domain/registry/release-ship.js';
 import { createRemoveCrewRequest } from '../src/domain/registry/remove-crew-request.js';
 import { createRetireShip } from '../src/domain/registry/retire-ship.js';
-import { createPruneHistory } from '../src/domain/shared/prune-history.js';
 import { sha256Hasher } from '../src/adapters/crypto/secrets.js';
 import type { ShipCaller } from '../src/domain/shared/caller.js';
 import { assertIndexedPlan } from './support/assert-indexed-plan.js';
@@ -160,21 +160,28 @@ describe('the release report on Postgres', () => {
     await expectIndexedByFleet(statements);
   });
 
-  it('goes with its ship when the pruning pass removes the retired ship to a remnant, through the index', async () => {
+  it('goes with its ship when the pruning pass removes the retired ship to a remnant', async () => {
     unwrap(await core.useCases.confirmCrewRelease(trierarch, { shipId: scoutId, releaseReport: listed }));
     unwrap(await core.useCases.retireShip(argo, { shipId: scoutId }));
     await core.prisma.$executeRaw`UPDATE fleets SET retention_set = true, retention_days = 30 WHERE id = ${argo.fleetId}`;
     core.clock.advance(31 * 24 * 60 * 60 * 1000);
     await core.useCases.closeHealthSnapshots();
 
-    const statements = await releaseReportStatements(async (client) => {
-      await createPruneHistory({ fleets: createPrismaFleetRepository(client), uow: createPrismaUnitOfWork(client), clock: core.clock, ids: createIdGenerator() })();
-    });
+    await core.useCases.pruneHistory();
 
     expect((await core.prisma.ship.findUniqueOrThrow({ where: { id: scoutId } })).removedAt).toEqual(core.clock.now());
     await expect(core.prisma.releaseReport.count({ where: { shipId: scoutId } })).resolves.toBe(0);
     await expect(releaseReportRead()).resolves.toBeNull();
-    await expectIndexedByFleet(statements.filter(({ query }) => query.includes('DELETE FROM release_reports')));
+  });
+
+  it('goes with its removed ship through the index, scoped by the fleet', async () => {
+    unwrap(await core.useCases.confirmCrewRelease(trierarch, { shipId: scoutId, releaseReport: listed }));
+    const removing = { eventIds: [], leaseIds: [], credentialIds: [], consoleSessionIds: [], signInTicketHashes: [], reachRefusalIds: [], messageIds: [], meetingEventIds: [], shipIds: [scoutId], removedAt: core.clock.now() };
+
+    const statements = await releaseReportStatements((client) => createPrismaHistoryPruner(client).go(argo.fleetId, removing));
+
+    await expectIndexedByFleet(statements);
+    await expect(core.prisma.releaseReport.count({ where: { shipId: scoutId } })).resolves.toBe(0);
   });
 
   it('goes with its fleet through the index, in the removal batches', async () => {
