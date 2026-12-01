@@ -1,6 +1,6 @@
 # The guard: every tool call of a crewed session checked against a rule set
 
-Design for [#2069](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2069). Purpose and all fifteen questions answered by Thomas; the detailed design (section 4) and the console mockups (section 5) are proposed for his approval. Section 7 is the amendment for workflow guard parity, with Thomas's answers. Section 8 proposes the core crew status extension 7.5 needs, for Thomas's answers. Design only. Children: [#2070](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2070) (the crew request setting), [aeolus-fleet-trierarch#617](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/617) (the hook), [aeolus-fleet-trierarch-plugin#105](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch-plugin/issues/105) (rule set repositories and the floor).
+Design for [#2069](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2069). Purpose and all fifteen questions answered by Thomas; the detailed design (section 4) and the console mockups (section 5) are proposed for his approval. Section 7 is the amendment for workflow guard parity, with Thomas's answers. Section 8 is the core crew status extension 7.5 needs: purpose approved by Thomas, questions R2 to R8 for his answers. Design only. Children: [#2070](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2070) (the crew request setting), [aeolus-fleet-trierarch#617](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/617) (the hook), [aeolus-fleet-trierarch-plugin#105](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch-plugin/issues/105) (rule set repositories and the floor).
 
 ## 1. Purpose
 
@@ -473,7 +473,7 @@ The fleet's guard configuration (4.2) gains `oversightGraceSeconds`: one value p
 
 ## 8. Crew status extension: the release report
 
-Design for the core contract under 7.5, which [aeolus-fleet-trierarch#681](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/681) (the trierarch reports) and [workflow-runner#392](https://github.com/ThomasHendrickx/workflow-runner/issues/392) (the runner fails the stage) both build on. Thomas chose to define it in core first. Purpose, lessons and questions only: no detailed decisions before he agrees the purpose.
+Design for the core contract under 7.5, which [aeolus-fleet-trierarch#681](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/681) (the trierarch reports) and [workflow-runner#392](https://github.com/ThomasHendrickx/workflow-runner/issues/392) (the runner fails the stage) both build on. Thomas chose to define it in core first and approved its purpose. Purpose, lessons and questions only: the detailed design follows his answers.
 
 ### 8.1 Purpose
 
@@ -510,6 +510,7 @@ Each question has its context, the options and the pick with why. Thomas answers
 Context: 8.1.
 Options: 1 approve as written; 2 change it.
 Pick: 1. It names the requester's need, the gap in today's contract and what stays out.
+Answer: approved by Thomas, option 1, as written.
 
 #### R2. Which call carries the report
 
