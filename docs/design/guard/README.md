@@ -1,6 +1,6 @@
 # The guard: every tool call of a crewed session checked against a rule set
 
-Design for [#2069](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2069). Purpose and all fifteen questions answered by Thomas; the detailed design (section 4) and the console mockups (section 5) are proposed for his approval. Section 7 is the amendment for workflow guard parity, with Thomas's answers. Design only. Children: [#2070](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2070) (the crew request setting), [aeolus-fleet-trierarch#617](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/617) (the hook), [aeolus-fleet-trierarch-plugin#105](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch-plugin/issues/105) (rule set repositories and the floor).
+Design for [#2069](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2069). Section 4 is the detailed design, section 5 the console mockups, section 7 the amendment for workflow guard parity, and section 8 the core crew status extension 7.5 needs. Design only. Children: [#2070](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2070) (the crew request setting), [aeolus-fleet-trierarch#617](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/617) (the hook), [aeolus-fleet-trierarch-plugin#105](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch-plugin/issues/105) (rule set repositories and the floor).
 
 ## 1. Purpose
 
@@ -457,7 +457,7 @@ The exact-call comparison is the guard's own and stays local: the trierarch comp
 
 ### 7.5 Uncommitted work at release (4.5)
 
-Before it removes a ship's worktree on release, the trierarch lists its uncommitted and untracked files and reports them with the ship's crew status. A requester (workflow-runner) fails the stage when the list is not empty.
+Before it removes a ship's worktree on release, the trierarch lists its uncommitted and untracked files and states them as the release report on `confirmCrewRelease`, in the same write that removes the request (section 8). A requester (workflow-runner) fails the stage when the list is not empty.
 
 ### 7.6 Oversight unreachable (4.6)
 
@@ -472,3 +472,41 @@ The fleet's guard configuration (4.2) gains `oversightGraceSeconds`: one value p
 - The Claude Code proof and per-session check failing closed.
 - The uncommitted-work report.
 - The oversight refusal and its lifting.
+
+## 8. Crew status extension: the release report
+
+The core contract under 7.5, which [aeolus-fleet-trierarch#681](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/681) (the trierarch reports) and [workflow-runner#392](https://github.com/ThomasHendrickx/workflow-runner/issues/392) (the runner fails the stage) both build on. It is defined in core first.
+
+### 8.1 Purpose
+
+A requester that removes a ship's crew request, such as workflow-runner at the end of a stage, wants to know whether the session left work in its worktree that no commit holds, so it can fail the stage and name the files instead of losing them silently.
+
+`fleet.reportCrewStatus` carries the ship, the status, the attempt, when the session started and the guard; `fleet.confirmCrewRelease` removes the request, with everything on it. So the trierarch states a release report when it releases: the uncommitted and untracked files of each repository of the worktree, listed before it removes the worktree. The report stays readable after the request goes, and a requester can tell three cases apart: clean, files left, and not known (the trierarch could not list, or the request went without a trierarch's release). Core carries and keeps the report; what a requester does with it is the requester's (decision [0016](../../decisions/0016-no-policy.md)).
+
+Not in it: keeping or saving the files themselves, a requester's rule on what fails a stage, and worktrees a trierarch keeps after a give-back (decision [0032](../../decisions/0032-clear-request.md)).
+
+### 8.2 Rules it rests on
+
+| Lesson | Source |
+| --- | --- |
+| Three writers, each owning its part: the requester the settings, the assigner the assignment, the assigned trierarch the status. Once releasing, the trierarch writes only releasing, and its confirmation removes the request (the finalizer). | [0029](../../decisions/0029-crew-request.md) |
+| The guard on the crew status is cleared on releasing; a report stated on the request does not outlive it unless it is kept elsewhere. | 4.8, `reportCrewStatus` in core |
+| Retiring a ship removes its request at once, without a trierarch's confirmation; a trierarch's release releases every lease it crewed. Some removals never pass through a release report. | [0010](../../decisions/0010-leases-without-heartbeats.md), [blueprint](../../blueprint.md) (retire, step 4) |
+| Paths of the computer stay on the computer: a worktree is named by its ship and repository, never by a path. File paths relative to a repository are content, not layout. | [0032](../../decisions/0032-clear-request.md) |
+| A free-form JSON object on the lease already exists (report details, at most 16 KB, stored without meaning), but it ends with the lease, which the release ends first. | [0028](../../decisions/0028-report-details.md) |
+| Payloads are at most 256 KB; a message is the ticket, the reference is where content lives. A list of files has no natural bound. | [0006](../../decisions/0006-payload-limit.md) |
+| Every state change writes its event in the same transaction; events are read on the ship timeline, and a change to the fleet itself is kept for good. | [Architecture rules](../../../AGENTS.md), [0066](../../decisions/0066-retention.md) |
+| Every read is authorised for an actor by scopes and reach; the requester is a ship like any other. | [0057](../../decisions/0057-actors.md) |
+| Acknowledgement means receipt; an OK is no proof the work was done. Absence of a report must not read as clean. | [0001](../../decisions/0001-ack-on-receipt.md) |
+| The trierarch is its own release train and checks a minimum core version at start. | [0049](../../decisions/0049-release-trains.md) |
+| Before 1.0.0, keep the design minimal: no compatibility layers. | [0013](../../decisions/0013-breaking-changes-before-1-0.md) |
+
+### 8.3 The contract
+
+1. **Carrier.** The release report is a field on `confirmCrewRelease`, so the report and the removal are one write.
+2. **Shape.** The report is per repository, named as the crew settings name it. It lists the files relative to the repository, each marked modified, deleted or untracked, capped at a number of files, with the total count and whether the list was cut.
+3. **Cannot list.** When the trierarch cannot list, the report says not listed, with a one-line reason, and the release goes on.
+4. **Where it is read.** The last release report is kept on the ship, one per ship, replaced by the next release and gone with the ship. It is read with the ship by `fleet:read` and read reach. The `CrewRequestRemoved` event carries the counts, not the files. The runner (workflow-runner) reads the release report before it requests anything new for that ship, because the next release of the same ship replaces it.
+5. **Removed without a report.** A request removed without a release report (retired, a hand crew, a trierarch that is gone, an older trierarch) leaves the ship's last release report reading not reported, with how the request went (retired, released without report).
+6. **Refused report.** A report over its limits or malformed is refused whole, naming the field to correct. The trierarch then retries the confirmation with the report as not listed, reason `report refused: <field>`, so the release completes, the requester reads not known with the reason, and the defect stays visible. The trierarch stores the refused report locally, in a known location, so it can be fetched to debug it. A repeat of the confirmation after a lost answer keeps the first report.
+7. **Console.** API only. The ship page shows the release report later, with mockups, when a person needs it.
