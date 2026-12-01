@@ -842,6 +842,41 @@ describe('the fleet actions at /api/v1/fleet', () => {
     await expect(database.crewRequest.count({ where: { shipId: scout.shipId } })).resolves.toBe(0);
   });
 
+  it.each([
+    {
+      worktree: 'a dirty worktree stores its modified and untracked file',
+      files: [
+        { path: 'src/a.ts', change: 'modified' as const },
+        { path: 'notes.md', change: 'untracked' as const },
+      ],
+    },
+    { worktree: 'a clean worktree stores an empty report', files: [] },
+  ])(
+    'serve the trierarch its release report through its own calls: release ends the lease, the request stays releasing, and confirmCrewRelease keeps the report (#2141): $worktree',
+    async ({ files }) => {
+      // Given a ship its trierarch crews, whose requester removed its crew request.
+      const plugin = await crewedWithFleetScopes(['crew:assign']);
+      const trierarch = await crewedWithFleetScopes(['crew:run']);
+      const scout = await commissioned();
+      const useCases = createUseCases({ prisma: database });
+      unwrap(await useCases.requestCrew(argo, { shipId: scout.shipId, settings: aCrewSettings({ harness: 'claude-code' }) }));
+      await ok(request('fleet/assignCrew', { crewToken: plugin.crewToken, body: { shipId: scout.shipId, trierarchShipId: trierarch.shipId, settingsVersion: 1 } }), z.strictObject({}));
+      const { secret } = await ok(request('fleet/getStartingPrompt', { crewToken: trierarch.crewToken, body: { shipId: scout.shipId } }), z.object({ secret: z.string() }));
+      await register({ shipId: scout.shipId, secret });
+      await ok(request('fleet/reportCrewStatus', { crewToken: trierarch.crewToken, body: { shipId: scout.shipId, status: 'running' } }), z.strictObject({}));
+      unwrap(await useCases.removeCrewRequest(argo, { shipId: scout.shipId }));
+      const releaseReport = { state: 'listed' as const, repositories: [{ repository: 'aeolus-fleet', files, total: files.length, isCut: false }] };
+
+      // When the trierarch ends the lease, lists the worktree and confirms the release with its report.
+      await ok(request('fleet/release', { crewToken: trierarch.crewToken, body: { shipId: scout.shipId } }), z.strictObject({}));
+      await ok(request('fleet/confirmCrewRelease', { crewToken: trierarch.crewToken, body: { shipId: scout.shipId, releaseReport } }), z.strictObject({}));
+
+      // Then the report is kept with the release, and the request and the lease are gone.
+      const ship = unwrap(await useCases.getShip(argo, { shipId: scout.shipId }));
+      expect(ship).toMatchObject({ crewRequest: null, currentLease: null, releaseReport });
+    },
+  );
+
   it('serve a clear request: asked with fleet:manage, read with fleet:read and by its trierarch, confirmed by it (decision 0032)', async () => {
     const manager = await crewedWithFleetScopes(['fleet:read', 'fleet:commission', 'fleet:manage']);
     shipCount += 1;
