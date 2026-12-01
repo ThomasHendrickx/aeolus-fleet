@@ -1,4 +1,4 @@
-import { idSchema, type ListedShip } from '@aeolus-fleet/common';
+import { idSchema, type ActivityKind, type ListedShip } from '@aeolus-fleet/common';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { Ellipsis, Plus } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
@@ -10,6 +10,7 @@ import { Button } from '@aeolus-fleet/ui';
 import { FleetTable, type RowActionsLayout } from './fleet-table';
 import { AREA, BLUEPRINT, carried, COST, labelContext, OS, OWNERS, ownerShips, PROJECT } from '../../../../lib/fixtures/labels.fixtures';
 import { REPORT_TASKS, VIEWER_FLEET_ID } from '../../../../lib/fixtures/report.fixtures';
+import { shortDateTime } from '../../../../lib/relative-time';
 
 const NOW = new Date('2026-09-28T14:30:00Z');
 const HOUR_MS = 3_600_000;
@@ -669,6 +670,62 @@ export const MockupRows: Story = {
 };
 
 export const MockupRowsDark: Story = { ...MockupRows, globals: { theme: 'dark' } };
+
+/** The console's content width at 1280, a common laptop: the window less the same sidebar and padding as at 1440. */
+const CONTENT_AT_1280 = 976;
+
+/** A crewed ship seen just now whose trierarch reports activity of the kind given, the given seconds ago. */
+function activeShip(suffix: string, { name, kind, secondsBack }: { name: string; kind: ActivityKind; secondsBack: number }): ListedShip {
+  const at = new Date(NOW.getTime() - secondsBack * 1000).toISOString();
+  return ship(suffix, { name, activity: { at, kind, tool: kind === 'tool' ? 'Bash' : null, reportedAt: minutesBefore(0.2), intervalSeconds: 30 } });
+}
+
+/** An event 26 h old the trierarch reports freshly: its age reads as a date and time, the widest a row shows. */
+const DAY_OLD_SECONDS = 26 * 60 * 60;
+
+/** Every activity kind at its widest age, an answer a day old, and one that reads unknown (#2136). */
+const ACTIVITY_AT_1280 = [
+  argo,
+  activeShip('h8aa', { name: 'asker', kind: 'asked', secondsBack: 45 }),
+  activeShip('h8ab', { name: 'answerer', kind: 'answered', secondsBack: 59 * 60 }),
+  activeShip('h8ac', { name: 'refuser', kind: 'refused', secondsBack: 59 * 60 }),
+  activeShip('h8ad', { name: 'resulter', kind: 'result', secondsBack: 59 * 60 }),
+  activeShip('h8ae', { name: 'texter', kind: 'text', secondsBack: 59 * 60 }),
+  activeShip('h8af', { name: 'tooler', kind: 'tool', secondsBack: 59 * 60 }),
+  activeShip('h8ag', { name: 'failer', kind: 'error', secondsBack: 59 * 60 }),
+  activeShip('h8aj', { name: 'late-answerer', kind: 'answered', secondsBack: DAY_OLD_SECONDS }),
+  ship('h8ah', { name: 'silent', activity: { at: minutesBefore(30), kind: 'tool', tool: 'Bash', reportedAt: minutesBefore(25), intervalSeconds: 30 } }),
+];
+
+/**
+ * The Seen column at a 1280 px window (#2136): every row's activity reads in
+ * full beside or under when the ship was last seen, never cut to its icon.
+ */
+export const ActivityAt1280: Story = {
+  args: { ships: ACTIVITY_AT_1280, labels: labelContext(ACTIVITY_AT_1280) },
+  decorators: [
+    (Story) => (
+      <div style={{ width: CONTENT_AT_1280 }}>
+        <Story />
+      </div>
+    ),
+  ],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = canvas.getByRole('table', { name: 'Ships' });
+    const activities = within(table).getAllByTestId('fleet-activity');
+    const dayOld = shortDateTime(new Date(NOW.getTime() - DAY_OLD_SECONDS * 1000));
+    await expect(activities.map((activity) => activity.textContent)).toEqual(['asked 45 s', 'answered 59 min', 'refused 59 min', 'result 59 min', 'text 59 min', 'tool 59 min', 'error 59 min', `answered ${dayOld}`, 'unknown']);
+    const clipped = activities.filter((activity) => {
+      const text = activity.lastElementChild;
+      return text === null || text.clientWidth === 0 || text.scrollWidth > text.clientWidth;
+    });
+    await expect(clipped.map((activity) => activity.textContent)).toEqual([]);
+    await expect(table.getBoundingClientRect().width).toBeLessThanOrEqual(CONTENT_AT_1280);
+  },
+};
+
+export const ActivityAt1280Dark: Story = { ...ActivityAt1280, globals: { theme: 'dark' } };
 
 /** The list at 375 as its mockup draws it: the name, the status with the type, the report, then where it runs and when it was last seen. */
 export const MockupRowsPhone: Story = {
