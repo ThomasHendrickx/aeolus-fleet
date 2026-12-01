@@ -23,15 +23,19 @@ function bytesOf(value: unknown): number {
   return new TextEncoder().encode(JSON.stringify(value)).length;
 }
 
+interface ListedFile {
+  path: string;
+  change: 'untracked';
+}
+
 /** A listed report of exactly `bytes` as JSON in UTF-8, every path within its length and every repository within its cap of files. */
 function aListedReportOf(bytes: number) {
-  type File = { path: string; change: 'untracked' };
-  const repositories: { repository: string; files: File[]; total: number; isCut: false }[] = [];
+  const repositories: { repository: string; files: ListedFile[]; total: number; isCut: false }[] = [];
   const report = { state: 'listed' as const, repositories };
-  const fileOf = (repository: number, file: number, length = 950): File => ({ path: `${String(repository)}/${String(file)}/`.padEnd(length, 'a'), change: 'untracked' });
+  const fileOf = (prefix: string, length = 950): ListedFile => ({ path: prefix.padEnd(length, 'a'), change: 'untracked' });
   while (bytesOf(report) < bytes) {
     const index = repositories.length;
-    const files = Array.from({ length: RELEASE_REPORT_FILES_MAX }, (_, file) => fileOf(index, file));
+    const files = Array.from({ length: RELEASE_REPORT_FILES_MAX }, (_, file) => fileOf(`${String(index)}/${String(file)}/`));
     repositories.push({ repository: `r${String(index)}`, files, total: files.length, isCut: false });
   }
   const last = repositories.at(-1);
@@ -45,7 +49,7 @@ function aListedReportOf(bytes: number) {
     last.files.pop();
     last.total = last.files.length + 1;
   }
-  last.files.push(fileOf(repositories.length - 1, RELEASE_REPORT_FILES_MAX, lastPathLength()));
+  last.files.push(fileOf(prefix, lastPathLength()));
   return report;
 }
 
