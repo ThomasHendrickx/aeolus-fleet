@@ -170,6 +170,17 @@ function removedWith(ship: Ship, input: { outcome: ReleaseReportOutcome; at: Dat
 }
 
 /**
+ * Whether a release of the ship leaves its crew request for its trierarch's
+ * confirmation: releasing, and released by the trierarch it is assigned to.
+ * That trierarch ends the lease before it confirms with its release report,
+ * and only the confirmation removes the request (decision 0029,
+ * docs/design/guard, section 8).
+ */
+export function isAwaitingReleaseConfirmation(current: CrewRequest | undefined, releasedBy: ShipId | undefined): boolean {
+  return current?.status === 'releasing' && releasedBy !== undefined && current.assignedTo === releasedBy;
+}
+
+/**
  * The crew request goes without a trierarch's release report, so the ship's
  * release report reads not reported, with how it went: its ship retired, or
  * released without one (a hand crew, a requester removing it unassigned).
