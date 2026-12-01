@@ -61,6 +61,7 @@ describe('getting one ship', () => {
       commissionedAt,
       crewedSince: null,
       currentLease: null,
+      releaseReport: null,
       retiredAt: null,
       removedAt: null,
       inFlightDeliveries: 0,

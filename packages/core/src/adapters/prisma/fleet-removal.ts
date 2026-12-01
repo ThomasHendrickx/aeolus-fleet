@@ -38,6 +38,7 @@ const RECORDS = [
   'verified_facts',
   'alerts',
   'ship_expectations',
+  'release_reports',
   'ship_labels',
   'label_values',
   'labels',

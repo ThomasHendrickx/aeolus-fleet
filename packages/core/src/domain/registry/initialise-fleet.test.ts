@@ -172,6 +172,7 @@ describe('initialise fleet', () => {
       alerts: [],
       expectations: [],
       reachRefusals: [],
+      releaseReports: [],
       events: [],
       overdueDeliveries: [],
       installationRequests: [],

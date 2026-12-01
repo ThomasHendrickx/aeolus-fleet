@@ -87,6 +87,8 @@ import {
   confirmWorktreeClearedInputSchema,
   confirmWorktreeClearedOutputSchema,
   confirmCrewReleaseInputSchema,
+  RELEASE_REPORT_FILES_MAX,
+  RELEASE_REPORT_MAX_BYTES,
   giveBackCrewRequestInputSchema,
   giveBackCrewRequestOutputSchema,
   explainCrewRequestInputSchema,
@@ -487,6 +489,11 @@ export const fleetRouter = router({
       description: [
         'Needs crew:run, for a ship whose crew request is assigned to yours and releasing. Confirms you stopped its session,',
         'ended its lease and cleaned its workspace; the request then goes.',
+        'State releaseReport: per repository as the crew settings name it, the files no commit holds, relative to it, each modified, deleted or untracked,',
+        `at most ${String(RELEASE_REPORT_FILES_MAX)} listed with the total and isCut, the whole at most ${String(RELEASE_REPORT_MAX_BYTES)} bytes as JSON in UTF-8;`,
+        "or { state: notListed, reason } when you cannot list. It replaces the ship's last release report,",
+        'which fleet.ship reads; left out, that reads notReported. A report over its limits or malformed is refused whole, naming the field:',
+        'confirm again with { state: notListed, reason: "report refused: <field>" }.',
       ].join(' '),
     })
     .input(confirmCrewReleaseInputSchema)
@@ -1205,6 +1212,7 @@ export const fleetRouter = router({
     .meta({
       description: [
         'Needs fleet:read, or crew:run for a ship whose crew request is assigned to yours. One ship of the fleet, retired ones included: as fleet_list shows it, plus when it was commissioned, crewed, retired and removed (a removed ship answers its remnant, decision 0070), its open and in-flight deliveries, and its statement as discover shows it (decision 0047).',
+        'With fleet:read and target read reach, releaseReport is the ship\'s last release report (listed, notListed, or notReported with how: retired or releasedWithoutReport), null when its crew request never went; read it before requesting crew for the ship again, as the next release replaces it.',
         'With fleet:read and target read reach, currentLease is { id, startedAt } or null. Null means no open lease at that read, including retired and remnant ships; omission means unavailable, including the crew:run-only path. This snapshot is evidence, not a confirmation or permission. On-behalf reads use the named ship\'s read reach.',
         'A ship outside your read reach, and not assigned to yours, shows its id, name, type and status only, with isInReadReach false (decision 0034).',
       ].join(' '),
@@ -1217,7 +1225,7 @@ export const fleetRouter = router({
         return ship;
       }
       const [task] = await ctx.useCases.readReportTasks(ctx.caller, [ship.report?.task ?? null]);
-      const { currentLease, ...detail } = ship;
+      const { currentLease, releaseReport, ...detail } = ship;
       return {
         ...detail,
         startingPrompt: ship.startingPrompt && {
@@ -1241,6 +1249,7 @@ export const fleetRouter = router({
         commissionedAt: ship.commissionedAt.toISOString(),
         crewedSince: ship.crewedSince?.toISOString() ?? null,
         ...(currentLease === undefined ? {} : { currentLease: currentLease && { id: currentLease.id, startedAt: currentLease.startedAt.toISOString() } }),
+        ...(releaseReport === undefined ? {} : { releaseReport: releaseReport && { ...releaseReport, at: releaseReport.at.toISOString() } }),
         removedAt: ship.removedAt?.toISOString() ?? null,
         retiredAt: ship.retiredAt?.toISOString() ?? null,
         openAlerts: ship.openAlerts.map(alertOutputOf),

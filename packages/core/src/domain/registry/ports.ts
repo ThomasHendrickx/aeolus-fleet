@@ -29,6 +29,7 @@ import type { StatedStatement } from './statement.js';
 import type { Turn } from './turn.js';
 import type { LeaseActivity } from './lease-activity.js';
 import type { FactWriter, WrittenFacts } from './verified-facts.js';
+import type { ReleaseReport } from './release-report.js';
 
 /** The crew a report speaks for: its ship and lease, in its fleet. */
 export interface CrewOfLease {
@@ -358,6 +359,16 @@ export interface DeclaredNetworkRulesRepository {
 }
 
 /**
+ * Outbound port: the last release report of each ship (docs/design/guard,
+ * section 8), one per ship. Written in the unit of work that removes its
+ * crew request, after the ship is locked.
+ */
+export interface ReleaseReportRepository {
+  /** Keeps the ship's release report, in place of the last one. */
+  save(report: ReleaseReport): Promise<void>;
+}
+
+/**
  * Outbound port: the expectations on each ship (decision 0071), one set per
  * ship. Written after the ship is locked, as a retire locks it.
  */
@@ -652,6 +663,8 @@ export interface FleetListing {
   statement(fleetId: FleetId, shipId: ShipId): Promise<StatedStatement | null>;
   /** The expectations on the ship (decision 0071); none while none holds. */
   expectationsOn(fleetId: FleetId, shipId: ShipId): Promise<ShipExpectations>;
+  /** The ship's last release report (docs/design/guard, section 8); none until its crew request first went. */
+  releaseReportOn(fleetId: FleetId, shipId: ShipId): Promise<ReleaseReport | undefined>;
   /** The fleet's open alerts on the ships in `reach`, newest first, after the cursor's, at most `limit` (decision 0071). */
   openAlerts(fleetId: FleetId, read: { reach: ReadReach; cursor?: AlertId; limit: number }): Promise<ShownAlert[]>;
   /** The ship's open alerts, newest first (decision 0071). */

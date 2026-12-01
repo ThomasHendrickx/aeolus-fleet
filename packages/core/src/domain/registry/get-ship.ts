@@ -12,6 +12,7 @@ import { checkReaches, type CrewRequest } from './crew-request.js';
 import type { FleetListing } from './ports.js';
 import { shownReportOf, type ShownReport } from './ship-report.js';
 import { discoveredStatementOf } from './statement.js';
+import type { ReleaseReportOutcome } from './release-report.js';
 
 /** One ship for its page: as the fleet lists it, with its crew's report whole, when it was commissioned and since when it is crewed. */
 export interface ShipDetail extends Omit<ListedShip, 'report' | 'crewRequest'> {
@@ -24,6 +25,8 @@ export interface ShipDetail extends Omit<ListedShip, 'report' | 'crewRequest'> {
   crewedSince: Date | null;
   /** Present only with fleet:read and target read reach. Null means no open lease at this observation. */
   currentLease?: { id: LeaseId; startedAt: Date } | null;
+  /** Its last release report (docs/design/guard, section 8), present only with fleet:read and target read reach; null until its crew request first went. */
+  releaseReport?: (ReleaseReportOutcome & { at: Date }) | null;
   /** When the pruning pass removed it: its page is its remnant (decision 0070, D8). Null until then. */
   removedAt: Date | null;
   /** What its crew holds in flight: what a release or a re-crew returns to pending. */
@@ -72,12 +75,13 @@ export function createGetShip(deps: { listing: FleetListing; readReach: ReadReac
     if (!isAssignedToCaller && !isInReadReach) {
       return ok(outsideReadReach(facts));
     }
-    const [counts, stated, openAlerts, expectations, scopes] = await Promise.all([
+    const [counts, stated, openAlerts, expectations, scopes, releaseReport] = await Promise.all([
       deps.listing.deliveryCounts(caller.fleetId, shipId),
       deps.listing.statement(caller.fleetId, shipId),
       deps.listing.openAlertsOn(caller.fleetId, shipId),
       deps.listing.expectationsOn(caller.fleetId, shipId),
       deps.scopesOf(facts.ship),
+      isInReadReach ? deps.listing.releaseReportOn(caller.fleetId, shipId) : undefined,
     ]);
     const listed = listedShipOf(facts, scopes);
     return ok({
@@ -89,7 +93,9 @@ export function createGetShip(deps: { listing: FleetListing; readReach: ReadReac
       openDeliveries: counts.open,
       commissionedAt: facts.ship.createdAt,
       crewedSince: facts.openLease?.startedAt ?? null,
-      ...(isInReadReach ? { currentLease: facts.openLease && { id: facts.openLease.id, startedAt: facts.openLease.startedAt } } : {}),
+      ...(isInReadReach
+        ? { currentLease: facts.openLease && { id: facts.openLease.id, startedAt: facts.openLease.startedAt }, releaseReport: releaseReport ? { ...releaseReport.outcome, at: releaseReport.at } : null }
+        : {}),
       removedAt: facts.ship.removedAt,
       owner: facts.owner,
       commissionedByShipId: facts.ship.commission?.by.kind === 'ship' ? facts.ship.commission.by.shipId : null,

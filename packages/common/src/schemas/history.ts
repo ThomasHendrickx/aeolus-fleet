@@ -7,6 +7,7 @@ import { idSchema } from '../ids/index.js';
 import { accountIdSchema } from './account-token.js';
 import { listedShipSchema, shipOutsideReadReachSchema } from './fleet.js';
 import { crewRequestSchema, crewStatusSchema } from './crew-request.js';
+import { shipReleaseReportSchema } from './release-report.js';
 import { reportSchema } from './report.js';
 import { pageInputOf, pageOutputOf } from './page.js';
 import { discoveredStatementSchema } from './statement.js';
@@ -60,6 +61,8 @@ export const shipDetailOutputSchema = listedShipSchema.extend({
   crewedSince: isoTime.nullable(),
   /** Snapshot with fleet:read and target read reach only; omitted means unavailable, null means no open lease. */
   currentLease: z.object({ id: idSchema('lease'), startedAt: isoTime }).nullable().optional(),
+  /** Its last release report (docs/design/guard, section 8), with fleet:read and target read reach only; omitted means unavailable, null means its crew request never went. */
+  releaseReport: shipReleaseReportSchema.nullable().optional(),
   /** When the pruning pass removed the retired ship, past the fleet's retention: what it shows is its remnant (decision 0070). Null until then. */
   removedAt: isoTime.nullable(),
   /** What its crew holds in flight now: what a release or a re-crew returns to pending. */

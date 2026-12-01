@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { approvalsStatusSchema } from './approvals.js';
 import { guardStatusSchema } from './guard.js';
+import { releaseReportInputSchema } from './release-report.js';
 
 import { idSchema } from '../ids/index.js';
 
@@ -132,8 +133,13 @@ export const reportCrewStatusInputSchema = z.object({
 /** Output of `fleet.reportCrewStatus`: nothing; the OK is the answer. */
 export const reportCrewStatusOutputSchema = z.strictObject({});
 
-/** Input of `fleet.confirmCrewRelease` (crew:run): the ship of the releasing request. */
-export const confirmCrewReleaseInputSchema = z.object({ shipId: idSchema('ship') });
+/**
+ * Input of `fleet.confirmCrewRelease` (crew:run): the ship of the releasing
+ * request and the release report, kept on the ship in the same write that
+ * removes the request (docs/design/guard, section 8). Left out, the ship's
+ * release report reads not reported.
+ */
+export const confirmCrewReleaseInputSchema = z.object({ shipId: idSchema('ship'), releaseReport: releaseReportInputSchema.optional() });
 
 /** Output of `fleet.confirmCrewRelease`: nothing; the OK is the answer. */
 export const confirmCrewReleaseOutputSchema = z.strictObject({});

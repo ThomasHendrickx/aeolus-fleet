@@ -9,6 +9,8 @@ import {
   type GuardStatus,
   type FleetId,
   type LabelValueId,
+  type ReleaseReportInput,
+  type ReleaseReportNotReportedHow,
   type Scope,
   type ShipId,
 } from '@aeolus-fleet/common';
@@ -18,6 +20,7 @@ import { refuse, type DomainError } from '../shared/errors.js';
 import type { Actor, NewEvent } from '../shared/events.js';
 import { ok, type Result } from '../shared/result.js';
 import type { JsonObject } from './report-details.js';
+import { releaseReportDetails, type ReleaseReport, type ReleaseReportOutcome } from './release-report.js';
 import { checkCanBeRequestedCrew, type CrewRequestShipRefusal, type Ship } from './ship.js';
 
 /**
@@ -155,20 +158,48 @@ export function machineLabelsOf(settings: JsonObject): readonly LabelValueId[] {
 }
 
 /**
+ * The crew request goes with this release report on its ship (docs/design/guard,
+ * section 8), replacing the last one: CrewRequestRemoved carries its counts.
+ */
+function removedWith(ship: Ship, input: { outcome: ReleaseReportOutcome; at: Date; actor: Actor }): { releaseReport: ReleaseReport; events: NewEvent[] } {
+  const { outcome, ...change } = input;
+  return {
+    releaseReport: { fleetId: ship.fleetId, shipId: ship.id, at: input.at, outcome },
+    events: [event(ship, { ...change, type: 'CrewRequestRemoved', details: releaseReportDetails(outcome) })],
+  };
+}
+
+/**
+ * The crew request goes without a trierarch's release report, so the ship's
+ * release report reads not reported, with how it went: its ship retired, or
+ * released without one (a hand crew, a requester removing it unassigned).
+ */
+export function removeCrewRequestWithoutReport(
+  { ship, current }: { ship: Ship; current: CrewRequest | undefined },
+  input: { how: ReleaseReportNotReportedHow; at: Date; actor: Actor },
+): Result<{ releaseReport: ReleaseReport; events: NewEvent[] }, NotFound> {
+  if (!current) {
+    return notFound(ship);
+  }
+  const { how, ...change } = input;
+  return ok(removedWith(ship, { ...change, outcome: { state: 'notReported', how } }));
+}
+
+/**
  * A requester removes the ship's crew request. Unassigned, it goes at once,
- * with CrewRequestRemoved. Assigned, it is marked releasing, with
- * CrewStatusChanged, and goes once its trierarch confirms; removing it again
- * meanwhile changes nothing.
+ * with CrewRequestRemoved, its ship's release report not reported. Assigned,
+ * it is marked releasing, with CrewStatusChanged, and goes once its trierarch
+ * confirms; removing it again meanwhile changes nothing.
  */
 export function removeCrewRequest(
   { ship, current }: { ship: Ship; current: CrewRequest | undefined },
   input: { at: Date; actor: Actor },
-): Result<{ request: CrewRequest | undefined; events: NewEvent[] }, NotFound> {
+): Result<{ request: CrewRequest | undefined; releaseReport?: ReleaseReport; events: NewEvent[] }, NotFound> {
   if (!current) {
     return notFound(ship);
   }
   if (current.assignedTo === null) {
-    return ok({ request: undefined, events: [event(ship, { ...input, type: 'CrewRequestRemoved' })] });
+    return ok({ request: undefined, ...removedWith(ship, { ...input, outcome: { state: 'notReported', how: 'releasedWithoutReport' } }) });
   }
   if (current.status === 'releasing') {
     return ok({ request: current, events: [] });
@@ -300,12 +331,14 @@ export function reportCrewStatus(
 
 /**
  * The assigned trierarch confirms it released the ship of a releasing
- * request: the request goes, with CrewRequestRemoved (the finalizer).
+ * request: the request goes, with CrewRequestRemoved (the finalizer), and
+ * the release report it states is kept on the ship, not reported when it
+ * states none (docs/design/guard, section 8).
  */
 export function confirmCrewRelease(
   { ship, current, trierarchShipId }: { ship: Ship; current: CrewRequest | undefined; trierarchShipId: ShipId },
-  input: { at: Date; actor: Actor },
-): Result<{ events: NewEvent[] }, NotFound | NotTheCallers | DomainError<'CREW_REQUEST_NOT_RELEASING'>> {
+  input: { releaseReport: ReleaseReportInput | undefined; at: Date; actor: Actor },
+): Result<{ releaseReport: ReleaseReport; events: NewEvent[] }, NotFound | NotTheCallers | DomainError<'CREW_REQUEST_NOT_RELEASING'>> {
   if (!current) {
     return notFound(ship);
   }
@@ -316,7 +349,8 @@ export function confirmCrewRelease(
   if (current.status !== 'releasing') {
     return refuse('CREW_REQUEST_NOT_RELEASING', `${ship.name}'s crew request is not releasing: nothing to confirm`);
   }
-  return ok({ events: [event(ship, { ...input, type: 'CrewRequestRemoved' })] });
+  const { releaseReport, ...change } = input;
+  return ok(removedWith(ship, { ...change, outcome: releaseReport ?? { state: 'notReported', how: 'releasedWithoutReport' } }));
 }
 
 export type GiveBackCrewRequestRefusal =

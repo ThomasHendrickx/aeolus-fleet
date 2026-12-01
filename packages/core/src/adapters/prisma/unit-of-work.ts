@@ -26,6 +26,7 @@ import type {
   VerifiedFactsRepository,
   AlertRepository,
   ExpectationsRepository,
+  ReleaseReportRepository,
   ScopeNamespaceRepository,
   DefinedScopeRepository,
   NetworkSettingsRepository,
@@ -65,6 +66,7 @@ import { createPrismaDeclaredNetworkRulesRepository, createPrismaNetworkRulesDra
 import { createPrismaVerifiedFactsRepository } from './verified-facts.js';
 import { createPrismaAlertRepository } from './alerts.js';
 import { createPrismaExpectationsRepository } from './expectations.js';
+import { createPrismaReleaseReportRepository } from './release-reports.js';
 import { createPrismaScopeNamespaceRepository } from './scope-namespaces.js';
 import { createPrismaDefinedScopeRepository } from './defined-scopes.js';
 import {
@@ -95,6 +97,7 @@ export interface PrismaTx {
   verifiedFacts: VerifiedFactsRepository;
   alerts: AlertRepository;
   expectations: ExpectationsRepository;
+  releaseReports: ReleaseReportRepository;
   reachRefusals: ReachRefusalRepository;
   inFlightDeliveries: InFlightDeliveries;
   credentials: CredentialRepository;
@@ -145,6 +148,7 @@ export function createPrismaTx(db: Db, clock?: Clock): PrismaTx {
     verifiedFacts: createPrismaVerifiedFactsRepository(db),
     alerts: createPrismaAlertRepository(db),
     expectations: createPrismaExpectationsRepository(db),
+    releaseReports: createPrismaReleaseReportRepository(db),
     reachRefusals: createPrismaReachRefusalRepository(db),
     inFlightDeliveries: createPrismaInFlightDeliveries(db, exchangeRollups),
     credentials: createPrismaCredentialRepository(db),
