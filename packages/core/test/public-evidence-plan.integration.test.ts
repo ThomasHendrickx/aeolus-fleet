@@ -15,10 +15,15 @@ import { aCrewSettings } from './support/crew-fixtures.js';
 import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 
 let core: PostgresCore;
-beforeAll(async () => { core = await createPostgresCore(); });
+let evidence: Awaited<ReturnType<typeof seedEvidence>>;
+beforeAll(async () => {
+  core = await createPostgresCore();
+  evidence = await seedEvidence(core);
+});
 afterAll(async () => { await core.close(); });
 
-it('reads one current lease and immutable sending evidence by indexed ship and message with a long history', async () => {
+/** Fixture writes share Postgres with other suites and use the integration hook budget. */
+async function seedEvidence(core: PostgresCore) {
   // Given 3,000 ships, 60,000 ended leases and unrelated message history.
   const fleet = unwrap(await core.useCases.initialiseFleet({ name: 'evidence scale' }));
   const argo = operatorCaller(fleet);
@@ -43,23 +48,28 @@ it('reads one current lease and immutable sending evidence by indexed ship and m
     SELECT 'evt_' || lpad(i::text, 26, '0'), ${fleet.fleetId}, 'MessageAccepted', ${core.clock.now()}, 'ship', ${argo.shipId}, '{}', ${argo.shipId},
       'msg_' || lpad(i::text, 26, '0'), 'dlv_' || lpad(i::text, 26, '0'), 1000000 + i FROM generate_series(1, 30000) i`;
   await core.prisma.$executeRaw`ANALYZE`;
+  return { fleetId: fleet.fleetId, argo, shipId: ship.shipId, leaseId: crew.leaseId, messageId, guard };
+}
+
+it('reads one current lease and immutable sending evidence by indexed ship and message with a long history', async () => {
+  const { fleetId, argo, shipId, leaseId, messageId, guard } = evidence;
   const statements: { query: string; params: string }[] = [];
   const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => statements.push({ query, params }));
   try {
     // When the guard is reported and the actual adapters fetch the referenced ship and message.
     const report = createReportCrewStatus({ uow: createPrismaUnitOfWork(client), clock: core.clock, ids: createIdGenerator() });
-    unwrap(await report(argo, { shipId: ship.shipId, status: 'running', guard }));
-    const facts = await createPrismaFleetListing(client).ship(fleet.fleetId, ship.shipId);
-    const message = await createPrismaShipHistory(client).message(fleet.fleetId, messageId);
+    unwrap(await report(argo, { shipId, status: 'running', guard }));
+    const facts = await createPrismaFleetListing(client).ship(fleetId, shipId);
+    const message = await createPrismaShipHistory(client).message(fleetId, messageId);
     const stored = toMessage(await client.message.findUniqueOrThrow({ where: { id: messageId } }));
     const at = core.clock.now();
-    await createPrismaLeaseRepository(client).saveActivity({ fleetId: fleet.fleetId, shipId: ship.shipId, activity: { at, kind: 'tool', tool: 'Read', reportedAt: at, intervalSeconds: 30 } });
+    await createPrismaLeaseRepository(client).saveActivity({ fleetId, shipId, activity: { at, kind: 'tool', tool: 'Read', reportedAt: at, intervalSeconds: 30 } });
 
     // Then evidence survives projection and every history lookup uses its index.
     expect(facts?.crewRequest?.guard).toEqual(guard);
-    expect(facts?.openLease).toMatchObject({ id: crew.leaseId });
-    expect(message).toMatchObject({ senderLeaseId: crew.leaseId });
-    expect(stored.senderLeaseId).toBe(crew.leaseId);
+    expect(facts?.openLease).toMatchObject({ id: leaseId });
+    expect(message).toMatchObject({ senderLeaseId: leaseId });
+    expect(stored.senderLeaseId).toBe(leaseId);
     const activityWrite = statements.find(({ query }) => query.includes('"activity_at"') && query.startsWith('UPDATE '));
     expect(activityWrite).toBeDefined();
     if (activityWrite !== undefined) {

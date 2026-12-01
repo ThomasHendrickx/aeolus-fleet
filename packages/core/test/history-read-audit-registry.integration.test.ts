@@ -34,6 +34,10 @@ afterAll(async () => {
 
 const EVERY: ReadReach = { kind: 'every' };
 const HOUR_MS = 60 * 60 * 1000;
+const ROLLBACK_TIMEOUT_MS = 120_000;
+const REMOVAL_AUDIT_TIMEOUT_MS = 600_000;
+// This one transaction sweeps the entire fixture. Leave time to roll back and EXPLAIN.
+const REMOVAL_TRANSACTION_TIMEOUT_MS = REMOVAL_AUDIT_TIMEOUT_MS - 60_000;
 
 /** The statements `read` runs on the history tables that scan one of them, by table. */
 async function scansOf(read: (ports: { client: PrismaClient; useCases: UseCases }) => Promise<unknown>): Promise<string[]> {
@@ -46,13 +50,16 @@ async function scansOf(read: (ports: { client: PrismaClient; useCases: UseCases 
 class RolledBack extends Error {}
 
 /** Runs `write` in a transaction that always rolls back. */
-async function rolledBack(client: PrismaClient, write: (tx: Parameters<Parameters<PrismaClient['$transaction']>[0]>[0]) => Promise<unknown>): Promise<void> {
+async function rolledBack(
+  { client, timeout = ROLLBACK_TIMEOUT_MS }: { client: PrismaClient; timeout?: number },
+  write: (tx: Parameters<Parameters<PrismaClient['$transaction']>[0]>[0]) => Promise<unknown>,
+): Promise<void> {
   await expect(
     client.$transaction(async (tx) => {
       await write(tx);
       throw new RolledBack('roll back');
-    }, { timeout: 120_000 }),
-  ).rejects.toBeInstanceOf(RolledBack);
+    }, { timeout }),
+  ).rejects.toThrow(RolledBack);
 }
 
 describe('the registry reads on a fleet with 120,000 messages', () => {
@@ -101,7 +108,7 @@ describe('the registry reads on a fleet with 120,000 messages', () => {
     const leaseId = idSchema('lease').parse('lse_' + String(2 * 42).padStart(26, '0'));
     expect(
       await scansOf(({ client }) =>
-        rolledBack(client, (tx) => createPrismaInFlightDeliveries(tx, createPrismaExchangeRollups(tx)).returnToPending(scale.fleetId, leaseId)),
+        rolledBack({ client }, (tx) => createPrismaInFlightDeliveries(tx, createPrismaExchangeRollups(tx)).returnToPending(scale.fleetId, leaseId)),
       ),
     ).toEqual([]);
   });
@@ -109,7 +116,7 @@ describe('the registry reads on a fleet with 120,000 messages', () => {
   it('fleet.retire abandons a ship\'s pending deliveries through the deliveries indexes', async () => {
     expect(
       await scansOf(({ client }) =>
-        rolledBack(client, (tx) => createPrismaInFlightDeliveries(tx, createPrismaExchangeRollups(tx)).abandonPendingTo(scale.fleetId, scale.shipId(35))),
+        rolledBack({ client }, (tx) => createPrismaInFlightDeliveries(tx, createPrismaExchangeRollups(tx)).abandonPendingTo(scale.fleetId, scale.shipId(35))),
       ),
     ).toEqual([]);
   });
@@ -202,14 +209,14 @@ describe('the health reads on a fleet with 120,000 messages', () => {
 describe('the fleet delete on a fleet with 120,000 messages', () => {
   it('installation.fleets.delete touches no history table: the request only marks the fleet', async () => {
     // Rolled back: the fleet and its history stay for the other tests.
-    const plans = await plansOf(core, ({ client }) => rolledBack(client, (tx) => createPrismaFleetRepository(tx).markDeleted(scale.fleetId, new Date())));
+    const plans = await plansOf(core, ({ client }) => rolledBack({ client }, (tx) => createPrismaFleetRepository(tx).markDeleted(scale.fleetId, new Date())));
     expect(plans.map(({ statement }) => statement)).toEqual([]);
   }, 120_000);
 
   it("the removal pass takes the fleet's history in batches of 500, each through an index, children first", async () => {
     // Rolled back: the fleet and its history stay for the other tests.
     const plans = await plansOf(core, ({ client }) =>
-      rolledBack(client, async (tx) => {
+      rolledBack({ client, timeout: REMOVAL_TRANSACTION_TIMEOUT_MS }, async (tx) => {
         const removal = createPrismaFleetRemoval(tx);
         while ((await removal.removeHistoryBatch(scale.fleetId, 500)) === 'more') {
           // One batch each, until the history is gone.
@@ -220,5 +227,5 @@ describe('the fleet delete on a fleet with 120,000 messages', () => {
     const statements = plans.map(({ statement }) => statement).join('\n');
     expect([/DELETE FROM events/, /DELETE FROM deliveries/, /DELETE FROM messages/].map((table) => table.test(statements))).toEqual([true, true, true]);
     expect(scansIn(plans)).toEqual([]);
-  }, 600_000);
+  }, REMOVAL_AUDIT_TIMEOUT_MS);
 });
