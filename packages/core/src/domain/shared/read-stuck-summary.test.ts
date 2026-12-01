@@ -30,7 +30,7 @@ function assignedTo(shipId: ShipId, machine: ShipId): void {
     status: 'crewing',
     reason: null,
     attempt: 0,
-    sessionStartedAt: null, guard: null,
+    sessionStartedAt: null, guard: null, approvals: null,
     isFinal: false,
     givenBack: [],
   });

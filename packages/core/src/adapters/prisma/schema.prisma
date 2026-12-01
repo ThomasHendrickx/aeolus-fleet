@@ -293,6 +293,8 @@ enum ActivityKind {
   result
   error
   refused
+  asked
+  answered
 
   @@map("activity_kind")
 }
@@ -410,6 +412,8 @@ model CrewRequest {
   sessionStartedAt DateTime?   @map("session_started_at") @db.Timestamptz(3)
   /// The guard its trierarch reported for the session.
   guard            Json?
+  /// The approvals its trierarch reported, stored and never acted on.
+  approvals        Json?
   /// Whether its crew is final: set by its trierarch's first running, restarting or crashed, kept whatever status follows, cleared on every new settings version.
   isFinal          Boolean     @default(false) @map("is_final")
 

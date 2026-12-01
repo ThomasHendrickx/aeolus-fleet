@@ -329,6 +329,7 @@ describe('the migrations', () => {
       expect.stringMatching(/^\d{14}_crew_settings_version$/),
       expect.stringMatching(/^\d{14}_plugin_reads$/),
       expect.stringMatching(/^\d{14}_tool_call_history$/),
+      expect.stringMatching(/^\d{14}_crew_status_approvals$/),
       expect.stringMatching(/^\d{14}_release_reports$/),
     ]);
   });

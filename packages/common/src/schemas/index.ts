@@ -48,4 +48,5 @@ export * from './verified-fact.js';
 
 export * from './message-task-access.js';
 
+export * from './approvals.js';
 export * from './guard.js';
