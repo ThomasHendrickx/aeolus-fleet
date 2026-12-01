@@ -369,6 +369,7 @@ describe('getting one ship on Postgres', () => {
         openAlertCount: 0,
         openAlerts: [],
         expectations: { reportChangesWithin: null, taskDoneBy: null },
+        releaseReport: null,
       },
     });
   });
