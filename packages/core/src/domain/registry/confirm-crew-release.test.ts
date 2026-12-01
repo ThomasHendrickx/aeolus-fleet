@@ -1,7 +1,7 @@
 import type { FleetId, ShipId } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { initialiseFleet, operatorCaller, registryUseCases } from '../../../test/support/core-fixtures.js';
+import { crewShip, initialiseFleet, operatorCaller, registryUseCases } from '../../../test/support/core-fixtures.js';
 import { aCrewSettings, shipWithScopes } from '../../../test/support/crew-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { unwrap } from '../../testing/result.js';
@@ -91,5 +91,135 @@ describe('a confirm refused before the release', () => {
 
     await expect(registry.confirmCrewRelease(trierarch, { shipId: scoutId })).resolves.toMatchObject({ isOk: false, error: { kind: 'CREW_REQUEST_NOT_RELEASING' } });
     expect(core.state).toEqual(before);
+  });
+});
+
+describe('the release report (docs/design/guard, section 8)', () => {
+  const listed = {
+    state: 'listed' as const,
+    repositories: [
+      { repository: 'aeolus-fleet', files: [{ path: 'src/a.ts', change: 'modified' as const }, { path: 'notes.md', change: 'untracked' as const }], total: 2, isCut: false },
+      { repository: 'skills', files: [], total: 0, isCut: false },
+    ],
+  };
+
+  async function releaseReportOf(shipId: ShipId) {
+    const ship = unwrap(await registry.getShip(argo, { shipId }));
+    return 'releaseReport' in ship ? ship.releaseReport : 'not read';
+  }
+
+  async function confirmed(releaseReport?: Parameters<typeof registry.confirmCrewRelease>[1]['releaseReport']) {
+    unwrap(await registry.removeCrewRequest(argo, { shipId: scoutId }));
+    core.state.events.length = 0;
+    unwrap(await registry.confirmCrewRelease(trierarch, { shipId: scoutId, ...(releaseReport ? { releaseReport } : {}) }));
+  }
+
+  async function requestedAndRunningAgain() {
+    unwrap(await registry.requestCrew(argo, { shipId: scoutId, settings: aCrewSettings({ harness: 'claude-code' }) }));
+    const plugin = core.state.ships.find((ship) => ship.fleetId === fleetId && ship.name === 'trierarch-plugin');
+    unwrap(await registry.assignCrew({ ...argo, shipId: plugin?.id ?? argo.shipId, scopes: ['crew:assign'] }, { shipId: scoutId, trierarchShipId: trierarch.shipId, settingsVersion: 2 }));
+    unwrap(await registry.reportCrewStatus(trierarch, { shipId: scoutId, status: 'running' }));
+  }
+
+  it('reads none for a ship whose request never went', async () => {
+    await expect(releaseReportOf(scoutId)).resolves.toBeNull();
+  });
+
+  it('keeps the report on the ship in the write that removes the request, read with the ship', async () => {
+    await confirmed(listed);
+
+    expect(crewRequestOf(scoutId)).toBeUndefined();
+    await expect(releaseReportOf(scoutId)).resolves.toEqual({ ...listed, at: core.clock.now() });
+  });
+
+  it('carries the counts on CrewRequestRemoved, never the files', async () => {
+    await confirmed(listed);
+
+    expect(core.state.events).toEqual([
+      expect.objectContaining({
+        type: 'CrewRequestRemoved',
+        details: { releaseReport: 'listed', repositories: 2, files: 2 },
+      }),
+    ]);
+  });
+
+  it('keeps a report that could not list, with its reason, and the release goes on', async () => {
+    await confirmed({ state: 'notListed', reason: 'report refused: repositories.0.files' });
+
+    expect(crewRequestOf(scoutId)).toBeUndefined();
+    await expect(releaseReportOf(scoutId)).resolves.toEqual({ state: 'notListed', reason: 'report refused: repositories.0.files', at: core.clock.now() });
+    expect(core.state.events).toEqual([expect.objectContaining({ type: 'CrewRequestRemoved', details: { releaseReport: 'notListed' } })]);
+  });
+
+  it('reads not reported, released without report, when the trierarch states none', async () => {
+    await confirmed();
+
+    await expect(releaseReportOf(scoutId)).resolves.toEqual({ state: 'notReported', how: 'releasedWithoutReport', at: core.clock.now() });
+    expect(core.state.events).toEqual([
+      expect.objectContaining({ type: 'CrewRequestRemoved', details: { releaseReport: 'notReported', how: 'releasedWithoutReport' } }),
+    ]);
+  });
+
+  it('is replaced by the next release of the same ship', async () => {
+    await confirmed(listed);
+    await requestedAndRunningAgain();
+    core.clock.advance(60_000);
+
+    await confirmed({ state: 'notListed', reason: 'git missing' });
+
+    await expect(releaseReportOf(scoutId)).resolves.toEqual({ state: 'notListed', reason: 'git missing', at: core.clock.now() });
+  });
+
+  it('keeps the first report when the confirmation repeats after a lost answer', async () => {
+    await confirmed(listed);
+    const first = await releaseReportOf(scoutId);
+
+    await expect(registry.confirmCrewRelease(trierarch, { shipId: scoutId, releaseReport: { state: 'notListed', reason: 'again' } })).resolves.toMatchObject({
+      isOk: false,
+      error: { kind: 'CREW_REQUEST_NOT_FOUND' },
+    });
+    await expect(releaseReportOf(scoutId)).resolves.toEqual(first);
+  });
+
+  it('keeps nothing when the confirmation is refused', async () => {
+    await expect(registry.confirmCrewRelease(trierarch, { shipId: scoutId, releaseReport: listed })).resolves.toMatchObject({ isOk: false });
+
+    await expect(releaseReportOf(scoutId)).resolves.toBeNull();
+  });
+
+  it('reads not reported, retired, when the ship retires with its request', async () => {
+    await confirmed(listed);
+    await requestedAndRunningAgain();
+    core.state.events.length = 0;
+
+    unwrap(await registry.retireShip(argo, { shipId: scoutId }));
+
+    await expect(releaseReportOf(scoutId)).resolves.toEqual({ state: 'notReported', how: 'retired', at: core.clock.now() });
+    expect(core.state.events).toContainEqual(
+      expect.objectContaining({ type: 'CrewRequestRemoved', details: { releaseReport: 'notReported', how: 'retired' } }),
+    );
+  });
+
+  it('reads not reported, released without report, when a release of the ship removes its request', async () => {
+    crewShip(core, { fleetId, shipId: scoutId });
+
+    unwrap(await registry.releaseShip(argo, { shipId: scoutId }));
+
+    await expect(releaseReportOf(scoutId)).resolves.toEqual({ state: 'notReported', how: 'releasedWithoutReport', at: core.clock.now() });
+  });
+
+  it('reads not reported, released without report, when its requester removes an unassigned request', async () => {
+    const { shipId } = unwrap(await registry.commissionShip(argo, { idempotencyKey: newKey(), name: 'hand', type: 'reviewer' }));
+    unwrap(await registry.requestCrew(argo, { shipId, settings: {} }));
+
+    unwrap(await registry.removeCrewRequest(argo, { shipId }));
+
+    await expect(releaseReportOf(shipId)).resolves.toEqual({ state: 'notReported', how: 'releasedWithoutReport', at: core.clock.now() });
+  });
+
+  it('is read only by fleet:read with read reach, never by the trierarch through crew:run', async () => {
+    const ship = unwrap(await registry.getShip(trierarch, { shipId: scoutId }));
+
+    expect(ship).not.toHaveProperty('releaseReport');
   });
 });
