@@ -37,12 +37,16 @@ export const guardRuleSetSchema = z.strictObject({
 /** Editors validate the same document as the plugin and trierarch. */
 export const guardRuleSetJsonSchema = z.toJSONSchema(guardRuleSetSchema);
 
+const OVERSIGHT_GRACE_MIN_SECONDS = 30;
+const OVERSIGHT_GRACE_MAX_SECONDS = 86_400;
+
 /** Section 4.4: full resolved rules pinned to this ship's settings version, without repository credentials. */
 export const trierarchGuardRulesMessageSchema = z.strictObject({
   fleetId: idSchema('fleet'),
   pluginShipId: idSchema('ship'),
   shipId: idSchema('ship'),
   settingsVersion: z.int().positive(),
+  oversightGraceSeconds: z.int().min(OVERSIGHT_GRACE_MIN_SECONDS).max(OVERSIGHT_GRACE_MAX_SECONDS),
   sets: z.array(z.strictObject({
     name: trierarchNameSchema,
     repository: z.string().min(1),
