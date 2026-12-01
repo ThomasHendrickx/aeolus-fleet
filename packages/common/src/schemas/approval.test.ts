@@ -44,7 +44,7 @@ describe('the approval field on a question', () => {
   });
 
   it('keeps a question without approval a question', () => {
-    const { approval: _approval, ...question } = anApprovalRequest();
+    const question = Object.fromEntries(Object.entries(anApprovalRequest()).filter(([key]) => key !== 'approval'));
 
     expect(questionSchema.parse(question)).toEqual(question);
   });
@@ -78,7 +78,7 @@ describe('the approval field on a question', () => {
     { label: 'a why without its task', approval: anApproval({ why: {} }), field: 'approval.why.task' },
     { label: 'a task without its headline', approval: anApproval({ why: { task: { messageId: 'msg_01m473j7hp3x6gha0gzs1mnf88' } } }), field: 'approval.why.task.headline' },
     { label: 'a task message id that is no message id', approval: anApproval({ why: { task: { messageId: 'm1', headline: 'Rebuild' } } }), field: 'approval.why.task.messageId' },
-    { label: 'a trigger of another kind', approval: anApproval({ trigger: { kind: 'guess' } }), field: 'approval.trigger' },
+    { label: 'a trigger of another kind', approval: anApproval({ trigger: { kind: 'guess' } }), field: 'approval.trigger.kind' },
     { label: 'a guard ask without its commit', approval: anApproval({ trigger: { kind: 'guard-ask', rule: 'ask.commands rm -rf', set: 'no-destructive' } }), field: 'approval.trigger.commit' },
     { label: 'an empty chain', approval: anApproval({ chain: [] }), field: 'approval.chain' },
     { label: 'a chain that does not start with the asking ship', approval: anApproval({ chain: ['orchestrator-1', 'build-7'] }), field: 'approval.chain' },
@@ -118,7 +118,7 @@ describe('the approval field on an answer', () => {
     { label: 'no decidedBy', approval: anAnswerApproval({ decidedBy: undefined }), field: 'approval.decidedBy' },
     { label: 'a person named', approval: anAnswerApproval({ decidedBy: { kind: 'person', name: 'Thomas' } }), field: 'approval.decidedBy' },
     { label: 'an agent without its name', approval: anAnswerApproval({ decidedBy: { kind: 'agent' } }), field: 'approval.decidedBy.name' },
-    { label: 'a decider of another kind', approval: anAnswerApproval({ decidedBy: { kind: 'argo' } }), field: 'approval.decidedBy' },
+    { label: 'a decider of another kind', approval: anAnswerApproval({ decidedBy: { kind: 'argo' } }), field: 'approval.decidedBy.kind' },
     { label: 'no chain', approval: anAnswerApproval({ chain: undefined }), field: 'approval.chain' },
     { label: 'an empty chain', approval: anAnswerApproval({ chain: [] }), field: 'approval.chain' },
   ])('refuses $label, naming $field', ({ approval, field }) => {
@@ -149,11 +149,12 @@ describe('the exported JSON Schema', () => {
 
   it("carries the answer's approval field, optional, in each answer form", () => {
     expect(answerJsonSchema).toEqual(z.toJSONSchema(answerSchema));
-    const forms = (answerJsonSchema as { anyOf: { properties: Record<string, unknown>; required: string[] }[] }).anyOf;
-    expect(forms).toHaveLength(2);
-    for (const form of forms) {
-      expect(form.properties.approval).toMatchObject({ required: ['requestId', 'decidedBy', 'chain'] });
-      expect(form.required).not.toContain('approval');
-    }
+    const approval = { type: 'object', required: ['requestId', 'decidedBy', 'chain'] };
+    expect(answerJsonSchema).toMatchObject({
+      anyOf: [
+        { required: ['questionId', 'option'], properties: { approval } },
+        { required: ['questionId', 'note'], properties: { approval } },
+      ],
+    });
   });
 });

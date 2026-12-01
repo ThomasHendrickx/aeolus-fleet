@@ -33,6 +33,7 @@ export * from './operator-inbox.js';
 export * from './page.js';
 export * from './ping.js';
 export * from './question.js';
+export * from './approval.js';
 export * from './step.js';
 export * from './report.js';
 export * from './schedule.js';
