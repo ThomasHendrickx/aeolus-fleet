@@ -20,10 +20,12 @@ export const ACTIVITY_SHIPS_MAX = 100;
 /** The longest report interval a trierarch may state, in seconds: a day. */
 export const ACTIVITY_INTERVAL_MAX_SECONDS = 24 * 60 * 60;
 
+const activityToolSchema = z.string().trim().min(1).max(ACTIVITY_TOOL_MAX_LENGTH);
+
 const activityObservationSchema = z.object({
   shipId: idSchema('ship'),
   at: z.iso.datetime(),
-  tool: z.string().trim().min(1).max(ACTIVITY_TOOL_MAX_LENGTH).optional(),
+  tool: activityToolSchema.optional(),
 });
 
 /**
@@ -37,7 +39,8 @@ export const reportActivityInputSchema = z.object({
   activities: z
     .array(
       z.discriminatedUnion('kind', [
-        activityObservationSchema.extend({ kind: activityKindSchema.exclude(['refused']) }),
+        activityObservationSchema.extend({ kind: activityKindSchema.exclude(['refused', 'asked', 'answered']) }),
+        activityObservationSchema.extend({ kind: z.enum(['asked', 'answered']), tool: activityToolSchema }),
         activityObservationSchema.extend({ kind: z.literal('refused'), reason: z.string().trim().min(1).optional() }),
       ]),
     )

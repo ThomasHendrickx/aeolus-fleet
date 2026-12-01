@@ -279,7 +279,7 @@ export function reportCrewStatus(
   }
   const isSameStart = (current.sessionStartedAt?.getTime() ?? null) === (input.sessionStartedAt?.getTime() ?? null);
   const guard = input.status === 'releasing' ? null : input.guard;
-  const approvals = input.status === 'releasing' ? null : input.approvals;
+  const approvals = input.approvals;
   const isSameGuard = JSON.stringify(current.guard) === JSON.stringify(guard) && JSON.stringify(current.approvals) === JSON.stringify(approvals);
   if (current.status === input.status && current.attempt === input.attempt && isSameStart && isSameGuard) {
     return ok({ request: current, events: [] });

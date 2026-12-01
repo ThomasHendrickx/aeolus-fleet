@@ -225,4 +225,14 @@ describe('approvals are stored with the status and never acted on (#2122)', () =
     unwrap(await registry.removeCrewRequest(argo, { shipId: scoutId }));
     expect(core.state.crewRequests.find((request) => request.shipId === scoutId)).toMatchObject({ status: 'releasing', approvals: null });
   });
+
+  it('stores approvals reported with releasing and reads them back', async () => {
+    unwrap(await registry.reportCrewStatus(trierarch, { shipId: scoutId, status: 'running', approvals: { open: 1, recent: [] } }));
+    unwrap(await registry.removeCrewRequest(argo, { shipId: scoutId }));
+
+    unwrap(await registry.reportCrewStatus(trierarch, { shipId: scoutId, status: 'releasing', approvals }));
+
+    expect(core.state.crewRequests.find((request) => request.shipId === scoutId)).toMatchObject({ status: 'releasing', approvals });
+    await expect(registry.getShip(argo, { shipId: scoutId })).resolves.toMatchObject({ value: { crewRequest: { approvals } } });
+  });
 });
