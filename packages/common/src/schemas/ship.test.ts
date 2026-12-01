@@ -94,14 +94,14 @@ describe('registerOutputSchema', () => {
 });
 
 describe('whoamiOutputSchema', () => {
-  const output = { shipId: newId('ship'), fleetId: newId('fleet'), name: 'scout', type: 'reviewer', ownerShipId: newId('ship'), ownerName: 'argo' };
+  const output = { shipId: newId('ship'), fleetId: newId('fleet'), name: 'scout', type: 'reviewer', ownerShipId: newId('ship'), ownerName: 'argo', ownerRoot: 'argo', ownerKind: 'argo' };
 
   it("accepts the ship's id, fleet, name, type and owner", () => {
     expect(whoamiOutputSchema.parse(output)).toEqual(output);
   });
 
   it("accepts argo's, which has no owner", () => {
-    const argo = { ...output, ownerShipId: null, ownerName: null };
+    const argo = { ...output, ownerShipId: null, ownerName: null, ownerKind: null };
 
     expect(whoamiOutputSchema.parse(argo)).toEqual(argo);
   });
