@@ -11,7 +11,8 @@ const rules = {
   tools: { deny: ['web', 'mcp:linear/*'], allow: [] },
 };
 const set = { name: 'no-push', repository: 'example/guard', commit: 'abc1234', file: 'rules/no-push.yaml', floor: true, rules };
-const message = { fleetId: 'flt_01m473j7hp3x6gha0gzs1mnf88', pluginShipId: 'shp_01m473j7hp3x6gha0gzs1mnf88', shipId: 'shp_01m473j7hp3x6gha0gzs1mnf89', settingsVersion: 1, sets: [set] };
+const assignment = { fleetId: 'flt_01m473j7hp3x6gha0gzs1mnf88', pluginShipId: 'shp_01m473j7hp3x6gha0gzs1mnf88', shipId: 'shp_01m473j7hp3x6gha0gzs1mnf89', settingsVersion: 1, sets: [set] };
+const message = { ...assignment, oversightGraceSeconds: 120 };
 
 describe('shared guard rules', () => {
   it('accepts the approved file and exports the same strict contract as JSON Schema', () => {
@@ -34,6 +35,26 @@ describe('shared guard rules', () => {
   it('explicitly carries no sets and empty inner rules for a name-only set', () => {
     expect(trierarchGuardRulesMessageSchema.parse({ ...message, sets: [] })).toEqual({ ...message, sets: [] });
     expect(trierarchGuardRulesMessageSchema.parse({ ...message, sets: [{ ...set, rules: {} }] }).sets[0]?.rules).toEqual({});
+  });
+
+  it.each([30, 86_400])('preserves the grace period boundary of %i seconds with no sets', (oversightGraceSeconds) => {
+    const input = { ...message, sets: [], oversightGraceSeconds };
+
+    const parsed = trierarchGuardRulesMessageSchema.parse(input);
+
+    expect(parsed).toEqual(input);
+  });
+
+  it('refuses an assignment message missing the grace period', () => {
+    expect(trierarchGuardRulesMessageSchema.safeParse(assignment).success).toBe(false);
+  });
+
+  it.each([29, 86_401, 90.5, '120'])('refuses an invalid grace period of %j seconds', (oversightGraceSeconds) => {
+    const input = { ...message, oversightGraceSeconds };
+
+    const result = trierarchGuardRulesMessageSchema.safeParse(input);
+
+    expect(result.success).toBe(false);
   });
 
   it.each([
