@@ -120,22 +120,8 @@ jobs:
 
   integration:
     name: Integration tests (Postgres in Testcontainers)
-    needs: integration-shards
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    steps:
-      - run: test "$SHARDS_RESULT" = success
-        env:
-          SHARDS_RESULT: ${{ needs.integration-shards.result }}
-
-  integration-shards:
-    name: Integration tests (Postgres in Testcontainers, shard ${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     env:
       # No reaper, as often on rootless Podman: the run's own teardown and its
       # sweeper must remove every container, and the last step checks they did (#1581).
@@ -149,7 +135,7 @@ jobs:
       - uses: ./.github/actions/install
       # The images Testcontainers starts, from the Actions cache (#464).
       - uses: ./.github/actions/test-images
-      - run: npm run test:integration -- --shard=${{ matrix.shard }}/2
+      - run: npm run test:integration
       - name: The run left no container and no volume behind
         if: ${{ !cancelled() }}
         run: node scripts/check-test-run-leftovers.ts
