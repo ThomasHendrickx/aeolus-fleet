@@ -49,6 +49,14 @@ async function activityOf(shipId: ShipId) {
 }
 
 describe("the assigned trierarch's activity", () => {
+  it.each(['asked', 'answered'] as const)('takes %s with the tool name as the latest activity, with no tool call on the timeline (#2122)', async (kind) => {
+    const written = await registry.reportActivity(trierarch, { intervalSeconds: 30, activities: [{ shipId: scoutId, at: '2026-10-31T08:59:50.000Z', kind, tool: 'Bash' }] });
+
+    expect(written).toEqual({ isOk: true, value: { refused: [] } });
+    await expect(activityOf(scoutId)).resolves.toMatchObject({ kind, tool: 'Bash' });
+    expect(core.state.events).toEqual([]);
+  });
+
   it('is taken for each crewed ship it runs, with when it was written and the interval it states, and shown with the ship', async () => {
     const written = await registry.reportActivity(trierarch, {
       intervalSeconds: 30,
