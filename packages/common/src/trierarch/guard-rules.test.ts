@@ -97,7 +97,7 @@ describe('shared guard rules', () => {
         git: {
           additionalProperties: false,
           properties: {
-            deny: { items: { enum: expect.arrayContaining(['commit', 'discard-work']) } },
+            deny: { items: { enum: ['push', 'force-push', 'skip-hooks', 'rewrite-history', 'delete-branch', 'change-remote', 'change-config', 'commit', 'discard-work'] } },
             push: {
               additionalProperties: false,
               properties: {
