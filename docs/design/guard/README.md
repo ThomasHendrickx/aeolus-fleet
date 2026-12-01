@@ -406,14 +406,14 @@ flowchart TD
 
 ## 7. Amendment: workflow guard parity
 
-Proposed for Thomas's approval. The purpose and the decisions come from the [guard parity design](https://github.com/ThomasHendrickx/workflow-runner/blob/main/docs/design/guard-parity.md) for [workflow-runner#37](https://github.com/ThomasHendrickx/workflow-runner/issues/37). Thomas answered its questions (D1 to D15 there). This section holds the parts that change the guard. Sections 1 to 6 are unchanged except where this section names them. The mechanism stays as it is: fail closed, parsed commands, floor and chosen set, pinned rules.
+Thomas chose its details each on its own question: the shapes of `git.push`, `background` and `ask` (7.1) and the scratch folder's place (7.2) as proposed, and the oversight grace period as one value on the fleet (7.6). The purpose and the decisions come from the [guard parity design](https://github.com/ThomasHendrickx/workflow-runner/blob/main/docs/design/guard-parity.md) for [workflow-runner#37](https://github.com/ThomasHendrickx/workflow-runner/issues/37). Thomas answered its questions (D1 to D15 there). This section holds the parts that change the guard. Sections 1 to 6 are unchanged except where this section names them. The mechanism stays as it is: fail closed, parsed commands, floor and chosen set, pinned rules.
 
 ### 7.1 Rule set file (4.1)
 
 - `git.push`: push destinations. `allow` and `deny` list `{ remote, branch }` pairs with globs, matched on the push's resolved remote name and destination branch. When `allow` is not empty, only those destinations are pushed to. A push whose remote or branch cannot be resolved before it runs is refused as `unresolvable: push destination` while any set applies. The `push` action in `git.deny` stays and still refuses every push.
 - Two git actions join the closed list. `commit` covers any `git commit`. `discard-work` covers `clean`, `restore`, `stash`, `checkout --`, `checkout <commit> -- <path>`, and every `reset` (soft, mixed and hard).
 - `background.deny: true` refuses a call that starts a background process: the harness's own background flag (Claude Code's `run_in_background`), a trailing `&`, `nohup`, `setsid` and `disown`.
-- `ask`: the same matchers as `commands.deny` and `git.deny`, whose calls are refused with `asked your owner` and sent as a question to the ship's owner (7.4).
+- `ask`: the same matchers as `commands.deny` and `git.deny`, whose calls are refused with `asked your owner` and sent as a question to the ship's owner (7.4). A call that a deny in any set and an `ask` both match is denied: ask never loosens a deny, the floor's included.
 
 ```yaml
 rules:
@@ -425,6 +425,7 @@ rules:
     deny: true
   ask:
     commands: [{ command: rm, args: ["-rf"] }]
+    git: [commit]
 ```
 
 ### 7.2 The scratch folder (4.5, 4.6)
@@ -458,7 +459,7 @@ Before it removes a ship's worktree on release, the trierarch lists its uncommit
 
 ### 7.6 Oversight unreachable (4.6)
 
-When the trierarch has not reached the fleet for longer than its `guard.oversightGraceSeconds` setting, every `guard check` for a ship with rules refuses with `oversight unreachable`. The check reads the trierarch's last-reached time from its own state and still never calls the fleet. The refusal lifts on the first answer from the fleet. Ships without rules are not affected.
+The fleet's guard configuration (4.2) gains `oversightGraceSeconds`: one value per fleet, set with `guard.replace` (`trierarch:guard`), shown with the floor on the plugin's page. The plugin sends it in every rules message (4.4), and the trierarch keeps it with the rules, so it applies while the fleet is unreachable. When the trierarch has not reached the fleet for longer than that, every `guard check` for a ship with rules refuses with `oversight unreachable`. The check reads the trierarch's last-reached time from its own state and still never calls the fleet. The refusal lifts on the first answer from the fleet. Ships without rules are not affected.
 
 ### 7.7 Tests
 
