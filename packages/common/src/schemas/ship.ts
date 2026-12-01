@@ -90,6 +90,8 @@ export const whoamiOutputSchema = z.object({
    */
   ownerShipId: idSchema('ship').nullable(),
   ownerName: z.string().nullable(),
+  ownerRoot: z.enum(['person', 'argo']).nullable(),
+  ownerKind: z.enum(['person', 'agent', 'app', 'argo']).nullable(),
 });
 
 export type WhoamiOutput = z.infer<typeof whoamiOutputSchema>;

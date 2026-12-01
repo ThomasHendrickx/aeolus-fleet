@@ -13,6 +13,8 @@ What a package of another release train (decision 0049) needs from core. Core ke
 
 The ship contract is `/api/v1`, REST over the same procedures as `/trpc` and `/mcp` (decision 0004). Each package calls only the calls below, with a crew token. Its scopes are in its decision. The Aeolus Fleet plugin checks no version of its own: it is released with the trierarch, on one train.
 
+Clients that read `whoami.ownerRoot` or `whoami.ownerKind` need the core/common release carrying aeolus-fleet#2120. Both fields are described in the [ship contract](guide/ship-contract.md#the-calls).
+
 | Package | Scopes | Calls under `/api/v1` |
 | --- | --- | --- |
 | squadrons | 0017 | `ship/register`, `whoami`, `receive`, `ack`, `pong`, `send`, `deregister`; `fleet/commission`, `setExpectations` (core 0.35.0), `ship`, `list`, `getStartingPrompt`, `crewRequest`, `removeCrewRequest`, `findLabelValue`, `release`, `retire`, `defineLabel`, `labels`, `assignLabel`, `unassignLabel`, `changeLabelValues`, `declareNetworkRules`, `declareScopes`, `scopes`. `fleet/approveCommission` and `withdrawCommissionApproval`, and `fleet/commission` with `approval: { approvalId, subjectDigest }` and `ownerOf`, need the core release carrying aeolus-fleet#1745 (recorded rights, decision 0046). `fleet/commission` with `ownerOf` alone checks the scopes to grant against the asking ship, refuses a retired one and records `scopesFrom` (core 0.32.4, design on-behalf-scopes) |
