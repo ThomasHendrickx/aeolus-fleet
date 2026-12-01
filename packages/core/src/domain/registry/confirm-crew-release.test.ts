@@ -200,6 +200,22 @@ describe('the release report (docs/design/guard, section 8)', () => {
     );
   });
 
+  it('keeps a releasing request through its trierarch\'s release of the lease, so the report it confirms after is kept (#2141)', async () => {
+    // Given a crewed ship whose requester removed its assigned request.
+    crewShip(core, { fleetId, shipId: scoutId });
+    unwrap(await registry.removeCrewRequest(argo, { shipId: scoutId }));
+
+    // When its trierarch ends the lease, then confirms the release with its report.
+    unwrap(await registry.releaseShip(trierarch, { shipId: scoutId }));
+    const kept = crewRequestOf(scoutId)?.status;
+    unwrap(await registry.confirmCrewRelease(trierarch, { shipId: scoutId, releaseReport: listed }));
+
+    // Then the request stayed releasing until the confirmation, which kept the report.
+    expect(kept).toBe('releasing');
+    expect(crewRequestOf(scoutId)).toBeUndefined();
+    await expect(releaseReportOf(scoutId)).resolves.toEqual({ ...listed, at: core.clock.now() });
+  });
+
   it('reads not reported, released without report, when a release of the ship removes its request', async () => {
     crewShip(core, { fleetId, shipId: scoutId });
 
