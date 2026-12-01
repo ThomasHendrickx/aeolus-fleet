@@ -62,7 +62,7 @@ describe('a crew request on Postgres', () => {
   });
 
   it('stores the approvals with the status and reads them on the ship and the fleet list (#2122)', async () => {
-    const approvals = { open: 1, recent: [{ at: '2026-12-01T10:00:00.000Z', action: 'Bash: rm -rf build', trigger: { kind: 'harness-permission' }, outcome: 'denied', decidedBy: { kind: 'agent', name: 'lead' }, chain: ['scout', 'lead'] }] };
+    const approvals = { open: 1, recent: [{ at: '2026-12-01T10:00:00.000Z', action: 'Bash: rm -rf build', trigger: { kind: 'harness-permission' as const }, outcome: 'denied' as const, decidedBy: { kind: 'agent' as const, name: 'lead' }, chain: ['scout', 'lead'] }] };
     const { shipId } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'approving-computer', type: 'trierarch', scopes: ['crew:run'] }));
     const trierarch: ShipCaller = { fleetId: argo.fleetId, shipId, kind: 'trierarch', scopes: ['crew:run'] };
     unwrap(await core.useCases.requestCrew(argo, { shipId: scoutId, settings: aCrewSettings() }));

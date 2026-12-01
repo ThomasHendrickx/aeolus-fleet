@@ -5,6 +5,7 @@ import {
   readCrewSettings,
   crewRequestSettingsBytes,
   type CrewStatus,
+  type ApprovalsStatus,
   type GuardStatus,
   type FleetId,
   type LabelValueId,
@@ -50,6 +51,8 @@ export interface CrewRequest {
   sessionStartedAt: Date | null;
   /** Applied guard for the current settings and assignment; null while unknown. */
   guard: GuardStatus | null;
+  /** The approvals its trierarch reported, stored and never acted on; null while unknown. */
+  approvals: ApprovalsStatus | null;
   /** Whether its crew is final: set by its trierarch's first running, restarting or crashed, kept whatever status follows, cleared on every new settings version (#382, #472). */
   isFinal: boolean;
   /** The trierarchs that gave it back before their crew was final, oldest first (#382); cleared on every new settings version. */
@@ -136,6 +139,7 @@ export function requestCrew(
     attempt: current?.attempt ?? 0,
     sessionStartedAt: current?.sessionStartedAt ?? null,
     guard: null,
+    approvals: null,
     // New settings are a new request: not final until they run.
     isFinal: false,
     // New settings may fit the trierarchs that gave the old ones back.
@@ -170,7 +174,7 @@ export function removeCrewRequest(
     return ok({ request: current, events: [] });
   }
   return ok({
-    request: { ...current, status: 'releasing', guard: null },
+    request: { ...current, status: 'releasing', guard: null, approvals: null },
     events: [event(ship, { ...input, type: 'CrewStatusChanged', details: { status: 'releasing' } })],
   });
 }
@@ -209,7 +213,7 @@ export function assignCrew(
     return refuse('ASSIGNEE_NOT_ACTIVE', 'A crew request is assigned only to an active ship of the fleet');
   }
   return ok({
-    request: { ...current, assignedTo: assignee.id, reason: null, guard: null },
+    request: { ...current, assignedTo: assignee.id, reason: null, guard: null, approvals: null },
     events: [event(ship, { at: input.at, actor: input.actor, type: 'CrewAssigned', details: { assignedTo: assignee.id } })],
   });
 }
@@ -261,7 +265,7 @@ function checkAssignedTo({ ship, current, trierarchShipId }: { ship: Ship; curre
  */
 export function reportCrewStatus(
   { ship, current, trierarchShipId }: { ship: Ship; current: CrewRequest | undefined; trierarchShipId: ShipId },
-  input: { status: CrewStatus; attempt: number; sessionStartedAt: Date | null; guard: GuardStatus | null; at: Date; actor: Actor },
+  input: { status: CrewStatus; attempt: number; sessionStartedAt: Date | null; guard: GuardStatus | null; approvals: ApprovalsStatus | null; at: Date; actor: Actor },
 ): Result<{ request: CrewRequest; events: NewEvent[] }, NotFound | NotTheCallers | Releasing> {
   if (!current) {
     return notFound(ship);
@@ -275,7 +279,8 @@ export function reportCrewStatus(
   }
   const isSameStart = (current.sessionStartedAt?.getTime() ?? null) === (input.sessionStartedAt?.getTime() ?? null);
   const guard = input.status === 'releasing' ? null : input.guard;
-  const isSameGuard = JSON.stringify(current.guard) === JSON.stringify(guard);
+  const approvals = input.status === 'releasing' ? null : input.approvals;
+  const isSameGuard = JSON.stringify(current.guard) === JSON.stringify(guard) && JSON.stringify(current.approvals) === JSON.stringify(approvals);
   if (current.status === input.status && current.attempt === input.attempt && isSameStart && isSameGuard) {
     return ok({ request: current, events: [] });
   }
@@ -286,6 +291,7 @@ export function reportCrewStatus(
       attempt: input.attempt,
       sessionStartedAt: input.sessionStartedAt,
       guard,
+      approvals,
       isFinal: current.isFinal || FINAL_STATUSES.has(input.status),
     },
     events: [event(ship, { at: input.at, actor: input.actor, type: 'CrewStatusChanged', details: { status: input.status, attempt: input.attempt } })],
@@ -369,6 +375,7 @@ export function giveBackCrewRequest(
       attempt: 0,
       sessionStartedAt: null,
       guard: null,
+      approvals: null,
       givenBack: [...current.givenBack.filter((held) => held.trierarchShipId !== trierarchShipId), back],
     },
     events: [

@@ -4,10 +4,10 @@ import { idSchema } from '../ids/index.js';
 
 /**
  * The kind of a session's latest event as its trierarch observes it
- * (headless design, H14): text, a tool call, a tool result, an error or a refusal. No
+ * (headless design, H14): text, a tool call, a tool result, an error or a refusal, and asking or being answered on an approval (approval path, 4.8). No
  * content: the fleet holds none of a transcript.
  */
-export const ACTIVITY_KINDS = ['text', 'tool', 'result', 'error', 'refused'] as const;
+export const ACTIVITY_KINDS = ['text', 'tool', 'result', 'error', 'refused', 'asked', 'answered'] as const;
 export const activityKindSchema = z.enum(ACTIVITY_KINDS);
 export type ActivityKind = z.infer<typeof activityKindSchema>;
 

@@ -51,6 +51,12 @@ async function activityOf(shipId: ShipCaller['shipId']) {
 }
 
 describe('lease activity on Postgres', () => {
+  it.each(['asked', 'answered'] as const)('stores %s with the tool name and reads it back with the ship (#2122)', async (kind) => {
+    unwrap(await core.useCases.reportActivity(trierarch, { intervalSeconds: 30, activities: [{ shipId: scoutId, at: '2026-10-31T08:59:50.000Z', kind, tool: 'Bash' }] }));
+
+    await expect(activityOf(scoutId)).resolves.toMatchObject({ kind, tool: 'Bash' });
+  });
+
   it('refuses an unassigned ship and takes the rest, stored with the open lease and read with the ship', async () => {
     const written = unwrap(
       await core.useCases.reportActivity(trierarch, {
