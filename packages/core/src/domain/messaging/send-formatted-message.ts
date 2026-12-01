@@ -58,13 +58,14 @@ function carried(message: FormattedMessage): { payload: string; contentType: str
   }
 }
 
-function questionPayload({ id, title, context, options, pick }: Question): string {
+function questionPayload({ id, title, context, options, pick, approval }: Question): string {
   return JSON.stringify({
     id,
     title,
     context,
     options: options.map(({ key, label, detail }) => ({ key, label, detail })),
     ...(pick === undefined ? {} : { pick: { option: pick.option, why: pick.why } }),
+    ...(approval === undefined ? {} : { approval }),
   });
 }
 

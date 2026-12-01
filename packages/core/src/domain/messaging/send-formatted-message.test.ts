@@ -1,5 +1,5 @@
 import { aQuestion, aStep } from '../../../test/support/formatted-message-fixtures.js';
-import { PAYLOAD_MAX_BYTES, type FleetId, type MessageId, type ShipId } from '@aeolus-fleet/common';
+import { PAYLOAD_MAX_BYTES, type FleetId, type Question, type MessageId, type ShipId } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { agentCaller, initialiseFleet, messagingUseCases, operatorCaller, registryUseCases } from '../../../test/support/core-fixtures.js';
@@ -78,6 +78,51 @@ describe('asking one ship', () => {
     const quotes = '"'.repeat(PAYLOAD_MAX_BYTES / 2);
 
     const refused = refusalOf(await sendFormattedMessage(scout, toArgo({ kind: 'question', question: aQuestion({ context: quotes }) })));
+
+    expect(refused.kind).toBe('PAYLOAD_TOO_LARGE');
+    expect(core.state.messages).toEqual([]);
+  });
+});
+
+describe('asking one ship for approval (docs/design/approval-path, section 4.1)', () => {
+  /** An approval request whose action input carries `padding`, so its JSON size can be set. */
+  function anApprovalRequest(padding = ''): Question {
+    return aQuestion({
+      approval: {
+        requestId: '6a0f3c1e-2b4d-4f8a-9e1c-3d5b7f9a1c2e',
+        ship: { id: 'shp_01m473j7hp3x6gha0gzs1mnf88', name: 'scout' },
+        action: { harness: 'claude-code', tool: 'Bash', input: { command: 'rm -rf build', padding }, cutBytes: 0 },
+        why: { task: null },
+        trigger: { kind: 'harness-permission' },
+        chain: ['scout'],
+      },
+    });
+  }
+
+  /** An approval request whose built JSON is `bytes` long, only its approval making it so. */
+  function anApprovalRequestOf(bytes: number): Question {
+    return anApprovalRequest('x'.repeat(bytes - Buffer.byteLength(JSON.stringify(anApprovalRequest()))));
+  }
+
+  it('sends the question with its approval, as the recipient reads it', async () => {
+    const question = anApprovalRequest();
+
+    const messageId = await sent(toArgo({ kind: 'question', question }));
+
+    expect(storedOf(messageId).payload).toBe(JSON.stringify(question));
+  });
+
+  it('accepts a question whose built JSON with its approval is exactly 256 KB, approval kept', async () => {
+    const question = anApprovalRequestOf(PAYLOAD_MAX_BYTES);
+
+    const messageId = await sent(toArgo({ kind: 'question', question }));
+
+    expect(Buffer.byteLength(storedOf(messageId).payload ?? '')).toBe(PAYLOAD_MAX_BYTES);
+    expect(JSON.parse(storedOf(messageId).payload ?? '')).toEqual(question);
+  });
+
+  it('refuses a question whose built JSON is one byte over 256 KB only because of its approval, and stores nothing', async () => {
+    const refused = refusalOf(await sendFormattedMessage(scout, toArgo({ kind: 'question', question: anApprovalRequestOf(PAYLOAD_MAX_BYTES + 1) })));
 
     expect(refused.kind).toBe('PAYLOAD_TOO_LARGE');
     expect(core.state.messages).toEqual([]);

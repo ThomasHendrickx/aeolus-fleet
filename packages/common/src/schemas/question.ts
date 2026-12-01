@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { idSchema, type MessageId } from '../ids/index.js';
+import { approvalAnswerSchema, approvalRequestSchema } from './approval.js';
 import { essenceOf } from './content-type.js';
 
 /**
@@ -53,6 +54,8 @@ export const questionSchema = z
     context: z.string(),
     options: z.array(optionSchema).min(1),
     pick: z.object({ option: optionKeySchema, why: textSchema }).optional(),
+    /** Set when the question is an approval request (docs/design/approval-path, section 4.1). */
+    approval: approvalRequestSchema.optional(),
   })
   .refine(({ options }) => new Set(options.map(({ key }) => key)).size === options.length, {
     message: 'Every option has its own number',
@@ -64,6 +67,9 @@ export const questionSchema = z
   });
 
 export type Question = z.infer<typeof questionSchema>;
+
+/** The question as JSON Schema, for the clients that build or read one. */
+export const questionJsonSchema = z.toJSONSchema(questionSchema);
 
 /** A withdrawal: the uuid of the question the asker withdraws. */
 export const withdrawalSchema = z.object({ questionId: z.uuid() });
@@ -84,13 +90,16 @@ export const answerChoiceSchema = z.union([
 
 export type AnswerChoice = z.infer<typeof answerChoiceSchema>;
 
-/** An answer: the question's uuid, and one option plus an optional note, or a note alone. */
+/** An answer: the question's uuid, and one option plus an optional note, or a note alone; an approval request's answer may carry `approval`. */
 export const answerSchema = z.union([
-  z.object({ questionId: z.uuid(), option: optionKeySchema, note: textSchema.optional() }),
-  z.object({ questionId: z.uuid(), note: textSchema }),
+  z.object({ questionId: z.uuid(), option: optionKeySchema, note: textSchema.optional(), approval: approvalAnswerSchema.optional() }),
+  z.object({ questionId: z.uuid(), note: textSchema, approval: approvalAnswerSchema.optional() }),
 ]);
 
 export type Answer = z.infer<typeof answerSchema>;
+
+/** The answer as JSON Schema, for the clients that build or read one. */
+export const answerJsonSchema = z.toJSONSchema(answerSchema);
 
 /** The answer a question in argo's inbox has: the reply that carries it, when, and what it says. */
 export const inboxAnswerSchema = z.object({
