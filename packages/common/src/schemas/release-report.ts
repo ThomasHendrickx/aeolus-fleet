@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { PAYLOAD_MAX_BYTES, payloadBytes } from '../rules/payload.js';
 import { trierarchNameSchema } from '../trierarch/names.js';
 
 /**
@@ -22,6 +23,16 @@ export const RELEASE_REPORT_PATH_MAX_LENGTH = 1024;
 /** The longest reason a report could not list: one line, as a crew request reason. */
 export const RELEASE_REPORT_REASON_MAX_LENGTH = 200;
 
+/**
+ * The most bytes a whole report takes as JSON in UTF-8: the payload bound of
+ * decision 0006. It keeps every report the schema takes
+ * well within the 1 MiB HTTP body limit, so a report over it is refused here,
+ * naming it, never by the body limit without a field.
+ */
+export const RELEASE_REPORT_MAX_BYTES = PAYLOAD_MAX_BYTES;
+
+const NUL_MESSAGE = 'cannot hold the character U+0000 (NUL)';
+
 const REASON_MESSAGE = `A reason is one line of 1 to ${String(RELEASE_REPORT_REASON_MAX_LENGTH)} characters`;
 
 /** How a file differs from what a commit holds. */
@@ -32,7 +43,8 @@ const relativePathSchema = z
   .string()
   .min(1)
   .max(RELEASE_REPORT_PATH_MAX_LENGTH, `A path is at most ${String(RELEASE_REPORT_PATH_MAX_LENGTH)} characters`)
-  .regex(/^(?![/\\])(?![A-Za-z]:)(?!.*(?:^|[/\\])\.\.(?:[/\\]|$))[^\r\n]+$/, 'A path is relative to its repository and holds no parent segment');
+  .regex(/^(?![/\\])(?![A-Za-z]:)(?!.*(?:^|[/\\])\.\.(?:[/\\]|$))[^\r\n]+$/, 'A path is relative to its repository and holds no parent segment')
+  .refine((path) => !path.includes('\u0000'), `A path ${NUL_MESSAGE}`);
 
 const releaseReportRepositorySchema = z
   .strictObject({
@@ -56,7 +68,8 @@ const reasonSchema = z
   .trim()
   .min(1, REASON_MESSAGE)
   .max(RELEASE_REPORT_REASON_MAX_LENGTH, REASON_MESSAGE)
-  .refine((reason) => !/[\r\n]/.test(reason), REASON_MESSAGE);
+  .refine((reason) => !/[\r\n]/.test(reason), REASON_MESSAGE)
+  .refine((reason) => !reason.includes('\u0000'), `A reason ${NUL_MESSAGE}`);
 
 const listedSchema = z.strictObject({
   state: z.literal('listed'),
@@ -79,11 +92,14 @@ const notListedSchema = z.strictObject({ state: z.literal('notListed'), reason: 
 /**
  * The release report a trierarch states on `confirmCrewRelease`: listed, per
  * repository as the crew settings name it, or not listed with a one-line
- * reason. A report over its limits or malformed is refused whole, naming the
- * field; the trierarch then confirms with not listed, reason
- * `report refused: <field>`.
+ * reason, at most `RELEASE_REPORT_MAX_BYTES` as a whole. A report over its
+ * limits or malformed is refused whole, naming the field; the trierarch then
+ * confirms with not listed, reason `report refused: <field>`.
  */
-export const releaseReportInputSchema = z.discriminatedUnion('state', [listedSchema, notListedSchema]);
+export const releaseReportInputSchema = z.discriminatedUnion('state', [listedSchema, notListedSchema]).refine(
+  (report) => payloadBytes(JSON.stringify(report)) <= RELEASE_REPORT_MAX_BYTES,
+  `A release report is at most ${String(RELEASE_REPORT_MAX_BYTES)} bytes (256 KB) as JSON in UTF-8`,
+);
 
 export type ReleaseReportInput = z.infer<typeof releaseReportInputSchema>;
 

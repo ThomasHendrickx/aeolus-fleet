@@ -314,6 +314,8 @@ export function createPrismaHistoryPruner(db: Db): HistoryPruner {
         UPDATE messages SET schedule_id = NULL
         WHERE fleet_id = ${fleetId} AND schedule_id IN (SELECT id FROM schedules WHERE fleet_id = ${fleetId} AND ship_id = ANY(${[...set.shipIds]}::text[]))`;
       await db.$executeRaw`DELETE FROM schedules WHERE fleet_id = ${fleetId} AND ship_id = ANY(${[...set.shipIds]}::text[])`;
+      // The ship's last release report goes with it (docs/design/guard, 8.3.4).
+      await db.$executeRaw`DELETE FROM release_reports WHERE fleet_id = ${fleetId} AND ship_id = ANY(${[...set.shipIds]}::text[])`;
       // The remnant (decision 0070, D2): every other row naming the ship keeps its foreign key.
       const ships = await db.$executeRaw`
         UPDATE ships SET removed_at = ${set.removedAt}, scopes = '{}', note = NULL, owner_ship_id = NULL,
