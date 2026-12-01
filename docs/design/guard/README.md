@@ -1,6 +1,6 @@
 # The guard: every tool call of a crewed session checked against a rule set
 
-Design for [#2069](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2069). Purpose and all fifteen questions answered by Thomas; the detailed design (section 4) and the console mockups (section 5) are proposed for his approval. Section 7 is a proposed amendment for workflow guard parity. Design only. Children: [#2070](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2070) (the crew request setting), [aeolus-fleet-trierarch#617](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/617) (the hook), [aeolus-fleet-trierarch-plugin#105](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch-plugin/issues/105) (rule set repositories and the floor).
+Design for [#2069](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2069). Purpose and all fifteen questions answered by Thomas; the detailed design (section 4) and the console mockups (section 5) are proposed for his approval. Section 7 is the amendment for workflow guard parity, with Thomas's answers. Design only. Children: [#2070](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2070) (the crew request setting), [aeolus-fleet-trierarch#617](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/617) (the hook), [aeolus-fleet-trierarch-plugin#105](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch-plugin/issues/105) (rule set repositories and the floor).
 
 ## 1. Purpose
 
