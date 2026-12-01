@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { describe, expect, it } from 'vitest';
 
-import { guardRuleSetJsonSchema, guardRuleSetSchema, trierarchGuardRulesMessageSchema, TRIERARCH_GUARD_RULES_CONTENT_TYPE } from './guard-rules.js';
+import { guardRuleSetJsonSchema, guardRuleSetSchema, guardRulesSchema, trierarchGuardRulesMessageSchema, TRIERARCH_GUARD_RULES_CONTENT_TYPE } from './guard-rules.js';
 
 // Approved examples from docs/design/guard/README.md, sections 4.1 and 4.4.
 const rules = {
@@ -45,6 +45,73 @@ describe('shared guard rules', () => {
     { name: 'base', rules: { tools: { deny: ['unknown-tool'] } } },
   ])('refuses unknown file fields, actions and tool kinds: %j', (file) => {
     expect(guardRuleSetSchema.safeParse(file).success).toBe(false);
+  });
+
+  // Approved example from docs/design/guard/README.md, section 7.1 (workflow guard parity).
+  const parityRules = {
+    git: {
+      deny: ['commit', 'discard-work', 'rewrite-history'],
+      push: { allow: [{ remote: 'origin', branch: 'run/*' }], deny: [{ remote: '*', branch: 'main' }] },
+    },
+    background: { deny: true },
+    ask: { commands: [{ command: 'rm', args: ['-rf'] }], git: ['force-push'] },
+  };
+
+  it('accepts push destinations, the commit and discard-work actions, background and ask rules', () => {
+    const file = { name: 'implementor', rules: parityRules };
+    expect(guardRuleSetSchema.parse(file)).toEqual(file);
+    expect(trierarchGuardRulesMessageSchema.parse({ ...message, sets: [{ ...set, rules: parityRules }] }).sets[0]?.rules).toEqual(parityRules);
+  });
+
+  it('accepts each new rule kind alone and empty', () => {
+    for (const rules of [{ git: { push: {} } }, { git: { push: { allow: [], deny: [] } } }, { background: {} }, { background: { deny: false } }, { ask: {} }, { ask: { commands: [], git: [] } }]) {
+      expect(guardRuleSetSchema.safeParse({ name: 'base', rules }).success).toBe(true);
+    }
+  });
+
+  it.each([
+    { git: { push: { allow: [{ remote: 'origin' }] } } },
+    { git: { push: { allow: [{ branch: 'run/*' }] } } },
+    { git: { push: { allow: [{ remote: '', branch: 'run/*' }] } } },
+    { git: { push: { allow: [{ remote: 'origin', branch: '' }] } } },
+    { git: { push: { allow: [{ remote: 'origin', branch: 'run/*', force: true }] } } },
+    { git: { push: { allow: ['origin run/*'] } } },
+    { git: { push: { ask: [] } } },
+    { git: { deny: ['stash'] } },
+    { background: { deny: 'yes' } },
+    { background: { allow: true } },
+    { background: true },
+    { ask: { commands: [{ command: 'rm', prefix: '-rf' }] } },
+    { ask: { git: ['clone'] } },
+    { ask: { tools: ['web'] } },
+    { ask: [{ command: 'rm' }] },
+  ])('refuses malformed parity rules: %j', (rules) => {
+    expect(guardRuleSetSchema.safeParse({ name: 'base', rules }).success).toBe(false);
+  });
+
+  it('exports the parity rule kinds strictly in the JSON Schema', () => {
+    const rulesSchema = z.toJSONSchema(guardRulesSchema);
+    expect(rulesSchema).toMatchObject({
+      additionalProperties: false,
+      properties: {
+        git: {
+          additionalProperties: false,
+          properties: {
+            deny: { items: { enum: expect.arrayContaining(['commit', 'discard-work']) } },
+            push: {
+              additionalProperties: false,
+              properties: {
+                allow: { items: { additionalProperties: false, required: ['remote', 'branch'] } },
+                deny: { items: { additionalProperties: false, required: ['remote', 'branch'] } },
+              },
+            },
+          },
+        },
+        background: { additionalProperties: false, properties: { deny: { type: 'boolean' } } },
+        ask: { additionalProperties: false, properties: { commands: { type: 'array' }, git: { type: 'array' } } },
+      },
+    });
+    expect(guardRuleSetJsonSchema).toEqual(z.toJSONSchema(guardRuleSetSchema));
   });
 
   it.each(['/etc/**', '../**', 'docs/../**', 'docs/..', 'C:/system/**', '\\system\\**'])('refuses a write glob outside relative repository paths: %s', (glob) => {
