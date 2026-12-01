@@ -8,6 +8,7 @@ export * from './convention.js';
 export * from './harbour.js';
 export * from './console.js';
 export * from './crew-request.js';
+export * from './release-report.js';
 export * from './delivery.js';
 export * from './exchange.js';
 export * from './expectations.js';

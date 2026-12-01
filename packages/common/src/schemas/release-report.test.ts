@@ -61,7 +61,7 @@ describe('releaseReportInputSchema', () => {
     ['a reason of two lines', { state: 'notListed', reason: 'one\ntwo' }, 'reason'],
     ['a reason over 200 characters', { state: 'notListed', reason: 'x'.repeat(201) }, 'reason'],
     ['an unknown field', { state: 'notListed', reason: 'x', files: [] }, ''],
-  ])('refuses %s, naming the field', (_, input, path) => {
+  ])('refuses %s, naming the field', (...[, input, path]) => {
     expect(pathOfIssue(input)).toBe(path);
   });
 });
@@ -93,8 +93,16 @@ describe('shipReleaseReportSchema', () => {
 
 describe('releaseReportCountsOf', () => {
   it('counts the files of each repository, never naming them', () => {
+    const files = Array.from({ length: 7 }, (_, index) => ({ path: `f${String(index)}`, change: 'untracked' as const }));
+
     expect(
-      releaseReportCountsOf({ state: 'listed', repositories: [aRepository({ total: 7, isCut: false, files: Array.from({ length: 7 }, (_, index) => ({ path: `f${String(index)}`, change: 'untracked' as const })) }), aRepository({ repository: 'skills', files: [], total: 0 })] }),
+      releaseReportCountsOf({
+        state: 'listed',
+        repositories: [
+          { repository: 'aeolus-fleet', files, total: 7, isCut: false },
+          { repository: 'skills', files: [], total: 0, isCut: false },
+        ],
+      }),
     ).toEqual({ state: 'listed', repositories: [{ repository: 'aeolus-fleet', total: 7 }, { repository: 'skills', total: 0 }] });
   });
 
