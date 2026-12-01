@@ -1,6 +1,6 @@
 # The guard: every tool call of a crewed session checked against a rule set
 
-Design for [#2069](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2069). Purpose and all fifteen questions answered by Thomas; the detailed design (section 4) and the console mockups (section 5) are proposed for his approval. Section 7 is the amendment for workflow guard parity, with Thomas's answers. Section 8 is the core crew status extension 7.5 needs: purpose approved by Thomas, questions R2 to R8 for his answers. Design only. Children: [#2070](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2070) (the crew request setting), [aeolus-fleet-trierarch#617](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/617) (the hook), [aeolus-fleet-trierarch-plugin#105](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch-plugin/issues/105) (rule set repositories and the floor).
+Design for [#2069](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2069). Purpose and all fifteen questions answered by Thomas; the detailed design (section 4) and the console mockups (section 5) are proposed for his approval. Section 7 is the amendment for workflow guard parity, with Thomas's answers. Section 8 is the core crew status extension 7.5 needs: purpose and questions R2 to R8 answered by Thomas; its detailed design follows. Design only. Children: [#2070](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2070) (the crew request setting), [aeolus-fleet-trierarch#617](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/617) (the hook), [aeolus-fleet-trierarch-plugin#105](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch-plugin/issues/105) (rule set repositories and the floor).
 
 ## 1. Purpose
 
@@ -473,7 +473,7 @@ The fleet's guard configuration (4.2) gains `oversightGraceSeconds`: one value p
 
 ## 8. Crew status extension: the release report
 
-Design for the core contract under 7.5, which [aeolus-fleet-trierarch#681](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/681) (the trierarch reports) and [workflow-runner#392](https://github.com/ThomasHendrickx/workflow-runner/issues/392) (the runner fails the stage) both build on. Thomas chose to define it in core first and approved its purpose. Purpose, lessons and questions only: the detailed design follows his answers.
+Design for the core contract under 7.5, which [aeolus-fleet-trierarch#681](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/681) (the trierarch reports) and [workflow-runner#392](https://github.com/ThomasHendrickx/workflow-runner/issues/392) (the runner fails the stage) both build on. Thomas chose to define it in core first, approved its purpose and answered R2 to R8. Purpose, lessons and answered questions; the detailed design follows.
 
 ### 8.1 Purpose
 
@@ -503,7 +503,7 @@ Not in it: keeping or saving the files themselves, a requester's rule on what fa
 
 ### 8.3 Questions
 
-Each question has its context, the options and the pick with why. Thomas answers them one by one; the detailed design follows the answers.
+Each question has its context, the options, the pick with why, and Thomas's answer.
 
 #### R1. Purpose
 
@@ -517,39 +517,46 @@ Answer: approved by Thomas, option 1, as written.
 Context: the trierarch lists the files, removes the worktree, ends the lease, then confirms. The report can ride the status it writes while releasing, or the confirmation that removes the request.
 Options: 1 a new optional field on `reportCrewStatus`, taken only with `releasing`; 2 a new field on `confirmCrewRelease`, so the report and the removal are one write; 3 report details on the lease (0028).
 Pick: 2. One write cannot leave a removal without its report or a report on a request that then changes; 3 ends with the lease, which the release ends first.
+Answer: approved by Thomas, option 2. Decision: the release report is a new field on `confirmCrewRelease`, so the report and the removal are one write.
 
 #### R3. The report's shape
 
 Context: a worktree can hold several repositories; a list of files has no natural bound.
 Options: 1 per repository, named as the crew settings name it: the files relative to it, each marked modified, deleted or untracked, capped at a number of files with the total count and whether it was cut; 2 counts only; 3 a reference to a full list kept on the computer.
 Pick: 1. The requester can name the files, the cap keeps it far under 256 KB, and the count stays true when the list is cut; 3 dies with the worktree.
+Answer: approved by Thomas, option 1. Decision: the report is per repository, named as the crew settings name it, listing the files relative to it, each marked modified, deleted or untracked, capped at a number of files, with the total count and whether the list was cut.
 
 #### R4. When the trierarch cannot list
 
 Context: git can fail, a worktree can be missing, a container gone.
 Options: 1 the report says not listed, with a one-line reason, and the release goes on; 2 the confirmation is refused until a list is given; 3 the field is left out.
 Pick: 1. A release must always complete (0029), and the requester sees why it does not know; 3 is indistinguishable from a trierarch that never reports.
+Answer: approved by Thomas, option 1. Decision: when the trierarch cannot list, the report says not listed, with a one-line reason, and the release goes on.
 
 #### R5. Where it is read after the request goes
 
 Context: the request row goes with the confirmation.
 Options: 1 the last release report kept on the ship, one per ship, replaced by the next release and gone with the ship, read with the ship by `fleet:read` and read reach; 2 only in the details of the `CrewRequestRemoved` event, read on the ship timeline and pruned with retention; 3 core sends the report to the requester (`requestedBy`) as a message.
 Pick: 1, with the counts (not the files) in the event's details. A requester reads one known place without scanning a timeline, and it outlives retention while the ship lives; 3 adds a message type and a send for a fact a read already gives.
+Answer: approved by Thomas, option 1, with a note: a report is replaced when the same ship is crewed again and released before the requester reads it, so the build makes the requester (workflow-runner) read the release report before it requests anything new for that ship. Decision: the last release report is kept on the ship, one per ship, replaced by the next release and gone with the ship, read with the ship by `fleet:read` and read reach; the `CrewRequestRemoved` event carries the counts, not the files.
 
 #### R6. A request removed without a report
 
 Context: retire, a hand crew, a trierarch that is gone, or an older trierarch that sends no report.
 Options: 1 the ship's last release report reads not reported, with how the request went (retired, released without report); 2 nothing is recorded, and the requester treats a missing report as it chooses.
 Pick: 1. Absence never reads as clean (0001), and the requester is told why it has no list.
+Answer: approved by Thomas, option 1. Decision: a request removed without a release report leaves the ship's last release report reading not reported, with how the request went (retired, released without report).
 
 #### R7. When reporting fails
 
 Context: the confirmation carrying the report can be refused (too large, malformed) or its answer lost.
 Options: 1 a report over its limits is refused whole with the field to correct, the trierarch retries the confirmation as today, and a repeat after a lost answer keeps the first report; 2 core cuts an oversized list itself and takes it.
 Pick: 1. The trierarch owns the cap (R3), so an oversized report is its defect and must be seen, not hidden; the confirmation's retry already exists.
+Answer: approved by Thomas, option 1, with a note: a refused report must not keep the ship from being released (R4). Decision: a report over its limits or malformed is refused whole, naming the field to correct. After such a refusal the trierarch retries the confirmation with the report as not listed, reason `report refused: <field>`, so the release completes, the requester reads not known with the reason, and the defect stays visible. The trierarch stores the refused report locally, in a known location, so it can be fetched later to debug it. A repeat of the confirmation after a lost answer keeps the first report.
 
 #### R8. Where the console shows it
 
 Context: the ship page shows the crew request and its guard (4.8).
 Options: 1 API only now; the ship page later, with mockups, when a person needs it; 2 the ship page shows the last release report now.
 Pick: 1. The requester is a program; a page with no reader yet is polish for zero customers (0013).
+Answer: approved by Thomas, option 1. Decision: API only now; the ship page shows the release report later, with mockups, when a person needs it.
