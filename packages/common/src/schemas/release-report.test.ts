@@ -16,6 +16,39 @@ function aRepository(overrides: Record<string, unknown> = {}) {
   return { repository: 'aeolus-fleet', files: [{ path: 'src/a.ts', change: 'modified' }], total: 1, isCut: false, ...overrides };
 }
 
+/** The bound on a whole report as JSON in UTF-8 (proposed: the payload bound of decision 0006). */
+const REPORT_MAX_BYTES = 256 * 1024;
+
+function bytesOf(value: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(value)).length;
+}
+
+/** A listed report of exactly `bytes` as JSON in UTF-8, every path within its length and every repository within its cap of files. */
+function aListedReportOf(bytes: number) {
+  type File = { path: string; change: 'untracked' };
+  const repositories: { repository: string; files: File[]; total: number; isCut: false }[] = [];
+  const report = { state: 'listed' as const, repositories };
+  const fileOf = (repository: number, file: number, length = 950): File => ({ path: `${String(repository)}/${String(file)}/`.padEnd(length, 'a'), change: 'untracked' });
+  while (bytesOf(report) < bytes) {
+    const index = repositories.length;
+    const files = Array.from({ length: RELEASE_REPORT_FILES_MAX }, (_, file) => fileOf(index, file));
+    repositories.push({ repository: `r${String(index)}`, files, total: files.length, isCut: false });
+  }
+  const last = repositories.at(-1);
+  if (last === undefined) {
+    return report;
+  }
+  // Under the bound by less than one file, counted with the file to come; then that file, of the length that makes it exact.
+  const prefix = `${String(repositories.length - 1)}/${String(RELEASE_REPORT_FILES_MAX)}/`;
+  const lastPathLength = () => bytes - bytesOf(report) - bytesOf({ path: '', change: 'untracked' }) - 1;
+  while (bytesOf(report) >= bytes || lastPathLength() < prefix.length) {
+    last.files.pop();
+    last.total = last.files.length + 1;
+  }
+  last.files.push(fileOf(repositories.length - 1, RELEASE_REPORT_FILES_MAX, lastPathLength()));
+  return report;
+}
+
 function pathOfIssue(input: unknown): string | undefined {
   const parsed = releaseReportInputSchema.safeParse(input);
   return parsed.success ? undefined : parsed.error.issues[0]?.path.join('.');
@@ -44,7 +77,25 @@ describe('releaseReportInputSchema', () => {
     expect(releaseReportInputSchema.safeParse({ state: 'listed', repositories: [aRepository({ files, total: 5000, isCut: true })] }).success).toBe(true);
   });
 
+  it('takes the largest report: its bound in bytes as JSON in UTF-8, every path and count within its own', () => {
+    const report = aListedReportOf(REPORT_MAX_BYTES);
+
+    expect(bytesOf(report)).toBe(REPORT_MAX_BYTES);
+    expect(releaseReportInputSchema.safeParse(report).success).toBe(true);
+  });
+
+  it('refuses a report one byte over its bound, naming the report', () => {
+    const report = aListedReportOf(REPORT_MAX_BYTES + 1);
+
+    expect(bytesOf(report)).toBe(REPORT_MAX_BYTES + 1);
+    expect(pathOfIssue(report)).toBe('');
+    const parsed = confirmCrewReleaseInputSchema.safeParse({ shipId: newId('ship'), releaseReport: report });
+    expect(parsed.success ? undefined : parsed.error.issues[0]?.path.join('.')).toBe('releaseReport');
+  });
+
   it.each([
+    ['a NUL in a path', { state: 'listed', repositories: [aRepository({ files: [{ path: 'src/a\u0000.ts', change: 'modified' }] })] }, 'repositories.0.files.0.path'],
+    ['a NUL in a reason', { state: 'notListed', reason: 'git\u0000 failed' }, 'reason'],
     ['a repository that is a path', { state: 'listed', repositories: [aRepository({ repository: '../etc' })] }, 'repositories.0.repository'],
     ['a repository named twice', { state: 'listed', repositories: [aRepository(), aRepository()] }, 'repositories.1.repository'],
     ['too many repositories', { state: 'listed', repositories: Array.from({ length: RELEASE_REPORT_REPOSITORIES_MAX + 1 }, (_, index) => aRepository({ repository: `r${String(index)}` })) }, 'repositories'],

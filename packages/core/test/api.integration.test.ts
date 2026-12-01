@@ -13,6 +13,7 @@ import type { AppRouter } from '../src/index.js';
 import { appRouter } from '../src/adapters/trpc/router.js';
 import { createUseCases } from '../src/wiring.js';
 import { FLEET_MCP_URL, FLEET_URL, OPERATOR, operatorCaller, secretIn, SESSION_MODEL } from './support/core-fixtures.js';
+import { aListedReportOf } from './support/crew-fixtures.js';
 import { createMigratedDatabase } from '../src/testing/database.js';
 import { unwrap } from '../src/testing/result.js';
 import { createTestClock } from './support/postgres-core.js';
@@ -3055,6 +3056,50 @@ it('carries the release report on confirmCrewRelease and reads it on the ship, r
   const ship = await trierarch.fleet.ship.query({ shipId: target.shipId });
   expect(ship).toMatchObject({ crewRequest: null, releaseReport });
   expect('releaseReport' in ship && ship.releaseReport?.at).toBe(clock.now().toISOString());
+});
+
+it('takes the largest release report through the HTTP body limit, and refuses one a byte over its bound by its field, never by the body limit (guard design 8.3.2, 8.3.6)', async () => {
+  const trierarch = client({ authorization: `Bearer ${await crewedShip(['messages:send', 'messages:receive', 'fleet:manage', 'fleet:read', 'crew:assign', 'crew:run'])}` });
+  const { shipId: trierarchShipId } = await trierarch.ship.whoami.query();
+  const releasing = async () => {
+    const target = await agentShip();
+    await trierarch.fleet.crewRequest.mutate({ shipId: target.shipId, settings: { workspace: { kind: 'folder', name: 'notes' }, options: {} } });
+    await trierarch.fleet.assignCrew.mutate({ shipId: target.shipId, trierarchShipId, settingsVersion: 1 });
+    await trierarch.fleet.removeCrewRequest.mutate({ shipId: target.shipId });
+    return target.shipId;
+  };
+  const largest = aListedReportOf(256 * 1024);
+  const [kept, refusedOn] = [await releasing(), await releasing()];
+
+  await trierarch.fleet.confirmCrewRelease.mutate({ shipId: kept, releaseReport: largest });
+  const refused = await trierarch.fleet.confirmCrewRelease
+    .mutate({ shipId: refusedOn, releaseReport: aListedReportOf(256 * 1024 + 1) })
+    .then(() => undefined, (error: unknown) => error);
+
+  expect(await trierarch.fleet.ship.query({ shipId: kept })).toMatchObject({ crewRequest: null, releaseReport: largest });
+  expect(refused).toBeInstanceOf(TRPCClientError);
+  expect(refused).toMatchObject({ data: { code: 'BAD_REQUEST' } });
+  expect(String(refused)).toContain('releaseReport');
+  expect(await trierarch.fleet.ship.query({ shipId: refusedOn })).toMatchObject({ crewRequest: { status: 'releasing' } });
+});
+
+it('refuses a release report with a NUL in a path or a reason by its field, never as an internal error (guard design 8.3.6)', async () => {
+  const trierarch = client({ authorization: `Bearer ${await crewedShip(['messages:send', 'messages:receive', 'fleet:manage', 'fleet:read', 'crew:assign', 'crew:run'])}` });
+  const { shipId: trierarchShipId } = await trierarch.ship.whoami.query();
+  const target = await agentShip();
+  await trierarch.fleet.crewRequest.mutate({ shipId: target.shipId, settings: { workspace: { kind: 'folder', name: 'notes' }, options: {} } });
+  await trierarch.fleet.assignCrew.mutate({ shipId: target.shipId, trierarchShipId, settingsVersion: 1 });
+  await trierarch.fleet.removeCrewRequest.mutate({ shipId: target.shipId });
+  const refusalOf = (releaseReport: Parameters<typeof trierarch.fleet.confirmCrewRelease.mutate>[0]['releaseReport']) =>
+    trierarch.fleet.confirmCrewRelease.mutate({ shipId: target.shipId, releaseReport }).then(() => undefined, (error: unknown) => error);
+
+  const inPath = await refusalOf({ state: 'listed', repositories: [{ repository: 'notes', files: [{ path: 'a\u0000.md', change: 'untracked' }], total: 1, isCut: false }] });
+  const inReason = await refusalOf({ state: 'notListed', reason: 'git\u0000 failed' });
+
+  expect(inPath).toMatchObject({ data: { code: 'BAD_REQUEST' } });
+  expect(String(inPath)).toContain('path');
+  expect(inReason).toMatchObject({ data: { code: 'BAD_REQUEST' } });
+  expect(String(inReason)).toContain('reason');
 });
 
 it('shows tool calls to the owner in timeline order with their guard results', async () => {
