@@ -364,7 +364,7 @@ describe('fleetListOutputSchema', () => {
   it('accepts a ship with its crew request: its settings version and when it was requested', () => {
     const requested = {
       ...ship,
-      crewRequest: { settingsVersion: 2, requestedAt: '2026-09-29T12:05:00.000Z', assignedTo: { id: newId('ship'), name: 'computer-one' }, requestedBy: { id: newId('ship'), name: 'requesting-ship' }, status: 'running', reason: null, crewedBy: null, attempt: 0, startedAt: '2026-09-29T12:06:00.000Z', guard: null, givenBack: [] },
+      crewRequest: { settingsVersion: 2, requestedAt: '2026-09-29T12:05:00.000Z', assignedTo: { id: newId('ship'), name: 'computer-one' }, requestedBy: { id: newId('ship'), name: 'requesting-ship' }, status: 'running', reason: null, crewedBy: null, attempt: 0, startedAt: '2026-09-29T12:06:00.000Z', guard: null, approvals: null, givenBack: [] },
     };
 
     expect(fleetListOutputSchema.parse(pageOf([requested]))).toEqual(pageOf([requested]));

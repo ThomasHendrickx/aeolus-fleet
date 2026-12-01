@@ -41,7 +41,7 @@ function requestCrew(shipId: ShipId, assigned?: { to: ShipId; status: CrewStatus
     status: assigned?.status ?? null,
     reason: null,
     attempt: 0,
-    sessionStartedAt: null, guard: null,
+    sessionStartedAt: null, guard: null, approvals: null,
     isFinal: false,
     givenBack: [],
   });

@@ -63,7 +63,7 @@ describe('reading the stuck deliveries by cause and place', () => {
       status: 'crewing',
       reason: null,
       attempt: 0,
-      sessionStartedAt: null, guard: null,
+      sessionStartedAt: null, guard: null, approvals: null,
       isFinal: false,
       givenBack: [],
     });
