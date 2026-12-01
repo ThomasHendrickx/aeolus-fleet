@@ -680,6 +680,8 @@ describe('the ship procedures at the API', () => {
       type: 'reviewer',
       ownerShipId: ownerId,
       ownerName: 'charlotte',
+      ownerRoot: 'person',
+      ownerKind: 'person',
     });
   });
 
@@ -715,6 +717,8 @@ describe('the ship procedures at the API', () => {
       type: 'operator',
       ownerShipId: null,
       ownerName: null,
+      ownerRoot: 'argo',
+      ownerKind: null,
     });
   });
 
