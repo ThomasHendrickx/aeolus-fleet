@@ -106,12 +106,3 @@ export const shipReleaseReportSchema = z.discriminatedUnion('state', [
 ]);
 
 export type ShipReleaseReport = z.infer<typeof shipReleaseReportSchema>;
-
-/** What `CrewRequestRemoved` carries of a release report: the counts, never the files or the reason. */
-export type ReleaseReportCounts = { state: 'listed'; repositories: { repository: string; total: number }[] } | { state: 'notListed' };
-
-export function releaseReportCountsOf(report: ReleaseReportInput): ReleaseReportCounts {
-  return report.state === 'listed'
-    ? { state: 'listed', repositories: report.repositories.map(({ repository, total }) => ({ repository, total })) }
-    : { state: 'notListed' };
-}

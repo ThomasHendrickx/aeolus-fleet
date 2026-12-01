@@ -6,7 +6,6 @@ import {
   RELEASE_REPORT_FILES_MAX,
   RELEASE_REPORT_PATH_MAX_LENGTH,
   RELEASE_REPORT_REPOSITORIES_MAX,
-  releaseReportCountsOf,
   releaseReportInputSchema,
   shipReleaseReportSchema,
 } from './release-report.js';
@@ -88,25 +87,5 @@ describe('shipReleaseReportSchema', () => {
     { state: 'notReported', at: '2026-12-01T10:00:00.000Z', how: 'releasedWithoutReport' },
   ])('reads the last release report of a ship as $state', (report) => {
     expect(shipReleaseReportSchema.parse(report)).toEqual(report);
-  });
-});
-
-describe('releaseReportCountsOf', () => {
-  it('counts the files of each repository, never naming them', () => {
-    const files = Array.from({ length: 7 }, (_, index) => ({ path: `f${String(index)}`, change: 'untracked' as const }));
-
-    expect(
-      releaseReportCountsOf({
-        state: 'listed',
-        repositories: [
-          { repository: 'aeolus-fleet', files, total: 7, isCut: false },
-          { repository: 'skills', files: [], total: 0, isCut: false },
-        ],
-      }),
-    ).toEqual({ state: 'listed', repositories: [{ repository: 'aeolus-fleet', total: 7 }, { repository: 'skills', total: 0 }] });
-  });
-
-  it('keeps a report that could not list as not listed, without its reason', () => {
-    expect(releaseReportCountsOf({ state: 'notListed', reason: 'no git' })).toEqual({ state: 'notListed' });
   });
 });
