@@ -1,6 +1,6 @@
 # The guard: every tool call of a crewed session checked against a rule set
 
-Design for [#2069](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2069). Purpose and all fifteen questions answered by Thomas; the detailed design (section 4) and the console mockups (section 5) are proposed for his approval. Design only. Children: [#2070](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2070) (the crew request setting), [aeolus-fleet-trierarch#617](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/617) (the hook), [aeolus-fleet-trierarch-plugin#105](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch-plugin/issues/105) (rule set repositories and the floor).
+Design for [#2069](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2069). Purpose and all fifteen questions answered by Thomas; the detailed design (section 4) and the console mockups (section 5) are proposed for his approval. Section 7 is a proposed amendment for workflow guard parity. Design only. Children: [#2070](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2070) (the crew request setting), [aeolus-fleet-trierarch#617](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/617) (the hook), [aeolus-fleet-trierarch-plugin#105](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch-plugin/issues/105) (rule set repositories and the floor).
 
 ## 1. Purpose
 
@@ -403,3 +403,69 @@ flowchart TD
   X6 --> L
   L --> RS[next pass: guard status with count and recent; activity refused]
 ```
+
+## 7. Amendment: workflow guard parity
+
+Proposed for Thomas's approval. The purpose and the decisions come from the [guard parity design](https://github.com/ThomasHendrickx/workflow-runner/blob/main/docs/design/guard-parity.md) for [workflow-runner#37](https://github.com/ThomasHendrickx/workflow-runner/issues/37). Thomas answered its questions (D1 to D15 there). This section holds the parts that change the guard. Sections 1 to 6 are unchanged except where this section names them. The mechanism stays as it is: fail closed, parsed commands, floor and chosen set, pinned rules.
+
+### 7.1 Rule set file (4.1)
+
+- `git.push`: push destinations. `allow` and `deny` list `{ remote, branch }` pairs with globs, matched on the push's resolved remote name and destination branch. When `allow` is not empty, only those destinations are pushed to. A push whose remote or branch cannot be resolved before it runs is refused as `unresolvable: push destination` while any set applies. The `push` action in `git.deny` stays and still refuses every push.
+- Two git actions join the closed list. `commit` covers any `git commit`. `discard-work` covers `clean`, `restore`, `stash`, `checkout --`, `checkout <commit> -- <path>`, and every `reset` (soft, mixed and hard).
+- `background.deny: true` refuses a call that starts a background process: the harness's own background flag (Claude Code's `run_in_background`), a trailing `&`, `nohup`, `setsid` and `disown`.
+- `ask`: the same matchers as `commands.deny` and `git.deny`, whose calls are refused with `asked your owner` and sent as a question to the ship's owner (7.4).
+
+```yaml
+rules:
+  git:
+    deny: [discard-work, rewrite-history]
+    push:
+      allow: [{ remote: origin, branch: "run/*" }]
+  background:
+    deny: true
+  ask:
+    commands: [{ command: rm, args: ["-rf"] }]
+```
+
+### 7.2 The scratch folder (4.5, 4.6)
+
+The trierarch gives each session `<ship folder>/.scratch/`, inside its boundary, and sets `TMPDIR` to it. It removes the folder when the ship is released. `/tmp` stays outside the boundary.
+
+### 7.3 Claude Code proof (4.7)
+
+Claude Code enters `guardedHarnesses` only with both of these:
+
+- A real-tool proof per installed version, as Codex has. A session of that version runs a known-forbidden call through each tool kind, and each one must be refused, while one allowed call works.
+- A per-session check before the first turn. It runs the session's installed hook command on a known-forbidden call, with no model call, and expects the refusal.
+
+A failure of the proof leaves Claude Code unreported for that version. A failure of the check gives the request back with `guard check failed`.
+
+### 7.4 Ask-first (4.6)
+
+A call an `ask` rule matches is refused at once with `asked your owner`. The session never waits (section 2). The trierarch sends the ship's owner a question. A yes allows that exact call once, for that session, so the session's retry passes. A no, or no answer, leaves it refused. The owner answers or escalates to its own owner. No rule names a person or a ship.
+
+This is the first piece of one approval path for every session, which gets its own design. This amendment fixes only the three parts above: refuse at once, ask the owner with escalation, and allow the exact call once after a yes. Deferred to the approval path design, and not decided here:
+
+- what the question carries to the owner;
+- whether and when an unanswered question or an unused yes expires;
+- waking a session that ended its turn, recording which owner approved or denied what, and a chain topped by an agent staying visibly stuck.
+
+The exact-call comparison is the guard's own and stays local: the trierarch compares the retry with the refused call (the same tool and input). That comparison is separate from what the question discloses to the owner, which the approval path design decides.
+
+### 7.5 Uncommitted work at release (4.5)
+
+Before it removes a ship's worktree on release, the trierarch lists its uncommitted and untracked files and reports them with the ship's crew status. A requester (workflow-runner) fails the stage when the list is not empty.
+
+### 7.6 Oversight unreachable (4.6)
+
+When the trierarch has not reached the fleet for longer than its `guard.oversightGraceSeconds` setting, every `guard check` for a ship with rules refuses with `oversight unreachable`. The check reads the trierarch's last-reached time from its own state and still never calls the fleet. The refusal lifts on the first answer from the fleet. Ships without rules are not affected.
+
+### 7.7 Tests
+
+- Each new rule kind with every bypass class of section 2: a push through `sh -c`, a remote from a variable, `git -c`, a `git stash` in an alias.
+- A background start by each form.
+- The ask refusal, and the one-time allowance of the exact call only. Expiry is the approval path design's (7.4) and has no test here.
+- The scratch folder removed on release.
+- The Claude Code proof and per-session check failing closed.
+- The uncommitted-work report.
+- The oversight refusal and its lifting.
