@@ -8,11 +8,12 @@ import { ok, type Result } from '../shared/result.js';
 import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { removeCrewRequest } from './crew-request.js';
 import { checkManage, keepingReachRefusal, type CheckManageTx, type NotReachable } from './check-reach.js';
-import type { CrewRequestRepository, ShipRepository } from './ports.js';
+import type { CrewRequestRepository, ReleaseReportRepository, ShipRepository } from './ports.js';
 
 export interface RemoveCrewRequestTx extends Omit<CheckManageTx, 'ships'> {
   ships: Pick<ShipRepository, 'find' | 'findForUpdate'>;
   crewRequests: CrewRequestRepository;
+  releaseReports: ReleaseReportRepository;
   events: EventLog;
 }
 
@@ -24,7 +25,8 @@ export type RemoveCrewRequest = (
 /**
  * Use case: a requester removes a ship's crew request. Its scope
  * (fleet:manage) is checked before this runs. In one unit of work, locking the
- * ship first: an unassigned request goes, with CrewRequestRemoved; an
+ * ship first: an unassigned request goes, with CrewRequestRemoved, its ship's
+ * release report not reported; an
  * assigned one is marked releasing, for its trierarch to release the ship and
  * confirm. A crew aboard without a trierarch stays aboard.
  */
@@ -44,11 +46,14 @@ export function createRemoveCrewRequest(deps: { uow: UnitOfWork<RemoveCrewReques
       if (!removed.isOk) {
         return removed;
       }
-      const { request } = removed.value;
+      const { request, releaseReport } = removed.value;
       if (request) {
         await tx.crewRequests.save(request);
       } else {
         await tx.crewRequests.remove(caller.fleetId, ship.id);
+      }
+      if (releaseReport) {
+        await tx.releaseReports.save(releaseReport);
       }
       for (const event of removed.value.events) {
         await recordEvent({ events: tx.events, ids: deps.ids }, event);

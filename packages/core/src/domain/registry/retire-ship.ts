@@ -25,11 +25,11 @@ import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { clearAlert } from './alert.js';
 import { checkManage, keepingReachRefusal, type CheckManageTx, type NotReachable } from './check-reach.js';
 import { removeClearRequestsOf } from './clear-request.js';
-import { removeCrewRequest } from './crew-request.js';
+import { removeCrewRequestWithoutReport } from './crew-request.js';
 import { retireLabelsWith } from './label.js';
 import { endLease, type LeaseTx } from './leases.js';
 import { withdrawWithRetiredShip } from './declared-network-rules.js';
-import type { AlertRepository, ClearRequestRepository, ExpectationsRepository, CrewRequestRepository, DeclaredNetworkRulesRepository, LabelRepository, NetworkSettingsRepository, ScopeNamespaceRepository, ShipRepository, VerifiedFactsRepository } from './ports.js';
+import type { AlertRepository, ClearRequestRepository, ExpectationsRepository, CrewRequestRepository, ReleaseReportRepository, DeclaredNetworkRulesRepository, LabelRepository, NetworkSettingsRepository, ScopeNamespaceRepository, ShipRepository, VerifiedFactsRepository } from './ports.js';
 import { changeOwner, checkCanRetire, inheritedOwnerOf, type RetireRefusal } from './ship.js';
 import { releaseWithDeclarer } from './scope-namespace.js';
 import { removeWithRetiredShip } from './verified-facts.js';
@@ -37,6 +37,7 @@ import { removeWithRetiredShip } from './verified-facts.js';
 export interface RetireShipTx extends LeaseTx, CredentialTx, Omit<RetiredParticipantTx, 'messages'>, RetiredAskerTx, RetiredSchedulerTx, Omit<CheckManageTx, 'ships' | 'labels' | 'networkSettings' | 'declaredNetworkRules' | 'events'> {
   ships: ShipRepository;
   crewRequests: CrewRequestRepository;
+  releaseReports: ReleaseReportRepository;
   clearRequests: ClearRequestRepository;
   labels: LabelRepository;
   networkSettings: Pick<NetworkSettingsRepository, 'find' | 'findForShare' | 'findForUpdate' | 'save'>;
@@ -63,7 +64,7 @@ export type RetireShip = (
  * is retired: never claimed or addressed again, its name free. Deliveries to
  * its type stay for the other ships of the type, and an undeliverable one
  * stays for the operator. Its crew request, if any, goes with
- * CrewRequestRemoved: no one crews a retired ship. The labels it carries go,
+ * CrewRequestRemoved, its release report not reported: no one crews a retired ship. The labels it carries go,
  * and the labels it owns retire with it, each locked first and every
  * assignment of it gone first (decision 0031). A retired trierarch clears
  * nothing: its pending clear requests go, one WorktreeClearRemoved each
@@ -180,9 +181,10 @@ export function createRetireShip(deps: {
         }
       }
       // A ship without a crew request has none to remove: nothing to do.
-      const removed = removeCrewRequest({ ship, current: await tx.crewRequests.find(fleetId, shipId) }, { at, actor });
+      const removed = removeCrewRequestWithoutReport({ ship, current: await tx.crewRequests.find(fleetId, shipId) }, { how: 'retired', at, actor });
       if (removed.isOk) {
         await tx.crewRequests.remove(fleetId, shipId);
+        await tx.releaseReports.save(removed.value.releaseReport);
         for (const event of removed.value.events) {
           await recordEvent(recorded, event);
         }

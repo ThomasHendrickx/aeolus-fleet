@@ -328,6 +328,7 @@ describe('the migrations', () => {
       expect.stringMatching(/^\d{14}_crew_settings_version$/),
       expect.stringMatching(/^\d{14}_plugin_reads$/),
       expect.stringMatching(/^\d{14}_tool_call_history$/),
+      expect.stringMatching(/^\d{14}_release_reports$/),
     ]);
   });
 });
@@ -3040,16 +3041,20 @@ it('carries the release report on confirmCrewRelease and reads it on the ship, r
   await trierarch.fleet.crewRequest.mutate({ shipId: target.shipId, settings: { workspace: { kind: 'folder', name: 'notes' }, options: {} } });
   await trierarch.fleet.assignCrew.mutate({ shipId: target.shipId, trierarchShipId, settingsVersion: 1 });
   await trierarch.fleet.removeCrewRequest.mutate({ shipId: target.shipId });
-  const releaseReport = { state: 'listed' as const, repositories: [{ repository: 'notes', files: [{ path: 'draft.md', change: 'untracked' as const }], total: 1, isCut: false }] };
+  const listedFile = (path: string) => ({ state: 'listed' as const, repositories: [{ repository: 'notes', files: [{ path, change: 'untracked' as const }], total: 1, isCut: false }] });
+  const releaseReport = listedFile('draft.md');
 
   const refused = await trierarch.fleet.confirmCrewRelease
-    .mutate({ shipId: target.shipId, releaseReport: { ...releaseReport, repositories: [{ ...releaseReport.repositories[0], files: [{ path: '/home/me/draft.md', change: 'untracked' }] }] } })
+    .mutate({ shipId: target.shipId, releaseReport: listedFile('/home/me/draft.md') })
     .then(() => undefined, (error: unknown) => error);
   await trierarch.fleet.confirmCrewRelease.mutate({ shipId: target.shipId, releaseReport });
 
   expect(refused).toBeInstanceOf(TRPCClientError);
-  expect(refused).toMatchObject({ data: { code: 'BAD_REQUEST' }, message: expect.stringContaining('repositories') });
-  await expect(trierarch.fleet.ship.query({ shipId: target.shipId })).resolves.toMatchObject({ crewRequest: null, releaseReport: { ...releaseReport, at: expect.any(String) } });
+  expect(refused).toMatchObject({ data: { code: 'BAD_REQUEST' } });
+  expect(String(refused)).toContain('repositories');
+  const ship = await trierarch.fleet.ship.query({ shipId: target.shipId });
+  expect(ship).toMatchObject({ crewRequest: null, releaseReport });
+  expect('releaseReport' in ship && ship.releaseReport?.at).toBe(clock.now().toISOString());
 });
 
 it('shows tool calls to the owner in timeline order with their guard results', async () => {

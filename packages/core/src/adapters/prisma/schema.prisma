@@ -125,6 +125,7 @@ model Fleet {
   verifiedFacts                    VerifiedFacts[]
   alerts                           Alert[]
   shipExpectations                 ShipExpectations[]
+  releaseReports                   ReleaseReport[]
   reachRefusals                    ReachRefusal[]
   credentials                      Credential[]
   messages                         Message[]
@@ -228,6 +229,7 @@ model Ship {
   verifiedFacts        VerifiedFacts[]
   alerts               Alert[]
   shipExpectations     ShipExpectations[]
+  releaseReports       ReleaseReport[]
   ownedMeetings        Meeting[]              @relation("MeetingOwner")
   moderatedMeetings    Meeting[]              @relation("MeetingModerator")
   openedMeetings       Meeting[]              @relation("MeetingOpener")
@@ -685,6 +687,25 @@ model ShipExpectations {
 
   @@id([fleetId, shipId])
   @@map("ship_expectations")
+}
+
+/// The last release report of a ship (docs/design/guard, section 8): what its
+/// trierarch stated on confirmCrewRelease, or not reported with how its crew
+/// request went without one. One per ship, replaced by the next removal of its
+/// crew request, written in that transaction; gone with the ship.
+model ReleaseReport {
+  fleetId    String   @map("fleet_id")
+  shipId     String   @map("ship_id")
+  /// When its crew request was removed.
+  reportedAt DateTime @map("reported_at") @db.Timestamptz(3)
+  /// The report in common's shape (shipReleaseReportSchema without its time): listed, notListed or notReported.
+  outcome    Json
+
+  fleet Fleet @relation(fields: [fleetId], references: [id])
+  ship  Ship  @relation(fields: [fleetId, shipId], references: [fleetId, id])
+
+  @@id([fleetId, shipId])
+  @@map("release_reports")
 }
 
 /// A send the network rules refused (decision 0034), recorded in the

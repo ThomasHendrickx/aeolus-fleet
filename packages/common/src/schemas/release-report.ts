@@ -7,7 +7,7 @@ import { trierarchNameSchema } from '../trierarch/names.js';
  * on `confirmCrewRelease` of the work a session left in its worktree that no
  * commit holds, per repository, listed before it removes the worktree. Core
  * carries and keeps it; what a requester does with it is the requester's
- * (decision 0016). The limits are proposed (#2134).
+ * (decision 0016).
  */
 
 /** The most files listed per repository; the total still counts every file. */

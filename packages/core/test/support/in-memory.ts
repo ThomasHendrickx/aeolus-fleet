@@ -68,6 +68,7 @@ import type {
   VerifiedFactsRepository,
   AlertRepository,
   ExpectationsRepository,
+  ReleaseReportRepository,
   NetworkSettingsRepository,
   ReachRefusalRepository,
   ShipRepository,
@@ -96,6 +97,7 @@ import type { LeaseActivity } from '../../src/domain/registry/lease-activity.js'
 import { isSameWriter, type WrittenFacts } from '../../src/domain/registry/verified-facts.js';
 import { shownAlertOf, type Alert, type ShownAlert } from '../../src/domain/registry/alert.js';
 import { NO_EXPECTATIONS, type Expectations } from '../../src/domain/registry/expectations.js';
+import type { ReleaseReport } from '../../src/domain/registry/release-report.js';
 import type { ClearRequest } from '../../src/domain/registry/clear-request.js';
 import type { CrewRequest } from '../../src/domain/registry/crew-request.js';
 import type { Clock } from '../../src/domain/shared/clock.js';
@@ -200,6 +202,8 @@ export interface InMemoryState {
   alerts: Alert[];
   /** The expectations, one set per ship (decision 0071). */
   expectations: Expectations[];
+  /** The last release report of each ship (docs/design/guard, section 8). */
+  releaseReports: ReleaseReport[];
   /** The records of the sends the network rules refused, oldest first. */
   reachRefusals: ReachRefusal[];
   /** When the recipient read each delivery it read: the read_at column, apart from the Delivery's state. */
@@ -271,6 +275,7 @@ export interface InMemoryTx {
   verifiedFacts: VerifiedFactsRepository;
   alerts: AlertRepository;
   expectations: ExpectationsRepository;
+  releaseReports: ReleaseReportRepository;
   reachRefusals: ReachRefusalRepository;
   inFlightDeliveries: InFlightDeliveries;
   credentials: CredentialRepository;
@@ -443,6 +448,7 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
     verifiedFacts: [],
     alerts: [],
     expectations: [],
+    releaseReports: [],
     reachRefusals: [],
     events: [],
     overdueDeliveries: [],
@@ -1100,6 +1106,13 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
       },
       remove: (fleetId, shipId) => {
         state.expectations.splice(0, state.expectations.length, ...state.expectations.filter((held) => held.fleetId !== fleetId || held.shipId !== shipId));
+        return Promise.resolve();
+      },
+    },
+    releaseReports: {
+      save: (report) => {
+        const others = state.releaseReports.filter((held) => held.fleetId !== report.fleetId || held.shipId !== report.shipId);
+        state.releaseReports.splice(0, state.releaseReports.length, ...others, structuredClone(report));
         return Promise.resolve();
       },
     },
@@ -2330,6 +2343,7 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
       const held = state.expectations.find((each) => each.fleetId === fleetId && each.shipId === shipId);
       return Promise.resolve(held ? structuredClone({ reportChangesWithin: held.reportChangesWithin, taskDoneBy: held.taskDoneBy }) : NO_EXPECTATIONS);
     },
+    releaseReportOn: (fleetId, shipId) => Promise.resolve(structuredClone(state.releaseReports.find((held) => held.fleetId === fleetId && held.shipId === shipId))),
   };
 
   function openAlertsNewestFirst(fleetId: FleetId): Alert[] {
@@ -2850,6 +2864,7 @@ const FLEET_TABLES = [
   'verifiedFacts',
   'alerts',
   'expectations',
+  'releaseReports',
   'reachRefusals',
   'events',
   'overdueDeliveries',
@@ -2898,6 +2913,7 @@ const TABLES = [
   'verifiedFacts',
   'alerts',
   'expectations',
+  'releaseReports',
   'reachRefusals',
   'events',
   'overdueDeliveries',

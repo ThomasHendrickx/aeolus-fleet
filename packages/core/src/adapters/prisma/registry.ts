@@ -44,6 +44,7 @@ import { limitSettingsOf } from './fleet-limit-settings.js';
 import { readShipCounts } from './ship-counts.js';
 import { alertOf } from './alerts.js';
 import { shipExpectationsOf } from './expectations.js';
+import { releaseReportOfRow } from './release-reports.js';
 import { deleteFleetJourney } from './fleet-journeys.js';
 import { NO_EXPECTATIONS } from '../../domain/registry/expectations.js';
 import { shownAlertOf, type ShownAlert } from '../../domain/registry/alert.js';
@@ -1176,6 +1177,10 @@ export function createPrismaFleetListing(db: Db): FleetListing {
     expectationsOn: async (fleetId, shipId) => {
       const row = await db.shipExpectations.findUnique({ where: { fleetId_shipId: { fleetId, shipId } } });
       return row === null ? NO_EXPECTATIONS : shipExpectationsOf(row);
+    },
+    releaseReportOn: async (fleetId, shipId) => {
+      const row = await db.releaseReport.findUnique({ where: { fleetId_shipId: { fleetId, shipId } } });
+      return row === null ? undefined : releaseReportOfRow(row);
     },
     statement: async (fleetId, shipId) => {
       const [row] = await db.$queryRaw<unknown[]>`

@@ -487,7 +487,7 @@ Each event records its type and time, who caused it (a ship, `argo` included, or
 | `CrewRequestGivenBack` | Registry | The assigned trierarch gave the ship's crew request back before its crew was final: the request is unassigned and its lease ended. Details hold the trierarch ship, the settings version and the reason |
 | `CrewStatusChanged` | Registry | How the ship's crew stands changed: written by its trierarch, or `releasing` when the requester removed an assigned request. Details hold the status |
 | `ToolCallObserved` | Registry | The assigned trierarch reported a tool call of the ship's lease. Details hold the lease, tool name, guard outcome and the reason for a refusal. Tool arguments stay with the session |
-| `CrewRequestRemoved` | Registry | The ship's crew request is gone: its requester removed it while unassigned, its trierarch confirmed the release, or the ship was retired |
+| `CrewRequestRemoved` | Registry | The ship's crew request is gone: its requester removed it while unassigned, its trierarch confirmed the release, the ship was released or retired. Its release report replaces the ship's last one; the event carries its state and counts, never the files (docs/design/guard, section 8) |
 | `WorktreeClearRequested` | Registry | A ship asked the trierarch to clear a worktree it kept: on the trierarch's ship, details hold the worktree's ship id and repository |
 | `WorktreeCleared` | Registry | The trierarch confirmed a clear request: details hold the worktree's ship id and repository, and the outcome, `removed` or `not-kept` |
 | `WorktreeClearRemoved` | Registry | A clear request went with its retired trierarch: details hold the worktree's ship id and repository |

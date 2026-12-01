@@ -10,12 +10,14 @@ import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { endLease, type LeaseTx } from './leases.js';
 import { keepingReachRefusal, type NotReachable } from './check-reach.js';
 import { checkManagedOrAssigned, type ManagedOrAssignedTx } from './managed-or-assigned.js';
-import type { CrewRequestRepository, ShipRepository } from './ports.js';
+import type { CrewRequestRepository, ReleaseReportRepository, ShipRepository } from './ports.js';
+import { removeCrewRequestWithoutReport } from './crew-request.js';
 import { checkCanRelease, type ReleaseRefusal } from './ship.js';
 
 export interface ReleaseShipTx extends LeaseTx, CredentialTx, Omit<ManagedOrAssignedTx, 'ships' | 'leases' | 'crewRequests'> {
   ships: ShipRepository;
   crewRequests: Pick<CrewRequestRepository, 'find' | 'remove'>;
+  releaseReports: ReleaseReportRepository;
   events: EventLog;
 }
 
@@ -31,7 +33,8 @@ export type ReleaseShip = (
  * session crewing it loses it, and the ship awaits a new crew (ADR 0010). In
  * one unit of work: the secret is invalidated, the lease ends and with it the
  * crew token, and the deliveries the lease held in flight return to pending,
- * their attempts kept. A plugin ship stays one, reading every ship once
+ * their attempts kept; its crew request, if any, goes, its release report not
+ * reported. A plugin ship stays one, reading every ship once
  * crewed again (decision 0050). The next crew needs a new starting prompt. The caller's
  * scope (fleet:manage or crew:run) is checked before this runs;
  * crew:run reaches only the ships whose crew requests are assigned to the
@@ -69,13 +72,14 @@ export function createReleaseShip(deps: {
         return lease;
       }
       await endLease({ tx, ids: deps.ids }, { fleetId, leaseId: lease.value.id, actor, at, reason: 'released' });
-      const crewRequest = await tx.crewRequests.find(fleetId, shipId);
-      if (crewRequest) {
+      // A ship without a crew request has none to remove: nothing to do.
+      const removed = removeCrewRequestWithoutReport({ ship, current: await tx.crewRequests.find(fleetId, shipId) }, { how: 'releasedWithoutReport', at, actor });
+      if (removed.isOk) {
         await tx.crewRequests.remove(fleetId, shipId);
-        await recordEvent(
-          { events: tx.events, ids: deps.ids },
-          { fleetId, type: 'CrewRequestRemoved', occurredAt: at, actor, shipId },
-        );
+        await tx.releaseReports.save(removed.value.releaseReport);
+        for (const event of removed.value.events) {
+          await recordEvent({ events: tx.events, ids: deps.ids }, event);
+        }
       }
       return ok(undefined);
     });

@@ -172,6 +172,7 @@ describe('migrations', () => {
       'overdue_deliveries',
       'pruned_exchanges',
       'reach_refusals',
+      'release_reports',
       'schedules',
       'scope_namespaces',
       'ship_expectations',

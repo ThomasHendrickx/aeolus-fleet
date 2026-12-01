@@ -56,6 +56,7 @@ function rowsOf(fleetId: FleetId): Record<keyof InMemoryState, number> {
     verifiedFacts: of(state.verifiedFacts),
     alerts: of(state.alerts),
     expectations: of(state.expectations),
+    releaseReports: of(state.releaseReports),
     reachRefusals: of(state.reachRefusals),
     deliveryReads: of(state.deliveryReads),
     events: of(state.events),
