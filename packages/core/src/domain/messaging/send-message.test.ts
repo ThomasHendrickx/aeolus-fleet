@@ -639,12 +639,32 @@ describe('a forced send (decision 0040)', () => {
 });
 
 
+/** An approval request, as docs/design/approval-path/README.md section 4.1 shows it. */
+function anApprovalRequest() {
+  return {
+    id: '11111111-1111-4111-8111-111111111111',
+    title: 'Approve: Run `rm -rf build` (ship build-7)',
+    context: 'build-7 asks to run rm -rf build.',
+    options: [{ key: 1, label: 'Allow once' }, { key: 2, label: 'Allow for this session' }, { key: 3, label: 'Deny' }],
+    pick: { option: 3, why: 'Nothing runs without your yes.' },
+    approval: {
+      requestId: '6a0f3c1e-2b4d-4f8a-9e1c-3d5b7f9a1c2e',
+      ship: { id: 'shp_01m473j7hp3x6gha0gzs1mnf88', name: 'build-7' },
+      action: { harness: 'claude-code', tool: 'Bash', input: { command: 'rm -rf build' }, cutBytes: 0 },
+      why: { task: null },
+      trigger: { kind: 'harness-permission' },
+      chain: ['build-7'],
+    },
+  };
+}
+
 describe('declared formatted messages', () => {
   it.each([
     { kind: 'question', payload: '{', field: 'JSON' },
     { kind: 'question', payload: JSON.stringify({ id: '11111111-1111-4111-8111-111111111111', title: 'Choose', context: '', options: [{ key: 1, label: 'A' }, { key: 1, label: 'B' }], pick: { option: 1, why: 'A' } }), field: 'options' },
     { kind: 'question', payload: JSON.stringify({ id: '11111111-1111-4111-8111-111111111111', title: 'Choose', context: '', options: [{ key: 2, label: 'A' }], pick: { option: 1, why: 'A' } }), field: 'pick.option' },
     { kind: 'step', payload: JSON.stringify({ id: '11111111-1111-4111-8111-111111111111', title: 'Sign in', why: '', link: 'ftp://example.com' }), field: 'link' },
+    { kind: 'question', payload: JSON.stringify({ ...anApprovalRequest(), approval: { ...anApprovalRequest().approval, trigger: { kind: 'guess' } } }), field: 'approval.trigger' },
   ])('refuses malformed $kind naming $field before acceptance and permits correction', async ({ kind, payload, field }) => {
     const input = aReview({ contentType: `Application/Vnd.Aeolus.${kind}+Json; charset=utf-8`, payload });
 
@@ -672,6 +692,16 @@ describe('formatted message preservation', () => {
     const messageId = await sent(argo, aReview({ payload, contentType: 'application/vnd.aeolus.question+json' }));
 
     expect(core.state.messages).toMatchObject([{ id: messageId, payload }]);
+  });
+
+  it('keeps an approval request as any question and never acts on its approval', async () => {
+    const payload = JSON.stringify(anApprovalRequest());
+
+    const messageId = await sent(argo, aReview({ payload, contentType: 'application/vnd.aeolus.question+json' }));
+
+    expect(core.state.messages).toMatchObject([{ id: messageId, payload }]);
+    expect(core.state.deliveries).toHaveLength(1);
+    expect(core.state.events.map((event) => event.type)).toEqual(['MessageAccepted']);
   });
 
   it.each([
