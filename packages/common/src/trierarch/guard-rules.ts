@@ -8,17 +8,23 @@ export const TRIERARCH_GUARD_RULES_CONTENT_TYPE = 'application/vnd.aeolus.triera
 
 const commandSchema = z.strictObject({ command: z.string().min(1), args: z.array(z.string()).optional() });
 const commandListsSchema = z.strictObject({ allow: z.array(commandSchema).optional(), deny: z.array(commandSchema).optional() });
-const gitActionSchema = z.enum(['push', 'force-push', 'skip-hooks', 'rewrite-history', 'delete-branch', 'change-remote', 'change-config']);
+const gitActionSchema = z.enum(['push', 'force-push', 'skip-hooks', 'rewrite-history', 'delete-branch', 'change-remote', 'change-config', 'commit', 'discard-work']);
+// Section 7.1: a push destination is the push's resolved remote name and destination branch, each a glob.
+const pushDestinationSchema = z.strictObject({ remote: z.string().min(1), branch: z.string().min(1) });
+const pushDestinationListsSchema = z.strictObject({ allow: z.array(pushDestinationSchema).optional(), deny: z.array(pushDestinationSchema).optional() });
 // Globs narrow repository-relative writes; absolute paths and parent segments cannot name that boundary.
 const writeGlobSchema = z.string().min(1).regex(/^(?![/\\])(?![A-Za-z]:)(?!.*(?:^|[/\\])\.\.(?:[/\\]|$)).+$/, 'A write glob is relative to a repository and contains no parent segment');
 const toolSchema = z.string().regex(/^(?:shell|file-write|file-read|web|agent|mcp:[^/\s]+\/[^/\s]+)$/, 'A tool is a harness-neutral kind or mcp:<server>/<tool> with optional star globs');
 
-/** The inner rules block of section 4.1; each type is optional and unknown fields are refused. */
+/** The inner rules block of sections 4.1 and 7.1; each type is optional and unknown fields are refused. */
 export const guardRulesSchema = z.strictObject({
   commands: commandListsSchema.optional(),
-  git: z.strictObject({ deny: z.array(gitActionSchema).optional() }).optional(),
+  git: z.strictObject({ deny: z.array(gitActionSchema).optional(), push: pushDestinationListsSchema.optional() }).optional(),
   writePaths: z.strictObject({ allow: z.array(writeGlobSchema).optional(), deny: z.array(writeGlobSchema).optional() }).optional(),
   tools: z.strictObject({ allow: z.array(toolSchema).optional(), deny: z.array(toolSchema).optional() }).optional(),
+  background: z.strictObject({ deny: z.boolean().optional() }).optional(),
+  // Section 7.4: the matchers of commands.deny and git.deny, refused at once and asked of the ship's owner.
+  ask: z.strictObject({ commands: z.array(commandSchema).optional(), git: z.array(gitActionSchema).optional() }).optional(),
 });
 
 /** A YAML rule-set document. The plugin also checks file-name agreement and the 64 KB source-byte limit. */
