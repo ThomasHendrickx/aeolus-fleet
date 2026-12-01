@@ -215,15 +215,16 @@ function ShipNameCell({ ship }: { ship: ListedShip }) {
 /**
  * Each column's share of the width, as the overview's mockup draws it: every
  * column in the page's width, never scrolling sideways. Seen keeps the width
- * of its widest activity ("answered 59 min") at a 1280 px window (#2136).
+ * of its widest activity ("answered 28 Sep, 14:21") at a 1280 px window (#2136);
+ * Report gives it the room, its full text in its title.
  */
 const COLUMN_WIDTHS = [
   { key: 'ship', width: 'w-[18%]' },
   { key: 'status', width: 'w-[13%]' },
-  { key: 'report', width: 'w-[20%]' },
+  { key: 'report', width: 'w-[14%]' },
   { key: 'squadron-and-labels', width: 'w-[15%]' },
   { key: 'runs-on', width: 'w-[25%]' },
-  { key: 'seen', width: 'w-40' },
+  { key: 'seen', width: 'w-52' },
   // The row menu's button whatever the width.
   { key: 'actions', width: 'w-14' },
 ] as const;
