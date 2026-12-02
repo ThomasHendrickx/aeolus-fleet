@@ -5,6 +5,7 @@ import { initialiseFleet, operatorCaller, registryUseCases } from '../../../test
 import { aCrewSettings, shipWithScopes } from '../../../test/support/crew-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { unwrap } from '../../testing/result.js';
+import { wholeShips } from '../../../test/support/ships.js';
 import type { ShipCaller } from '../shared/caller.js';
 import { newKey } from '../../testing/keys.js';
 
@@ -285,7 +286,7 @@ describe('approval problems are stored with the approvals and never acted on (#2
 
     expect(core.state.crewRequests.find((request) => request.shipId === scoutId)?.approvals).toEqual({ open: 0, recent: [] });
     await expect(registry.getShip(argo, { shipId: scoutId })).resolves.toMatchObject({ value: { crewRequest: { approvals: { open: 0, recent: [], problems: [] } } } });
-    await expect(registry.listFleet(argo)).resolves.toMatchObject({ ships: expect.arrayContaining([expect.objectContaining({ id: scoutId, crewRequest: expect.objectContaining({ approvals: { open: 0, recent: [], problems: [] } }) })]) });
+    await expect(registry.listFleet(argo).then((page) => page.ships).then(wholeShips).then((ships) => ships.find((ship) => ship.id === scoutId)?.crewRequest?.approvals)).resolves.toEqual({ open: 0, recent: [], problems: [] });
   });
 
   it('clears them with the approvals on a give-back and a new settings version', async () => {
