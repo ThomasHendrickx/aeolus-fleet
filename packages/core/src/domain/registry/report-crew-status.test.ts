@@ -236,3 +236,66 @@ describe('approvals are stored with the status and never acted on (#2122)', () =
     await expect(registry.getShip(argo, { shipId: scoutId })).resolves.toMatchObject({ value: { crewRequest: { approvals } } });
   });
 });
+
+const problems = [
+  {
+    kind: 'answer-not-counted' as const,
+    at: '2026-10-06T17:00:40.000Z',
+    firstAt: '2026-10-06T17:00:40.000Z',
+    count: 1,
+    action: 'Bash: git push origin main',
+    trigger: { kind: 'guard-ask' as const, rule: 'ask.commands git push', set: 'no-push', commit: '8d41e07' },
+    cause: 'owner' as const,
+    messageId: 'msg_01m8vc45a920c40h6kd9ex6p84' as const,
+  },
+  {
+    kind: 'asking-failed' as const,
+    at: '2026-10-06T17:00:30.000Z',
+    firstAt: '2026-10-06T17:00:10.000Z',
+    count: 4,
+    action: 'Bash: rm -rf build',
+    trigger: { kind: 'harness-permission' as const },
+    cause: 'The fleet did not answer whoami.',
+  },
+];
+
+describe('approval problems are stored with the approvals and never acted on (#2144)', () => {
+  it('stores them, reads them back on the ship and records a change when only they change', async () => {
+    unwrap(await registry.reportCrewStatus(trierarch, { shipId: scoutId, status: 'running', approvals: { open: 1, recent: [], problems: [] } }));
+    core.state.events.length = 0;
+
+    unwrap(await registry.reportCrewStatus(trierarch, { shipId: scoutId, status: 'running', approvals: { open: 1, recent: [], problems } }));
+
+    expect(core.state.crewRequests.find((request) => request.shipId === scoutId)).toMatchObject({ approvals: { open: 1, recent: [], problems } });
+    expect(core.state.events).toEqual([expect.objectContaining({ type: 'CrewStatusChanged' })]);
+    await expect(registry.getShip(argo, { shipId: scoutId })).resolves.toMatchObject({ value: { crewRequest: { approvals: { open: 1, recent: [], problems } } } });
+  });
+
+  it('records no change when the same problems come again', async () => {
+    unwrap(await registry.reportCrewStatus(trierarch, { shipId: scoutId, status: 'running', approvals: { open: 1, recent: [], problems } }));
+    core.state.events.length = 0;
+
+    unwrap(await registry.reportCrewStatus(trierarch, { shipId: scoutId, status: 'running', approvals: { open: 1, recent: [], problems } }));
+
+    expect(core.state.events).toEqual([]);
+  });
+
+  it('keeps an omitted list omitted and reads it back as none', async () => {
+    unwrap(await registry.reportCrewStatus(trierarch, { shipId: scoutId, status: 'running', approvals: { open: 0, recent: [] } }));
+
+    expect(core.state.crewRequests.find((request) => request.shipId === scoutId)?.approvals).toEqual({ open: 0, recent: [] });
+    await expect(registry.getShip(argo, { shipId: scoutId })).resolves.toMatchObject({ value: { crewRequest: { approvals: { open: 0, recent: [], problems: [] } } } });
+    await expect(registry.listFleet(argo)).resolves.toMatchObject({ ships: expect.arrayContaining([expect.objectContaining({ id: scoutId, crewRequest: expect.objectContaining({ approvals: { open: 0, recent: [], problems: [] } }) })]) });
+  });
+
+  it('clears them with the approvals on a give-back and a new settings version', async () => {
+    unwrap(await registry.reportCrewStatus(trierarch, { shipId: scoutId, status: 'crewing', approvals: { open: 1, recent: [], problems } }));
+    unwrap(await registry.giveBackCrewRequest(trierarch, { shipId: scoutId, settingsVersion: 1, reason: 'failed' }));
+    expect(core.state.crewRequests.find((request) => request.shipId === scoutId)).toMatchObject({ approvals: null });
+
+    unwrap(await registry.assignCrew(argo, { shipId: scoutId, trierarchShipId: trierarch.shipId, settingsVersion: 1 }));
+    unwrap(await registry.reportCrewStatus(trierarch, { shipId: scoutId, status: 'running', approvals: { open: 1, recent: [], problems } }));
+    unwrap(await registry.requestCrew(argo, { shipId: scoutId, settings: aCrewSettings() }));
+    expect(core.state.crewRequests.find((request) => request.shipId === scoutId)).toMatchObject({ approvals: null });
+  });
+});

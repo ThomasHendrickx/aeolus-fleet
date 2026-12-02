@@ -75,6 +75,30 @@ describe('a crew request on Postgres', () => {
     await expect(core.useCases.listFleet(argo).then((page) => page.ships).then(wholeShips).then((ships) => ships.find((ship) => ship.id === scoutId)?.crewRequest)).resolves.toMatchObject({ approvals });
   });
 
+  it('stores the approval problems inside the approvals and reads them on the ship and the fleet list, an omitted list as none (#2144)', async () => {
+    const problems = [
+      { kind: 'answer-not-counted' as const, at: '2026-12-02T10:05:00.000Z', firstAt: '2026-12-02T10:05:00.000Z', count: 1, action: 'Bash: git push origin main', trigger: { kind: 'guard-ask' as const, rule: 'ask.commands git push', set: 'no-push', commit: '8d41e07' }, cause: 'owner' as const, messageId: 'msg_01m8vc45a920c40h6kd9ex6p84' as const },
+      { kind: 'asking-failed' as const, at: '2026-12-02T10:04:00.000Z', firstAt: '2026-12-02T10:00:00.000Z', count: 4, action: 'Bash: rm -rf build', trigger: { kind: 'harness-permission' as const }, cause: 'The fleet did not answer whoami.' },
+    ];
+    const { shipId } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'troubled-computer', type: 'trierarch', scopes: ['crew:run'] }));
+    const trierarch: ShipCaller = { fleetId: argo.fleetId, shipId, kind: 'trierarch', scopes: ['crew:run'] };
+    unwrap(await core.useCases.requestCrew(argo, { shipId: scoutId, settings: aCrewSettings() }));
+    unwrap(await core.useCases.assignCrew(argo, { shipId: scoutId, trierarchShipId: shipId, settingsVersion: 1 }));
+    const crewRequestOnTheFleetList = () => core.useCases.listFleet(argo).then((page) => page.ships).then(wholeShips).then((ships) => ships.find((ship) => ship.id === scoutId)?.crewRequest);
+
+    unwrap(await core.useCases.reportCrewStatus(trierarch, { shipId: scoutId, status: 'running', approvals: { open: 1, recent: [], problems } }));
+
+    await expect(crewRequests()).resolves.toEqual([expect.objectContaining({ approvals: { open: 1, recent: [], problems } })]);
+    await expect(core.useCases.getShip(argo, { shipId: scoutId })).resolves.toMatchObject({ value: { crewRequest: { approvals: { open: 1, recent: [], problems } } } });
+    await expect(crewRequestOnTheFleetList()).resolves.toMatchObject({ approvals: { open: 1, recent: [], problems } });
+
+    unwrap(await core.useCases.reportCrewStatus(trierarch, { shipId: scoutId, status: 'running', approvals: { open: 0, recent: [] } }));
+
+    await expect(crewRequests()).resolves.toEqual([expect.objectContaining({ approvals: { open: 0, recent: [] } })]);
+    await expect(core.useCases.getShip(argo, { shipId: scoutId })).resolves.toMatchObject({ value: { crewRequest: { approvals: { open: 0, recent: [], problems: [] } } } });
+    await expect(crewRequestOnTheFleetList()).resolves.toMatchObject({ approvals: { open: 0, recent: [], problems: [] } });
+  });
+
   it('is stored once per ship, its settings as JSON, replaced in place with the next settings version', async () => {
     unwrap(await core.useCases.requestCrew(argo, { shipId: scoutId, settings: aCrewSettings({ harness: 'claude-code' }) }));
     core.clock.advance(60_000);
