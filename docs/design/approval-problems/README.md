@@ -40,6 +40,7 @@ Options:
 3. A problem on each open request, which means listing the open requests, not just counting them.
 None of these.
 Pick: 1. It keeps `recent` the record of what was decided, needs no list of open requests, and is the shape the issue and the trierarch already expect.
+Answer: option 1 (orchestrator-1). Decision: a list `problems` beside `recent`, the last 20, each `{ at, action, kind: "asking-failed" | "answer-not-counted", cause }`, with `action` and `trigger` shaped as in `recent`.
 
 ### A2. How long an entry stays
 
