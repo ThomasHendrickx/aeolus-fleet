@@ -1,6 +1,6 @@
 # Asking failures and rejected answers in the crew status approvals
 
-Design for [issue 2138](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2138). Purpose approved by Thomas; the lessons and the questions (section 3) are for his answers, and the detailed design follows them. Design only: nothing is built until it is approved. The mockups (section 4) draw the pick of A6; once approved they are the acceptance criteria of the console part.
+Design for [issue 2138](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2138). Purpose approved by Thomas; the six questions (section 3) answered through orchestrator-1. The detailed design (section 4) follows the answers and is proposed for approval, with the mockups (section 5) as the acceptance criteria of the console part. Design only: nothing is built until it is approved.
 
 ## 1. Purpose
 
@@ -72,6 +72,7 @@ Options:
 2. Free text of 1 to 500 characters for both.
 None of these.
 Pick: 1. A fixed check makes "never a person" hold by shape, and the console words it the same for every trierarch.
+Answer: option 1 (orchestrator-1). Decision: an `asking-failed` cause is free text of 1 to 500 characters, masked by the trierarch; an `answer-not-counted` cause is the failed 4.1 check as `question`, `owner`, `root` or `decided-by`, with no text.
 
 ### A5. Whether a rejected answer names its sender
 
@@ -81,6 +82,7 @@ Options:
 2. The sender's ship name when it is an agent or app, the kind alone for a person.
 None of these.
 Pick: 1. It keeps 4.1's rule whole and adds nothing the thread does not already hold.
+Answer: option 1, with an addition (orchestrator-1, relaying Thomas). Decision: no entry names a ship or a person. An `answer-not-counted` entry carries `messageId`, the id of the answer that was not counted, and the console links the entry straight to that message (`/messages/<messageId>`), whose sheet shows the sender by its ship id, so the sender is one click away when investigating a possible spoof. Ship names can change; ids are traceable, so the entry keeps the id, never a name. An `asking-failed` entry carries no `messageId`: no message went.
 
 ### A6. Where the console shows them
 
@@ -91,10 +93,63 @@ Options:
 3. As 1, plus an attention note under the card's head while `open` is above zero and the newest problem is newer than the newest outcome.
 None of these.
 Pick: 1. It shows exactly what the purpose asks, where the guard already reports; showing the outcomes is a separate want.
+Answer: option 1 (orchestrator-1). Decision: an Approvals row on the crew request card under Refusals: the open count, then one line per problem, newest first (when, "Asking failed" or "Answer not counted", the action, the cause, and for a rejected answer a link to its message, A5), in the attention tone. The outcomes stay API only.
 
-## 4. Mockups
+## 4. Detailed design
 
-The crew request card alone, before from `main` (the same running card: an ask failing shows nothing) and after with the pick of A6 drawn in. States after: 1 running, nothing open, no problems ("0 open"); 2 running, 1 open, its ask failing (4 times); 3 running, 1 open, an answer not counted, then an older asking failure since cleared. Names are placeholders.
+Proposed, from the answers. Each part names where it is built.
+
+### 4.1 The field (common)
+
+`approvalsStatusSchema` gains `problems`, an array of at most 20 (`APPROVALS_PROBLEMS_MAX`), newest first, each entry one of:
+
+```json
+{ "kind": "asking-failed", "at": "<ISO>", "firstAt": "<ISO>", "count": 4,
+  "action": "Bash: rm -rf build", "trigger": { "kind": "harness-permission" },
+  "cause": "The fleet did not answer whoami." }
+
+{ "kind": "answer-not-counted", "at": "<ISO>", "firstAt": "<ISO>", "count": 1,
+  "action": "Bash: git push origin main", "trigger": { "kind": "guard-ask", "rule": "ask.commands git push", "set": "no-push", "commit": "8d41e07" },
+  "cause": "owner", "messageId": "msg_..." }
+```
+
+- A discriminated union on `kind`, each entry a strict object, so a stray key (a name, a ship id) is refused, not stripped.
+- `action` and `trigger` as in `recent` (1 to 500 characters; the same trigger union).
+- `count` an integer of at least 1; `firstAt` no later than `at` (A3).
+- `asking-failed`: `cause` a string of 1 to 500 characters, masked by the trierarch (A4); no `messageId` (A5).
+- `answer-not-counted`: `cause` one of `question`, `owner`, `root`, `decided-by` (the 4.1 checks 1 to 4, A4); `messageId` the id of the answer not counted, a `msg_` id (A5).
+- Open as A7 (sent as a card): `problems` is optional on the way in. A trierarch on #697's build already reports `approvals` without it to core 0.50.0; refusing that would refuse its whole crew status. An omitted `problems` is stored as omitted and read back as `[]`. This is the one tolerance in the design; the alternative is a required field and every running trierarch's crew status refused until it updates.
+
+### 4.2 Store and read (core)
+
+- No migration: `approvals` is already a JSONB column of `crew_requests`; `problems` lives inside it.
+- `reportCrewStatus` stores `problems` with the rest of `approvals` and never acts on it (0016). Everything else is as `approvals` is today (L4): an omitted `approvals` is unknown; a new settings version, give-back, new assignment and release clear it; a change of `problems` alone records `CrewStatusChanged`, as the whole `approvals` is compared.
+- The ship read and the fleet list return it inside `crewRequest.approvals`. The fleet list carries up to 20 more small entries per ship; no new query, join or index (performance: the same row, the same column).
+
+### 4.3 The card (console)
+
+- `CrewRequestCard` takes `approvals` (null while unknown). Null: no Approvals row. Otherwise an Approvals row under Refusals, as in section 5: "N open", then one line per entry of `problems`, newest first, in the attention tone.
+- A line: "Asking failed" or "Answer not counted"; when, relative with the full time on hover (as the card's other times); ", N times" when the count is above 1; the action in mono; the cause.
+- A rejected answer's cause is worded by the console from its check: `question` "Not an answer to an open question of this ship."; `owner` "Not from the owner it was asked of."; `root` "No person at the root of this ship's owner chain."; `decided-by` "Who decided does not match who answered." It ends with "Open message", a link to `/messages/<messageId>`, whose sheet names the sender with its ship id (A5).
+- The outcomes in `recent` stay API only (A6).
+
+### 4.4 The trierarch (aeolus-fleet-trierarch, after the core release)
+
+A follow-up to #697 there: it raises `MinimumCoreVersion` to the release that carries `problems`, and reports from its request state one entry per request and kind (A3), the cause masked as its views are, the not-counted answer's message id, the last 20 kept as history (A2). Until then it logs them, as today.
+
+### 4.5 Tests
+
+- Common: each kind accepted; refused for an unknown kind, a stray key, a `messageId` on `asking-failed` or missing on `answer-not-counted`, a cause outside the check values, a count of 0, more than 20 entries; `approvals` without `problems` accepted.
+- Core, use case with in-memory ports: `problems` stored and read; a change of `problems` alone records `CrewStatusChanged`, the same `problems` none; cleared with `approvals`. Postgres: stored and read on the ship and the fleet list.
+- Console: a story per state of section 5 with play checks (no row while null; "0 open"; an asking failure with its count; a rejected answer with its worded check and its link to `/messages/<id>`).
+
+### 4.6 Build issues
+
+After approval: one in aeolus-fleet (common, core and console, one slice) and one in aeolus-fleet-trierarch (the follow-up of 4.4), the second after the core release.
+
+## 5. Mockups
+
+The crew request card alone, before from `main` (the same running card: an ask failing shows nothing) and after with A6 and A5 drawn in. States after: 1 running, nothing open, no problems ("0 open"); 2 running, 1 open, its ask failing (4 times); 3 running, 1 open, an answer not counted with its Open message link (A5), then an older asking failure since cleared. Names are placeholders.
 
 Drawn with the console's own parts (CrewRequestCard and its SettingsGrid) and `@aeolus-fleet/ui`, rendered in the console's Storybook in Chromium at 375 and 1440 wide, light and dark.
 
