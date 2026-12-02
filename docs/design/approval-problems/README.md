@@ -51,6 +51,7 @@ Options:
 3. History with a flag per entry saying whether its request is still open, which the trierarch updates.
 None of these.
 Pick: 1. It matches every earlier crew status list, keeps a rejected answer visible after the request moves on, and asks the trierarch for no bookkeeping beyond appending.
+Answer: option 1 (orchestrator-1). Decision: `problems` is a history of the last 20, kept after its request is sent, answered or ended; the console shows when each happened, and `open` says whether anything still waits.
 
 ### A3. A failure that repeats
 
