@@ -1,4 +1,4 @@
-import { PAGE_SIZE_DEFAULT, type PluginReads, type ScopeName, type ShipPosition, type ShipId, type ShipKind, type ShipStatus } from '@aeolus-fleet/common';
+import { PAGE_SIZE_DEFAULT, type ApprovalsStatus, type ApprovalsStatusRead, type PluginReads, type ScopeName, type ShipPosition, type ShipId, type ShipKind, type ShipStatus } from '@aeolus-fleet/common';
 
 import type { Caller } from '../shared/caller.js';
 import type { EffectiveScopes } from './effective-scopes.js';
@@ -14,6 +14,11 @@ import type { ShipReport } from './ship-report.js';
 import type { LeaseActivity } from './lease-activity.js';
 import { shipStatus } from './ship.js';
 import { NO_PLUGIN_READS } from './plugin-reads.js';
+
+/** The approvals as a read returns them: a trierarch that leaves out problems has none to show (A7). */
+function approvalsRead(approvals: ApprovalsStatus): ApprovalsStatusRead {
+  return { ...approvals, problems: approvals.problems ?? [] };
+}
 
 /** A ship as the fleet snapshot shows it. */
 export interface ListedShip {
@@ -43,7 +48,9 @@ export interface ListedShip {
   activity: LeaseActivity | null;
   /** The ship's crew request by its settings version and when it was requested, never its settings; null when it holds none. */
   crewRequest:
-    | (Pick<CrewRequest, 'settingsVersion' | 'requestedAt' | 'status' | 'reason' | 'attempt' | 'sessionStartedAt' | 'guard' | 'approvals'> & {
+    | (Pick<CrewRequest, 'settingsVersion' | 'requestedAt' | 'status' | 'reason' | 'attempt' | 'sessionStartedAt' | 'guard'> & {
+        /** The approvals its trierarch reported, an omitted problems list read as none (#2144); null while unknown. */
+        approvals: ApprovalsStatusRead | null;
         /** The trierarch ship it is assigned to, by id and name; null while unassigned. */
         assignedTo: { id: ShipId; name: string } | null;
         /** The ship that made it last, by id and name; null for a request made before it was recorded. */
@@ -160,7 +167,7 @@ export function listedShipOf({
       attempt: crewRequest.attempt,
       sessionStartedAt: crewRequest.sessionStartedAt,
       guard: crewRequest.guard,
-      approvals: crewRequest.approvals,
+      approvals: crewRequest.approvals && approvalsRead(crewRequest.approvals),
       givenBack: crewRequestGivenBack,
     },
     labels,

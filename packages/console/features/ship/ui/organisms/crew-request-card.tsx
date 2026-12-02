@@ -1,4 +1,4 @@
-import type { GuardStatus, Party } from '@aeolus-fleet/common';
+import type { ApprovalProblem, ApprovalsStatusRead, GuardStatus, Party } from '@aeolus-fleet/common';
 import { CircleX, Clock, KeyRound, ListChecks, LoaderCircle, Pen, Power, RotateCcw, ShipWheel } from 'lucide-react';
 import Link from 'next/link';
 import { Fragment, type ReactNode } from 'react';
@@ -20,6 +20,8 @@ export type CrewRequestBusy = 'request' | 'remove' | 'restart' | undefined;
 
 interface CrewRequestCardProps {
   guard?: GuardStatus | null;
+  /** The approvals its trierarch reported; null while unknown, which shows no Approvals row. */
+  approvals?: ApprovalsStatusRead | null;
   stage: CrewRequestStage;
   /** Who asked for it, as recorded on the request; null while unknown. */
   requestedBy: Party | null;
@@ -204,8 +206,74 @@ function RepositoriesRow({ label, repositories }: { label: string; repositories:
   );
 }
 
+/** The failed 4.1 check of a rejected answer, as the console words it (docs/design/approval-problems, 4.3). */
+const ANSWER_CHECK_WORDS: Record<Extract<ApprovalProblem, { kind: 'answer-not-counted' }>['cause'], string> = {
+  question: 'Not an answer to an open question of this ship.',
+  owner: 'Not from the owner it was asked of.',
+  root: 'No person at the root of this ship’s owner chain.',
+  'decided-by': 'Who decided does not match who answered.',
+};
+
+/** One problem in the attention tone: the kind, when, how often, the action and the cause; a rejected answer links to its message. */
+function ApprovalProblemLine({ problem, now }: { problem: ApprovalProblem; now: Date }) {
+  const when = relativeTime(new Date(problem.at), now);
+  return (
+    <div
+      role="alert"
+      data-testid="crew-request-approval-problem"
+      className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-meta [&_svg]:mt-0.5 [&_svg]:size-(--size-icon-sm) [&_svg]:shrink-0 ${NOTE_TONES.attention}`}
+    >
+      <CircleX aria-hidden />
+      <span className="min-w-0 break-words">
+        <strong className="font-medium">{problem.kind === 'asking-failed' ? 'Asking failed' : 'Answer not counted'}</strong>{' '}
+        <Time at={problem.at} now={now}>
+          {when === 'Just now' ? 'just now' : when}
+        </Time>
+        {problem.count > 1 ? `, ${String(problem.count)} times` : null}: <span className="font-mono text-id break-all">{problem.action}</span>.{' '}
+        {problem.kind === 'asking-failed' ? (
+          problem.cause
+        ) : (
+          <>
+            {ANSWER_CHECK_WORDS[problem.cause]}{' '}
+            <Link href={`/messages/${problem.messageId}`} data-testid="crew-request-approval-message" className="font-medium underline underline-offset-3">
+              Open message
+            </Link>
+          </>
+        )}
+      </span>
+    </div>
+  );
+}
+
+/** The Approvals row (A6): the open count, then one line per problem, newest first. The outcomes stay API only. */
+function ApprovalsRow({ approvals, now }: { approvals: ApprovalsStatusRead; now: Date }) {
+  return (
+    <div className="col-span-full flex min-w-0 flex-col gap-0.5" data-testid="crew-request-approvals">
+      <dt className="text-caption font-medium text-muted-foreground">Approvals</dt>
+      <dd className="flex min-w-0 flex-col gap-1.5">
+        <span className="text-body tabular-nums">{approvals.open} open</span>
+        {approvals.problems.map((problem) => (
+          <ApprovalProblemLine key={`${problem.kind}:${problem.firstAt}:${problem.at}:${problem.action}`} problem={problem} now={now} />
+        ))}
+      </dd>
+    </div>
+  );
+}
+
 /** A request's settings, as a grid of label and value (canvas CrewRequest, with the plugin). */
-function SettingsGrid({ rows, machineLabels = [], guard }: { rows: readonly SettingsRow[]; machineLabels?: readonly LabelChipData[]; guard?: GuardStatus | null }) {
+function SettingsGrid({
+  rows,
+  machineLabels = [],
+  guard,
+  approvals,
+  now,
+}: {
+  rows: readonly SettingsRow[];
+  machineLabels?: readonly LabelChipData[];
+  guard?: GuardStatus | null;
+  approvals?: ApprovalsStatusRead | null;
+  now: Date;
+}) {
   return (
     <dl data-testid="crew-request-settings" className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-5 gap-y-3 border-t border-border pt-3">
       {rows.map((row) =>
@@ -244,6 +312,7 @@ function SettingsGrid({ rows, machineLabels = [], guard }: { rows: readonly Sett
           <dd className="text-body tabular-nums">{guard.refusals}{guard.refusals === 0 ? null : <span className="text-meta text-muted-foreground">, see session activity</span>}</dd>
         </div>
       </>}
+      {approvals === undefined || approvals === null ? null : <ApprovalsRow approvals={approvals} now={now} />}
       {machineLabels.length === 0 ? null : (
         <div className="col-span-full flex min-w-0 flex-col gap-0.5" data-testid="crew-request-machine-labels">
           <dt className="text-caption font-medium text-muted-foreground">Machine labels</dt>
@@ -450,7 +519,7 @@ export function CrewRequestCard(props: CrewRequestCardProps) {
         )
       ) : null}
       {failed}
-      {props.settingsRows === undefined ? null : <SettingsGrid rows={props.settingsRows} machineLabels={props.machineLabels} guard={props.guard} />}
+      {props.settingsRows === undefined ? null : <SettingsGrid rows={props.settingsRows} machineLabels={props.machineLabels} guard={props.guard} approvals={props.approvals} now={now} />}
       {stage.kind === 'assigned' && props.login?.spentOnKeyUsd !== undefined ? <SpentOnKey amount={props.login.spentOnKeyUsd} /> : null}
       <p className="text-meta text-muted-foreground">
         {stage.kind === 'needsCrew' && !props.hasTrierarchs
