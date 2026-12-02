@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { approvalsStatusSchema } from './approvals.js';
+import { approvalsStatusReadSchema, approvalsStatusSchema } from './approvals.js';
 import { guardStatusSchema } from './guard.js';
 import { releaseReportInputSchema } from './release-report.js';
 
@@ -100,7 +100,7 @@ export const listedCrewRequestSchema = z.object({
   /** The guard applied to these settings; null until reported, cleared when settings or assignment change. */
   guard: guardStatusSchema.nullable(),
   /** The approvals its trierarch reported, stored and never acted on; null until reported, cleared like the guard. */
-  approvals: approvalsStatusSchema.nullable(),
+  approvals: approvalsStatusReadSchema.nullable(),
   /** The trierarchs that gave it back before their crew was final, oldest first (#382): placement leaves them out. Cleared on every new settings version. */
   givenBack: z.array(
     z.object({ trierarch: z.object({ id: idSchema('ship'), name: z.string() }), settingsVersion: z.int().min(1), reason: z.string(), givenBackAt: z.iso.datetime() }),

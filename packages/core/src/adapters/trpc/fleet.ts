@@ -455,7 +455,7 @@ export const fleetRouter = router({
       description: [
         "Needs crew:run, for a ship whose crew request is assigned to yours. Says how its crew stands: crewing, running, restarting, crashed or releasing.",
         `Reports guard sets at their applied commits, a refusal count and at most ${GUARD_RECENT_REFUSALS_MAX} recent refusals. Omitted guard means unknown; settings, assignment and release changes clear it.`,
-        'Reports approvals too: the open count and the last 20 decided, stored and never acted on; omitted means unknown and it clears as the guard does.',
+        'Reports approvals too: the open count, the last 20 decided and the last 20 problems (asking failed, answer not counted), stored and never acted on; omitted means unknown and it clears as the guard does; omitted problems read as none.',
         'Once the request is releasing, only releasing: stop its session, end its lease, then call confirmCrewRelease.',
       ].join(' '),
     })
