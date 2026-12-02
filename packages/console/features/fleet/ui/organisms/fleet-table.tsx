@@ -212,19 +212,14 @@ function ShipNameCell({ ship }: { ship: ListedShip }) {
   );
 }
 
-/**
- * Each column's share of the width, as the overview's mockup draws it: every
- * column in the page's width, never scrolling sideways. Seen keeps the width
- * of its widest activity ("answered 28 Sep, 14:21") at a 1280 px window (#2136);
- * Report gives it the room, its full text in its title.
- */
+/** Each column's share of the width, as the overview's mockup draws it: every column in the page's width, never scrolling sideways. */
 const COLUMN_WIDTHS = [
   { key: 'ship', width: 'w-[18%]' },
   { key: 'status', width: 'w-[13%]' },
-  { key: 'report', width: 'w-[14%]' },
+  { key: 'report', width: 'w-[20%]' },
   { key: 'squadron-and-labels', width: 'w-[15%]' },
   { key: 'runs-on', width: 'w-[25%]' },
-  { key: 'seen', width: 'w-52' },
+  { key: 'seen', width: 'w-[9%]' },
   // The row menu's button whatever the width.
   { key: 'actions', width: 'w-14' },
 ] as const;
@@ -326,8 +321,7 @@ function DesktopTable({
                 <RunsOn ship={ship} now={now} />
               </TableCell>
               <TableCell>
-                {/* The activity follows the age, and goes under it when the line has no room. */}
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className="flex min-w-0 items-center gap-2">
                   <SeenTime seenAt={ship.lastSeenAt} now={now} testId="fleet-last-seen" />
                   <ActivityLine activity={ship.activity} now={now} variant="row" testId="fleet-activity" />
                 </span>
