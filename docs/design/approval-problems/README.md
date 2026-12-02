@@ -1,6 +1,6 @@
 # Asking failures and rejected answers in the crew status approvals
 
-Design for [issue 2138](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2138). Purpose approved by Thomas; the six questions (section 3) answered through orchestrator-1. The detailed design (section 4) follows the answers and is proposed for approval, with the mockups (section 5) as the acceptance criteria of the console part. Design only: nothing is built until it is approved.
+Design for [issue 2138](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2138). Purpose approved by Thomas; the seven questions (section 3) answered through orchestrator-1. The detailed design (section 4) follows the answers and is proposed for approval, with the mockups (section 5) as the acceptance criteria of the console part. Design only: nothing is built until it is approved.
 
 ## 1. Purpose
 
@@ -95,6 +95,16 @@ None of these.
 Pick: 1. It shows exactly what the purpose asks, where the guard already reports; showing the outcomes is a separate want.
 Answer: option 1 (orchestrator-1). Decision: an Approvals row on the crew request card under Refusals: the open count, then one line per problem, newest first (when, "Asking failed" or "Answer not counted", the action, the cause, and for a rejected answer a link to its message, A5), in the attention tone. The outcomes stay API only.
 
+### A7. Whether `problems` is optional on the way in
+
+Context: raised by the detailed design (4.1). A trierarch on #697's build already reports `approvals` without `problems` to core 0.50.0; a required field would refuse its whole crew status, not just the field, until its follow-up ships. Decision 0013 says no compatibility layers before 1.0.0.
+Options:
+1. Optional: an omitted `problems` is accepted, stored as omitted and read back as `[]`.
+2. Required: every running trierarch's crew status refused from the core release until the trierarch follow-up ships.
+None of these.
+Pick: 1. A required field turns a missing visibility feature into refused crew statuses for every running ship; the tolerance costs one default.
+Answer: option 1 (orchestrator-1). Decision: `problems` is optional on the way in; omitted reads back as `[]`.
+
 ## 4. Detailed design
 
 Proposed, from the answers. Each part names where it is built.
@@ -118,7 +128,7 @@ Proposed, from the answers. Each part names where it is built.
 - `count` an integer of at least 1; `firstAt` no later than `at` (A3).
 - `asking-failed`: `cause` a string of 1 to 500 characters, masked by the trierarch (A4); no `messageId` (A5).
 - `answer-not-counted`: `cause` one of `question`, `owner`, `root`, `decided-by` (the 4.1 checks 1 to 4, A4); `messageId` the id of the answer not counted, a `msg_` id (A5).
-- Open as A7 (sent as a card): `problems` is optional on the way in. A trierarch on #697's build already reports `approvals` without it to core 0.50.0; refusing that would refuse its whole crew status. An omitted `problems` is stored as omitted and read back as `[]`. This is the one tolerance in the design; the alternative is a required field and every running trierarch's crew status refused until it updates.
+- `problems` is optional on the way in (A7): an omitted `problems` is stored as omitted and read back as `[]`.
 
 ### 4.2 Store and read (core)
 
