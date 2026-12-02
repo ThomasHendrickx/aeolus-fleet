@@ -258,3 +258,82 @@ async function checkGuardLayout(element: HTMLElement) {
     await page.viewport(original.width, original.height);
   }
 }
+
+/** Approval problems (docs/design/approval-problems, section 5): an asking failure that repeats, a rejected answer with its message. */
+const ASKING_FAILED = {
+  kind: 'asking-failed',
+  at: minutesAgo(2),
+  firstAt: minutesAgo(9),
+  count: 4,
+  action: 'Bash: rm -rf build',
+  trigger: { kind: 'harness-permission' },
+  cause: 'The fleet did not answer whoami.',
+} as const;
+const ANSWER_NOT_COUNTED = {
+  kind: 'answer-not-counted',
+  at: minutesAgo(1),
+  firstAt: minutesAgo(1),
+  count: 1,
+  action: 'Bash: git push origin main',
+  trigger: { kind: 'guard-ask', rule: 'ask.commands git push', set: 'no-push', commit: '8d41e07' },
+  cause: 'owner',
+  messageId: 'msg_01m8vc45a920c40h6kd9ex6p84',
+} as const;
+const CLEARED_ASKING_FAILED = { ...ASKING_FAILED, at: minutesAgo(42), firstAt: minutesAgo(44), count: 2, cause: 'The fleet did not answer the send.' } as const;
+
+/** Approvals unknown: no Approvals row. */
+export const ApprovalsUnknown: Story = {
+  args: { ...GuardRunning.args, approvals: null },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByTestId('crew-request-approvals')).toBeNull();
+  },
+};
+/** State 1: running, nothing open, no problems. */
+export const ApprovalsNoneOpen: Story = {
+  args: { ...GuardRunning.args, approvals: { open: 0, recent: [], problems: [] } },
+  play: async ({ canvasElement }) => {
+    const approvals = within(canvasElement).getByTestId('crew-request-approvals');
+    await expect(approvals).toHaveTextContent('Approvals0 open');
+    await expect(within(approvals).queryAllByTestId('crew-request-approval-problem')).toEqual([]);
+  },
+};
+/** State 2: running, 1 open, its ask failing 4 times. */
+export const ApprovalsAskingFailed: Story = {
+  args: { ...GuardRunning.args, approvals: { open: 1, recent: [], problems: [ASKING_FAILED] } },
+  play: async ({ canvasElement }) => {
+    const approvals = within(canvasElement).getByTestId('crew-request-approvals');
+    await expect(approvals).toHaveTextContent('1 open');
+    await expect(within(approvals).getAllByTestId('crew-request-approval-problem').map((line) => line.textContent)).toEqual([
+      'Asking failed 2 min ago, 4 times: Bash: rm -rf build. The fleet did not answer whoami.',
+    ]);
+    await expect(within(approvals).getByText('2 min ago')).toHaveAttribute('dateTime', ASKING_FAILED.at);
+    await checkGuardLayout(within(canvasElement).getByTestId('crew-request'));
+  },
+};
+/** State 3: running, 1 open, an answer not counted with its message, then an older asking failure since cleared. */
+export const ApprovalsAnswerNotCounted: Story = {
+  args: { ...GuardRunning.args, approvals: { open: 1, recent: [], problems: [ANSWER_NOT_COUNTED, CLEARED_ASKING_FAILED] } },
+  play: async ({ canvasElement }) => {
+    const approvals = within(canvasElement).getByTestId('crew-request-approvals');
+    await expect(within(approvals).getAllByTestId('crew-request-approval-problem').map((line) => line.textContent)).toEqual([
+      'Answer not counted 1 min ago: Bash: git push origin main. Not from the owner it was asked of. Open message',
+      'Asking failed 42 min ago, 2 times: Bash: rm -rf build. The fleet did not answer the send.',
+    ]);
+    await expect(within(approvals).getByRole('link', { name: 'Open message' })).toHaveAttribute('href', '/messages/msg_01m8vc45a920c40h6kd9ex6p84');
+    await checkGuardLayout(within(canvasElement).getByTestId('crew-request'));
+  },
+};
+/** Each failed check, worded by the console. */
+export const ApprovalsEachFailedCheck: Story = {
+  args: {
+    ...GuardRunning.args,
+    approvals: { open: 4, recent: [], problems: (['question', 'owner', 'root', 'decided-by'] as const).map((cause) => ({ ...ANSWER_NOT_COUNTED, cause })) },
+  },
+  play: async ({ canvasElement }) => {
+    const lines = within(canvasElement).getAllByTestId('crew-request-approval-problem');
+    await expect(lines[0]).toHaveTextContent('Not an answer to an open question of this ship.');
+    await expect(lines[1]).toHaveTextContent('Not from the owner it was asked of.');
+    await expect(lines[2]).toHaveTextContent('No person at the root of this ship’s owner chain.');
+    await expect(lines[3]).toHaveTextContent('Who decided does not match who answered.');
+  },
+};
