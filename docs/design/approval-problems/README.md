@@ -62,6 +62,7 @@ Options:
 3. The first failure only, until the request moves on.
 None of these.
 Pick: 1. With 2, one retrying request pushes every other entry out within 20 passes; with 3, the cause shown can be stale.
+Answer: option 1 (orchestrator-1). Decision: one entry per request and kind; `at` is the latest, `firstAt` the first, `count` the number of times, and the cause the latest.
 
 ### A4. What a cause may say
 
