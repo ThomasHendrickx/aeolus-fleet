@@ -146,6 +146,7 @@ export function ShipCrewRequest({ ship, timeline, now }: { ship: ShipDetail; tim
         busy={stage.kind === 'none' && plugin.isPending ? 'request' : busy}
         error={error}
         guard={request?.guard}
+        approvals={request?.approvals}
         settingsRows={request === null ? undefined : settingsRows(settings)}
         {...(login === undefined ? {} : { login })}
         {...(request === null || labelContext === undefined ? {} : { machineLabels: pickedChips(machineLabelIdsOf(settings), labelContext) })}
