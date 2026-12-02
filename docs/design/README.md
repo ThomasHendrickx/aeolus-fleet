@@ -19,6 +19,7 @@ Feature designs, one folder each; the status of each is at its top:
 | Folder | What it designs |
 | --- | --- |
 | [app-navigation](app-navigation/README.md) | Purpose and five picks approved; one launcher panel for apps and fleets at the start of the bar, account button at its end, round 4 mockups await approval |
+| [approval-problems](approval-problems/README.md) | Questions answered; detailed design and mockups proposed: asking failures and rejected answers in the crew status approvals, shown on the ship |
 | [approval-path](approval-path/README.md) | Questions answered; detailed design, the owner-root fact in whoami and the flow proposed: one way for every session to ask its owner, in a tree of ships |
 | [a2a](a2a/README.md) | A2A in and out through the gateway |
 | [accounts](accounts/accounts.md) | Accounts and roles: which person acts as which ship, and may do what |
