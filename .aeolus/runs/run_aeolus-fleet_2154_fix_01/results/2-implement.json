@@ -1,0 +1,50 @@
+{
+  "task": "run-aeolus-fleet-2154-fix-01-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2154",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2154_fix_01",
+  "step": 2,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Ship detail reports wrap full multiword and unbroken notes without clipping; compact rows are unchanged.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "The ship page displays the complete report note at every supported viewport width, including narrow phones. Multiword and unbroken text wraps, with no clipping, ellipsis or hover needed.",
+      "met": true,
+      "evidence": "Long Report browser story failed before the fix (scrollWidth 2183 > clientWidth 51) and passed at 360, 375, 640, 1440, 1920 and 2560 px."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The growing note does not overlap or clip the report state, task, step, changed time, activity, last-seen or neighbouring metadata, and adds no horizontal page overflow.",
+      "met": true,
+      "evidence": "Long Report checks note containment, step and activity separation and page horizontal overflow at all six widths."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Short notes, null notes, no report, and permission-dependent task links remain correct.",
+      "met": true,
+      "evidence": "ReportLine and ShipHeader browser stories passed, including short, missing, task/step and permission-dependent message variants; null-note handling unchanged."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Compact report rows in Fleet overview, squadron Members and Health retain their current truncation/title and recency behaviour.",
+      "met": true,
+      "evidence": "RowReport is unchanged; report-line, fleet-table, member-list and silent-members browser stories passed."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "commit": "3942830185368745b8c394a3f867034679fa611a",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7569/7570",
+      "skipped": 1
+    }
+  ],
+  "notes": [
+    "Repository check:push passed: typecheck, lint, 322 database expected-list integration tests, 7569 unit tests (1 skipped), query plans. 135 related browser stories also passed. No end-to-end tests were run in implementation."
+  ]
+}
