@@ -1,0 +1,44 @@
+{
+  "task": "run-aeolus-fleet-2154-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2154",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2154_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "size": "small",
+  "summary": "Identified FullReport truncation; scope wrapping to detail view with responsive browser tests and compact-row regression.",
+  "cause": "FullReport applies truncate inside a constrained responsive Location cell, preventing wrapping and clipping the note.",
+  "plan": "First test long and unbroken notes in actual browser layout at phone and desktop widths. Then scope wrapping to FullReport using the existing anywhere-wrap pattern, allow normal vertical growth and check neighbours. Keep RowReport untouched and rerun report/header/row regression tests.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "The ship page displays the complete report note at every supported viewport width, including narrow phones. Multiword and unbroken text wraps, with no clipping, ellipsis or hover needed.",
+      "met": false,
+      "evidence": "report-line.tsx FullReport applies truncate. Implementation and verification pending."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The growing note does not overlap or clip the report state, task, step, changed time, activity, last-seen or neighbouring metadata, and adds no horizontal page overflow.",
+      "met": false,
+      "evidence": "ship-header.tsx MetaStrip is a constrained responsive grid. Implementation and verification pending."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Short notes, null notes, no report, and permission-dependent task links remain correct.",
+      "met": false,
+      "evidence": "ReportLine handles absent reports and TaskLabel has permission-aware links. Implementation and verification pending."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Compact report rows in Fleet overview, squadron Members and Health retain their current truncation/title and recency behaviour.",
+      "met": false,
+      "evidence": "ReportLine has three independent row consumers. Implementation and verification pending."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2154_fix_01/requirements.md"
+  ]
+}
