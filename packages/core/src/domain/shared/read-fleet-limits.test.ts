@@ -1,10 +1,10 @@
 import type { FleetId } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { addAgentShip, addViewerShip, crewAboard, deliveryInFlight, initialiseFleet, operatorCaller, withInstallationSettings } from '../../../test/support/core-fixtures.js';
+import { addAgentShip, addViewerShip, crewAboard, deliveryInFlight, initialiseFleet, operatorCaller, registryUseCases, withInstallationSettings } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
+import { unwrap } from '../../testing/result.js';
 import type { ShipCaller } from './caller.js';
-import { FOLLOWING_DEFAULTS } from '../registry/limits.js';
 import { createReadFleetLimits, type ReadFleetLimits } from './read-fleet-limits.js';
 
 let core: InMemoryCore;
@@ -61,17 +61,18 @@ describe("reading the caller's fleet's limits", () => {
     withInstallationSettings(core, { defaultRetentionDays: 30 });
     const keptFrom = new Date('2026-09-04T11:00:00.000Z');
     core.state.fleetPrunes.push({ fleetId, prunedAt: core.clock.now(), keptFrom });
-    core.state.fleetLimitSettings.push({ ...FOLLOWING_DEFAULTS, fleetId, retention: { kind: 'fleet', days: null } });
+    unwrap(await registryUseCases(core).setFleetLimits({ fleetId, retention: { kind: 'fleet', days: null } }));
 
     await expect(readLimits(argo)).resolves.toMatchObject({ retention: { days: null, source: 'fleet', keptFrom } });
   });
 
   it('distinguishes a one-day fleet override from inherited retention', async () => {
     withInstallationSettings(core, { defaultRetentionDays: 30 });
-    core.state.fleetLimitSettings.push({ ...FOLLOWING_DEFAULTS, fleetId, retention: { kind: 'fleet', days: 1 } });
+    const { setFleetLimits } = registryUseCases(core);
+    unwrap(await setFleetLimits({ fleetId, retention: { kind: 'fleet', days: 1 } }));
 
     await expect(readLimits(argo)).resolves.toMatchObject({ retention: { days: 1, source: 'fleet', keptFrom: null } });
-    core.state.fleetLimitSettings.pop();
+    unwrap(await setFleetLimits({ fleetId, retention: { kind: 'default' } }));
     await expect(readLimits(argo)).resolves.toMatchObject({ retention: { days: 30, source: 'default', keptFrom: null } });
   });
 

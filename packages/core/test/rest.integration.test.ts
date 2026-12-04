@@ -717,7 +717,7 @@ describe('the fleet actions at /api/v1/fleet', () => {
     const limits = await ok(request('fleet/limits', { crewToken: reader.crewToken, method: 'GET' }), fleetLimitsOutputSchema);
 
     // Then it reads the fleet's retention
-    expect(limits.retention).toEqual({ days: 30, source: 'default', keptFrom: null });
+    expect(limits.retention).toEqual({ days: 30, source: 'fleet', keptFrom: null });
   });
 
   it('follow the fleet: the current number without a position, then the events after it', async () => {

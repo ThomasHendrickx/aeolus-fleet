@@ -165,6 +165,11 @@ describe("a fleet's limits", () => {
     expect(limits.ships.count).toBe(await database.ship.count({ where: { fleetId: homeFleet, retiredAt: null } }));
     expect(limits.dailyMessages).toMatchObject({ limit: 1000, resetsAt: '2026-10-05T00:00:00.000Z' });
     expect(limits.retention).toEqual({ days: 30, source: 'default', keptFrom: null });
+
+    await installation().fleets.setLimits.mutate({ fleetId: homeFleet, retention: { kind: 'fleet', days: null } });
+    await expect(console.fleet.limits.query()).resolves.toMatchObject({ retention: { days: null, source: 'fleet', keptFrom: null } });
+    await installation().fleets.setLimits.mutate({ fleetId: homeFleet, retention: { kind: 'default' } });
+    await expect(console.fleet.limits.query()).resolves.toMatchObject({ retention: { days: 30, source: 'default', keptFrom: null } });
   });
 
   it("are read with where the fleet's finished history begins once a pruning pass let older history go", async () => {

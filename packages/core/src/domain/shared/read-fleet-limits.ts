@@ -6,8 +6,8 @@ import { nextUtcDayStart, utcDayStart } from './utc-day.js';
 
 /** Outbound port: what a fleet's limits apply to, read outside a unit of work. */
 export interface FleetLimitReads {
-  /** The ship and daily message limits and the retention in days that apply to the fleet now; null where none does. */
-  applied(fleetId: FleetId): Promise<{ ships: number | null; dailyMessages: number | null; retention: number | null }>;
+  /** The ship and daily message limits and the retention in days that apply to the fleet now, and where its retention is set. */
+  applied(fleetId: FleetId): Promise<{ ships: number | null; dailyMessages: number | null; retention: number | null; retentionSource: 'default' | 'fleet' }>;
   /** Its ships that are not retired, argo included and the viewer excluded. */
   activeShips(fleetId: FleetId): Promise<number>;
   /** The messages it stored on the UTC day that starts at `day`, of any kind and from any sender. */
@@ -20,7 +20,7 @@ export interface FleetLimitsRead {
   ships: { limit: number | null; count: number };
   dailyMessages: { limit: number | null; count: number; resetsAt: Date };
   /** The days the fleet keeps its finished history, null: kept for good; and where its kept history begins, null while nothing was pruned. */
-  retention: { days: number | null; keptFrom: Date | null };
+  retention: { days: number | null; source: 'default' | 'fleet'; keptFrom: Date | null };
 }
 
 export type ReadFleetLimits = (caller: Caller) => Promise<FleetLimitsRead>;
@@ -47,7 +47,7 @@ export function createReadFleetLimits(deps: { limits: FleetLimitReads; clock: Cl
     return {
       ships: { limit: applied.ships, count: ships },
       dailyMessages: { limit: applied.dailyMessages, count: messages, resetsAt: nextUtcDayStart(now) },
-      retention: { days: applied.retention, keptFrom },
+      retention: { days: applied.retention, source: applied.retentionSource, keptFrom },
     };
   };
 }
