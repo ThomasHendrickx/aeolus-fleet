@@ -1,0 +1,54 @@
+{
+  "task": "run-aeolus-fleet-2154-fix-01-78ae56-6-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2154",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2154_fix_01",
+  "step": 7,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Verified the published Guardrails repair on the current run branch and reran the unit tests.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "The ship page displays the complete report note at every supported viewport width, including narrow phones. Multiword and unbroken text wraps, with no clipping, ellipsis or hover needed.",
+      "met": true,
+      "evidence": "report-line.tsx:101-103 FullReport wraps (flex-wrap, overflow-wrap:anywhere, no truncate); ship-header.stories.tsx Long Report passes at 360-2560 px (137/137 related stories passed at 7c49ef2c9)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The growing note does not overlap or clip the report state, task, step, changed time, activity, last-seen or neighbouring metadata, and adds no horizontal page overflow.",
+      "met": true,
+      "evidence": "Long Report asserts note inside ship-report, above ship-report-step, report above ship-activity, no page horizontal overflow at six widths; passed at 7c49ef2c9."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Short notes, null notes, no report, and permission-dependent task links remain correct.",
+      "met": true,
+      "evidence": "report-line.stories.tsx ShipPage, ShipPageNone, task/step and permission variants pass; null-note branch unchanged, checked by code."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Compact report rows in Fleet overview, squadron Members and Health retain their current truncation/title and recency behaviour.",
+      "met": true,
+      "evidence": "RowReport (report-line.tsx:64-92) unchanged; report-line.stories.tsx Long Note Row and Unbroken Note Overview Row assert nowrap, ellipsis, hidden overflow, scrollWidth > clientWidth, the exact full title and visible/title-only recency; passed by name at 7c49ef2c9."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "commit": "5af2bb8f16554c33444b9720e506faad7e9b81f9",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7569/7570",
+      "skipped": 1
+    }
+  ],
+  "notes": [
+    "The actual repair is the step 6 commit escaping the em dash in the archived analyst input without changing its decoded value. It was already published on the run branch, so no redundant product or artifact change was needed. Fast-forwarded to the current origin run branch, verified No em dash against the run base, reran all 535 unit test files and explicitly pushed the verified head. The step 6 full check:push also passed; no product or test code changed since that run."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
