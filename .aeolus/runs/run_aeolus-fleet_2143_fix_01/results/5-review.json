@@ -1,0 +1,41 @@
+{
+  "task": "run-aeolus-fleet-2143-fix-01-78ae56-5-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2143",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Each Extra permissions checkbox has an accessible name containing its permission name once; Read the fleet is found by the exact accessible name Read the fleet.",
+      "met": true,
+      "evidence": "permission-choices.tsx:26 aria-labelledby to the name span only; commission-dialog.stories.tsx FleetAccess and ExtraPermissions query the exact name; e2e helper checks it too. end to end: none (QA off)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Each checkbox exposes its scope and description (or applicable hint) separately as an accessible description, and the existing visible metadata remains unchanged.",
+      "met": true,
+      "evidence": "permission-choices.tsx:26 aria-describedby to the unchanged metadata span (:29); FleetAccess and ship-permissions.stories.tsx Editing assert toHaveAccessibleDescription, locked hint included; e2e helper polls the association. end to end: none (QA off)."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The same corrected name and description apply in the live ship Permissions editor, including locked choices; checked/disabled states, search, row click, keyboard activation and grant/revoke/commission selection continue to work.",
+      "met": true,
+      "evidence": "Shared PermissionChoices; ship-permissions.stories.tsx Editing covers name, description, checked, locked disabled, row click, search, Space and the added/removed count; ExtraPermissions covers commission selection. end to end: none (QA off)."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2143_fix_01",
+  "step": 5,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "B1 fixed: the commission e2e helper acts via the permissions-choice test id and asserts the description link with a retrying poll; AC1 to AC3 met, no blocking items.",
+  "commit": "f46b1d8f1a7e58f3e6de5e4e5d49334f4ebf20b5",
+  "blocking": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2143_fix_01/review-2.md"
+  ]
+}
