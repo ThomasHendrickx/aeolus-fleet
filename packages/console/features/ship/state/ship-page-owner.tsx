@@ -36,20 +36,21 @@ export function ShipPageOwner({ ship }: { ship: ShipDetail }) {
       {owner.kind === 'ship' && canChange ? (
         <ChangeOwnerDialog
           shipName={ship.name}
+          shipId={ship.id}
           currentOwner={{ id: owner.id, name: owner.name ?? owner.id }}
-          personShips={choices.personShips}
+          ownerShips={choices.ownerShips}
           argo={choices.argo}
           onQueryChange={choices.onQueryChange}
-          hasMorePersonShips={choices.hasMore}
-          isLoadingMorePersonShips={choices.isLoadingMore}
-          onLoadMorePersonShips={choices.loadMore}
+          hasMoreOwnerShips={choices.hasMore}
+          isLoadingMoreOwnerShips={choices.isLoadingMore}
+          onLoadMoreOwnerShips={choices.loadMore}
           {...(choices.readFailure === undefined ? {} : { readFailure: choices.readFailure })}
           isOpen={isOpen}
           onOpenChange={setIsOpen}
           isPending={change.isPending}
           {...(change.error === null ? {} : { error: change.error.message })}
           onSubmit={(ownerShipId) => {
-            const picked = ownerShipId === choices.argo?.id ? choices.argo.name : (choices.personShips?.find((each) => each.id === ownerShipId)?.name ?? ownerShipId);
+            const picked = ownerShipId === choices.argo?.id ? choices.argo.name : (choices.ownerShips?.find((each) => each.id === ownerShipId)?.name ?? ownerShipId);
             change.mutate(
               { shipId: ship.id, ownerShipId },
               {
