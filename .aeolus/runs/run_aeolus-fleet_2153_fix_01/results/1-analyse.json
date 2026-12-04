@@ -1,0 +1,36 @@
+{
+  "task": "run-aeolus-fleet-2153-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2153",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2153_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "Current base already distinguishes inbound and outbound messages; strengthen the exact browser regression before altering the formatter.",
+  "size": "small",
+  "cause": "Reported symptom would arise from using the recipient as the sender or the wrong page perspective, but no such defect is established in the supplied base: the formatter already compares the message sender against the page ship and the API supplies the sender. Existing E2E coverage only checks an outgoing substring, leaving inbound browser wording unverified.",
+  "plan": "First extend and run the existing ship-page exchange E2E with exact directional MessageAccepted assertions and row opening, then run formatter and history tests. Preserve the existing implementation if the regression passes; investigate actual failure evidence before changing code.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On the recipient ship's Timeline, the MessageAccepted row for a direct message from a different ship reads 'Received a message from <sender name>'.",
+      "met": false,
+      "evidence": "The existing formatter and unit test already specify this behavior; no browser reproduction or test run in this analysis."
+    },
+    {
+      "id": "AC2",
+      "criterion": "On the sending ship's Timeline, the same direct message reads 'Sent a message to <recipient name>', and its row opens the corresponding message.",
+      "met": false,
+      "evidence": "The existing formatter and row handler cover this path; the existing e2e only loosely checks the outgoing phrase; no browser test run in analysis."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2153_fix_01/requirements.md"
+  ]
+}
