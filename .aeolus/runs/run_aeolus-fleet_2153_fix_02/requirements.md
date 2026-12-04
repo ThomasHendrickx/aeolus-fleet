@@ -2,49 +2,56 @@
 
 **Problem statement**
 
-Operators looking at a ship's Timeline cannot tell who sent an incoming message if its row reads "Sent a message to <this ship>". A direct message must be described from the perspective of the ship whose page is open.
-
-The supplied base already has direction-aware sentence logic and isolated tests; the reported symptom is therefore not established as a formatter defect on this revision. The gap is that the live ship-page scenario checks for an outgoing sentence but does not assert the incoming accepted-message row. Establish the defect or confirm it is already corrected end to end before changing production code.
+On a ship's Timeline, an accepted incoming direct message must identify its sender rather than read as if the viewed ship sent the message to itself. The current base already contains direction-aware formatting and a named-party read model. The previous implementation was blocked by an E2E-first plan, not by evidence of a production defect. The Lead's step 3 decision requires unit-first verification, reserving live verification for CI or an authorized QA stage.
 
 **Acceptance criteria**
-- [ ] AC1: For a direct message accepted from ship A to a different ship B, the MessageAccepted row on B's Timeline names A as the sender and reads "Received a message from A", rather than "Sent a message to B". _(ticket)_
-- [ ] AC2: The same message's MessageAccepted row on A's Timeline reads "Sent a message to B", with B named as the recipient. An outgoing reply from B still reads as sent when viewed on B. _(added, must)_
-- [ ] AC3: Incoming and outgoing accepted-message rows retain their existing ship-name rendering, message-opening action and separate delivery-state rows. _(added, must)_
-- [ ] AC4: Existing ping and group-recipient formatting remains unchanged, and message direction continues to be determined by the viewed ship's ID rather than its display name. _(added, check)_
+- [ ] AC1: A MessageAccepted row on the distinct recipient's Timeline names the sender and reads "Received a message from A". _(ticket)_
+- [ ] AC2: The sender's Timeline describes the same accepted message as sent to B, and B's outgoing reply remains outgoing. _(added, must)_
+- [ ] AC3: Both rows preserve ship-name rendering, message-opening and distinct delivery-state rows. _(added, must)_
+- [ ] AC4: Ping and group-recipient wording remain unchanged; direction uses viewed ship ID. _(added, check)_
 
 **Out of scope**
-- Ship-page redesign (#2151); no layout change or redesign of the Timeline.
-- Changes to message delivery semantics, persistence or routing unless a reproduced failure demonstrates incorrect party data entering this row.
-- Changing the wording of separate delivery lifecycle events, message threads or ping rows.
+- The ship-page redesign (#2151), unrelated timeline wording and layout; no new feature.
+- Changes to message routing, persistence or delivery semantics absent a reproduced defect at that boundary.
+- Changing the workflow profile, or implementor editing or executing QA-owned E2E, per step 3 Lead decision.
 
 **Relevant code**
-- `packages/console/features/ship/services/timeline-sentence.ts`: MessageAccepted calls messageAccepted(entry, shipId); sender.id === shipId gives "Sent a message to"; otherwise it returns "Received a message from" with the sender. The icon follows the same direction.
-- `packages/console/features/ship/services/timeline-sentence.test.ts`: already asserts both directions, a type recipient, pings and an incoming sender as a structured ship part.
-- `packages/console/app/(console)/ships/[shipId]/ship-page.tsx`: passes the route's shipId into useShipTimeline and ShipTimeline.
-- `packages/console/features/ship/ui/organisms/ship-timeline.tsx`: Row forwards that shipId to timelineSentence and renders the sentence plus the existing message action.
-- `packages/console/features/ship/ui/molecules/sentence.tsx`: renders existing ship-name parts; reuse rather than adding another display mechanism.
-- `packages/core/src/domain/shared/read-ship-timeline.ts`, `packages/core/src/domain/shared/history.ts`, and `packages/core/src/adapters/trpc/fleet.ts`: existing timeline read and named message parties. No new API field needed on current evidence.
-- `e2e/ship-page.e2e.test.ts`: existing two-ship exchange creates the relevant incoming and outgoing messages but only waits for a row containing "Sent a message to" and an acknowledged row. It does not identify the incoming MessageAccepted row or check sender wording.
+- `packages/console/features/ship/services/timeline-sentence.ts`: MessageAccepted delegates to messageAccepted; compares actual message sender.id with viewed shipId, produces sender/recipient ship parts, and selects direction icon. No defect established here by inspection.
+- `packages/console/features/ship/services/timeline-sentence.test.ts`: independent outgoing and incoming fixtures, type recipient, ping and structured sender cases exist; missing a single two-message exchange evaluated against BOTH page IDs using the same accepted event and message IDs. DeliveryReceived can have identical wording, so discriminate event type.
+- `packages/core/src/domain/shared/read-ship-timeline.test.ts`: existing real use-case/in-memory fixture checks the named sender and recipient on the recipient page and event inclusion on the sender page separately. Missing same accepted event with matching IDs and parties read on both timelines for the original message and reply. Extend existing historyScenario rather than adding a parallel harness.
+- `packages/core/src/domain/shared/read-ship-timeline.ts`, `packages/core/src/domain/shared/history.ts`, `packages/core/src/adapters/trpc/fleet.ts`: current read boundary. No new field justified.
+- `packages/console/lib/ship.ts`: useShipTimeline takes shipId. `packages/console/app/(console)/ships/[shipId]/ship-page.tsx`: calls it with route shipId, passes shipId to ShipTimeline, and supplies openMessageAt.
+- `packages/console/features/ship/ui/organisms/ship-timeline.tsx`: Row receives shipId, renders timelineSentence parts with Sentence, distinguishes entry.type via data-type and opens entry.message.id with the existing button. No console DOM unit testing pattern was found; do not add a UI testing dependency or production abstraction merely to test an unchanged row.
+- `packages/console/features/ship/ui/molecules/sentence.tsx`: established ship-part rendering, reused unchanged.
+- `e2e/ship-page.e2e.test.ts`: two-ship exchange exists but broad outgoing assertion does not isolate incoming MessageAccepted. Live coverage remains outstanding.
+- `.aeolus/workflow.yml`: only unit test project is configured for stages; integration and E2E belong to CI. The step 3 Lead explicitly rules out an E2E gate in implementation.
 
 **Reach**
-- `timelineSentence` → `ShipTimeline.Row` → `ShipTimeline` → `ShipPageFor` Timeline tab at `/ships/[shipId]`: unit tests in `packages/console/features/ship/services/timeline-sentence.test.ts`, Storybook cases in `packages/console/features/ship/ui/organisms/ship-timeline.stories.tsx`, live regression in `e2e/ship-page.e2e.test.ts`. The story has both incoming and outgoing fixture rows.
-- `Sentence` also renders delivery history; do not change this shared renderer for this issue. Tests in `packages/console/features/ship/services/delivery-history.test.ts` and `packages/console/features/ship/ui/organisms/delivery-history.stories.tsx`.
-- If party data is implicated, the existing read boundary is exercised by `packages/core/src/domain/shared/read-ship-timeline.test.ts` and `packages/core/test/history.integration.test.ts` (including named message parties).
+- timelineSentence → ShipTimeline.Row → ShipTimeline → ShipPageFor, Timeline tab at /ships/[shipId]. Existing tests: `packages/console/features/ship/services/timeline-sentence.test.ts`; UI stories `packages/console/features/ship/ui/organisms/ship-timeline.stories.tsx`; live scenario `e2e/ship-page.e2e.test.ts`.
+- Sentence also renders delivery history and should not change: `packages/console/features/ship/services/delivery-history.test.ts` and `packages/console/features/ship/ui/organisms/delivery-history.stories.tsx`.
+- readShipTimeline → fleet tRPC → useShipTimeline → ship page. Existing tests: `packages/core/src/domain/shared/read-ship-timeline.test.ts` and `packages/core/test/history.integration.test.ts`. Preserve other read-reach, paging and named parties.
+- openMessageAt also serves the message list, ship way and schedules; do not change it for an unproven row defect.
 
 **How to reach it**
-In a signed-in console, send a normal direct message from A to B. Open B from the fleet view, select Timeline, and inspect the MessageAccepted row; open A and inspect the same message. Use the existing message-opening action to verify row identity. Check before B takes the message as well as after an acknowledgement, since a delivery lifecycle row alone would not prove the accepted-message wording.
+In a signed-in console, send a direct message from A to distinct B; inspect the Timeline on B and A, then have B reply and inspect both again. Select the accepted message row, not DeliveryReceived, and verify the message opened is the one selected. Inspect before and after receipt/acknowledgment.
 
 **Test data needed**
-- A signed-in fleet operator - existing (the E2E sign-in fixture).
-- Two distinct crewed ships with different names, and a direct exchange - created using the existing crewedOverRest and send helpers in the two-ship exchange E2E scenario.
-- The message and its delivery history - created during the exchange.
+- Signed-in operator: existing (E2E fixture).
+- Two differently named crewed ships: created with existing two-ship fixture; core unit historyScenario has scout and planner.
+- Two messages with separate IDs and any delivery events: created by the exchange.
 
 **Designs**
-- None. The issue refers to #2151 as surrounding context, not a design specification. No new visual component is requested.
+- None. #2151 is contextual rather than a specification for this change.
+
+**Implementation and verification plan**
+1. Unit-first: use the configured unit project; extend the existing timeline formatter test with both page perspectives for the same accepted event and distinct reply event, each with faithful actor/ship and sender/recipient data. Assert structured ship parts, direction words and icons in all four cases, retaining existing delivery, ping and type-recipient assertions. Include separate delivery event assertions so the accepted-message check cannot be satisfied by a delivery event.
+2. Extend existing read-ship-timeline unit fixture to send both directions, find each accepted event by message ID and event type in each ship's timeline and assert identical event identity and named sender, recipient and message ID regardless of viewed ship. Check distinct delivery-state entries wherever the fixture supports them. Exercise existing read-reach and pagination tests, without modifying contracts.
+3. Run focused unit tests and configured unit gate. If a meaningful red scenario reproduces a defect, fix the narrow proven boundary test-first and rerun it. If green, retain meaningful regression coverage only; do not manufacture a production edit or a red test. Report actual outputs and evidence. Static inspection of button and structured renderer is supporting evidence, not confirmation of interaction.
+4. Live verification is a separate authorized QA/CI activity, not an implementation prerequisite or instruction to change the QA suite. The existing broad E2E checks are inadequate for AC1-3; a live check must isolate MessageAccepted, inspect both perspectives and the reply, verify structured ship-name display and open the correct message, and distinguish delivery events. If no authorized path exists, report this evidence as outstanding rather than marking AC1-3 met on unit results alone. No tests executed in this analyst stage.
 
 **Decision:** analyzed
 
-**Size:** standard, because the formatter already implements the ticket expectation and the remaining question is whether a real end-to-end defect still exists. First extend the existing two-ship scenario to identify MessageAccepted by event type and sender/recipient words and verify both perspectives; avoid matching the delivery-received row. Verify that selecting the row opens that specific message. Run the formatter tests and the focused E2E scenario. If E2E fails, trace the actual route shipId and named message parties through the existing read/render pipeline and change only the proven cause, with a regression at the relevant boundary. If all assertions pass on the supplied base, record that the current revision already satisfies the ticket and retain the missing E2E regression coverage; do not manufacture a production change. No tests were executed during this analysis.
+**Size:** standard (unit read and renderer boundaries plus separate live evidence; do not presume a production change).
 
 ```yaml
 decision: analyzed
