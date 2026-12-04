@@ -1,0 +1,62 @@
+{
+  "task": "run-aeolus-fleet-2136-fix-01-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2136",
+  "status": "blocked",
+  "decision": "blocked",
+  "runId": "run_aeolus-fleet_2136_fix_01",
+  "step": 3,
+  "stage": "review",
+  "summary": "Needs human: stacking age over activity makes rows taller than --size-row and narrows Seen padding, both against the console conventions the design planned around.",
+  "note": "Verdict needs-human (bug-fix has no needs-human key, so blocked). B1: the design's two-line Seen cell breaks docs/design/console-conventions.md:13 (FleetTable row: one --size-row line); rows with activity grow to 46px. A compliant fix needs a design decision: one-line Seen with new column widths, or Thomas amending the convention. B2: px-2 Seen padding breaks docs/design/conventions.md:36 and misaligns with its header; rides on the same decision.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At 1280px, desktop Fleet List Seen displays readable activity kind and age alongside or below last-seen age, without hover, for every fresh activity kind and stale unknown.",
+      "met": true,
+      "evidence": "fleet-table.tsx:323-326 stacks age above activity, activity-line.tsx:32 wraps the row variant; ActivityLaptop story (976px content width) checks all seven kinds and stale unknown fit; red on 2eea232f8, green at aaf22e87c."
+    },
+    {
+      "id": "AC2",
+      "criterion": "At 1920px both ages remain readable; at 1280px Seen does not overlap Runs on or row actions, cause horizontal scrolling, or render adjacent columns or actions unusable.",
+      "met": true,
+      "evidence": "fleet-table.tsx:221-222; ActivityLaptop and ActivityWide stories assert no sideways scroll, Seen content inside its cell, row action right of it and enabled. end to end: none (QA off)."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Null activity remains absent; last-seen age/title, activity title and unknown tone, phone List, and ship-detail full activity line remain unchanged.",
+      "met": true,
+      "evidence": "activity-line.tsx:32 keeps truncate for the full variant; ActivityLaptop (null activity), ActivityPhone, LastSeen, Row Unknown and ship-header stories pass (116 passed)."
+    }
+  ],
+  "findings": [],
+  "commit": "aaf22e87cf861d9bdb847ee3a29d01ec3ae3f7b7",
+  "blocking": [
+    {
+      "id": "B1",
+      "file": "packages/console/features/fleet/ui/organisms/fleet-table.tsx",
+      "finding": "Seen cell stacks two 18px lines in py-1, so every desktop row with activity is 46px, above --size-row (40px), against docs/design/console-conventions.md:13 'FleetTable row: one --size-row line'. The design planned the stacking, so the fix needs a design decision: one line with column widths that fit the longest age and row text at 976px content width, or an amended convention from Thomas."
+    },
+    {
+      "id": "B2",
+      "file": "packages/console/features/fleet/ui/organisms/fleet-table.tsx",
+      "finding": "TableCell px-2 py-1 on Seen gives 8px cell padding against docs/design/conventions.md:36 (cell padding x spacing-4) and offsets the content 8px left of its header label. Fix: keep TableCell's px-4; the row variant already wraps."
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "lessons": [
+    {
+      "text": "A layout fix that stacks or wraps text inside a FleetTable cell changes the row height; check console-conventions (one --size-row line) before planning it.",
+      "paths": [
+        "packages/console/features/fleet/ui/organisms/fleet-table.tsx",
+        "docs/design/console-conventions.md"
+      ]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2136_fix_01/review-1.md"
+  ]
+}
