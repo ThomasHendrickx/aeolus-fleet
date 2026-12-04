@@ -36,6 +36,19 @@ export const Editing: Story = {
     await expect(screen.getByRole('checkbox', { name: /Send messages/ })).toHaveAttribute('data-disabled');
   },
 };
+/** Each permission's checkbox is named by its permission name once; its scope and description or hint describe it (#2143). */
+export const PermissionNamedOnce: Story = {
+  play: async () => {
+    // Given the editor open.
+    await userEvent.click(screen.getByTestId('ship-permissions-change'));
+    // Then a choice is found by its exact name, its scope and description describing it.
+    await expect(screen.getByRole('checkbox', { name: 'Open a meeting', exact: true })).toHaveAccessibleDescription('meetings:open · Invite ships to a meeting.');
+    // And a locked choice is described by its hint, and stays disabled.
+    const locked = screen.getByRole('checkbox', { name: 'Read leads', exact: true });
+    await expect(locked).toHaveAccessibleDescription('crm:read-leads · You cannot change this permission.');
+    await expect(locked).toHaveAttribute('data-disabled');
+  },
+};
 export const Save: Story = {
   play: async ({ args }) => {
     // Given an editable ship.
