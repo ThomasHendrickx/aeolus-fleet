@@ -1,0 +1,38 @@
+{
+  "task": "run-aeolus-fleet-2153-fix-01-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2153",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2153_fix_01",
+  "step": 3,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve: the exchange scenario now asserts exact directional MessageAccepted sentences on both ships' Timelines and opening the message; formatter unit tests pass; no blocking items.",
+  "commit": "e907166c617f86e5f1162d4bba459658a3d476b9",
+  "blocking": [],
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On the recipient ship's Timeline, the MessageAccepted row for a direct message from a different ship reads 'Received a message from <sender name>'.",
+      "met": true,
+      "evidence": "timeline-sentence.ts messageAccepted (sender differs from page ship) with ShipTimeline given the route shipId; unit 'says the ship received a message' passed at e907166c6; e2e/ship-page.e2e.test.ts asserts the exact sentence and MessageAccepted type on scout's page (end to end: QA / CI)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "On the sending ship's Timeline, the same direct message reads 'Sent a message to <recipient name>', and its row opens the corresponding message.",
+      "met": true,
+      "evidence": "timeline-sentence.ts messageAccepted (sender is page ship) and ShipTimeline.Row button calling onOpenMessage(message.id) wired to openMessageAt; unit 'says the ship sent a message to a ship' passed at e907166c6; e2e asserts exact sentence, type, click opens sheet with payload and message= URL on planner's page (end to end: QA / CI)."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "The strengthened browser scenario has not been run by any stage; CI's e2e run must confirm it. DOM traced: sentence text content is 'Received a message from planner· <suffix>' and the row's ShipName has no href."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2153_fix_01/review-1.md"
+  ]
+}
