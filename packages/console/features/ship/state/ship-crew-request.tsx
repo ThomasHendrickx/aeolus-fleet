@@ -23,9 +23,9 @@ import { useRequestCrewFlow } from './request-crew-flow';
 const CrewReleaseDialog = lazyDialog(() => import('../../../components/organisms/crew-release-dialog').then((module) => module.CrewReleaseDialog), (props) => props.isOpen);
 const StartingPromptDialog = lazyDialog(() => import('../../../components/organisms/starting-prompt-dialog').then((module) => module.StartingPromptDialog), (props) => props.isOpen);
 
-/** Where a ship's session runs, as the release confirm names it. */
-function sessionLocationOf(ship: ShipDetail): string | null {
-  return ship.location === null ? null : (ship.location.description ?? ship.location.kind.toLowerCase());
+/** Where a ship's session runs, as the release confirm names it: its computer, else its location kind. */
+function sessionLocationOf(ship: ShipDetail, sessionComputer: string | null): string | null {
+  return ship.location === null ? null : (sessionComputer ?? ship.location.kind.toLowerCase());
 }
 
 /**
@@ -36,7 +36,18 @@ function sessionLocationOf(ship: ShipDetail): string | null {
  * the request, then ends a hand crew's lease. Nothing for argo, the viewer
  * ship or a retired ship, which never hold one.
  */
-export function ShipCrewRequest({ ship, timeline, now }: { ship: ShipDetail; timeline: readonly TimelineEntry[]; now: Date }) {
+export function ShipCrewRequest({
+  ship,
+  sessionComputer = ship.location?.description ?? null,
+  timeline,
+  now,
+}: {
+  ship: ShipDetail;
+  /** The computer its session runs on, as the page names it (#2152). */
+  sessionComputer?: string | null;
+  timeline: readonly TimelineEntry[];
+  now: Date;
+}) {
   const access = useAccess();
   const plugin = useTrierarchPluginSettings();
   const hasTrierarchs = plugin.data !== undefined && plugin.data.state !== 'none';
@@ -174,7 +185,7 @@ export function ShipCrewRequest({ ship, timeline, now }: { ship: ShipDetail; tim
         <CrewReleaseDialog
           shipName={ship.name}
           stage={stage}
-          sessionLocation={sessionLocationOf(ship)}
+          sessionLocation={sessionLocationOf(ship, sessionComputer)}
           inFlightCount={ship.inFlightDeliveries}
           isOpen={isReleasing}
           onOpenChange={setIsReleasing}
