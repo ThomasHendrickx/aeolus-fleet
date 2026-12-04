@@ -1,0 +1,17 @@
+# The workflow runner's profile for this repository (ThomasHendrickx/workflow-runner,
+# "Repository workflow profile" in its README). Stages run the unit layer only:
+# integration and end-to-end tests need containers and a browser, and CI runs them.
+tests: [unit]
+# The test files as scripts/check-tdd-evidence.ts counts them.
+testPaths:
+  - "**/*.test.ts"
+  - "**/*.test.tsx"
+  - "**/*.stories.tsx"
+  - "**/test/**"
+  - "**/e2e/**"
+redFirst: true
+
+# CI uses Node 26. Select it explicitly on hosts with a different default.
+installCommand: [npm, exec, --yes, "--package=node@26", --, npm, ci, --no-audit, --no-fund]
+testCommand: [npm, exec, --yes, "--package=node@26", --, node, ./node_modules/vitest/vitest.mjs, run, --project, "*:unit"]
+testTimeoutMs: 600000
