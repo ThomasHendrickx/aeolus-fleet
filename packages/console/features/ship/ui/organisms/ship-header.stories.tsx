@@ -81,6 +81,46 @@ export const Reported: Story = {
     ]),
   args: { ship: { ...CREWED_SHIP, report: { state: 'blocked', note: 'waiting for review on PR 88', task: null, step: null, reportedAt: minutesAgo(3), reportChangedAt: minutesAgo(3), detailsVersion: 0, details: null, detailsBytes: null } } },
 };
+
+const LONG_NOTE = 'Reviewing the changes and checking the acceptance criteria before writing the implementation report.';
+const UNBROKEN_NOTE = 'implementationReport'.repeat(12);
+
+/** #2154: the ship's complete report is readable even in a narrow Location cell. */
+export const LongReport: Story = {
+  args: {
+    ship: {
+      ...CREWED_SHIP,
+      report: { state: 'working', note: `${LONG_NOTE} ${UNBROKEN_NOTE}`, task: null, step: { at: 2, of: 3 }, reportedAt: minutesAgo(1), reportChangedAt: minutesAgo(3), detailsVersion: 0, details: null, detailsBytes: null },
+      activity: { at: minutesAgo(2), kind: 'tool', tool: 'Bash', reportedAt: minutesAgo(1), intervalSeconds: 30 },
+    },
+  },
+  play: async ({ canvas }) => {
+    const report = canvas.getByTestId('ship-report');
+    const note = within(report).getByText(`${LONG_NOTE} ${UNBROKEN_NOTE}`);
+    const checkLayout = async () => {
+      await expect(note.scrollWidth).toBeLessThanOrEqual(note.clientWidth);
+      await expect(note.scrollHeight).toBeLessThanOrEqual(note.clientHeight);
+      await expect(note.getBoundingClientRect().right).toBeLessThanOrEqual(report.getBoundingClientRect().right);
+      await expect(note.getBoundingClientRect().bottom).toBeLessThanOrEqual(canvas.getByTestId('ship-report-step').getBoundingClientRect().top);
+      await expect(report.getBoundingClientRect().bottom).toBeLessThanOrEqual(canvas.getByTestId('ship-activity').getBoundingClientRect().top);
+      await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    };
+    if (!('__vitest_browser__' in window)) {
+      await checkLayout();
+      return;
+    }
+    const { page } = await import('vitest/browser');
+    const original = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      for (const width of [360, 375, 640, 1440, 1920, 2560]) {
+        await page.viewport(width, 1200);
+        await checkLayout();
+      }
+    } finally {
+      await page.viewport(original.width, original.height);
+    }
+  },
+};
 /** The monitoring design's Activity line under the report: what the trierarch last observed of the session. */
 export const WithActivity: Story = {
   args: { ship: { ...CREWED_SHIP, activity: { at: minutesAgo(2), kind: 'tool', tool: 'Bash', reportedAt: minutesAgo(0.2), intervalSeconds: 30 } } },
