@@ -1,0 +1,54 @@
+{
+  "task": "run-aeolus-fleet-2152-fix-01-78ae56-6-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2152",
+  "status": "done",
+  "decision": "done",
+  "runId": "run_aeolus-fleet_2152_fix_01",
+  "step": 6,
+  "stage": "implement",
+  "summary": "Use the current lease's trierarch name for the ship page location, including the trierarch's own page, while preserving fallback location and delivery presentation.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "The current hosting computer appears under one consistent name when its reported label and trierarch ship name differ.",
+      "met": true,
+      "evidence": "ship-location.test.ts checks mismatched and matching names; ShipHeader uses the current lease's computer side passed from ShipPageFor."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The assigned trierarch link and running, restarting, silent and releasing states remain intelligible.",
+      "met": true,
+      "evidence": "The crew request card and ship way links/state are unchanged; ship-way.test.ts and console unit suite passed. HostedByTrierarch story asserts the ID-based link and silent status, with a narrow read-only variant for QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Hand-crewed or unidentified ships keep available location information, without an invented computer name.",
+      "met": true,
+      "evidence": "ship-location.test.ts checks plugin watcher, unavailable way, absent location and absent description."
+    },
+    {
+      "id": "AC4",
+      "criterion": "A trierarch's own page uses its ship title for the computer; distinct ship names and user labels remain intact.",
+      "met": true,
+      "evidence": "ship-location.test.ts checks the own-trierarch case. ShipHeader changes only the location tag input, not title or labels."
+    }
+  ],
+  "findings": [],
+  "commit": "85e3eab95d5fac7b71d6d90947ae82dc801434b5",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7574/7575",
+      "skipped": 1
+    }
+  ],
+  "worktree": [],
+  "notes": [
+    "Full unit suite, workspace typecheck and lint passed. Story interaction checks are supplied for QA; they were not run in this unit-only stage. No end-to-end scenarios changed."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
