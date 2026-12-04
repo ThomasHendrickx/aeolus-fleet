@@ -68,6 +68,42 @@ describe("reading a ship's timeline", () => {
     });
   });
 
+  it('reads the same accepted message and reply with named parties on both timelines', async () => {
+    const scout = { id: scene.scout.shipId, name: 'scout' };
+    const planner = { id: scene.planner.shipId, name: 'planner' };
+    const original = await scene.send(scene.scout, { to: { kind: 'ship', shipId: planner.id } });
+    await scene.receive(scene.planner);
+    await scene.ack(scene.planner, original);
+    const reply = await scene.send(scene.planner, { to: { kind: 'ship', shipId: scout.id }, inReplyTo: original });
+    await scene.receive(scene.scout);
+    await scene.ack(scene.scout, reply);
+
+    const onScout = await timelineOf(scout.id);
+    const onPlanner = await timelineOf(planner.id);
+
+    for (const { id, sender, recipient } of [
+      { id: original, sender: scout, recipient: planner },
+      { id: reply, sender: planner, recipient: scout },
+    ]) {
+      const acceptedOnScout = onScout.find((entry) => entry.type === 'MessageAccepted' && entry.message?.id === id);
+      const acceptedOnPlanner = onPlanner.find((entry) => entry.type === 'MessageAccepted' && entry.message?.id === id);
+      expect(acceptedOnScout).toMatchObject({
+        type: 'MessageAccepted',
+        actor: sender,
+        ship: recipient,
+        message: { id, sender, recipient: { kind: 'ship', ship: recipient } },
+      });
+      expect(acceptedOnPlanner).toEqual(acceptedOnScout);
+
+      const recipientTimeline = recipient.id === scout.id ? onScout : onPlanner;
+      for (const type of ['DeliveryHanded', 'DeliveryAcknowledged']) {
+        const delivery = recipientTimeline.find((entry) => entry.type === type && entry.message?.id === id);
+        expect(delivery).toBeDefined();
+        expect(delivery?.id).not.toBe(acceptedOnScout?.id);
+      }
+    }
+  });
+
   it('tells a ping by its message', async () => {
     const { messageId } = unwrap(await scene.messaging.pingShip(scene.argo, { shipId: scene.scout.shipId }));
 

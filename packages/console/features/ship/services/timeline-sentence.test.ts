@@ -196,6 +196,39 @@ describe('timelineSentence', () => {
     });
   });
 
+  it('words the same accepted message and its reply from each ship perspective', () => {
+    const original = anEntry('MessageAccepted', { actor: planner, ship: scout, message: fromPlanner });
+    const reply = anEntry('MessageAccepted', { actor: scout, ship: planner, message: fromScout });
+
+    const onPlanner = { shipId: planner.id };
+    const onScout = { shipId: scout.id };
+
+    expect(timelineSentence(original, onPlanner)).toEqual({
+      parts: [{ kind: 'text', text: 'Sent a message to ' }, { kind: 'ship', party: scout }],
+      tone: 'ended',
+      icon: 'sent',
+    });
+    expect(timelineSentence(original, onScout)).toEqual({
+      parts: [{ kind: 'text', text: 'Received a message from ' }, { kind: 'ship', party: planner }],
+      tone: 'ended',
+      icon: 'received',
+    });
+    expect(timelineSentence(reply, onScout)).toEqual({
+      parts: [{ kind: 'text', text: 'Sent a message to ' }, { kind: 'ship', party: planner }],
+      tone: 'ended',
+      icon: 'sent',
+    });
+    expect(timelineSentence(reply, onPlanner)).toEqual({
+      parts: [{ kind: 'text', text: 'Received a message from ' }, { kind: 'ship', party: scout }],
+      tone: 'ended',
+      icon: 'received',
+    });
+    const delivery = timelineSentence(anEntry('DeliveryReceived', { actor: scout, message: fromPlanner }), onScout);
+    expect(plainText(delivery.parts)).toBe('Received a message from planner');
+    expect(delivery.parts).toContainEqual({ kind: 'ship', party: planner });
+    expect(delivery).toMatchObject({ tone: 'active', icon: 'received' });
+  });
+
   it('says the session is pushed from its first push receive', () => {
     expect(onScoutsPage(anEntry('LeasePushed', { actor: scout }))).toEqual({
       sentence: 'Pushed: its trierarch or plugin watcher receives for its session',
