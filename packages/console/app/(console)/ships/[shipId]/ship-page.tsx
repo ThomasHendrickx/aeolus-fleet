@@ -156,6 +156,7 @@ export function ShipPageFor({ shipId, tab, messageId }: { shipId: ShipId; tab: S
           owner={ship.data && ship.data.ownerShipId !== null ? <ShipPageOwner ship={ship.data} /> : undefined}
           isPluginShip={pluginShipIds.has(shipId)}
           way={wayView && way.data?.lease ? <ShipWayLines view={wayView} onOpenMessage={openMessageAt} /> : undefined}
+          leaseBy={way.data?.lease?.by}
           gatewayReader={gatewayReader}
         />
         {isNotFound || isRemoved ? null : <ShipSquadron shipId={shipId} now={now} />}

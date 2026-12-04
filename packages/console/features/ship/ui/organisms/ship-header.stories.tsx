@@ -8,6 +8,7 @@ import { assignKeysOf, chipsOf, labelLimitOf } from '../../../../lib/labels';
 import { Button } from '@aeolus-fleet/ui';
 import { ShipLabels } from '../../../../components/molecules/ship-labels';
 import { ShipHeader } from './ship-header';
+import { CrewRequestCard } from './crew-request-card';
 import { AREA, carried, labelContext, labelledFleet, PROJECT } from '../../../../lib/fixtures/labels.fixtures';
 import { ShipLabelsEdit } from './ship-labels-edit';
 import { ARGO_SHIP, AWAITING_SHIP, CREWED_SHIP, minutesAgo, NOW, PULL_WAY, RETIRED_SHIP, UNKNOWN_SHIP_ID, WATCHER_BUSY_WAY } from '../../../../lib/fixtures/ship-page.fixtures';
@@ -196,6 +197,28 @@ export const WithPullDelivery: Story = { args: { way: <ShipWayLines view={shipWa
 
 export const WithDeliveryDark: Story = { ...WithDelivery, globals: { theme: 'dark' } };
 export const WithDeliveryPhone: Story = { ...WithDelivery, globals: { viewport: { value: 'mobile1' } } };
+
+const host = { id: idSchema('ship').parse('shp_01j8xk4tqzr3a9w6m2v5n70002'), name: 'host-a' };
+const hostedShip: ShipDetail = { ...CREWED_SHIP, name: 'host-b', location: { kind: 'DEVICE', description: 'machine-a' } };
+
+export const HostedByTrierarch: Story = {
+  args: {
+    ship: hostedShip,
+    leaseBy: { kind: 'trierarch', trierarch: host },
+    way: <ShipWayLines view={shipWayView({ lease: { by: { kind: 'trierarch', trierarch: host }, turn: null }, waiting: 0, oldest: null }, { now: NOW, machines: [{ shipId: host.id, isSilent: true, lastSeenAt: minutesAgo(9) }] })} onOpenMessage={fn()} />,
+    crewRequest: <CrewRequestCard stage={{ kind: 'assigned', trierarch: host, status: 'running', requestedAt: minutesAgo(20), startedAt: minutesAgo(10), attempt: 1 }} requestedBy={null} now={NOW} canManage={false} isAwaitingCrew={false} hasTrierarchs onRequest={fn()} onRemove={fn()} onRelease={fn()} onRestart={fn()} onGetStartingPrompt={fn()} />,
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('heading', { level: 1 })).toHaveTextContent('host-b');
+    await expect(canvas.queryByText('machine-a')).not.toBeInTheDocument();
+    await expect(canvas.getByText('Location', { exact: true }).parentElement).toHaveTextContent('host-a');
+    await expect(canvas.getByTestId('crew-request-trierarch')).toHaveTextContent('host-a');
+    await expect(canvas.getByTestId('crew-request-trierarch')).toHaveAttribute('href', `/trierarchs/${host.id}`);
+    await expect(canvas.getByTestId('ship-way')).toHaveTextContent('Trierarch on host-a silent');
+  },
+};
+
+export const HostedByTrierarchPhone: Story = { ...HostedByTrierarch, globals: { viewport: { value: 'mobile1' } } };
 
 /** What its crew says it is and offers (decision 0047). */
 export const WithStatement: Story = {

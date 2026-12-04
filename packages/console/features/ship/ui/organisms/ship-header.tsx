@@ -1,4 +1,4 @@
-import type { AlertOutput, FleetId, ShipDetail, ShipId } from '@aeolus-fleet/common';
+import type { AlertOutput, ComputerSide, FleetId, ShipDetail, ShipId } from '@aeolus-fleet/common';
 import { Archive, CircleAlert, Eye, Info, KeyRound, Monitor, Plug, UserRound } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -8,6 +8,7 @@ import { clockTime, dayDate, duration, fullDateTime, lastSeen, relativeTime, sho
 import { CopyButton } from '../../../../components/atoms/copy-button';
 import { LocationTag } from '../../../../components/molecules/location-tag';
 import type { GatewayReader } from '../../services/gateway-reader';
+import { shipLocation } from '../../services/ship-location';
 import { ModelLine } from '../molecules/model-line';
 import { PingStatus } from '../molecules/ping-status';
 import { ReportDetails } from '../molecules/report-details';
@@ -25,6 +26,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 interface ShipHeaderProps {
   /** The ship, once loaded. */
   ship: ShipDetail | undefined;
+  /** The computer side of the current lease, when read. */
+  leaseBy?: ComputerSide | null;
   /** The id the page was opened with, named when no such ship exists. */
   shipId?: ShipId;
   state: 'ready' | 'loading' | 'not-found';
@@ -138,6 +141,7 @@ function MetaStrip({
   labels,
   owner,
   way,
+  leaseBy,
 }: {
   ship: ShipDetail;
   now: Date;
@@ -145,16 +149,18 @@ function MetaStrip({
   labels: ReactNode;
   owner: ReactNode;
   way: ReactNode;
+  leaseBy: ComputerSide | null | undefined;
 }) {
   const isOperator = ship.kind === 'operator';
   const expectations = expectationLines(ship.expectations, { reportTask: ship.report?.task ?? null, now, viewerFleetId });
   const since = ship.crewedSince === null ? null : new Date(ship.crewedSince);
   const commissionedAt = new Date(ship.commissionedAt);
+  const location = shipLocation(ship, leaseBy);
   return (
     <dl className="grid grid-cols-4 gap-px overflow-hidden rounded-lg border border-border bg-border max-sm:grid-cols-2">
       <MetaCell label="Location">
         <span className="inline-flex min-w-0 flex-col gap-0.5">
-          <LocationTag kind={ship.location?.kind ?? null} description={ship.location?.description} size="md" />
+          <LocationTag kind={location?.kind ?? null} description={location?.description} size="md" />
           <ModelLine harness={ship.harness} model={ship.model?.id ?? null} isHarnessUnknown={ship.kind === 'agent' && ship.status === 'crewed' && ship.harness === null} testId="ship-model" />
           {ship.lastSeenAt === null ? null : (
             <time
@@ -282,7 +288,7 @@ function GatewayMark({ reader }: { reader: GatewayReader }) {
  * id, with its side of the way (#756), its owner (decision 0045), its statement (decision 0047) and its labels at its foot (#102), then its crew's report details, folded, when it has any. Its crew
  * request card, when given, sits above the meta strip, and its open alerts below that (decision 0071). argo says it is the operator's ship; a retired ship is read-only. In a sealed fleet a ship the gateway reads says so, naming the gateway's ship.
  */
-export function ShipHeader({ ship, shipId, state, actions, permissions, crewRequest, now, viewerFleetId, backHref = '/', labels, owner, isPluginShip = false, way, gatewayReader }: ShipHeaderProps) {
+export function ShipHeader({ ship, shipId, state, actions, permissions, crewRequest, now, viewerFleetId, backHref = '/', labels, owner, isPluginShip = false, way, gatewayReader, leaseBy }: ShipHeaderProps) {
   if (state === 'loading' || (state === 'ready' && ship === undefined)) {
     return (
       <div aria-busy data-testid="ship-header" className="flex flex-col gap-4">
@@ -394,7 +400,7 @@ export function ShipHeader({ ship, shipId, state, actions, permissions, crewRequ
       {ship.openAlerts.map((alert) => (
         <ShipOpenAlert key={alert.id} alert={alert} now={now} />
       ))}
-      <MetaStrip ship={ship} now={now} viewerFleetId={viewerFleetId} labels={labels} owner={owner} way={way} />
+      <MetaStrip ship={ship} now={now} viewerFleetId={viewerFleetId} labels={labels} owner={owner} way={way} leaseBy={leaseBy} />
       {ship.kind === 'plugin' && <PluginReadFact reads={ship.pluginReads} />}
       {permissions ?? (ship.kind === 'operator' || ship.kind === 'viewer' ? null : <div className="flex flex-col gap-3"><h2 className="text-section font-semibold">Permissions</h2><div className="flex flex-wrap gap-1.5">{ship.scopes.map((scope) => <Badge key={scope} variant="type" data-testid="ship-fleet-scope">{scope}</Badge>)}</div></div>)}
       {(ship.kind === 'agent' || ship.kind === 'plugin' || ship.kind === 'trierarch') && ship.report?.details && ship.report.detailsBytes !== null ? (
