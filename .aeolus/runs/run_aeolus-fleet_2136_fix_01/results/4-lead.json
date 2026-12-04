@@ -1,0 +1,44 @@
+{
+  "task": "run-aeolus-fleet-2136-fix-01-78ae56-4-lead",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2136",
+  "status": "done",
+  "decision": "replan",
+  "runId": "run_aeolus-fleet_2136_fix_01",
+  "step": 4,
+  "stage": "lead",
+  "situation": "blocked",
+  "summary": "Replan the Seen fix within the existing single-line row and standard cell padding conventions.",
+  "why": "Both B1 and B2 stand. The Analyst planned stacking and tighter padding, and the Implementor followed that plan; the browser tests prove readable activity but not compliance with the table conventions. The ticket offers minimum width as an alternative to wrapping, and does not require either wrapping or amended design rules. My choice is a single-line width allocation that meets AC1-AC3 without a convention exception.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At 1280px, desktop Fleet List Seen displays readable activity kind and age alongside or below last-seen age, without hover, for every fresh activity kind and stale unknown.",
+      "met": true,
+      "evidence": "fleet-table.tsx:323-326 stacks age above activity, activity-line.tsx:32 wraps the row variant; ActivityLaptop story (976px content width) checks all seven kinds and stale unknown fit; red on 2eea232f8, green at aaf22e87c. Applies to the current implementation only; reverify after the replan."
+    },
+    {
+      "id": "AC2",
+      "criterion": "At 1920px both ages remain readable; at 1280px Seen does not overlap Runs on or row actions, cause horizontal scrolling, or render adjacent columns or actions unusable.",
+      "met": true,
+      "evidence": "fleet-table.tsx:221-222; ActivityLaptop and ActivityWide stories assert no sideways scroll, Seen content inside its cell, row action right of it and enabled. end to end: none (QA off). Applies to the current implementation only; reverify after the replan."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Null activity remains absent; last-seen age/title, activity title and unknown tone, phone List, and ship-detail full activity line remain unchanged.",
+      "met": true,
+      "evidence": "activity-line.tsx:32 keeps truncate for the full variant; ActivityLaptop (null activity), ActivityPhone, LastSeen, Row Unknown and ship-header stories pass (116 passed). Applies to the current implementation only; reverify after the replan."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "notes": [
+    "Replan the desktop Seen cell only: use default TableCell px-4 and one nowrap flex line at --size-row, age adjacent to the terminal icon and activity label. Remove the row-specific wrapping and stacking introduced in the previous implementation; preserve full ActivityLine, phone List, titles, unknown tone, wording and null behavior.",
+    "Give Seen a measured width budget for both ages plus icon, spacing and 32px cell padding at 976px actual table content width. Reallocate from the already truncating Report, label and model-hint portions of the table, protecting readable Ship/Status, LocationTag (model hint truncates first), Squadron and labels header, sort controls and fixed row action. Start with explicit Seen pixel width derived from actual browser text measurements and distribute the remaining width across the other columns; adjust with browser evidence rather than relying on the previous 13% or taking all width from Runs on. Keep fixed table and no sideways scroll. Check available width against the sidebar and page gutters at both 1280px and 1920px.",
+    "Keep the existing red geometry regression; strengthen it for B1/B2 with row height equal to --size-row for present and absent activity, one line for both labels, header/cell alignment and standard padding. Test all fresh kinds including answered with 59 min, unknown, longer last-seen and reportAge date forms where applicable, adjacent content/header nonoverlap and menu usability at both desktop sizes. Verify AC3 and run the named targeted stories and applicable push checks. Do not rewrite the existing commits.",
+    "If measured layouts cannot fit the unchanged words and adjacent required content at 1280px with the conventions, return evidence of the conflicting minimum widths rather than silently clipping or changing a design convention. A convention exception or changed copy requires the owner. No such exception is approved here."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
