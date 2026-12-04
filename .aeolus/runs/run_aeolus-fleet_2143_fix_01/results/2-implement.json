@@ -1,0 +1,49 @@
+{
+  "task": "run-aeolus-fleet-2143-fix-01-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2143",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Each Extra permissions checkbox has an accessible name containing its permission name once; Read the fleet is found by the exact accessible name Read the fleet.",
+      "met": true,
+      "evidence": "CommissionDialog Fleet Access and Extra Permissions browser stories pass exact role-name queries; Fleet Access failed on the base code."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Each checkbox exposes its scope and description (or applicable hint) separately as an accessible description, and the existing visible metadata remains unchanged.",
+      "met": true,
+      "evidence": "Fleet Access asserts distinct descriptions for fleet:read and fleet:manage; Editing asserts the live editor description and locked hint."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The same corrected name and description apply in the live ship Permissions editor, including locked choices; checked/disabled states, search, row click, keyboard activation and grant/revoke/commission selection continue to work.",
+      "met": true,
+      "evidence": "ShipPermissions Editing, Save, Cancel, Failed, Live Permissions Keep Untouched Scopes, ShipPagePermissions Save Closes Editor and CommissionDialog Extra Permissions passed in Chromium; 58/58 related stories green."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2143_fix_01",
+  "step": 2,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Fixed duplicated checkbox names in both permission choosers and verified separate accessible metadata and interactions.",
+  "commit": "2ad26be3ced223cdbe83c28e38d60c6a91766c11",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7569/7570",
+      "skipped": 1
+    }
+  ],
+  "worktree": [],
+  "notes": [
+    "npm run check:push passed, including 322 database integration tests, typecheck, lint, unit tests and query plans.",
+    "The targeted Chromium browser stories initially failed for exact names and then all 58 passed after the fix.",
+    "Updated the existing commission E2E helper for the changed accessible name; E2E not run by the implementor."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2143_fix_01/implementation.md"
+  ]
+}
