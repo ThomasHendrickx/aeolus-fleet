@@ -27,9 +27,21 @@ export const Editing: Story = {
   play: async () => {
     // Given a live ship with a permission the actor cannot change.
     await userEvent.click(screen.getByTestId('ship-permissions-change'));
+    const read = screen.getByRole('checkbox', { name: 'Read the fleet', exact: true });
+    await expect(read).toHaveAccessibleDescription('fleet:read · Read ships, timelines and messages.');
+    await expect(read).toBeChecked();
+    const locked = screen.getByRole('checkbox', { name: 'Read leads', exact: true });
+    await expect(locked).toHaveAccessibleDescription('crm:read-leads · You cannot change this permission.');
+    await expect(locked).toBeChecked();
     // When the actor removes one permission and adds another.
-    await userEvent.click(screen.getByRole('checkbox', { name: /Read the fleet/ }));
-    await userEvent.click(screen.getByRole('checkbox', { name: /Open a meeting/ }));
+    await userEvent.click(screen.getByText('Read the fleet', { exact: true }));
+    await expect(read).not.toBeChecked();
+    await userEvent.type(screen.getByRole('textbox', { name: 'Find a permission' }), 'meetings:open');
+    const meeting = screen.getByRole('checkbox', { name: 'Open a meeting', exact: true });
+    meeting.focus();
+    await userEvent.keyboard(' ');
+    await expect(meeting).toBeChecked();
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Find a permission' }));
     // Then the changes and the locked permission are explicit.
     await expect(screen.getByText('1 permission added · 1 removed')).toBeVisible();
     await expect(screen.getByRole('checkbox', { name: /Read leads/ })).toHaveAttribute('data-disabled');

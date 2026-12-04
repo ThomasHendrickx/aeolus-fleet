@@ -88,8 +88,12 @@ async function pickFleetScope(page: Page, { scope, description }: { scope: strin
   if (description !== undefined) {
     await choices.getByText(description).waitFor();
   }
-  // The choice's label holds its scope code, so the label text finds its checkbox (and its hidden input, which the role leaves out).
-  const choice = choices.getByRole('checkbox').and(choices.getByLabel(scope));
+  // Searching by scope leaves the matching choice with a friendly accessible name.
+  const choice = choices.getByRole('checkbox');
+  if (scope === 'fleet:read') {
+    await expect(choice).toHaveAccessibleName('Read the fleet');
+    await expect(choice).toHaveAccessibleDescription('fleet:read · Read ships, timelines, messages, labels, events and fleet-wide views');
+  }
   await choice.click();
   await expect.poll(() => choice.getAttribute('aria-checked')).toBe('true');
 }
