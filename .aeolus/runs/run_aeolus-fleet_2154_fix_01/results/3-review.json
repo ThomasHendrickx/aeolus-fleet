@@ -1,0 +1,61 @@
+{
+  "task": "run-aeolus-fleet-2154-fix-01-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2154",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "The ship page displays the complete report note at every supported viewport width, including narrow phones. Multiword and unbroken text wraps, with no clipping, ellipsis or hover needed.",
+      "met": true,
+      "evidence": "report-line.tsx:101-103 FullReport wraps (flex-wrap, overflow-wrap:anywhere, no truncate); ship-header.stories.tsx Long Report passes at 360-2560 px (135/135 related stories passed at 129a157d6)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The growing note does not overlap or clip the report state, task, step, changed time, activity, last-seen or neighbouring metadata, and adds no horizontal page overflow.",
+      "met": true,
+      "evidence": "Long Report asserts note inside ship-report, above ship-report-step, report above ship-activity, no page horizontal overflow at six widths."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Short notes, null notes, no report, and permission-dependent task links remain correct.",
+      "met": true,
+      "evidence": "report-line.stories.tsx ShipPage, ShipPageNone, task/step and permission variants pass; null-note branch unchanged, checked by code."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Compact report rows in Fleet overview, squadron Members and Health retain their current truncation/title and recency behaviour.",
+      "met": false,
+      "evidence": "RowReport unchanged, but no test asserts row truncation or title; the planned constrained-row regression is missing (B1)."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2154_fix_01",
+  "step": 3,
+  "stage": "review",
+  "decision": "changes",
+  "summary": "Fix wraps the full ship report and is proven at six widths; AC4 lacks the planned compact-row truncation/title regression test (B1).",
+  "commit": "129a157d626bab33903d61afabd07eb6da531183",
+  "blocking": [
+    {
+      "id": "B1",
+      "file": "packages/console/components/molecules/report-line.tsx",
+      "finding": "AC4 has no test: add a report-line story rendering the row variant with a long and an unbroken note in a narrow container, asserting the note stays one line and cut off (scrollWidth > clientWidth, text-overflow ellipsis) and that title holds the full reportText (and both times with isTimeInTitle), so it fails if FullReport's wrapping classes reach RowReport."
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "lessons": [
+    {
+      "text": "A fix that changes one variant of a shared component needs a regression test pinning the other variants' behaviour; 'unchanged code' is not evidence for a retain criterion.",
+      "paths": [
+        "packages/console/components/molecules/report-line.tsx"
+      ]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2154_fix_01/review-1.md"
+  ]
+}
