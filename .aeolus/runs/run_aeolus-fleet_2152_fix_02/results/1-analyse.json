@@ -1,0 +1,48 @@
+{
+  "task": "run-aeolus-fleet-2152-fix-02-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2152",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On a ship page where the current session's computer has trierarch ship name host-a and location/machine description machine-a, the computer is identified by one consistent name, host-a, across the current location, crew request and delivery information; machine-a is not presented as a second computer.",
+      "met": false,
+      "evidence": "ShipHeader passes the raw location.description to LocationTag, while CrewRequestCard and shipWayView independently render the trierarch Party.name."
+    },
+    {
+      "id": "AC2",
+      "criterion": "A computer's own trierarch ship page likewise does not introduce a second computer name via its location description when that description differs from its ship name.",
+      "met": false,
+      "evidence": "ShipPage title and ShipHeader ship identity come from ship.name; the Location cell independently passes ship.location.description."
+    },
+    {
+      "id": "AC3",
+      "criterion": "When there is no known trierarch for a session, its existing location description or location kind remains visible; when uncrewed the existing No session indication remains. A different computer is not conflated with the current one.",
+      "met": false,
+      "evidence": "LocationTag supports null descriptions and null kinds; the page has independently fetched lease and assignment data."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Crew request links still open the assigned trierarch's machine/ship by its ID, and delivery state (silent, busy, idle, waiting) and location kind, model and last-seen information remain intact and readable on desktop and mobile.",
+      "met": false,
+      "evidence": "TrierarchLink uses trierarch.id for href; ShipMeta renders these neighbouring details; shipWayView has existing state tests."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2152_fix_02",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "The ship page mixes the session location description with the trierarch's ship name; define one presentation name and preserve fallback and state.",
+  "cause": "ShipHeader renders LocationTag with the raw ship.location.description; crew and delivery sections use the trierarch Party.name, and a trierarch's own page uses ship.name in its title. These independently sourced labels can describe the same computer but differ.",
+  "plan": "Test first with different current lease/assignment trierarch and location names. Derive the canonical presentation of the current computer from the known trierarch identity (including a trierarch's own page); retain the existing fallback for unknown or non-trierarch locations and avoid treating stale or distinct assignments as the same machine. Use this presentation only on the ship page and its current-session confirmation, keeping stable links, status, kind and stored data unchanged. Add story/browser coverage for differing names, fallback, same-name, distinct IDs, and neighbouring status/link behaviour. Run relevant ship-header, crew-card, ship-way and ship-page scenarios.",
+  "size": "standard",
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2152_fix_02/requirements.md"
+  ]
+}
