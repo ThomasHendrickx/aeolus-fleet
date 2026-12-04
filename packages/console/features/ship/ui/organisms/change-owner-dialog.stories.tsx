@@ -22,7 +22,7 @@ const meta = {
     shipName: SUBJECT.name,
     shipId: SUBJECT.id,
     currentOwner: CHARLOTTE,
-    personShips: [BURAK, CHARLOTTE, DANA, AGENT, SUBJECT, APP],
+    ownerShips: [BURAK, CHARLOTTE, DANA, AGENT, SUBJECT, APP],
     argo: ARGO,
     isOpen: true,
     onOpenChange: fn(),
@@ -62,7 +62,7 @@ async function pickAndChange(list: HTMLElement, name: RegExp) {
 }
 
 /**
- * Changing it (state 3): the person ships, the current one marked, then argo
+ * Changing it (state 3): the person, agent and app ships, the current one marked, then argo
  * apart with "No person answers". Change owner stays off until another owner
  * is picked; picking burak and pressing it asks for burak.
  */
@@ -175,9 +175,9 @@ export const Refused: Story = {
   },
 };
 
-/** The person ships could not be read: why, with Try again. */
-export const PersonShipsNotRead: Story = {
-  args: { personShips: undefined, readFailure: { message: 'The fleet did not answer', onRetry: fn() } },
+/** The owner ships could not be read: why, with Try again. */
+export const OwnerShipsNotRead: Story = {
+  args: { ownerShips: undefined, readFailure: { message: 'The fleet did not answer', onRetry: fn() } },
 };
 
 /** On phone the dialog is a full-screen page. */
@@ -218,12 +218,12 @@ export const ReopeningAfterSearch: Story = {
   },
 };
 
-/** Further active person ships can be requested from the picker. */
-export const MorePersonShips: Story = {
-  args: { hasMorePersonShips: true, onLoadMorePersonShips: fn() },
+/** Further active ships can be requested from the picker. */
+export const MoreOwnerShips: Story = {
+  args: { hasMoreOwnerShips: true, onLoadMoreOwnerShips: fn() },
   play: async ({ args }) => {
     await openTheList();
     await userEvent.click(screen.getByRole('button', { name: 'Load more ships' }));
-    await expect(args.onLoadMorePersonShips).toHaveBeenCalled();
+    await expect(args.onLoadMoreOwnerShips).toHaveBeenCalled();
   },
 };
