@@ -1,0 +1,47 @@
+{
+  "task": "run-aeolus-fleet-2143-fix-01-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2143",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2143_fix_01",
+  "step": 3,
+  "stage": "review",
+  "decision": "changes",
+  "summary": "Fix is correct and meets AC1 to AC3; one blocking e2e convention item: the changed helper acts on the checkbox by role instead of its test id.",
+  "commit": "ac4bd72e0b4061fda7992570aaec8737c8559990",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Each Extra permissions checkbox has an accessible name containing its permission name once; Read the fleet is found by the exact accessible name Read the fleet.",
+      "met": true,
+      "evidence": "permission-choices.tsx:26 aria-labelledby to the name span only; commission-dialog.stories.tsx FleetAccess and ExtraPermissions query the exact name."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Each checkbox exposes its scope and description (or applicable hint) separately as an accessible description, and the existing visible metadata remains unchanged.",
+      "met": true,
+      "evidence": "permission-choices.tsx:26 aria-describedby to the unchanged metadata span; FleetAccess and ship-permissions.stories.tsx Editing assert toHaveAccessibleDescription, the locked hint included."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The same corrected name and description apply in the live ship Permissions editor, including locked choices; checked/disabled states, search, row click, keyboard activation and grant/revoke/commission selection continue to work.",
+      "met": true,
+      "evidence": "Shared PermissionChoices; ship-permissions.stories.tsx Editing covers name, description, checked, locked disabled, row click, search, Space and the added/removed count; ExtraPermissions covers commission selection."
+    }
+  ],
+  "findings": [],
+  "blocking": [
+    {
+      "id": "B1",
+      "file": "e2e/commission-a-ship.e2e.test.ts",
+      "finding": "e2e/commission-a-ship.e2e.test.ts:92: the changed pickFleetScope helper acts on the choice by role (getByRole checkbox, then click) against the e2e convention of the behaviour-driven-development skill (act via data-testid, assert via role or text with a retrying assertion). Fix: act through choices.getByTestId('permissions-choice') for the click and the aria-checked poll, and fold the one-shot expect(descriptionId).toBeTruthy() at :95 into the existing expect.poll."
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2143_fix_01/review-1.md"
+  ]
+}
