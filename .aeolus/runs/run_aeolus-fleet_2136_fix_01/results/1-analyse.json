@@ -1,0 +1,42 @@
+{
+  "task": "run-aeolus-fleet-2136-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2136",
+  "status": "done",
+  "decision": "ready",
+  "size": "small",
+  "runId": "run_aeolus-fleet_2136_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "summary": "Seen activity text collapses in fixed 9% column; a two-line layout and browser geometry regression cover every activity kind.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At 1280px, desktop Fleet List Seen displays readable activity kind and age alongside or below last-seen age, without hover, for every fresh activity kind and stale unknown.",
+      "met": false,
+      "evidence": "Source inspected at supplied run head; implementation and QA pending."
+    },
+    {
+      "id": "AC2",
+      "criterion": "At 1920px both ages remain readable; at 1280px Seen does not overlap Runs on or row actions, cause horizontal scrolling, or render adjacent columns or actions unusable.",
+      "met": false,
+      "evidence": "Source inspected at supplied run head; implementation and QA pending."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Null activity remains absent; last-seen age/title, activity title and unknown tone, phone List, and ship-detail full activity line remain unchanged.",
+      "met": false,
+      "evidence": "Source inspected at supplied run head; implementation and QA pending."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "cause": "The fixed 9% Seen column, 32px cell padding, nowrap age and flex gaps/icon consume remaining width while the min-w-0 ActivityLine and truncate label shrink to zero.",
+  "plan": "Red browser geometry regression at 1280px, then cell-local stacked layout, larger width budget and row-only wrapping; verify adjacent cells, wide desktop, phone and ship detail.",
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2136_fix_01/requirements.md"
+  ]
+}
