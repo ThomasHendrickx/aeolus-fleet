@@ -184,10 +184,26 @@ describe('the ship page', () => {
 
     await page.getByRole('tab', { name: 'Timeline' }).click();
     const timeline = page.getByTestId('ship-timeline');
-    await timeline.getByTestId('ship-timeline-entry').filter({ hasText: 'Sent a message to' }).waitFor();
-    await timeline.getByTestId('ship-timeline-entry').filter({ hasText: 'acknowledged' }).waitFor();
+    const entries = timeline.getByTestId('ship-timeline-entry');
+    const received = entries.filter({
+      has: page.getByText(`Received a message from planner· ${planner.shipId.slice(-4)}`, { exact: true }),
+    });
+    await received.waitFor();
+    await expect(received.getAttribute('data-type')).resolves.toBe('MessageAccepted');
+    await entries.filter({ hasText: 'acknowledged' }).waitFor();
 
-    await page.getByRole('tab', { name: 'Messages' }).click();
+    // The same message speaks from the sender's point of view on the sender's page.
+    await page.goto(`/ships/${planner.shipId}`);
+    const sent = entries.filter({
+      has: page.getByText(`Sent a message to scout· ${scout.shipId.slice(-4)}`, { exact: true }),
+    });
+    await sent.waitFor();
+    await expect(sent.getAttribute('data-type')).resolves.toBe('MessageAccepted');
+    await sent.click();
+    await page.getByTestId('message-sheet').getByText('"task": "review"').waitFor();
+    expect(page.url()).toContain(`message=${asked}`);
+
+    await page.goto(`/ships/${scout.shipId}?tab=messages`);
     await messageRow(page, ASKED).click();
     const sheet = page.getByTestId('message-sheet');
     await sheet.waitFor();
