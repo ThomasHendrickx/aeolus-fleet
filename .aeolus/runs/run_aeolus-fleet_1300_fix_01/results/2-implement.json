@@ -1,0 +1,66 @@
+{
+  "task": "run-aeolus-fleet-1300-fix-01-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1300",
+  "status": "done",
+  "decision": "done",
+  "runId": "run_aeolus-fleet_1300_fix_01",
+  "step": 2,
+  "stage": "implement",
+  "summary": "Explicit unlimited retention remains visible on Overview through the fleet limits retention source.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "With both count limits unset, a fleet explicitly set to unlimited retention shows Limits and the exact line “Finished history is kept for good”.",
+      "met": true,
+      "evidence": "console/lib/limits.test.ts: shows explicitly unlimited retention even with both count limits unset; existing retentionLine supplies the exact text."
+    },
+    {
+      "id": "AC2",
+      "criterion": "A fleet following an unset installation retention default with both count limits unset continues to hide Limits.",
+      "met": true,
+      "evidence": "console/lib/limits.test.ts: are shown when any limit applies, and not without one; core read test confirms inherited unset source and null days."
+    },
+    {
+      "id": "AC3",
+      "criterion": "With both count limits unset, inherited 30-day retention and a fleet override of 1 day show the corresponding 30 days and 1 day lines; reverting to inherited retention restores the default.",
+      "met": true,
+      "evidence": "core/src/domain/shared/read-fleet-limits.test.ts: distinguishes a one-day fleet override from inherited retention; console retention-line tests prove 30 days and 1 day."
+    },
+    {
+      "id": "AC4",
+      "criterion": "When a ship or daily-message limit applies, the meters, counts, captions and existing View limits eligibility remain unchanged; unlimited retention still reads kept for good.",
+      "met": true,
+      "evidence": "console/lib/limits.test.ts: existing ship/daily-message limit, meter state, captions and unlimited text tests; FleetLimits component and View limits eligibility unchanged. Browser QA remains independent."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The fleet read distinguishes explicit unlimited retention from inherited unset retention without changing effective days, keptFrom or limit enforcement.",
+      "met": true,
+      "evidence": "core/src/domain/shared/read-fleet-limits.test.ts, common/src/schemas/fleet.test.ts, core/test/rest.integration.test.ts and core/test/limits.integration.test.ts; existing applied resolution and cutoff remain unchanged."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7572/7573",
+      "skipped": 1
+    }
+  ],
+  "notes": [
+    "No additional database query or enforcement change; REST, MCP and tRPC share the public fleet.limits schema.",
+    "Breaking: fleet.limits adds required retention.source (default or fleet).",
+    "End-to-end scenarios were not modified or run in Implementor; QA should exercise the four retention settings and the neighboring meters and View limits eligibility.",
+    "Repository check:push passed: 322 database expected-list integration tests, typecheck, lint, 7572 unit tests (1 skipped), query plans. Separate limits integration suite: 16 passed."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1300_fix_01/implementation.md"
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "commit": "c5e613c95c1110436ba712017d3441f47214be90"
+}
