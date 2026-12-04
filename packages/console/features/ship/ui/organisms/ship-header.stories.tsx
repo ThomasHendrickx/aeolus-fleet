@@ -14,7 +14,7 @@ import { ARGO_SHIP, AWAITING_SHIP, CREWED_SHIP, minutesAgo, NOW, PULL_WAY, RETIR
 import { shipWayView } from '../../services/ship-way';
 import { ShipWayLines } from '../molecules/ship-way-lines';
 import { ShipOwner } from '../molecules/ship-owner';
-import { VIEWER_FLEET_ID } from '../../../../lib/fixtures/report.fixtures';
+import { expectNoteInFull, LONG_REPORT_NOTE, REPORT_TASKS, VIEWER_FLEET_ID } from '../../../../lib/fixtures/report.fixtures';
 
 const meta = {
   title: 'Organisms/ShipHeader',
@@ -120,6 +120,28 @@ export const Removed: Story = {
 export const Loading: Story = { args: { ship: undefined, state: 'loading' } };
 export const NotFound: Story = { args: { ship: undefined, shipId: UNKNOWN_SHIP_ID, state: 'not-found' } };
 export const Phone: Story = { globals: { viewport: { value: 'mobile1' } } };
+
+/** The longest note a crew can report, with a task, a step and activity: the whole note reads in the Location cell (#2154). */
+export const LongReport: Story = {
+  args: {
+    ship: {
+      ...CREWED_SHIP,
+      report: { state: 'working', note: LONG_REPORT_NOTE, task: REPORT_TASKS.pullRequest, step: { at: 2, of: 3 }, reportedAt: minutesAgo(1), reportChangedAt: minutesAgo(4), detailsVersion: 0, details: null, detailsBytes: null },
+      activity: { at: minutesAgo(2), kind: 'tool', tool: 'Bash', reportedAt: minutesAgo(0.2), intervalSeconds: 30 },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expectNoteInFull(canvas.getByText(LONG_REPORT_NOTE));
+    for (const testId of ['ship-report-task', 'ship-report-step', 'ship-report-changed', 'ship-activity']) {
+      await expect(canvas.getByTestId(testId)).toBeVisible();
+    }
+    const location = canvas.getByText('Location', { selector: 'dt' }).parentElement;
+    if (location === null) throw new Error('the Location cell is missing');
+    await expect(location.scrollWidth).toBeLessThanOrEqual(location.clientWidth);
+  },
+};
+export const LongReportPhone: Story = { ...LongReport, globals: { viewport: { value: 'mobile1' } } };
 
 const LABEL_CHIPS = [
   { labelId: 'lbl_project', valueId: 'lbv_project_hemma', key: 'project', value: 'hemma', mark: 'none', ownerName: 'argo' },

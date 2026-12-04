@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { ReportLine } from './report-line';
-import { REPORT_TASKS, VIEWER_FLEET_ID } from '../../lib/fixtures/report.fixtures';
+import { expectNoteInFull, LONG_REPORT_NOTE, REPORT_TASKS, VIEWER_FLEET_ID } from '../../lib/fixtures/report.fixtures';
 
 const NOW = new Date('2026-10-03T07:10:00.000Z');
 
@@ -58,6 +58,33 @@ const MERGING = {
   reportChangedAt: '2026-10-03T07:06:00.000Z',
   detailsVersion: 0,
 } as const;
+
+/** The longest note on the ship page, in a cell as narrow as the meta strip's on a phone: it wraps, never cut off (#2154). */
+export const ShipPageLongNote: Story = {
+  decorators: [(Story) => <div className="w-44">{Story()}</div>],
+  args: { variant: 'full', report: { ...MERGING, note: LONG_REPORT_NOTE } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expectNoteInFull(canvas.getByText(LONG_REPORT_NOTE));
+    const stateTop = canvas.getByTestId('ship-state').getBoundingClientRect().top;
+    await expect(stateTop - canvas.getByText(LONG_REPORT_NOTE).getBoundingClientRect().top).toBeLessThan(4);
+    await expect(canvas.getByTestId('ship-report-task')).toBeVisible();
+    await expect(canvas.getByTestId('ship-report-step')).toBeVisible();
+    await expect(canvas.getByTestId('ship-report-changed')).toBeVisible();
+  },
+};
+/** A row keeps the longest note on one line, truncated, the whole text in its title. */
+export const LongNoteRow: Story = {
+  decorators: [(Story) => <div className="w-80">{Story()}</div>],
+  args: { report: { ...MERGING, note: LONG_REPORT_NOTE } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const note = canvas.getByText(LONG_REPORT_NOTE);
+    await expect(getComputedStyle(note).textOverflow).toBe('ellipsis');
+    await expect(note.scrollWidth).toBeGreaterThan(note.clientWidth);
+    await expect(canvas.getByTestId('ship-report').title).toContain(LONG_REPORT_NOTE);
+  },
+};
 
 export const TaskAndStepRow: Story = { args: { report: MERGING } };
 export const TaskAndStepOverview: Story = { args: { report: MERGING, isTimeInTitle: true } };
