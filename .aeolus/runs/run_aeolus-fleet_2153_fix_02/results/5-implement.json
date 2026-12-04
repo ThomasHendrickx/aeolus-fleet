@@ -1,0 +1,56 @@
+{
+  "task": "run-aeolus-fleet-2153-fix-02-78ae56-5-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2153",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "A MessageAccepted row on the distinct recipient's Timeline names the sender and reads Received a message from A.",
+      "met": false,
+      "evidence": "Focused unit tests in timeline-sentence.test.ts and read-ship-timeline.test.ts pass for the same accepted event on sender and recipient views, with named sender; live row remains unverified."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The sender's Timeline describes the same accepted message as sent to B, and B's outgoing reply remains outgoing.",
+      "met": false,
+      "evidence": "Both focused unit tests pass for the original and reply on both timelines; live exchange verification remains outstanding."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Both rows preserve ship-name rendering, message-opening and distinct delivery-state rows.",
+      "met": false,
+      "evidence": "Structured ship parts, distinct accepted/handed/acknowledged event IDs and matching message IDs pass in unit tests. Static inspection confirms Row uses entry.message.id for opening; live interaction has not been verified."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ping and group-recipient wording remain unchanged; direction uses viewed ship ID.",
+      "met": true,
+      "evidence": "Existing ping and type-recipient cases and new both-ID perspective tests pass in timeline-sentence.test.ts. No production changes."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2153_fix_02",
+  "step": 5,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Added passing both-perspective timeline regressions; no production defect reproduced in unit tests.",
+  "commit": "4561213f8956f649d7773f79dfa0767f6b0dd9d9",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7571/7572",
+      "skipped": 1
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "Focused console and core unit files: 144/144 passed. Configured full unit gate: 535 files, 7571 passed, 1 skipped. Typecheck and changed-file ESLint passed. No integration or E2E was run under the unit-only workflow profile.",
+    "The initial new tests exposed incorrect fixture assumptions (DeliveryHanded vs DeliveryReceived and text-part segmentation), not a production defect. Corrected the expectations to assert observable behavior. No red production regression and no production edit or redTestFiles claimed.",
+    "Live verification outstanding for AC1-3: select both ships' Timeline after a direct send and reply; isolate MessageAccepted from delivery events, verify named sender/recipient and open the selected message. The existing E2E scenario was left unchanged for authorized QA/CI."
+  ]
+}
