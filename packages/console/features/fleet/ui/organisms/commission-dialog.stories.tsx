@@ -68,8 +68,8 @@ export const PermissionNamedOnce: Story = {
     // Given the extras searched for one permission.
     await userEvent.click(await screen.findByTestId('commission-extra-permissions'));
     await userEvent.type(screen.getByRole('textbox', { name: 'Find a permission' }), 'fleet:read');
-    // Then its checkbox is found by its exact name, with its scope and description as its description.
-    const choice = screen.getByRole('checkbox', { name: 'Read the fleet', exact: true });
+    // Then its checkbox is found by its exact name (a string name matches whole), with its scope and description as its description.
+    const choice = screen.getByRole('checkbox', { name: 'Read the fleet' });
     await expect(choice).toHaveAccessibleDescription(`fleet:read · ${CORE_SCOPE_DESCRIPTIONS['fleet:read']}`);
     // When the description text of its row is clicked, the checkbox is checked.
     await userEvent.click(screen.getByText(`· ${CORE_SCOPE_DESCRIPTIONS['fleet:read']}`, { exact: false }));

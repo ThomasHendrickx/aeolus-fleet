@@ -41,10 +41,10 @@ export const PermissionNamedOnce: Story = {
   play: async () => {
     // Given the editor open.
     await userEvent.click(screen.getByTestId('ship-permissions-change'));
-    // Then a choice is found by its exact name, its scope and description describing it.
-    await expect(screen.getByRole('checkbox', { name: 'Open a meeting', exact: true })).toHaveAccessibleDescription('meetings:open · Invite ships to a meeting.');
+    // Then a choice is found by its exact name (a string name matches whole), its scope and description describing it.
+    await expect(screen.getByRole('checkbox', { name: 'Open a meeting' })).toHaveAccessibleDescription('meetings:open · Invite ships to a meeting.');
     // And a locked choice is described by its hint, and stays disabled.
-    const locked = screen.getByRole('checkbox', { name: 'Read leads', exact: true });
+    const locked = screen.getByRole('checkbox', { name: 'Read leads' });
     await expect(locked).toHaveAccessibleDescription('crm:read-leads · You cannot change this permission.');
     await expect(locked).toHaveAttribute('data-disabled');
   },

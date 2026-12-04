@@ -23,10 +23,11 @@ export function PermissionChoices({ choices, picked, onPick, query, onQueryChang
     </div>
     <div className={`${isExpanded ? 'max-h-96' : 'max-h-60'} overflow-y-auto rounded-md border border-border`} data-testid="permissions-choices">
       {listed.length === 0 ? <p className="p-3 text-meta text-muted-foreground">No permissions match “{query}”.</p> : listed.map((choice) => <label htmlFor={`${id}-${choice.scope}`} key={choice.scope} className="flex items-start gap-2.5 border-b border-border p-3 last:border-b-0">
-        <Checkbox id={`${id}-${choice.scope}`} checked={picked.includes(choice.scope)} disabled={isDisabled || choice.isLocked} onCheckedChange={(isChecked) => { onPick(isChecked ? [...picked, choice.scope] : picked.filter((scope) => scope !== choice.scope)); }} aria-label={permissionName(choice.scope, choice.description)} data-testid="permissions-choice" />
+        {/* The name alone names the checkbox, the scope and description describe it; the label keeps the whole row a click target. */}
+        <Checkbox id={`${id}-${choice.scope}`} checked={picked.includes(choice.scope)} disabled={isDisabled || choice.isLocked} onCheckedChange={(isChecked) => { onPick(isChecked ? [...picked, choice.scope] : picked.filter((scope) => scope !== choice.scope)); }} aria-labelledby={`${id}-${choice.scope}-name`} aria-describedby={`${id}-${choice.scope}-detail`} data-testid="permissions-choice" />
         <span className="flex min-w-0 flex-col gap-1">
-          <span className="text-body font-medium">{permissionName(choice.scope, choice.description)}</span>
-          <span className="text-meta text-muted-foreground"><span className="font-mono text-id">{choice.scope}</span>{choice.hint === undefined ? ` · ${choice.description}` : ` · ${choice.hint}`}</span>
+          <span id={`${id}-${choice.scope}-name`} className="text-body font-medium">{permissionName(choice.scope, choice.description)}</span>
+          <span id={`${id}-${choice.scope}-detail`} className="text-meta text-muted-foreground"><span className="font-mono text-id">{choice.scope}</span>{choice.hint === undefined ? ` · ${choice.description}` : ` · ${choice.hint}`}</span>
         </span>
       </label>)}
     </div>
