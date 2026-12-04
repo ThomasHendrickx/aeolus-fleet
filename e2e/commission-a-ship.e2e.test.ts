@@ -170,7 +170,7 @@ describe('commissioning a ship in the console', () => {
     await page.getByRole('button', { name: 'Change owner', exact: true }).click();
     const owner = page.getByTestId('change-owner-field');
     await owner.fill('later-change-owner');
-    await page.getByText('No person ship is named later-change-owner.').waitFor();
+    await page.getByText('No ship is named later-change-owner.').waitFor();
 
     // When the account app commissions the person ship while the dialog stays open.
     unwrap(await useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'later-change-owner', type: 'person', kind: 'person' }));

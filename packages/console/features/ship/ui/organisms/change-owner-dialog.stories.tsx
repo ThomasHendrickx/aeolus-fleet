@@ -9,6 +9,9 @@ const shipId = (suffix: string) => idSchema('ship').parse(`shp_01j8xk4tqzr3a9w6m
 const BURAK = { id: shipId('b0rk'), name: 'burak' };
 const CHARLOTTE = { id: shipId('c4rm'), name: 'charlotte' };
 const DANA = { id: shipId('d4na'), name: 'dana' };
+const AGENT = { id: shipId('a6nt'), name: 'orchestrator' };
+const APP = { id: shipId('a991'), name: 'scheduler' };
+const SUBJECT = { id: shipId('7e02'), name: 'reviewer-02' };
 const ARGO = { id: shipId('a7g0'), name: 'argo', isYou: true };
 
 const meta = {
@@ -16,9 +19,10 @@ const meta = {
   component: ChangeOwnerDialog,
   parameters: { layout: 'fullscreen' },
   args: {
-    shipName: 'reviewer-02',
+    shipName: SUBJECT.name,
+    shipId: SUBJECT.id,
     currentOwner: CHARLOTTE,
-    personShips: [BURAK, CHARLOTTE, DANA],
+    personShips: [BURAK, CHARLOTTE, DANA, AGENT, SUBJECT, APP],
     argo: ARGO,
     isOpen: true,
     onOpenChange: fn(),
@@ -66,13 +70,36 @@ export const Changing: Story = {
   play: async ({ args }) => {
     const list = await openTheList();
     const rows = within(list).getAllByRole('option').map((option) => option.textContent);
-    await expect(rows).toEqual(['burak', 'charlotteCurrent', 'dana', 'argo (you)No person answers']);
+    await expect(rows).toEqual(['burak', 'charlotteCurrent', 'dana', 'orchestrator', 'scheduler', 'argo (you)No person answers']);
     await expect(list.querySelector('[data-slot="combobox-separator"]')?.nextElementSibling).toHaveTextContent('argo (you)');
     await expect(screen.getByTestId('change-owner-submit')).toBeDisabled();
+    await expect(screen.getByText('An owner is an active person ship, agent, app or argo.')).toBeVisible();
 
     await pickAndChange(list, /burak/);
 
     await expect(args.onSubmit).toHaveBeenCalledWith(BURAK.id);
+  },
+};
+
+/** An agent can be found by name and picked as the owner. */
+export const PickingAgent: Story = {
+  play: async ({ args }) => {
+    const field = await screen.findByTestId('change-owner-field');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'orches');
+    await pickAndChange(await screen.findByRole('listbox'), /orchestrator/);
+    await expect(args.onSubmit).toHaveBeenCalledWith(AGENT.id);
+  },
+};
+
+/** An app can be found by name and picked as the owner. */
+export const PickingApp: Story = {
+  play: async ({ args }) => {
+    const field = await screen.findByTestId('change-owner-field');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'sched');
+    await pickAndChange(await screen.findByRole('listbox'), /scheduler/);
+    await expect(args.onSubmit).toHaveBeenCalledWith(APP.id);
   },
 };
 
@@ -123,12 +150,28 @@ export const PressShowsSaving: Story = {
 
 /** Refused (state 6): the fleet's reason inline, and that nothing changed; the pick is kept. */
 export const Refused: Story = {
-  args: { error: "An owner is an active person's ship or argo." },
-  play: async () => {
+  render: function Refused(args: ComponentProps<typeof ChangeOwnerDialog>) {
+    const [error, setError] = useState<string>();
+    return (
+      <ChangeOwnerDialog
+        {...args}
+        {...(error === undefined ? {} : { error })}
+        onSubmit={(ownerShipId) => {
+          args.onSubmit(ownerShipId);
+          setError('The proposed owner chain contains an ownership cycle');
+        }}
+      />
+    );
+  },
+  play: async ({ args }) => {
+    const list = await openTheList();
+    await pickAndChange(list, /orchestrator/);
+    await expect(args.onSubmit).toHaveBeenCalledWith(AGENT.id);
     await waitFor(async () => {
-      await expect(await screen.findByText("An owner is an active person's ship or argo. Nothing changed.")).toBeVisible();
+      await expect(await screen.findByText("The proposed owner chain contains an ownership cycle Nothing changed.")).toBeVisible();
     });
     await expect(screen.getByText('Couldn’t change the owner')).toBeVisible();
+    await expect(screen.getByTestId('change-owner-field')).toHaveValue(AGENT.name);
   },
 };
 
@@ -180,7 +223,7 @@ export const MorePersonShips: Story = {
   args: { hasMorePersonShips: true, onLoadMorePersonShips: fn() },
   play: async ({ args }) => {
     await openTheList();
-    await userEvent.click(screen.getByRole('button', { name: 'Load more person ships' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Load more ships' }));
     await expect(args.onLoadMorePersonShips).toHaveBeenCalled();
   },
 };
