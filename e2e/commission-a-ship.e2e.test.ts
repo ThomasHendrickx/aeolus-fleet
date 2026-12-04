@@ -91,8 +91,10 @@ async function pickFleetScope(page: Page, { scope, description }: { scope: strin
   // Searching by scope leaves the matching choice with a friendly accessible name.
   const choice = choices.getByRole('checkbox');
   if (scope === 'fleet:read') {
-    await expect(choice).toHaveAccessibleName('Read the fleet');
-    await expect(choice).toHaveAccessibleDescription('fleet:read · Read ships, timelines, messages, labels, events and fleet-wide views');
+    await choices.getByRole('checkbox', { name: 'Read the fleet', exact: true }).waitFor();
+    const descriptionId = await choice.getAttribute('aria-describedby');
+    expect(descriptionId).toBeTruthy();
+    await expect.poll(() => choices.getByText('fleet:read · Read ships, timelines, messages, labels, events and fleet-wide views', { exact: true }).getAttribute('id')).toBe(descriptionId);
   }
   await choice.click();
   await expect.poll(() => choice.getAttribute('aria-checked')).toBe('true');

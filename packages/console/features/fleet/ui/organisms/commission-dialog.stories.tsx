@@ -56,11 +56,11 @@ export const AtShipLimit: Story = { args: { shipLimit: 10, accountUrl: 'https://
 export const FleetAccess: Story = {
   play: async () => {
     await userEvent.click(await screen.findByTestId('commission-extra-permissions'));
-    await expect(screen.getByRole('checkbox', { name: 'Read the fleet', exact: true })).toHaveAccessibleDescription('fleet:read · Read ships, timelines, messages, labels, events and fleet-wide views');
-    await expect(screen.getByRole('checkbox', { name: 'Manage ships', exact: true })).toHaveAccessibleDescription(`fleet:manage · ${CORE_SCOPE_DESCRIPTIONS['fleet:manage']}`);
+    await expect(screen.getByRole('checkbox', { name: 'Read the fleet' })).toHaveAccessibleDescription('fleet:read · Read ships, timelines, messages, labels, events and fleet-wide views');
+    await expect(screen.getByRole('checkbox', { name: 'Manage ships' })).toHaveAccessibleDescription(`fleet:manage · ${CORE_SCOPE_DESCRIPTIONS['fleet:manage']}`);
     await userEvent.type(screen.getByRole('textbox', { name: 'Find a permission' }), 'fleet:read');
     await expect(screen.getByTestId('permissions-choices')).toHaveTextContent(CORE_SCOPE_DESCRIPTIONS['fleet:read']);
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Read the fleet', exact: true }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Read the fleet' }));
     await expect(screen.getByText('1 selected')).toBeVisible();
   },
 };
@@ -272,7 +272,7 @@ export const ExtraPermissions: Story = {
     // When its commissioner opens and searches the extras.
     await userEvent.click(screen.getByText('Extra permissions'));
     await userEvent.type(screen.getByRole('textbox', { name: 'Find a permission' }), 'Read the fleet');
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Read the fleet', exact: true }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Read the fleet' }));
     // Then exactly that permission is granted.
     await expect(screen.getByText('1 selected')).toBeVisible();
     await userEvent.click(screen.getByTestId('commission-submit'));
