@@ -1,0 +1,51 @@
+{
+  "task": "run-aeolus-fleet-2143-fix-01-78ae56-4-fix",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2143",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Each Extra permissions checkbox has an accessible name containing its permission name once; Read the fleet is found by the exact accessible name Read the fleet.",
+      "met": true,
+      "evidence": "permission-choices.tsx:26 aria-labelledby to the name span only; commission-dialog.stories.tsx FleetAccess and ExtraPermissions query the exact name."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Each checkbox exposes its scope and description (or applicable hint) separately as an accessible description, and the existing visible metadata remains unchanged.",
+      "met": true,
+      "evidence": "permission-choices.tsx:26 aria-describedby to the unchanged metadata span; FleetAccess and ship-permissions.stories.tsx Editing assert toHaveAccessibleDescription, the locked hint included."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The same corrected name and description apply in the live ship Permissions editor, including locked choices; checked/disabled states, search, row click, keyboard activation and grant/revoke/commission selection continue to work.",
+      "met": true,
+      "evidence": "Shared PermissionChoices; ship-permissions.stories.tsx Editing covers name, description, checked, locked disabled, row click, search, Space and the added/removed count; ExtraPermissions covers commission selection."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2143_fix_01",
+  "step": 4,
+  "stage": "fix",
+  "decision": "done",
+  "summary": "Resolved B1: commission permission selection now acts through the test ID and retries the full accessible description association assertion.",
+  "commit": "18f3efa1d6dc411a14230b7508681d8ebc7024a6",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7569/7570",
+      "skipped": 1
+    }
+  ],
+  "answers": [
+    {
+      "id": "B1",
+      "fixed": "18f3efa1d6dc411a14230b7508681d8ebc7024a6"
+    }
+  ],
+  "worktree": [],
+  "notes": [
+    "npm run check:push passed: typecheck, lint, 322 integration tests, 7569 unit tests with one skipped, and query plans.",
+    "No production behaviour was changed in this fix. The E2E spec was not run, as required by the implementor role."
+  ]
+}
