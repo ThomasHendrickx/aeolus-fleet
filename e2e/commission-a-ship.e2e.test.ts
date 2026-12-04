@@ -89,12 +89,14 @@ async function pickFleetScope(page: Page, { scope, description }: { scope: strin
     await choices.getByText(description).waitFor();
   }
   // Searching by scope leaves the matching choice with a friendly accessible name.
-  const choice = choices.getByRole('checkbox');
+  const choice = choices.getByTestId('permissions-choice');
   if (scope === 'fleet:read') {
     await choices.getByRole('checkbox', { name: 'Read the fleet', exact: true }).waitFor();
-    const descriptionId = await choice.getAttribute('aria-describedby');
-    expect(descriptionId).toBeTruthy();
-    await expect.poll(() => choices.getByText('fleet:read · Read ships, timelines, messages, labels, events and fleet-wide views', { exact: true }).getAttribute('id')).toBe(descriptionId);
+    await expect.poll(async () => {
+      const descriptionId = await choice.getAttribute('aria-describedby');
+      const metadataId = await choices.getByText('fleet:read · Read ships, timelines, messages, labels, events and fleet-wide views', { exact: true }).getAttribute('id');
+      return Boolean(descriptionId) && descriptionId === metadataId;
+    }).toBe(true);
   }
   await choice.click();
   await expect.poll(() => choice.getAttribute('aria-checked')).toBe('true');
