@@ -1,0 +1,42 @@
+{
+  "task": "run-aeolus-fleet-2136-fix-01-78ae56-5-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2136",
+  "status": "done",
+  "decision": "ready",
+  "size": "small",
+  "runId": "run_aeolus-fleet_2136_fix_01",
+  "step": 5,
+  "stage": "analyse",
+  "summary": "Replan Seen as a measured single-line layout with standard padding and geometry tests for review B1/B2.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At 1280px, desktop Fleet List Seen shows complete activity kind and age alongside last-seen age without hover for all seven fresh kinds and stale unknown, including longer ages and dates.",
+      "met": false,
+      "evidence": "Previous ActivityLaptop story verifies old stacked layout; step 4 requires re-verification of the single-line layout."
+    },
+    {
+      "id": "AC2",
+      "criterion": "At 1280px and 1920px, desktop rows keep one --size-row line and standard cell padding/header alignment, with no sideways scroll, overlap, clipping of required adjacent content or unusable sort/action controls.",
+      "met": false,
+      "evidence": "Review B1/B2 and current fleet-table.tsx confirm flex-col and px-2 padding violate existing design conventions."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Null activity remains absent; last-seen age/title, activity title and unknown tone, phone List, and ship-detail full activity line remain unchanged.",
+      "met": false,
+      "evidence": "Current regression fixtures cover these paths; reverify after layout correction."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "cause": "Original width allocation left zero room for activity label; the attempted stacked fix violates one-row height and standard cell padding conventions.",
+  "plan": "Extend browser stories red first for one-line token row height, default padding/header alignment and intrinsic text/neighbor geometry. Restore horizontal layout, size Seen from measured glyphs and padding, redistribute other width budgets, preserve existing semantic and phone/full paths, and verify targeted stories and push checks. Report measured conflict if no conforming allocation fits.",
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2136_fix_01/requirements.md"
+  ]
+}
