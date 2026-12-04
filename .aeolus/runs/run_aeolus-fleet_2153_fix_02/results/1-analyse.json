@@ -1,0 +1,48 @@
+{
+  "task": "run-aeolus-fleet-2153-fix-02-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2153",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "A MessageAccepted row on the distinct recipient's Timeline names the sender and reads Received a message from A.",
+      "met": false,
+      "evidence": "timeline-sentence.test.ts already asserts this in isolation; live E2E does not yet assert it."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The sender's Timeline describes the same accepted message as sent to B, and B's outgoing reply remains outgoing.",
+      "met": false,
+      "evidence": "Existing outgoing unit case and broad E2E sent assertion; both-page regression not executed."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Both rows preserve ship-name rendering, message-opening and distinct delivery-state rows.",
+      "met": false,
+      "evidence": "Existing structured ship part test and ShipTimeline row rendering; live regression pending."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ping and group-recipient wording remain unchanged; direction uses viewed ship ID.",
+      "met": false,
+      "evidence": "Existing formatter cases and sender.id === shipId branch inspected, tests not executed."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2153_fix_02",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "Incoming wording already exists in base; prove the accepted row in both ship timelines end to end before changing code.",
+  "cause": "The reported behavior is not explained by the current formatter: it already compares the message sender ID with the page ship ID and names the sender on incoming messages. The live two-ship exchange regression omits the incoming MessageAccepted assertion, so a runtime cause is unconfirmed.",
+  "plan": "Add a focused assertion to the existing ship-page E2E for the same accepted message on both recipient and sender timelines, isolate MessageAccepted rows, and verify opening the correct message. Run existing formatter tests and the focused E2E. If red, trace page ship ID and message parties through current timeline read/render and fix only the proven boundary, test first. If green, retain regression coverage and report that no production edit is warranted.",
+  "size": "standard",
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2153_fix_02/requirements.md"
+  ]
+}
