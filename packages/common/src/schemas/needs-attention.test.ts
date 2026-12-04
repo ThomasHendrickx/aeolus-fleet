@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createIdGenerator } from '../ids/index.js';
+import { PAGE_SIZE_MAX } from './page.js';
 import {
   dismissDeliveryInputSchema,
   dismissDeliveryOutputSchema,
@@ -22,6 +23,12 @@ describe('deliveryBatchInputSchema', () => {
     const input = { deliveryIds: [newId('delivery'), newId('delivery')] };
     expect(deliveryBatchInputSchema.parse(input)).toEqual(input);
     expect(deliveryBatchInputSchema.safeParse({ deliveryIds: [] }).success).toBe(false);
+  });
+
+  it('accepts the maximum batch and refuses one delivery over it', () => {
+    const deliveryIds = Array.from({ length: PAGE_SIZE_MAX }, () => newId('delivery'));
+    expect(deliveryBatchInputSchema.safeParse({ deliveryIds }).success).toBe(true);
+    expect(deliveryBatchInputSchema.safeParse({ deliveryIds: [...deliveryIds, newId('delivery')] }).success).toBe(false);
   });
 });
 

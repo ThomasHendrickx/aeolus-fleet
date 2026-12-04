@@ -69,7 +69,7 @@ describe('dismissing an undeliverable delivery', () => {
     const first = await undeliverable();
     const second = await undeliverable();
     const missing = core.ids('delivery');
-    expect(await deliveryBatchAction(useCases.dismissDelivery, argo, { deliveryIds: [first, missing, second, first] })).toEqual([
+    expect(await deliveryBatchAction(useCases.dismissDelivery, { caller: argo, deliveryIds: [first, missing, second, first] })).toEqual([
       { deliveryId: first, isOk: true },
       { deliveryId: missing, isOk: false, reason: `Delivery ${missing} does not exist` },
       { deliveryId: second, isOk: true },

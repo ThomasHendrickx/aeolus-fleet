@@ -23,6 +23,7 @@ import type { AnswerPing } from '../../domain/messaging/answer-ping.js';
 import type { CheckInbox } from '../../domain/messaging/check-inbox.js';
 import type { WatchWakeups } from '../../domain/messaging/watch-wakeups.js';
 import type { DismissDelivery } from '../../domain/messaging/dismiss-delivery.js';
+import type { DeliveryBatchAction } from '../../domain/messaging/delivery-batch-action.js';
 import type { MarkDone } from '../../domain/messaging/mark-done.js';
 import type { MarkRead } from '../../domain/messaging/mark-read.js';
 import type { HandOverDelivery } from '../../domain/messaging/hand-over-delivery.js';
@@ -309,6 +310,8 @@ export interface UseCases {
   watchWakeups: WatchWakeups;
   dismissDelivery: DismissDelivery;
   resendDelivery: ResendDelivery;
+  dismissDeliveryBatch: DeliveryBatchAction;
+  resendDeliveryBatch: DeliveryBatchAction;
   markRead: MarkRead;
   markDone: MarkDone;
   replyToMessage: ReplyToMessage;

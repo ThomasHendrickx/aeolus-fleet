@@ -68,6 +68,44 @@ export const Undeliverable: Story = {
   },
 };
 
+export const SelectedDeliveries: Story = {
+  args: {
+    cause: 'undeliverable',
+    places: UNDELIVERABLE,
+    messages: messagesOf(UNDELIVERABLE),
+    selectedIds: new Set(UNDELIVERABLE.flatMap((place) => place.deliveries.map((delivery) => delivery.deliveryId))),
+    onSelect: fn(),
+    onSelectAll: fn(),
+    onDismissSelected: fn(),
+    onResendSelected: fn(),
+  },
+  play: async ({ canvas, args, userEvent }) => {
+    await userEvent.click(canvas.getByTestId('drilldown-dismiss-selected'));
+    await expect(args.onDismissSelected).toHaveBeenCalledTimes(1);
+  },
+};
+
+export const ProcessingDeliveries: Story = {
+  args: { cause: 'undeliverable', places: [], isActing: true },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Processing selected deliveries…')).toBeVisible();
+    await expect(canvas.queryByTestId('drilldown-row')).toBeNull();
+  },
+};
+
+export const RefusedDelivery: Story = {
+  args: {
+    cause: 'undeliverable',
+    places: UNDELIVERABLE,
+    messages: messagesOf(UNDELIVERABLE),
+    failures: new Map(UNDELIVERABLE.flatMap((place) => place.deliveries.map((delivery) => [delivery.deliveryId, 'The recipient is retired.']))),
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('The recipient is retired.')).toBeVisible();
+    await expect(canvas.getByTestId('drilldown-row')).toBeVisible();
+  },
+};
+
 /** An undeliverable ping offers only Dismiss: a fresh one goes through Ping. */
 export const UndeliverablePing: Story = {
   args: {

@@ -63,6 +63,7 @@ import { createPingShip } from '../../src/domain/messaging/ping-ship.js';
 import { createPushReceiveDeliveries } from '../../src/domain/messaging/push-receive-deliveries.js';
 import { createReplyToMessage } from '../../src/domain/messaging/reply-to-message.js';
 import { createDismissDelivery } from '../../src/domain/messaging/dismiss-delivery.js';
+import { deliveryBatchAction } from '../../src/domain/messaging/delivery-batch-action.js';
 import { createReceiveDeliveries } from '../../src/domain/messaging/receive-deliveries.js';
 import { createReceiveReply } from '../../src/domain/messaging/receive-reply.js';
 import { createResendDelivery } from '../../src/domain/messaging/resend-delivery.js';
@@ -421,6 +422,8 @@ export function historyUseCases(core: InMemoryCore) {
 export function messagingUseCases(core: InMemoryCore) {
   const deps = { uow: core.uow, clock: core.clock, ids: core.ids };
   const { sealing } = core;
+  const dismissDelivery = createDismissDelivery({ ...deps, readReach: readReachOf(core) });
+  const resendDelivery = createResendDelivery({ ...deps, hasher: core.hasher, readReach: readReachOf(core), sealing });
   return {
     sendMessage: createSendMessage({ ...deps, hasher: core.hasher, sealing }),
     sendFormattedMessage: createSendFormattedMessage({ ...deps, hasher: core.hasher, sealing }),
@@ -453,11 +456,13 @@ export function messagingUseCases(core: InMemoryCore) {
     acknowledgeUpTo: createAcknowledgeUpTo(deps),
     checkInbox: createCheckInbox({ uow: core.uow }),
     watchWakeups: createWatchWakeups({ uow: core.uow, wakeStreams: core.wakeStreams }),
-    dismissDelivery: createDismissDelivery({ ...deps, readReach: readReachOf(core) }),
+    dismissDelivery,
+    dismissDeliveryBatch: (caller: Caller, input: { deliveryIds: readonly DeliveryId[] }) => deliveryBatchAction(dismissDelivery, { caller, ...input }),
     markDone: createMarkDone(deps),
     markRead: createMarkRead(deps),
     replyToMessage: createReplyToMessage({ ...deps, hasher: core.hasher, sealing }),
-    resendDelivery: createResendDelivery({ ...deps, hasher: core.hasher, readReach: readReachOf(core), sealing }),
+    resendDelivery,
+    resendDeliveryBatch: (caller: Caller, input: { deliveryIds: readonly DeliveryId[] }) => deliveryBatchAction(resendDelivery, { caller, ...input }),
     pingShip: createPingShip({ ...deps, hasher: core.hasher, sealing }),
     answerPing: createAnswerPing(deps),
     tellOverdueDeliveries: createTellOverdueDeliveries({ ...deps, fleets: core.fleets, pushedCrews: core.pushedCrews }),

@@ -1677,8 +1677,8 @@ describe('Needs attention at the API', () => {
     const dismissed = await asArgo.fleet.dismissBatch.mutate({ deliveryIds: [first.deliveryId, absent] });
     const resent = await asArgo.fleet.resendBatch.mutate({ deliveryIds: [second.deliveryId, absent] });
 
-    expect(dismissed).toEqual([{ deliveryId: first.deliveryId, isOk: true }, { deliveryId: absent, isOk: false, reason: expect.any(String) }]);
-    expect(resent).toEqual([{ deliveryId: second.deliveryId, isOk: true }, { deliveryId: absent, isOk: false, reason: expect.any(String) }]);
+    expect(dismissed).toEqual([{ deliveryId: first.deliveryId, isOk: true }, { deliveryId: absent, isOk: false, reason: `Delivery ${absent} does not exist` }]);
+    expect(resent).toEqual([{ deliveryId: second.deliveryId, isOk: true }, { deliveryId: absent, isOk: false, reason: `Delivery ${absent} does not exist` }]);
     expect((await asArgo.fleet.needsAttention.query({})).items.map((entry) => entry.deliveryId)).not.toContain(first.deliveryId);
     expect((await asArgo.fleet.needsAttention.query({})).items.map((entry) => entry.deliveryId)).not.toContain(second.deliveryId);
     await expect(database.message.count({ where: { resendOfMessageId: second.messageId, senderShipId: argoId } })).resolves.toBe(1);

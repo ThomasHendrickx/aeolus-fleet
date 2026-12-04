@@ -15,6 +15,7 @@ import {
   waitPosition,
   type StuckPlace,
   visibleStuckPlaces,
+  hiddenAfterBatch,
 } from './health-view';
 
 describe('optimistic delivery actions', () => {
@@ -23,6 +24,21 @@ describe('optimistic delivery actions', () => {
     const selected = new Set(places.slice(0, 1).flatMap((place) => place.deliveries.map((delivery) => delivery.deliveryId)));
     expect(visibleStuckPlaces(places, selected)).toEqual(places.slice(1));
     expect(visibleStuckPlaces(places, new Set())).toEqual(places);
+  });
+
+  it('restores only refused deliveries and keeps successful ones hidden from a stale read', () => {
+    const places = STUCK_HEALTH.stuck;
+    const deliveries = places.flatMap((place) => place.deliveries);
+    const [accepted, refused] = deliveries;
+    if (accepted === undefined || refused === undefined) throw new Error('Expected two deliveries');
+    const hidden = new Set([accepted.deliveryId, refused.deliveryId]);
+
+    const settled = hiddenAfterBatch(hidden, [
+      { deliveryId: accepted.deliveryId, isOk: true },
+      { deliveryId: refused.deliveryId, isOk: false, reason: 'Refused' },
+    ]);
+
+    expect(visibleStuckPlaces(places, settled).flatMap((place) => place.deliveries.map((delivery) => delivery.deliveryId))).toEqual(deliveries.slice(1).map((delivery) => delivery.deliveryId));
   });
 });
 

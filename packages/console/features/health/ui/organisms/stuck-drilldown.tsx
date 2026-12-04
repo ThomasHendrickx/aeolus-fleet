@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 
-import { LoadingSkeleton, Button, EmptyState, InlineError, Badge, StatusBadge, statusLabel } from '@aeolus-fleet/ui';
+import { LoadingSkeleton, Button, Checkbox, EmptyState, InlineError, Badge, StatusBadge, statusLabel } from '@aeolus-fleet/ui';
 import { duration, relativeTime, shortDateTime } from '../../../../lib/relative-time';
 import { CAUSE_SENTENCES, messagePathOn, nextStepOf, placeName, waitMinutes, type StuckPlace } from '../../services/health-view';
 import { WaitStrip } from '../molecules/wait-strip';
@@ -33,6 +33,13 @@ interface StuckDrilldownProps {
   onResend?: (deliveryId: DeliveryId) => void;
   onDismiss?: (deliveryId: DeliveryId) => void;
   pendingIds: ReadonlySet<DeliveryId>;
+  selectedIds?: ReadonlySet<DeliveryId>;
+  onSelect?: (deliveryId: DeliveryId, isSelected: boolean) => void;
+  onSelectAll?: (isSelected: boolean) => void;
+  onDismissSelected?: () => void;
+  onResendSelected?: () => void;
+  failures?: ReadonlyMap<DeliveryId, string>;
+  isActing?: boolean;
   /** Load more, after the places shown, when more follow; none when they are all. */
   more?: ReactNode;
   now: Date;
@@ -92,7 +99,7 @@ function PlaceHeader({ place, ship, now }: { place: StuckPlace; ship: DrilldownS
  * the message, how long on the shared scale, since when and the state each
  * waits in. An undeliverable one offers Resend (never a ping) and Dismiss.
  */
-export function StuckDrilldown({ cause, state, places, ships, messages, onRetry, onResend, onDismiss, pendingIds, more, now }: StuckDrilldownProps) {
+export function StuckDrilldown({ cause, state, places, ships, messages, onRetry, onResend, onDismiss, pendingIds, selectedIds, onSelect, onSelectAll, onDismissSelected, onResendSelected, failures, isActing = false, more, now }: StuckDrilldownProps) {
   if (state === 'error') {
     return <InlineError variant="page" title="Couldn’t load the stuck deliveries" description="Nothing changed in the fleet. The page tries again by itself." onRetry={onRetry} />;
   }
@@ -101,21 +108,41 @@ export function StuckDrilldown({ cause, state, places, ships, messages, onRetry,
   }
   if (places.length === 0) {
     return (
-      <EmptyState
-        title={`Nothing ${statusLabel(cause).toLowerCase()}`}
-        description="No delivery is stuck for this cause now."
-        action={
-          <Button variant="secondary" nativeButton={false} render={<Link href="/fleet-health" />}>
-            <ArrowLeft aria-hidden />
-            Back to Health
-          </Button>
-        }
-      />
+      <div className="flex flex-col gap-3" data-state={isActing ? 'pending' : 'idle'}>
+        {isActing && <p role="status" className="text-meta text-muted-foreground">Processing selected deliveries…</p>}
+        <EmptyState
+          title={more ? 'Nothing in the places shown' : `Nothing ${statusLabel(cause).toLowerCase()}`}
+          description={more ? 'Load more to see the other places.' : 'No delivery is stuck for this cause now.'}
+          action={more ? undefined : (
+            <Button variant="secondary" nativeButton={false} render={<Link href="/fleet-health" />}>
+              <ArrowLeft aria-hidden />
+              Back to Health
+            </Button>
+          )}
+        />
+        {more}
+      </div>
     );
   }
+  const deliveries = places.flatMap((place) => place.deliveries);
+  const selected = deliveries.filter((delivery) => selectedIds?.has(delivery.deliveryId));
+  const canResendSelected = selected.length > 0 && selected.every((delivery) => messages.get(delivery.messageId)?.isPing === false);
   return (
     <div data-testid="drilldown" className="flex flex-col gap-5 max-sm:gap-3.5">
       <p className="text-body text-muted-foreground max-sm:text-body-touch">{CAUSE_SENTENCES[cause]}</p>
+      {cause === 'undeliverable' && onSelectAll !== undefined && (
+        <div className="flex flex-wrap items-center gap-3" data-state={isActing ? 'pending' : 'idle'}>
+          <div className="flex items-center gap-2 text-body">
+            <Checkbox id="drilldown-select-all" checked={selected.length > 0 && selected.length === deliveries.length} onCheckedChange={onSelectAll} disabled={isActing} data-testid="drilldown-select-all" />
+            <label htmlFor="drilldown-select-all">Select all shown</label>
+          </div>
+          <span className="text-meta text-muted-foreground" aria-live="polite">{selected.length} selected</span>
+          {isActing && <span role="status" className="text-meta text-muted-foreground">Processing selected deliveries…</span>}
+          <Button size="sm" variant="secondary" disabled={isActing || !canResendSelected} onClick={onResendSelected} data-testid="drilldown-resend-selected">Resend selected</Button>
+          <Button size="sm" variant="secondary" disabled={isActing || selected.length === 0} onClick={onDismissSelected} data-testid="drilldown-dismiss-selected">Dismiss selected</Button>
+          {selected.length > 0 && !canResendSelected && <span className="text-meta text-muted-foreground">Resend is available for messages, not pings or messages still loading.</span>}
+        </div>
+      )}
       {places.map((place) => {
         const ship = place.place.kind === 'ship' ? ships.get(place.place.ship.id) : undefined;
         return (
@@ -141,6 +168,9 @@ export function StuckDrilldown({ cause, state, places, ships, messages, onRetry,
                   return (
                     <li key={delivery.deliveryId} data-testid="drilldown-row" data-delivery-id={delivery.deliveryId} className="col-span-4 grid grid-cols-subgrid items-center gap-y-2 py-3 max-sm:col-span-1">
                       <div className="flex min-w-0 flex-col gap-0.5">
+                        {delivery.state === 'undeliverable' && onSelect !== undefined && (
+                          <Checkbox aria-label={`Select delivery ${delivery.deliveryId}`} checked={selectedIds?.has(delivery.deliveryId) ?? false} onCheckedChange={(isSelected) => { onSelect(delivery.deliveryId, isSelected); }} disabled={isActing} data-testid="drilldown-select" />
+                        )}
                         {opensOn === undefined ? (
                           <span className="truncate text-body text-foreground">{message?.preview ?? '…'}</span>
                         ) : (
@@ -149,6 +179,7 @@ export function StuckDrilldown({ cause, state, places, ships, messages, onRetry,
                           </Link>
                         )}
                         {message !== undefined && <span className="text-meta text-muted-foreground">from {message.sender.name}</span>}
+                        {failures?.get(delivery.deliveryId) !== undefined && <span role="alert" className="text-meta text-destructive-text">{failures.get(delivery.deliveryId)}</span>}
                       </div>
                       <WaitStrip waits={[waitMinutes(delivery.since, now)]} label={`Waiting ${duration(new Date(delivery.since), now)}`} />
                       <span className="text-meta tabular-nums text-muted-foreground" title={shortDateTime(new Date(delivery.since))}>
@@ -157,12 +188,12 @@ export function StuckDrilldown({ cause, state, places, ships, messages, onRetry,
                       <span className="flex flex-wrap items-center gap-2">
                         <StatusBadge status={STATE_BADGES[delivery.state]} />
                         {delivery.state === 'undeliverable' && onResend !== undefined && message !== undefined && !message.isPing && (
-                          <Button variant="secondary" size="xs" disabled={isPending} onClick={() => { onResend(delivery.deliveryId); }} data-testid="drilldown-resend" className="max-sm:h-(--size-control-touch)">
+                          <Button variant="secondary" size="xs" disabled={isPending || isActing} onClick={() => { onResend(delivery.deliveryId); }} data-testid="drilldown-resend" className="max-sm:h-(--size-control-touch)">
                             Resend
                           </Button>
                         )}
                         {delivery.state === 'undeliverable' && onDismiss !== undefined && (
-                          <Button variant="ghost" size="xs" disabled={isPending} onClick={() => { onDismiss(delivery.deliveryId); }} data-testid="drilldown-dismiss" className="max-sm:h-(--size-control-touch)">
+                          <Button variant="ghost" size="xs" disabled={isPending || isActing} onClick={() => { onDismiss(delivery.deliveryId); }} data-testid="drilldown-dismiss" className="max-sm:h-(--size-control-touch)">
                             Dismiss
                           </Button>
                         )}
