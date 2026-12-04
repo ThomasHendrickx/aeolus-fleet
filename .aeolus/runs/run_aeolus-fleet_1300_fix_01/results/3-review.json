@@ -1,0 +1,68 @@
+{
+  "task": "run-aeolus-fleet-1300-fix-01-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1300",
+  "status": "done",
+  "decision": "changes",
+  "runId": "run_aeolus-fleet_1300_fix_01",
+  "step": 3,
+  "stage": "review",
+  "summary": "Code meets the criteria; blueprint and architecture docs still describe the old Limits visibility and fleet.limits shape (B1).",
+  "commit": "dc34c8e03c0ac9fbb3a40cad965c343d6082a045",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "With both count limits unset, a fleet explicitly set to unlimited retention shows Limits and the exact line “Finished history is kept for good”.",
+      "met": true,
+      "evidence": "packages/console/lib/limits.ts:232; limits.test.ts explicit unlimited case; limits.integration.test.ts source fleet. End to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "A fleet following an unset installation retention default with both count limits unset continues to hide Limits.",
+      "met": true,
+      "evidence": "limits.ts:232; limits.test.ts 'are shown when any limit applies, and not without one'; read-fleet-limits.test.ts source default. End to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "With both count limits unset, inherited 30-day retention and a fleet override of 1 day show the corresponding 30 days and 1 day lines; reverting to inherited retention restores the default.",
+      "met": true,
+      "evidence": "read-fleet-limits.test.ts one-day override and revert; limits.test.ts retention line wording. End to end: QA."
+    },
+    {
+      "id": "AC4",
+      "criterion": "When a ship or daily-message limit applies, the meters, counts, captions and existing View limits eligibility remain unchanged; unlimited retention still reads kept for good.",
+      "met": true,
+      "evidence": "fleet-limits.tsx unchanged; existing limits.test.ts meter, caption and retention tests pass (1769 related unit tests run). End to end: QA."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The fleet read distinguishes explicit unlimited retention from inherited unset retention without changing effective days, keptFrom or limit enforcement.",
+      "met": true,
+      "evidence": "applied-limits.ts:18 adds retentionSource beside unchanged appliedLimitsOf; enforcement callers unaffected; read-fleet-limits, limits.integration, rest.integration and common schema tests."
+    }
+  ],
+  "findings": [],
+  "blocking": [
+    {
+      "id": "B1",
+      "file": "docs/blueprint.md",
+      "finding": "docs/blueprint.md:630 still says Limits hide with no limit and no retention at all, and docs/architecture.md:64 omits the new required fleet.limits retention.source; update both (and the FleetLimits doc comment in fleet-limits.tsx) to the new rule: shown while any limit applies or the fleet has its own retention, kept for good included."
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "lessons": [
+    {
+      "text": "A change to what the console shows or to a public read's shape updates docs/blueprint.md and docs/architecture.md in the same change; the blueprint states visibility rules literally.",
+      "paths": [
+        "docs/blueprint.md",
+        "docs/architecture.md"
+      ]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1300_fix_01/review-1.md"
+  ]
+}
