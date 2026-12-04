@@ -1,0 +1,38 @@
+{
+  "task": "run-aeolus-fleet-2143-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2143",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Each Extra permissions checkbox has an accessible name containing its permission name once; Read the fleet is found by the exact accessible name Read the fleet.",
+      "met": false,
+      "evidence": "Ticket and source: permission-choices.tsx supplies both a duplicate explicit label and a wrapping label; reported browser snapshot demonstrates failure."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Each checkbox exposes its scope and description (or applicable hint) separately as an accessible description, and the existing visible metadata remains unchanged.",
+      "met": false,
+      "evidence": "Source: permission-choices.tsx renders scope plus description/hint in the same label row; browser verification pending."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The same corrected name and description apply in the live ship Permissions editor, including locked choices; checked/disabled states, search, row click, keyboard activation and grant/revoke/commission selection continue to work.",
+      "met": false,
+      "evidence": "Source: both CommissionDialog and ShipPermissions consume PermissionChoices; existing stories and commission E2E exercise selection; regression verification pending."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2143_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "Identified duplicated naming in the shared permission chooser and planned a small browser-tested accessibility fix for both consumers.",
+  "cause": "PermissionChoices supplies aria-label with the same visible permission name already included in its associated wrapping label; the reported browser accessibility tree combines them with scope and description.",
+  "plan": "Strengthen existing CommissionDialog and ShipPermissions browser stories and commission E2E with exact role-name/description assertions first; separate name and description references using the existing per-row ID, retain label activation and state, and rerun both consumers' regressions.",
+  "size": "small",
+  "worktree": [],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2143_fix_01/requirements.md"
+  ]
+}
