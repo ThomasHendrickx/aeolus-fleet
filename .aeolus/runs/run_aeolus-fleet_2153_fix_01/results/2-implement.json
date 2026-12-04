@@ -1,0 +1,46 @@
+{
+  "task": "run-aeolus-fleet-2153-fix-01-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2153",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2153_fix_01",
+  "step": 2,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Strengthened the existing ship timeline browser regression for both message directions and opening the message; preserved the already-correct formatter.",
+  "commit": "67c92df84bbaa2af227c8b94aa264eaccd20a0c3",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On the recipient ship's Timeline, the MessageAccepted row for a direct message from a different ship reads 'Received a message from <sender name>'.",
+      "met": true,
+      "evidence": "The existing console:unit timeline-sentence test 'says the ship received a message' passed by name; the history integration suite passed. The existing ship-page browser test now checks the exact incoming text on scout's page and verifies MessageAccepted; browser execution is reserved for CI."
+    },
+    {
+      "id": "AC2",
+      "criterion": "On the sending ship's Timeline, the same direct message reads 'Sent a message to <recipient name>', and its row opens the corresponding message.",
+      "met": true,
+      "evidence": "The console:unit timeline-sentence test 'says the ship sent a message to a ship' passed by name. The existing ship-page browser test now checks exact outbound copy on planner's page, verifies MessageAccepted, clicks the row, and checks the same message ID and payload; browser execution is reserved for CI."
+    }
+  ],
+  "findings": [],
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7569/7570",
+      "skipped": 1
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "npm run check:push passed under Node 26, including 322 integration tests, all workspace typechecks, lint, 7569 unit tests (1 skipped), and query plan checks. The targeted timeline formatter run passed 126 tests.",
+    "The only work change is an extension of an existing E2E test; the stage role forbids executing browser E2E, so CI must confirm the browser assertions. No production fix or red test was claimed because the existing implementation already passed the relevant checks."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2153_fix_01/implementation.md"
+  ]
+}
