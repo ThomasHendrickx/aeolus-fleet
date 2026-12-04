@@ -1,0 +1,56 @@
+{
+  "task": "run-aeolus-fleet-2154-fix-01-78ae56-4-fix",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2154",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2154_fix_01",
+  "step": 4,
+  "stage": "fix",
+  "decision": "done",
+  "summary": "Added the missing compact report regression stories for truncated notes, complete titles and recency.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "The ship page displays the complete report note at every supported viewport width, including narrow phones. Multiword and unbroken text wraps, with no clipping, ellipsis or hover needed.",
+      "met": true,
+      "evidence": "report-line.tsx:101-103 FullReport wraps (flex-wrap, overflow-wrap:anywhere, no truncate); ship-header.stories.tsx Long Report passes at 360-2560 px (135/135 related stories passed at 129a157d6)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The growing note does not overlap or clip the report state, task, step, changed time, activity, last-seen or neighbouring metadata, and adds no horizontal page overflow.",
+      "met": true,
+      "evidence": "Long Report asserts note inside ship-report, above ship-report-step, report above ship-activity, no page horizontal overflow at six widths."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Short notes, null notes, no report, and permission-dependent task links remain correct.",
+      "met": true,
+      "evidence": "report-line.stories.tsx ShipPage, ShipPageNone, task/step and permission variants pass; null-note branch unchanged, checked by code."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Compact report rows in Fleet overview, squadron Members and Health retain their current truncation/title and recency behaviour.",
+      "met": true,
+      "evidence": "ReportLine browser stories Long Note Row and Unbroken Note Overview Row pass; assert positive note width, horizontal overflow, nowrap, ellipsis, hidden overflow, exact full title and visible/title-only recency."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "commit": "198f2856010842d935d8299e0969e7418f0e1533",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7569/7570",
+      "skipped": 1
+    }
+  ],
+  "answers": [
+    {
+      "id": "B1",
+      "fixed": "198f2856010842d935d8299e0969e7418f0e1533"
+    }
+  ],
+  "notes": [
+    "22 ReportLine browser stories passed, including both new compact-row stories. Repository check:push passed typecheck, lint, 322 expected-list integration tests, 7569 unit tests (1 skipped), and query plans. No production code changed or end-to-end tests run."
+  ]
+}
