@@ -1,0 +1,48 @@
+{
+  "task": "run-aeolus-fleet-2153-fix-02-78ae56-4-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2153",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "A MessageAccepted row on the distinct recipient's Timeline names the sender and reads Received a message from A.",
+      "met": false,
+      "evidence": "Existing separate formatter cases and recipient read test are present; same-event both-perspective unit regression and live observation pending."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The sender's Timeline describes the same accepted message as sent to B, and B's outgoing reply remains outgoing.",
+      "met": false,
+      "evidence": "Existing formatter cases use separate messages; both directions of the same two-message exchange still need focused checks."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Both rows preserve ship-name rendering, message-opening and distinct delivery-state rows.",
+      "met": false,
+      "evidence": "Row forwards the viewed ship ID, renders Sentence parts, labels data-type, and calls onOpenMessage(message.id); live interaction pending."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ping and group-recipient wording remain unchanged; direction uses viewed ship ID.",
+      "met": false,
+      "evidence": "Existing formatter/type/ping cases and sender ID comparison inspected, unit run pending."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2153_fix_02",
+  "step": 4,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "Replanned unit-first evidence for both ship perspectives; live confirmation remains separate.",
+  "cause": "The earlier plan required E2E in a unit-only implementation stage. Current route, read model and formatter already appear direction-aware; the reported runtime defect is not established.",
+  "plan": "Extend existing formatter and read-ship-timeline unit tests for both views of the same accepted message and reply, with event/message identity and structured parties; run configured units first. Change production only on a meaningful red regression. Preserve separate authorized CI/QA verification for live wording and message opening, and report outstanding evidence if unavailable.",
+  "size": "standard",
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2153_fix_02/requirements.md"
+  ]
+}
