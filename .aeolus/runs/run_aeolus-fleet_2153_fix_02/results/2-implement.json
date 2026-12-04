@@ -1,0 +1,45 @@
+{
+  "task": "run-aeolus-fleet-2153-fix-02-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2153",
+  "status": "blocked",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "A MessageAccepted row on the distinct recipient's Timeline names the sender and reads Received a message from A.",
+      "met": false,
+      "evidence": "timeline-sentence.test.ts already asserts this in isolation; live E2E does not yet assert it. Live verification is not permitted in the implementor stage."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The sender's Timeline describes the same accepted message as sent to B, and B's outgoing reply remains outgoing.",
+      "met": false,
+      "evidence": "Existing outgoing unit case and broad E2E sent assertion; both-page regression not executed. Live verification is not permitted in the implementor stage."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Both rows preserve ship-name rendering, message-opening and distinct delivery-state rows.",
+      "met": false,
+      "evidence": "Existing structured ship part test and ShipTimeline row rendering; live regression pending. Live verification is not permitted in the implementor stage."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ping and group-recipient wording remain unchanged; direction uses viewed ship ID.",
+      "met": false,
+      "evidence": "Existing formatter cases and sender.id === shipId branch inspected, tests not executed. Live verification is not permitted in the implementor stage."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2153_fix_02",
+  "step": 2,
+  "stage": "implement",
+  "decision": "blocked",
+  "summary": "The current formatter already implements the expected wording; the analysis requires an end-to-end reproduction that this stage cannot run.",
+  "cause": "plan-requires-qa",
+  "note": "The supplied analysis explicitly makes a focused ship-page E2E execution the first decision point, and only permits production changes if that test reproduces the defect. The implementor role forbids running any end-to-end spec, and this repository configures the unit layer only for stages. No production defect has been demonstrated or changed. Route the planned two-ship regression to a stage authorized to update and execute E2E so its outcome can determine whether any code fix is needed.",
+  "tests": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
