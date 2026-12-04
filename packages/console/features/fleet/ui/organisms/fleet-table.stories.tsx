@@ -290,14 +290,14 @@ export const ActivityLaptop: Story = {
     const canvas = within(canvasElement);
     const table = canvas.getByRole('table', { name: 'Ships' });
     const container = table.parentElement;
-    if (container === null) throw new Error('Missing table container');
+    if (container === null) throw new globalThis.Error('Missing table container');
     await expect(container.scrollWidth).toBeLessThanOrEqual(container.clientWidth);
 
     for (const listed of READABLE_ACTIVITY_FLEET) {
       const row = within(canvas.getByTestId(`fleet-row-${listed.name}`));
       const seen = row.getByTestId('fleet-last-seen');
       const cell = seen.closest('td');
-      if (cell === null) throw new Error('Missing Seen cell');
+      if (cell === null) throw new globalThis.Error('Missing Seen cell');
       const bounds = cell.getBoundingClientRect();
       await expect(seen.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
       const activity = row.queryByTestId('fleet-activity');
@@ -305,7 +305,7 @@ export const ActivityLaptop: Story = {
         await expect(activity).toBeNull();
         continue;
       }
-      if (activity === null) throw new Error('Missing activity');
+      if (activity === null) throw new globalThis.Error('Missing activity');
       const label = within(activity).getByText(listed.name === 'merger-1' ? 'unknown' : `${listed.name} 45 s`);
       const labelBounds = label.getBoundingClientRect();
       const range = document.createRange();

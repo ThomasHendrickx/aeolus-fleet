@@ -28,7 +28,7 @@ export function ActivityLine({ activity, now, variant, testId }: { activity: Lis
       className={classNames('inline-flex min-w-0 items-center gap-1 text-meta tabular-nums', isUnknown ? 'text-tone-waiting-fg' : 'text-muted-foreground')}
     >
       <Terminal aria-hidden className="size-(--size-icon-sm) shrink-0" />
-      <span className="truncate">{text}</span>
+      <span className={variant === 'row' ? 'min-w-0 wrap-break-word whitespace-normal' : 'truncate'}>{text}</span>
     </span>
   );
 }

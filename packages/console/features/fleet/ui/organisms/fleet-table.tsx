@@ -218,8 +218,8 @@ const COLUMN_WIDTHS = [
   { key: 'status', width: 'w-[13%]' },
   { key: 'report', width: 'w-[20%]' },
   { key: 'squadron-and-labels', width: 'w-[15%]' },
-  { key: 'runs-on', width: 'w-[25%]' },
-  { key: 'seen', width: 'w-[9%]' },
+  { key: 'runs-on', width: 'w-[21%]' },
+  { key: 'seen', width: 'w-[13%]' },
   // The row menu's button whatever the width.
   { key: 'actions', width: 'w-14' },
 ] as const;
@@ -320,8 +320,8 @@ function DesktopTable({
               <TableCell>
                 <RunsOn ship={ship} now={now} />
               </TableCell>
-              <TableCell>
-                <span className="flex min-w-0 items-center gap-2">
+              <TableCell className="px-2 py-1">
+                <span className="flex min-w-0 flex-col items-start gap-0.5">
                   <SeenTime seenAt={ship.lastSeenAt} now={now} testId="fleet-last-seen" />
                   <ActivityLine activity={ship.activity} now={now} variant="row" testId="fleet-activity" />
                 </span>
