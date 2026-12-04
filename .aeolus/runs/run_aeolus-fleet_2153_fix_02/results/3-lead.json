@@ -1,0 +1,45 @@
+{
+  "task": "run-aeolus-fleet-2153-fix-02-78ae56-3-lead",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2153",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "A MessageAccepted row on the distinct recipient's Timeline names the sender and reads Received a message from A.",
+      "met": false,
+      "evidence": "timeline-sentence.test.ts already asserts this in isolation; live E2E does not yet assert it. Live verification is not permitted in the implementor stage."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The sender's Timeline describes the same accepted message as sent to B, and B's outgoing reply remains outgoing.",
+      "met": false,
+      "evidence": "Existing outgoing unit case and broad E2E sent assertion; both-page regression not executed. Live verification is not permitted in the implementor stage."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Both rows preserve ship-name rendering, message-opening and distinct delivery-state rows.",
+      "met": false,
+      "evidence": "Existing structured ship part test and ShipTimeline row rendering; live regression pending. Live verification is not permitted in the implementor stage."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ping and group-recipient wording remain unchanged; direction uses viewed ship ID.",
+      "met": false,
+      "evidence": "Existing formatter cases and sender.id === shipId branch inspected, tests not executed. Live verification is not permitted in the implementor stage."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2153_fix_02",
+  "step": 3,
+  "stage": "lead",
+  "decision": "replan",
+  "situation": "blocked",
+  "summary": "Replan the regression around permitted unit-layer evidence; retain live verification for an authorized stage or CI.",
+  "why": "The blocker is a sequencing error, not a demonstrated product defect. The requirements made E2E the implementation gate, but .aeolus/workflow.yml explicitly runs unit tests in stages and reserves E2E for CI. The existing messageAccepted formatter already compares the viewed ship ID against sender.id; read-ship-timeline.test.ts also checks named message parties. Repeating implementation with the same plan cannot unblock it. My choice is to revise the plan without weakening any criterion or manufacturing a production change.",
+  "note": "Analyst: replace the E2E-first implementation gate with a permitted unit-first plan. Inspect the read boundary, actual route shipId forwarding and accepted-message rendering; identify any uncovered behavior and specify focused unit evidence for both distinct ship perspectives, outgoing reply, structured names, message-opening action, delivery rows, and unchanged group/ping semantics. Implementor: execute permitted unit checks and add a meaningful regression at the uncovered unit boundary, changing production only if evidence proves the defect. Preserve distinct message IDs and events in checks. The two-ship live scenario remains a separate verification for CI or a stage explicitly authorized to edit/run it; do not direct the implementor to run E2E or change a QA-owned suite. If no authorized path to live evidence exists, or the issue remains unverified, report the outstanding evidence rather than mark acceptance criteria met or change the profile. A green unit result alone does not establish the live symptom.",
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
