@@ -1,0 +1,47 @@
+{
+  "task": "run-aeolus-fleet-2152-fix-01-78ae56-7-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2152",
+  "status": "done",
+  "decision": "approve",
+  "runId": "run_aeolus-fleet_2152_fix_01",
+  "step": 7,
+  "stage": "review",
+  "summary": "Approve: the ship page names the hosting computer by its current trierarch, falls back to the reported location, and keeps links and states; unit and story checks pass.",
+  "commit": "72520d30c072f4869bceac2bc81d79f31698d16d",
+  "blocking": [],
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On a crewed ship page, when a trierarch's ship name and the label reported for that same computer differ, the current hosting computer is presented under one consistent name, not as two computers.",
+      "met": true,
+      "evidence": "ship-location.ts with ship-header.tsx:158 and ship-page.tsx:159; ship-location.test.ts and the HostedByTrierarch story; route wiring: end to end QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The assigned trierarch link still opens the correct trierarch or ship by its ID; running, restarting, silent and releasing states remain intelligible without introducing a second name for that same computer.",
+      "met": true,
+      "evidence": "crew-request-card.tsx and ship-way.ts unchanged; the HostedByTrierarch story asserts the ID href and the silent line; ship-way and message-way tests pass."
+    },
+    {
+      "id": "AC3",
+      "criterion": "A ship crewed by hand or without an identified trierarch still shows available location information; unknown or absent location does not become an invented computer name.",
+      "met": true,
+      "evidence": "ship-location.ts fallback; ship-location.test.ts pluginWatcher, unavailable way, null location and null description cases."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The trierarch's own ship page does not present its own reported computer label as a second named computer; the actual ship title, other genuinely distinct ship names, and user-assigned labels remain intact.",
+      "met": true,
+      "evidence": "ship-location.ts trierarch-kind branch; ship-location.test.ts own-trierarch case; ShipHeader changes only the LocationTag input."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2152_fix_01/review-1.md"
+  ]
+}
