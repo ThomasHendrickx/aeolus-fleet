@@ -1,0 +1,53 @@
+{
+  "task": "run-aeolus-fleet-2136-fix-01-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2136",
+  "status": "done",
+  "decision": "done",
+  "runId": "run_aeolus-fleet_2136_fix_01",
+  "step": 2,
+  "stage": "implement",
+  "summary": "Seen activity stays readable in laptop and wide desktop Fleet List layouts.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At 1280px, desktop Fleet List Seen displays readable activity kind and age alongside or below last-seen age, without hover, for every fresh activity kind and stale unknown.",
+      "met": true,
+      "evidence": "Activity Laptop browser story failed before the fix with text extending outside the zero-width label; after the fix all seven fresh kinds and stale unknown fit their Seen cells at the simulated 1280px console content width."
+    },
+    {
+      "id": "AC2",
+      "criterion": "At 1920px both ages remain readable; at 1280px Seen does not overlap Runs on or row actions, cause horizontal scrolling, or render adjacent columns or actions unusable.",
+      "met": true,
+      "evidence": "Activity Laptop and Activity Wide browser stories verify range bounds, Seen cell bounds, table scroll width and action button placement/enabled state at the 1280px and 1920px console content widths."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Null activity remains absent; last-seen age/title, activity title and unknown tone, phone List, and ship-detail full activity line remain unchanged.",
+      "met": true,
+      "evidence": "116 browser stories passed across FleetTable, ActivityLine and ShipHeader, including Activity Phone, Last Seen, Row Unknown, Crewed By Hand, Ship Page and Ship Page Unknown; only row layout changed."
+    }
+  ],
+  "findings": [],
+  "commit": "cd665007aef442c3bbc1628dd8f4df9f7b10c5a3",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7569/7570",
+      "skipped": 1
+    }
+  ],
+  "worktree": [],
+  "notes": [
+    "Red browser test was executed before production changes; its test-only commit precedes the fix. The red marker precedes the ticket suffix in the subject.",
+    "npm run check:push passed: 322 integration tests, typecheck, lint, 7569 unit tests passed and 1 skipped, query plans.",
+    "116 targeted browser stories passed. Running-product viewport and menu walkthrough are left to QA; no end-to-end scenarios were modified or run."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2136_fix_01/implementation.md"
+  ]
+}
