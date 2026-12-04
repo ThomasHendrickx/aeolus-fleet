@@ -1,4 +1,4 @@
-import { idSchema, type ListedShip } from '@aeolus-fleet/common';
+import { idSchema, type ActivityKind, type ListedShip } from '@aeolus-fleet/common';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { Ellipsis, Plus } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
@@ -272,6 +272,60 @@ export const Activity: Story = {
 };
 export const ActivityPhone: Story = { ...Activity, globals: { viewport: { value: 'mobile1' } } };
 export const ActivityDark: Story = { ...Activity, globals: { theme: 'dark' } };
+
+const ACTIVITY_KINDS: readonly ActivityKind[] = ['text', 'tool', 'result', 'error', 'refused', 'asked', 'answered'];
+const READABLE_ACTIVITY_FLEET = [
+  ...ACTIVITY_KINDS.map((kind, index) => ship(`h7a${index}`, {
+    name: kind,
+    activity: { at: minutesBefore(0.75), kind, tool: kind === 'tool' ? 'Bash' : null, reportedAt: minutesBefore(0.2), intervalSeconds: 30 },
+  })),
+  ...ACTIVITY_FLEET.filter((listed) => listed.name === 'merger-1' || listed.name === 'triage'),
+];
+
+/** The content widths of the console after its sidebar and page gutters. */
+export const ActivityLaptop: Story = {
+  args: { ships: READABLE_ACTIVITY_FLEET, labels: labelContext(READABLE_ACTIVITY_FLEET) },
+  decorators: [(Story) => <div style={{ width: 976 }}><Story /></div>],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = canvas.getByRole('table', { name: 'Ships' });
+    const container = table.parentElement;
+    if (container === null) throw new Error('Missing table container');
+    await expect(container.scrollWidth).toBeLessThanOrEqual(container.clientWidth);
+
+    for (const listed of READABLE_ACTIVITY_FLEET) {
+      const row = within(canvas.getByTestId(`fleet-row-${listed.name}`));
+      const seen = row.getByTestId('fleet-last-seen');
+      const cell = seen.closest('td');
+      if (cell === null) throw new Error('Missing Seen cell');
+      const bounds = cell.getBoundingClientRect();
+      await expect(seen.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
+      const activity = row.queryByTestId('fleet-activity');
+      if (listed.activity === null) {
+        await expect(activity).toBeNull();
+        continue;
+      }
+      if (activity === null) throw new Error('Missing activity');
+      const label = within(activity).getByText(listed.name === 'merger-1' ? 'unknown' : `${listed.name} 45 s`);
+      const labelBounds = label.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      const textBounds = range.getBoundingClientRect();
+      await expect(textBounds.width).toBeGreaterThan(0);
+      await expect(textBounds.right).toBeLessThanOrEqual(labelBounds.right);
+      await expect(textBounds.right).toBeLessThanOrEqual(bounds.right);
+      await expect(textBounds.bottom).toBeLessThanOrEqual(bounds.bottom);
+      const action = row.getByRole('button', { name: `Actions for ${listed.name}` });
+      await expect(action.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.right);
+      await expect(action).toBeEnabled();
+    }
+  },
+};
+
+export const ActivityWide: Story = {
+  ...ActivityLaptop,
+  decorators: [(Story) => <div style={{ width: 1616 }}><Story /></div>],
+};
 
 /** Crewed ships with when each last called: one live, one whose session went quiet. */
 export const LastSeen: Story = {
