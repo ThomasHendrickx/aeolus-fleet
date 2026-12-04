@@ -1,0 +1,48 @@
+{
+  "task": "run-aeolus-fleet-2152-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2152",
+  "status": "done",
+  "decision": "ready",
+  "runId": "run_aeolus-fleet_2152_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "summary": "Identified independent lease-location and trierarch-name presentation; specified one consistent name with fallback and link/state regressions.",
+  "size": "standard",
+  "cause": "ShipHeader renders ship.location.description as if it independently identifies the host while shipWayView and CrewRequestCard present the corresponding trierarch's ship name. On a trierarch's own detail the ship title and the location description similarly present two labels for one computer. The existing display paths do not reconcile the identities.",
+  "plan": "Start with failing ship-header/route interaction cases for mismatched names, then same-name, hand-crewed/unknown and trierarch own page. Prefer the existing trierarch ship name as the canonical display name when a same-computer relation is established by the actual lease or the ship's own trierarch kind; preserve location kind and fall back to the reported label without such evidence. Preserve named links, assignment and delivery status, and test viewer and narrow layout. Reuse existing LocationTag and ship way models; leave shared controls and APIs unchanged. Standard because the route/header/crew and delivery presentation must agree and the design must account for asynchronous reads and actual versus assigned trierarch.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On a crewed ship page, when a trierarch's ship name and the label reported for that same computer differ, the current hosting computer is presented under one consistent name, not as two computers.",
+      "met": false,
+      "evidence": "Analysis only; implementation and QA pending. Ticket; ship-header.tsx displays lease location description independently of the trierarch name rendered in ship-way.ts and crew-request-card.tsx."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The assigned trierarch link still opens the correct trierarch or ship by its ID; running, restarting, silent and releasing states remain intelligible without introducing a second name for that same computer.",
+      "met": false,
+      "evidence": "Analysis only; implementation and QA pending. The crew request card has a named trierarch link and state copy; ship-way.ts has separate silent lines."
+    },
+    {
+      "id": "AC3",
+      "criterion": "A ship crewed by hand or without an identified trierarch still shows available location information; unknown or absent location does not become an invented computer name.",
+      "met": false,
+      "evidence": "Analysis only; implementation and QA pending. LocationTag supports non-trierarch and absent sessions; ship-way.test.ts covers pull and watcher."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The trierarch's own ship page does not present its own reported computer label as a second named computer; the actual ship title, other genuinely distinct ship names, and user-assigned labels remain intact.",
+      "met": false,
+      "evidence": "Analysis only; implementation and QA pending. ShipHeader displays ship.name and a separate location description, with a distinct labels area."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2152_fix_01/requirements.md"
+  ]
+}
