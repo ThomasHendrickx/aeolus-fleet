@@ -62,6 +62,43 @@ const MERGING = {
 export const TaskAndStepRow: Story = { args: { report: MERGING } };
 export const TaskAndStepOverview: Story = { args: { report: MERGING, isTimeInTitle: true } };
 export const TaskAndStepShipPage: Story = { args: { variant: 'full', report: MERGING } };
+
+const LONG_NOTE = 'Reviewing the outstanding pull request and checking that every acceptance criterion is covered';
+const UNBROKEN_NOTE = 'reportwithalongunbrokenreference'.repeat(4);
+
+async function expectTruncatedNote(canvasElement: HTMLElement, { text, title }: { text: string; title: string }) {
+  const row = within(canvasElement).getByTestId('ship-report');
+  const note = within(row).getByText(text);
+  const style = getComputedStyle(note);
+  await expect(note.clientWidth).toBeGreaterThan(0);
+  await expect(note.scrollWidth).toBeGreaterThan(note.clientWidth);
+  await expect(style.whiteSpace).toBe('nowrap');
+  await expect(style.textOverflow).toBe('ellipsis');
+  await expect(style.overflowX).toBe('hidden');
+  await expect(row).toHaveAttribute('title', title);
+  return row;
+}
+
+/** Compact rows keep a long note on one line, with visible report recency. */
+export const LongNoteRow: Story = {
+  decorators: [(Story) => <div className="w-64"><Story /></div>],
+  args: { report: { ...MERGING, task: null, step: null, note: LONG_NOTE } },
+  play: async ({ canvasElement }) => {
+    const row = await expectTruncatedNote(canvasElement, { text: LONG_NOTE, title: `Working: ${LONG_NOTE}` });
+    await expect(within(row).getByText('1 min')).toBeVisible();
+  },
+};
+
+/** The overview row also truncates an unbroken note and keeps both times in its title. */
+export const UnbrokenNoteOverviewRow: Story = {
+  decorators: [(Story) => <div className="w-64"><Story /></div>],
+  args: { report: { ...MERGING, task: null, step: null, note: UNBROKEN_NOTE }, isTimeInTitle: true },
+  play: async ({ canvasElement }) => {
+    const row = await expectTruncatedNote(canvasElement, { text: UNBROKEN_NOTE, title: `Working: ${UNBROKEN_NOTE} · changed 4 min ago · reported 1 min ago` });
+    await expect(within(row).queryByText('1 min')).not.toBeInTheDocument();
+  },
+};
+
 export const IssueTaskRow: Story = { args: { report: { ...MERGING, task: REPORT_TASKS.issue, step: null } } };
 export const OtherUrlTaskRow: Story = { args: { report: { ...MERGING, task: REPORT_TASKS.otherUrl, step: null } } };
 export const MessageTaskRow: Story = { args: { report: { ...MERGING, note: 'Drafting the guide', task: REPORT_TASKS.message, step: { at: 1, of: 4 } } } };
