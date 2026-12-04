@@ -14,7 +14,17 @@ import {
   waitMinutes,
   waitPosition,
   type StuckPlace,
+  visibleStuckPlaces,
 } from './health-view';
+
+describe('optimistic delivery actions', () => {
+  it('hides only selected deliveries, dropping empty places', () => {
+    const places = STUCK_HEALTH.stuck;
+    const selected = new Set(places.slice(0, 1).flatMap((place) => place.deliveries.map((delivery) => delivery.deliveryId)));
+    expect(visibleStuckPlaces(places, selected)).toEqual(places.slice(1));
+    expect(visibleStuckPlaces(places, new Set())).toEqual(places);
+  });
+});
 
 function placeOf(predicate: (place: StuckPlace) => boolean): StuckPlace {
   const place = STUCK_HEALTH.stuck.find(predicate);
