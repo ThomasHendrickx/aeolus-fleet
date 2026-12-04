@@ -1,0 +1,58 @@
+{
+  "task": "run-aeolus-fleet-2154-fix-02-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2154",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On the ship page the report note shows in full at every width (1280 and 375): no ellipsis or clipping; long notes wrap and unbroken words break.",
+      "met": false,
+      "evidence": "Not built yet: the analysis plans it (requirements.md, Test plan)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "With a 200-character note, the state, task, step, changed time and Activity line stay visible and nothing overlaps neighbouring cells or rows.",
+      "met": false,
+      "evidence": "Not built yet: the analysis plans it (requirements.md, Test plan)."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Row reports (fleet overview, squadron member list, Health silent members) stay one truncated line with the full text in the title.",
+      "met": false,
+      "evidence": "Not built yet: the analysis plans it (requirements.md, Test plan)."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The state icon and word align with the first line of the note when it wraps.",
+      "met": false,
+      "evidence": "Not built yet: the analysis plans it (requirements.md, Test plan)."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The ReportLine doc comment and its design row say the ship page shows the note in full and rows truncate.",
+      "met": false,
+      "evidence": "Not built yet: the analysis plans it (requirements.md, Test plan)."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2154_fix_02",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "Report note truncated by FullReport in report-line.tsx; small fix: wrap the note on the ship page, rows unchanged.",
+  "cause": "packages/console/components/molecules/report-line.tsx FullReport (the ship page variant of ReportLine) renders the note with `truncate` (single line, text-overflow ellipsis), and the MetaStrip of ShipHeader places it in the Location cell, a quarter of the strip width on desktop and half on phone, so any longer note is cut off with no way to read it.",
+  "plan": "Test first in console:stories: add a ShipPageLongNote story (200-character note with an unbroken token, task, step) to report-line.stories.tsx and LongReport / LongReportPhone stories to ship-header.stories.tsx whose play tests assert the note is not clipped (no ellipsis, scrollWidth <= clientWidth, wraps to several lines) and the task, step, changed time and activity stay visible; add a row-story check that rows still truncate. See them fail, then in FullReport replace the note `truncate` with wrapping (break-words or wrap-anywhere, as the console already uses) and align the first line to the top so the state sits on the first line of the note; update the ReportLine doc comment and its row in docs/design/README.md. RowReport and TaskLabel stay as they are.",
+  "size": "small",
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "Only the full variant (ship page) changes; the row variant is shared by FleetTable, MemberList and SilentMembers and must keep truncating.",
+    "The ship page redesign #2151 moves the report later; this fix stands on its own."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2154_fix_02/requirements.md"
+  ]
+}
