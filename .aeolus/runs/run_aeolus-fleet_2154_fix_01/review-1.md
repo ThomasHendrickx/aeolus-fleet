@@ -1,0 +1,30 @@
+## 🧐 Reviewer (round 1)
+
+**Verdict:** request-changes
+**Commit:** 129a157d626bab33903d61afabd07eb6da531183
+
+**Acceptance criteria**
+- [x] AC1 The ship page displays the complete report note at every supported viewport width, including narrow phones; multiword and unbroken text wraps, with no clipping, ellipsis or hover needed: `packages/console/components/molecules/report-line.tsx:101-103` (FullReport: `flex-wrap`, note `max-w-full [overflow-wrap:anywhere]`, no `truncate`); test `ship-header.stories.tsx` > Long Report (scrollWidth/scrollHeight within the note's box at 360, 375, 640, 1440, 1920 and 2560 px; red in 66ce0244c, green after 394283018). end to end: none run here (QA platform not named in the input; the story proves it in a real browser).
+- [x] AC2 The growing note does not overlap or clip the state, task, step, changed time, activity, last seen or neighbouring metadata, and adds no horizontal page overflow: same code; Long Report asserts the note stays inside `ship-report`, above `ship-report-step`, the report above `ship-activity`, and `documentElement.scrollWidth <= innerWidth` at all six widths.
+- [x] AC3 Short notes, null notes, no report and permission-dependent task links remain correct: `report-line.tsx:46-56` (no report) and `:103` (null note renders nothing, branch unchanged), TaskLabel unchanged; tests `report-line.stories.tsx` ShipPage, ShipPageBlocked, ShipPageNone, TaskAndStepShipPage, OpenOtherFleetMessage, MessageInAnotherFleetShipPage, StepWithoutTaskShipPage, `ship-header.stories.tsx` Reported; null note checked by code (see Suggestions).
+- [ ] AC4 Compact report rows in Fleet overview, squadron Members and Health retain their current truncation/title and recency behaviour: code `report-line.tsx:64-92` (RowReport, unchanged by the diff); no test asserts the row note's truncation or its title (fleet-table, member-list and silent-members stories only check state, visibility and text; `e2e/last-seen.e2e.test.ts:132-134` checks the ship page's full report title, not a row). The planned regression is missing: B1.
+
+**Blocking**
+- **B1** `packages/console/components/molecules/report-line.tsx:87`: AC4 has no test. `requirements.md` → Test plan asks to "add a constrained-row regression asserting unchanged compact overflow/title"; none was added, so moving the new wrapping classes into the shared row, or dropping `truncate` from it, passes every test. Fix: add a story in `report-line.stories.tsx` that renders the row variant with a long note (and an unbroken one) in a narrow container (for example a `decorators` wrapper with a fixed width) and asserts the note stays on one line and is cut off (`note.scrollWidth > note.clientWidth`, `getComputedStyle(note).textOverflow === 'ellipsis'`, a single line height) and that the line's `title` holds the full text (`reportText`), plus the `isTimeInTitle` form holding both times. It must fail if the FullReport classes are applied to RowReport.
+
+**Suggestions**
+- `packages/console/components/molecules/report-line.stories.tsx:49`: no ship-page story has `note: null` with a state only; the branch is unchanged and trivially correct, but a `ShipPageNoNote` story would make AC3's "null notes" explicit.
+- `packages/console/components/molecules/report-line.tsx:133`: the comment "so the note truncates first" now only holds in a row; on the ship page the task sits on its own line under the wrapping note. Say "in a row".
+- `packages/console/features/ship/ui/organisms/ship-header.stories.tsx:89`: outside the Vitest browser run (Storybook UI) the play checks only the current width; fine, as in commission-dialog.stories.tsx.
+
+**Looked at**
+- correctness: FullReport's state/note row (`flex-wrap items-start`, note `min-w-0 max-w-full [overflow-wrap:anywhere]`) inside MetaStrip's Location cell (`ship-header.tsx:154-172`, `inline-flex min-w-0 flex-col`, grid 4 cols / 2 at max-sm, `overflow-hidden`); null note, no report, task/step line, changed time and `title` unchanged; RowReport untouched by the diff. No user text rendered unescaped (React text node). No defects found.
+- reuse-placement: `[overflow-wrap:anywhere]` reuses the existing pattern (question-reader.tsx), no new helper, constant, type or component; the change stays in the shared molecule, as requirements.md → Changes planned. Long Report's viewport loop follows the existing `__vitest_browser__` / `page.viewport` pattern (commission-dialog.stories.tsx:358-379). None.
+- tests: red commit 66ce0244c (test only, `(red)`) then fix 394283018, as decision 0014 and the lint require. Ran at 129a157d6 (`npx vitest run --project console:stories` on report-line, ship-header, fleet-table, member-list and silent-members stories): 5 files, 135 passed, 0 failed, Long Report seen passing by name; `console:unit` lib/report.test.ts: 11 passed. Long Report would fail on revert (implementor's red evidence: scrollWidth 2183 > clientWidth 51). Missing: AC4 row regression (B1). No end-to-end specs run.
+- accessibility: the note now wraps in full, so it reads at larger text and zoom without hover (touch included); no new interactive element, roles, names or focus changes; the state keeps icon and word (ShipState). None.
+- api: not applicable (presentational change; no endpoint, message, schema or shared type touched).
+- project-rules: AGENTS.md conventions, one pass each over the added lines (`git diff -U0`): npm only: none; English: none; no em dashes: none; domain language: none; architecture/layers (shared props-only component, no tRPC or hooks added, lint clean on both files): none; quality (red commit before fix, check:push claimed green; `npx eslint` on both changed files clean; `tsc -p packages/console` shows only 2 RouteContext errors in untouched `app/api/*/route.ts`, from `next typegen` not run here); repo text serves the current commit: none; skills (web-frontend, aeolus-fleet-console, aeolus-fleet-testing): none beyond B1.
+
+```json
+{"verdict":"request-changes","commit":"129a157d626bab33903d61afabd07eb6da531183","blocking":["B1"]}
+```
