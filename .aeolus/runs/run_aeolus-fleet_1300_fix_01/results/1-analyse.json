@@ -1,0 +1,50 @@
+{
+  "task": "run-aeolus-fleet-1300-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1300",
+  "status": "done",
+  "decision": "ready",
+  "size": "standard",
+  "runId": "run_aeolus-fleet_1300_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "summary": "Explicit unlimited retention needs configuration provenance in fleet.limits to distinguish it from inherited unset retention.",
+  "cause": "The overview hasLimits predicate hides every all-null effective limits result before retentionLine can display the unlimited copy. The fleet.limits read loses the distinction between explicit fleet/null and inherited unset, so a console-only predicate cannot preserve both required states.",
+  "plan": "Test first: extend the existing fleet.limits read and schema tests for explicit versus inherited unset without changing effective days or cutoff, then the console predicate and existing browser limits scenarios for the four retention modes and adjacent meters. Reuse the registry retention setting/resolution and carry the minimum configuration distinction through the existing port, adapters, use case and public response; make visibility depend on that distinction as well as existing numeric limits. Reuse the existing retentionLine. Verify fixtures and consumers across REST/MCP/tRPC and keep the existing limits and retention regression tests green.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "With both count limits unset, a fleet explicitly set to unlimited retention shows Limits and the exact line “Finished history is kept for good”.",
+      "met": false,
+      "evidence": "Acceptance criterion defined, implementation/QA pending. Issue 1300; FleetLimits currently returns null before rendering retentionLine."
+    },
+    {
+      "id": "AC2",
+      "criterion": "A fleet following an unset installation retention default with both count limits unset continues to hide Limits.",
+      "met": false,
+      "evidence": "Acceptance criterion defined, implementation/QA pending. Existing e2e/console-limits.e2e.test.ts and limits.test.ts."
+    },
+    {
+      "id": "AC3",
+      "criterion": "With both count limits unset, inherited 30-day retention and a fleet override of 1 day show the corresponding 30 days and 1 day lines; reverting to inherited retention restores the default.",
+      "met": false,
+      "evidence": "Acceptance criterion defined, implementation/QA pending. Issue 1300 Walk steps 1–3; retentionLine formatting."
+    },
+    {
+      "id": "AC4",
+      "criterion": "When a ship or daily-message limit applies, the meters, counts, captions and existing View limits eligibility remain unchanged; unlimited retention still reads kept for good.",
+      "met": false,
+      "evidence": "Acceptance criterion defined, implementation/QA pending. Existing console limits e2e and FleetLimits stories."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The fleet read distinguishes explicit unlimited retention from inherited unset retention without changing effective days, keptFrom or limit enforcement.",
+      "met": false,
+      "evidence": "Acceptance criterion defined, implementation/QA pending. fleetLimitsOutputSchema and readFleetLimits currently expose effective days only."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1300_fix_01/requirements.md"
+  ]
+}
