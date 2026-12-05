@@ -1,0 +1,58 @@
+{
+  "task": "run-aeolus-fleet-2154-fix-03-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2154",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "The ship page displays the complete report note at every supported width without clipping, ellipsis, or requiring a hover or other interaction, including long notes and unbroken words.",
+      "met": true,
+      "evidence": "report-line.tsx:103 FullReport note whitespace-normal wrap-anywhere; ship-header.stories.tsx LongReport/LongReportPhone geometry at 360-2560 px (red 46cc217a0); end to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "A wrapping note does not obscure the report state, task/step, changed time, activity or neighboring meta-strip cells; the page has no new horizontal overflow.",
+      "met": true,
+      "evidence": "report-line.tsx:101 items-start, MetaStrip unchanged; LongReport asserts state, task, step, changed time, activity, neighbouring cells visible and no document overflow; end to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Report rows in the fleet overview, squadron members and Health silent members retain their current compact single-line behavior.",
+      "met": true,
+      "evidence": "RowReport unchanged; report-line.stories.tsx LongNoteRow asserts nowrap ellipsis with state/task/step/age visible; FleetTable, MemberList, SilentMembers stories pass (137/137)."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2154_fix_03",
+  "step": 3,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve: ship-page report notes wrap in full with tests for all three criteria; compact rows unchanged; 137/137 stories, lint and typecheck green.",
+  "commit": "46b750b20cf1da4354e5db1f22f68e07a0954abd",
+  "blocking": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "tail": "> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 489ms\n\nadded 899 packages in 22s",
+      "attempts": 1
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2154_fix_03/review-1.md"
+  ]
+}
