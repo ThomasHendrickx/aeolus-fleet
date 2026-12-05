@@ -214,12 +214,12 @@ function ShipNameCell({ ship }: { ship: ListedShip }) {
 
 /** Each column's share of the width, as the overview's mockup draws it: every column in the page's width, never scrolling sideways. */
 const COLUMN_WIDTHS = [
-  { key: 'ship', width: 'w-[18%]' },
+  { key: 'ship', width: 'w-[17%]' },
   { key: 'status', width: 'w-[13%]' },
-  { key: 'report', width: 'w-[14%]' },
-  { key: 'squadron-and-labels', width: 'w-[15%]' },
+  { key: 'report', width: 'w-[18%]' },
+  { key: 'squadron-and-labels', width: 'w-[14%]' },
   { key: 'runs-on', width: 'w-[25%]' },
-  { key: 'seen', width: 'w-[15%]' },
+  { key: 'seen', width: 'w-[13%]' },
   // The row menu's button whatever the width.
   { key: 'actions', width: 'w-14' },
 ] as const;
@@ -311,7 +311,7 @@ function DesktopTable({
                   <AlertBadge ship={ship} />
                 </span>
               </TableCell>
-              <TableCell>
+              <TableCell className="px-1">
                 <ReportCell ship={ship} now={now} viewerFleetId={viewerFleetId} next={renderRowActions?.(ship, 'next')} />
               </TableCell>
               <TableCell>
@@ -320,8 +320,8 @@ function DesktopTable({
               <TableCell>
                 <RunsOn ship={ship} now={now} />
               </TableCell>
-              <TableCell className="px-2">
-                <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+              <TableCell className="px-0">
+                <span className="flex min-w-0 flex-col">
                   <SeenTime seenAt={ship.lastSeenAt} now={now} testId="fleet-last-seen" />
                   <ActivityLine activity={ship.activity} now={now} variant="row" testId="fleet-activity" />
                 </span>
