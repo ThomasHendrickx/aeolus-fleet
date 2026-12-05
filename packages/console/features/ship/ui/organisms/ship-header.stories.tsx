@@ -433,7 +433,7 @@ const SERVED_BY: ComputerSide = { kind: 'trierarch', trierarch: COMPUTER };
 const ASSIGNED_SHIP: ShipDetail = {
   ...CREWED_SHIP,
   location: { kind: 'OTHER', description: 'label-one' },
-  crewRequest: { settings: {}, settingsVersion: 1, requestedAt: minutesAgo(20), requestedBy: null, assignedTo: COMPUTER, status: 'running', reason: null, crewedBy: null, attempt: 0, startedAt: minutesAgo(11), guard: null, approvals: null, givenBack: [] },
+  crewRequest: { settings: {}, settingsVersion: 1, requestedAt: minutesAgo(20), requestedBy: null, assignedTo: COMPUTER, status: 'running', reason: null, crewedBy: COMPUTER, attempt: 0, startedAt: minutesAgo(11), guard: null, approvals: null, givenBack: [] },
 };
 
 function assignedCard(hasTrierarchs: boolean) {

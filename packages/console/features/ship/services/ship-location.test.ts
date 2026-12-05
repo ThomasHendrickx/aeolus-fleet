@@ -1,6 +1,6 @@
 import type { ShipDetail } from '@aeolus-fleet/common';
 import { describe, expect, it } from 'vitest';
-import { CREWED_SHIP, PLANNER, minutesAgo } from '../../../lib/fixtures/ship-page.fixtures';
+import { ARGO, CREWED_SHIP, PLANNER, minutesAgo } from '../../../lib/fixtures/ship-page.fixtures';
 import { shipLocationDescription } from './ship-location';
 
 const COMPUTER = { ...PLANNER, name: 'computer-one' };
@@ -13,7 +13,7 @@ function aReportedShip(overrides: Partial<ShipDetail> = {}): ShipDetail {
 describe('shipLocationDescription', () => {
   it('uses the assigned trierarch name while its delivery side is not yet known', () => {
     const ship = aReportedShip({
-      crewRequest: { settings: {}, settingsVersion: 1, requestedAt: minutesAgo(20), requestedBy: null, assignedTo: COMPUTER, status: 'running', reason: null, crewedBy: null, attempt: 0, startedAt: minutesAgo(11), guard: null, approvals: null, givenBack: [] },
+      crewRequest: { settings: {}, settingsVersion: 1, requestedAt: minutesAgo(20), requestedBy: null, assignedTo: COMPUTER, status: 'running', reason: null, crewedBy: COMPUTER, attempt: 0, startedAt: minutesAgo(11), guard: null, approvals: null, givenBack: [] },
     });
 
     expect(shipLocationDescription(ship)).toBe('computer-one');
@@ -25,6 +25,16 @@ describe('shipLocationDescription', () => {
 
   it('preserves the reported description for hand crew, pull and plugin watchers', () => {
     const ship = aReportedShip();
+
+    expect(shipLocationDescription(ship)).toBe('label-one');
+    expect(shipLocationDescription(ship, null)).toBe('label-one');
+    expect(shipLocationDescription(ship, { kind: 'pluginWatcher' })).toBe('label-one');
+  });
+
+  it('preserves the reported location when argo hand crews an assigned ship', () => {
+    const ship = aReportedShip({
+      crewRequest: { settings: {}, settingsVersion: 1, requestedAt: minutesAgo(20), requestedBy: null, assignedTo: COMPUTER, status: 'running', reason: null, crewedBy: ARGO, attempt: 0, startedAt: minutesAgo(11), guard: null, approvals: null, givenBack: [] },
+    });
 
     expect(shipLocationDescription(ship)).toBe('label-one');
     expect(shipLocationDescription(ship, null)).toBe('label-one');
