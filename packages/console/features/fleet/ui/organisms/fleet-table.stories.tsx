@@ -293,6 +293,12 @@ const activityAtWidth = (width: number): Story => ({
       const activity = within(row).queryByTestId('fleet-activity');
       const action = within(row).getByRole('button', { name: /^Actions for / });
       await expect(action).toBeVisible();
+      const runsOn = within(row).queryByTestId('fleet-runs-on');
+      if (runsOn !== null) {
+        const location = runsOn.querySelector('[data-slot="location-tag"]');
+        await expect(location).not.toBeNull();
+        await expect(location?.getBoundingClientRect().right).toBeLessThanOrEqual(runsOn.getBoundingClientRect().right);
+      }
       if (activity !== null && seen !== null) {
         const text = within(activity).getByText(/^(tool|text|result|error|refused|asked|answered|unknown)/);
         const bounds = activity.closest('td')?.getBoundingClientRect();
