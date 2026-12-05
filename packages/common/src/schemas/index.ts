@@ -22,6 +22,7 @@ export * from './health.js';
 export * from './history.js';
 export * from './idempotency-key.js';
 export * from './installation.js';
+export * from './retention-setting.js';
 export * from './label.js';
 export * from './meeting.js';
 export * from './message.js';

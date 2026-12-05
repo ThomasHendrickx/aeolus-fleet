@@ -164,14 +164,21 @@ describe("a fleet's limits", () => {
     expect(limits.ships.limit).toBe(10);
     expect(limits.ships.count).toBe(await database.ship.count({ where: { fleetId: homeFleet, retiredAt: null } }));
     expect(limits.dailyMessages).toMatchObject({ limit: 1000, resetsAt: '2026-10-05T00:00:00.000Z' });
-    expect(limits.retention).toEqual({ days: 30, keptFrom: null });
+    expect(limits.retention).toEqual({ days: 30, setting: { kind: 'default' }, keptFrom: null });
+
+    await installation().fleets.setLimits.mutate({ fleetId: homeFleet, retention: { kind: 'fleet', days: 1 } });
+    await expect(console.fleet.limits.query()).resolves.toMatchObject({ retention: { days: 1, setting: { kind: 'fleet', days: 1 } } });
+    await installation().fleets.setLimits.mutate({ fleetId: homeFleet, retention: { kind: 'fleet', days: null } });
+    await expect(console.fleet.limits.query()).resolves.toMatchObject({ retention: { days: null, setting: { kind: 'fleet', days: null } } });
+    await installation().fleets.setLimits.mutate({ fleetId: homeFleet, retention: { kind: 'default' } });
+    await expect(console.fleet.limits.query()).resolves.toMatchObject({ retention: { days: 30, setting: { kind: 'default' } } });
   });
 
   it("are read with where the fleet's finished history begins once a pruning pass let older history go", async () => {
     await installation().settings.set.mutate({ ...NO_INSTALLATION_SETTINGS, defaultShipLimit: null, defaultDailyMessageLimit: null, defaultRetentionDays: 30, fleetCap: null });
     await database.$executeRaw`UPDATE fleets SET kept_from = ${new Date('2026-09-04T11:00:00.000Z')} WHERE id = ${homeFleet}`;
 
-    await expect(core.readFleetLimits(argoOf({ fleetId: homeFleet, operatorShipId: homeArgo }))).resolves.toMatchObject({ retention: { days: 30, keptFrom: new Date('2026-09-04T11:00:00.000Z') } });
+    await expect(core.readFleetLimits(argoOf({ fleetId: homeFleet, operatorShipId: homeArgo }))).resolves.toMatchObject({ retention: { days: 30, setting: { kind: 'default' }, keptFrom: new Date('2026-09-04T11:00:00.000Z') } });
   });
 });
 

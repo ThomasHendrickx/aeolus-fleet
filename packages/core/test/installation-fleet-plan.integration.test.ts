@@ -72,6 +72,21 @@ describe('an installation fleet on a fleet with a long history (#1126)', () => {
    }
  });
 
+ it('reads retention settings and installation defaults without looking at history', async () => {
+   const statements: { query: string; params: string }[] = [];
+   const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => statements.push({ query, params }));
+   try {
+     await createPrismaFleetLimitReads(client).applied(fleetId);
+
+     expect(statements).toHaveLength(2);
+     for (const statement of statements) {
+       await assertIndexedPlan(core.prisma, statement);
+     }
+   } finally {
+     await client.$disconnect();
+   }
+ });
+
  it('walks owner ancestors and finds direct children through fleet-scoped ship indexes', async () => {
    // Given a fleet and a client capturing the ownership reads.
    const argo = await core.prisma.ship.findFirstOrThrow({ where: { fleetId, kind: 'operator' } });

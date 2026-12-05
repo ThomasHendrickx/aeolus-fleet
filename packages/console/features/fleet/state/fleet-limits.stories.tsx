@@ -16,7 +16,7 @@ const ACCOUNT_URL = 'https://account.example.com/limits';
 const LIMITS: FleetLimitsOutput = {
   ships: { count: 4, limit: 10 },
   dailyMessages: { count: 125, limit: 1000, resetsAt: '2026-11-16T00:00:00Z' },
-  retention: { days: 30, keptFrom: null },
+  retention: { days: 30, setting: { kind: 'default' }, keptFrom: null },
 };
 
 function aSession(kind: ConsoleSessionOutput['kind']): ConsoleSessionOutput {
@@ -31,13 +31,13 @@ function aSession(kind: ConsoleSessionOutput['kind']): ConsoleSessionOutput {
 }
 
 /** The card with the session and limits already read, as on the overview. */
-function Example({ kind, accountUrl }: { kind: ConsoleSessionOutput['kind']; accountUrl?: string }) {
+function Example({ kind, accountUrl, limits = LIMITS }: { kind: ConsoleSessionOutput['kind']; accountUrl?: string; limits?: FleetLimitsOutput }) {
   const [providers] = useState(() => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
     const trpcClient = createTRPCClient<AppRouter>({ links: [httpLink({ url: 'https://fleet.example.com/trpc' })] });
     const trpc = createTRPCOptionsProxy<AppRouter>({ client: trpcClient, queryClient });
     queryClient.setQueryData(trpc.console.session.queryKey(), aSession(kind));
-    queryClient.setQueryData(trpc.fleet.limits.queryKey(), LIMITS);
+    queryClient.setQueryData(trpc.fleet.limits.queryKey(), limits);
     return { queryClient, trpcClient };
   });
   return (
@@ -86,6 +86,21 @@ export const OperatorKeepsAccountLink: Story = {
 
     // Then the operator can still open the configured account.
     await expect(link).toHaveAttribute('href', ACCOUNT_URL);
+  },
+};
+
+export const ExplicitUnlimitedRetention: Story = {
+  args: {
+    limits: {
+      ships: { count: 4, limit: null },
+      dailyMessages: { count: 125, limit: null, resetsAt: LIMITS.dailyMessages.resetsAt },
+      retention: { days: null, setting: { kind: 'fleet', days: null }, keptFrom: null },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const card = within(await within(canvasElement).findByRole('region', { name: 'Limits' }));
+    await expect(card.getByText('Finished history is kept for good')).toBeVisible();
+    await expect(card.getAllByText('No limit')).toHaveLength(2);
   },
 };
 

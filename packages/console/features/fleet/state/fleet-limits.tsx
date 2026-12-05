@@ -12,8 +12,8 @@ import { LimitMeter } from '../ui/molecules/limit-meter';
  * it resets, as meters; a limit not set shows No limit beside one that is.
  * Under the meters, how long the fleet keeps its finished history, or that it
  * keeps it for good. View limits opens the hosted account when the console
- * knows it and the session is not a viewer. With no limit and no retention
- * at all, as on a self-hosted installation, nothing shows.
+ * knows it and the session is not a viewer. With no limit and inherited
+ * unlimited retention, as on an unset installation, nothing shows.
  */
 export function FleetLimits() {
   const limits = useFleetLimits().data;

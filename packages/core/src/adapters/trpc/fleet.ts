@@ -748,7 +748,7 @@ export const fleetRouter = router({
   limits: actorScopedProcedure('fleet:read')
     .meta({
       description: [
-        "Needs fleet:read. The fleet's ship limit with its ships that are not retired (argo included), and its daily message limit with the messages it stored since 00:00 UTC and when that count starts again. A limit of null is none. Its retention: the days it keeps its finished history, null when no retention applies, and keptFrom, where its kept history begins: older finished history is no longer kept, older open deliveries are; null while nothing was pruned.",
+        "Needs fleet:read. The fleet's ship limit with its ships that are not retired (argo included), and its daily message limit with the messages it stored since 00:00 UTC and when that count starts again. A limit of null is none. Its retention: the days it keeps its finished history, null when no retention applies, the setting that says whether the fleet follows the default or sets its own retention, and keptFrom, where its kept history begins: older finished history is no longer kept, older open deliveries are; null while nothing was pruned.",
       ].join(' '),
     })
     .output(fleetLimitsOutputSchema)
@@ -757,7 +757,7 @@ export const fleetRouter = router({
       return {
         ships,
         dailyMessages: { ...dailyMessages, resetsAt: dailyMessages.resetsAt.toISOString() },
-        retention: { days: retention.days, keptFrom: retention.keptFrom?.toISOString() ?? null },
+        retention: { days: retention.days, setting: retention.setting, keptFrom: retention.keptFrom?.toISOString() ?? null },
       };
     }),
 

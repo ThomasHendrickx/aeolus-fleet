@@ -115,7 +115,7 @@ import {
 } from '../../src/domain/shared/history.js';
 import type { FleetLimitReads } from '../../src/domain/shared/read-fleet-limits.js';
 import type { Addressee } from '../../src/domain/shared/selector.js';
-import { appliedLimits } from '../../src/domain/registry/applied-limits.js';
+import { resolvedFleetLimits } from '../../src/domain/registry/applied-limits.js';
 import type { DeliveryNotice, Notifier } from '../../src/domain/shared/notifier.js';
 import type { PasswordHasher, RandomTokens, SecretHasher } from '../../src/domain/shared/secrets.js';
 import type { UnitOfWork } from '../../src/domain/shared/unit-of-work.js';
@@ -2208,7 +2208,7 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
   };
 
   const fleetLimitReads: FleetLimitReads = {
-    applied: (fleetId) => appliedLimits(tx, fleetId),
+    applied: (fleetId) => resolvedFleetLimits(tx, fleetId),
     activeShips: (fleetId) => Promise.resolve(state.ships.filter((ship) => ship.fleetId === fleetId && ship.retiredAt === null && ship.kind !== 'viewer').length),
     messagesOn: (fleetId, day) => Promise.resolve(state.messages.filter((message) => message.fleetId === fleetId && utcDayStart(message.createdAt).getTime() === day.getTime()).length),
     keptFrom: (fleetId) => Promise.resolve(state.fleetPrunes.find((row) => row.fleetId === fleetId)?.keptFrom ?? null),

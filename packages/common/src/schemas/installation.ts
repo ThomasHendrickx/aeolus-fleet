@@ -8,6 +8,7 @@ import { featureFlagSchema, fleetFeatureFlagSchema } from './feature-flags.js';
 import { OPERATOR_EMAIL_MAX_LENGTH } from './console.js';
 import { healthOutputSchema } from './health.js';
 import { idempotencyKeySchema } from './idempotency-key.js';
+import { retentionDaysSchema, retentionSettingSchema } from './retention-setting.js';
 
 /**
  * The installation API (docs/architecture.md, "Installation"): what a service
@@ -28,17 +29,6 @@ export const fleetLimitSettingSchema = z.discriminatedUnion('kind', [
 export type FleetLimitSetting = z.infer<typeof fleetLimitSettingSchema>;
 
 const fleetLimitSchema = z.object({ setting: fleetLimitSettingSchema, applies: limitSchema });
-
-/** A retention as configured: a whole number of days of at least 1, or null for kept for good (decision 0066). */
-export const retentionDaysSchema = z.int().min(1).nullable();
-
-/** How a fleet's retention is set: it follows the installation default, or is set for the fleet to a number of days or to none. */
-export const retentionSettingSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('default') }),
-  z.strictObject({ kind: z.literal('fleet'), days: retentionDaysSchema }),
-]);
-
-export type RetentionSetting = z.infer<typeof retentionSettingSchema>;
 
 const fleetRetentionSchema = z.object({ setting: retentionSettingSchema, applies: retentionDaysSchema });
 

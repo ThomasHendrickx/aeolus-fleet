@@ -40,9 +40,9 @@ export function meterCaption(metered: Metered): string | undefined {
   return state === 'below' ? `${counted(limit - count)} left` : state === 'at' ? 'Limit reached' : `${counted(count - limit)} over the limit`;
 }
 
-/** Whether any limit or a retention applies to the fleet: without one, the console shows no limits. */
+/** Whether any limit applies or retention is set explicitly for the fleet: otherwise the console shows no limits. */
 export function hasLimits(limits: FleetLimitsOutput | undefined): limits is FleetLimitsOutput {
-  return limits !== undefined && (limits.ships.limit !== null || limits.dailyMessages.limit !== null || limits.retention.days !== null);
+  return limits !== undefined && (limits.ships.limit !== null || limits.dailyMessages.limit !== null || limits.retention.days !== null || limits.retention.setting.kind === 'fleet');
 }
 
 /** The line under the meters: how long the fleet keeps its finished history, or that it keeps it for good, so nothing goes silently. */
