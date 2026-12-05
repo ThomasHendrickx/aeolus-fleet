@@ -1,0 +1,71 @@
+{
+  "task": "run-aeolus-fleet-2182-fix-02-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2182",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On a trierarch-crewed ship the claim row names the trierarch rather than the reported description.",
+      "met": false,
+      "evidence": "timeline-sentence.ts claimedWhere currently chooses raw locationDescription; ship-location.ts defines expected summary behavior."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The trierarch's own claim row names its own ship.",
+      "met": false,
+      "evidence": "timeline-sentence.ts currently does not distinguish trierarch claims."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Hand claims retain reported description/kind and do not use an unconfirmed assignment.",
+      "met": false,
+      "evidence": "timeline-sentence.test.ts covers existing location fallback; ship-location.test.ts covers assignment fallback."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Retained and paginated claims identify their own computer across releasing and re-crewing.",
+      "met": false,
+      "evidence": "registry.ts crewedByOfShip resolves claim provenance for the current lease; historical mapping needs claim-specific attribution."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Timeline ordering, icon/tone, non-claim rows and read scope remain unchanged.",
+      "met": false,
+      "evidence": "read-ship-timeline.test.ts and history.integration.test.ts cover pagination and reach."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2182_fix_02",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "Claim timeline ignores claim-specific trierarch identity; five testable criteria defined.",
+  "cause": "The console's claimedWhere renders the raw reported location in ShipClaimed details, while Location/crew request identify the trierarch through delivery-side or starting-prompt provenance. The timeline projection does not provide a claim-specific trierarch identity, including for a trierarch's own claim.",
+  "plan": "Test first: agent claim with differing trierarch/reported label, trierarch's own claim, hand fallback and repeated historical claims. Design claim-specific provenance using existing StartingPromptIssued semantics and bounded fleet-scoped history reads, preserve raw location and fallback, then render the canonical trierarch name in the claim row. Cover core read and console sentence tests, and real ship-page E2E; regress existing history/scope/paging. Standard size because history contract/projection and rendering may change.",
+  "size": "standard",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 508ms\n\n\nadded 899 packages in 22s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.",
+      "attempts": 1
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2182_fix_02/requirements.md"
+  ]
+}

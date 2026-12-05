@@ -65,6 +65,29 @@ async function ack(crew: Crew, deliveryId: DeliveryId | undefined): Promise<void
 }
 
 describe('the history reads on Postgres', () => {
+  it('names each claim’s trierarch separately from its reported location, including older pages and the trierarch itself', async () => {
+    const { shipId: hostId, secret: hostSecret } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'host-a', type: 'trierarch', kind: 'trierarch', scopes: ['crew:run'] }));
+    unwrap(await core.useCases.claimShip({ shipId: hostId, secret: secretOf(hostSecret), location: { kind: 'OTHER', description: 'machine-a' }, harness: 'claude-code' }));
+    const trierarch: ShipCaller = { fleetId: argo.fleetId, shipId: hostId, kind: 'trierarch', scopes: ['crew:run'] };
+    const { shipId } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'builder', type: 'builder' }));
+    unwrap(await core.useCases.requestCrew(argo, { shipId, settings: aCrewSettings({ harness: 'claude-code' }) }));
+    unwrap(await core.useCases.assignCrew(argo, { shipId, trierarchShipId: hostId, settingsVersion: 1 }));
+    const { secret } = unwrap(await core.useCases.getStartingPrompt(trierarch, { shipId }));
+    unwrap(await core.useCases.claimShip({ shipId, secret, location: { kind: 'OTHER', description: 'machine-a' }, harness: 'claude-code' }));
+
+    const own = unwrap(await core.useCases.readShipTimeline(argo, { shipId: hostId }));
+    expect(own.items.find((entry) => entry.type === 'ShipClaimed')?.details).toMatchObject({ trierarchName: 'host-a', locationDescription: 'machine-a' });
+    unwrap(await core.useCases.releaseShip(argo, { shipId }));
+    const hand = unwrap(await core.useCases.getStartingPrompt(argo, { shipId }));
+    unwrap(await core.useCases.claimShip({ shipId, secret: hand.secret, location: { kind: 'OTHER', description: 'machine-b' }, harness: 'claude-code' }));
+
+    const first = unwrap(await core.useCases.readShipTimeline(argo, { shipId, limit: 1 }));
+    expect(first.items[0]?.details).toMatchObject({ locationDescription: 'machine-b' });
+    expect(first.items[0]?.details).not.toHaveProperty('trierarchName');
+    const older = unwrap(await core.useCases.readShipTimeline(argo, { shipId, cursor: first.nextCursor ?? undefined }));
+    expect(older.items.find((entry) => entry.type === 'ShipClaimed')?.details).toMatchObject({ trierarchName: 'host-a', locationDescription: 'machine-a' });
+  });
+
   it('reads current recipient progress only while its task names this message, and drops it on release', async () => {
     // Given a recipient whose current report names the sent message.
     const messageId = await send(planner, { to: { kind: 'ship', shipId: scout.shipId } });
