@@ -1,6 +1,7 @@
 'use client';
 
 import type { GuideStep } from '@aeolus-fleet/common';
+import { type RefObject, useEffect, useRef } from 'react';
 
 import { Button } from '@aeolus-fleet/ui';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle } from '../../../../components/atoms/popover';
@@ -22,7 +23,17 @@ export interface TourStepProps {
   onFinish: () => void;
 }
 
-function StepBody({ actions, index, total, onBack, onNext, onSkip, onFinish, children }: Omit<TourStepProps, 'anchor' | 'side' | 'title' | 'text'> & { children: React.ReactNode }) {
+function StepBody({
+  actions,
+  index,
+  total,
+  onBack,
+  onNext,
+  onSkip,
+  onFinish,
+  primary,
+  children,
+}: Omit<TourStepProps, 'anchor' | 'side' | 'title' | 'text'> & { primary: RefObject<HTMLButtonElement | null>; children: React.ReactNode }) {
   const isFirst = index === 0;
   const isLast = index === total - 1;
   return (
@@ -53,11 +64,11 @@ function StepBody({ actions, index, total, onBack, onNext, onSkip, onFinish, chi
           </Button>
         )}
         {isLast ? (
-          <Button size="sm" variant="secondary" data-testid="tour-step-finish" onClick={onFinish}>
+          <Button ref={primary} size="sm" variant="secondary" data-testid="tour-step-finish" onClick={onFinish}>
             Finish
           </Button>
         ) : (
-          <Button size="sm" variant="primary" data-testid="tour-step-next" onClick={onNext}>
+          <Button ref={primary} size="sm" variant="primary" data-testid="tour-step-next" onClick={onNext}>
             Next
           </Button>
         )}
@@ -70,10 +81,21 @@ function StepBody({ actions, index, total, onBack, onNext, onSkip, onFinish, chi
  * A step of the guide (decision 0024): its place, title and text, with Skip,
  * Back, and Next or Finish on the last. It points at its anchor; without one
  * on the page it shows centred, pointing at nothing. It stays until the
- * operator moves on: clicking elsewhere does not close it.
+ * operator moves on: clicking elsewhere does not close it. Each step it shows
+ * opens with focus on Next, or Finish on the last (Take the tour,
+ * docs/design/app-navigation).
  */
 export function TourStep(props: TourStepProps) {
-  const { title, text, anchor, side } = props;
+  const { title, text, anchor, side, index } = props;
+  const primary = useRef<HTMLButtonElement>(null);
+  const focusPrimary = () => {
+    primary.current?.focus({ preventScroll: true });
+    return false;
+  };
+  // A centred step, or a later step in the open popover: the popover's initialFocus covers its first opening.
+  useEffect(() => {
+    primary.current?.focus({ preventScroll: true });
+  }, [index, anchor]);
   if (anchor === null) {
     return (
       <div
@@ -84,7 +106,7 @@ export function TourStep(props: TourStepProps) {
         data-placement="centred"
         className="fixed top-1/2 left-1/2 z-50 -translate-1/2 rounded-xl border border-border bg-popover text-popover-foreground shadow-lg"
       >
-        <StepBody {...props}>
+        <StepBody {...props} primary={primary}>
           <h2 id="tour-step-title" className="text-body font-semibold text-foreground">
             {title}
           </h2>
@@ -97,8 +119,8 @@ export function TourStep(props: TourStepProps) {
   }
   return (
     <Popover open modal={false}>
-      <PopoverContent anchor={anchor} side={side} data-testid="tour-step" data-placement="anchored">
-        <StepBody {...props}>
+      <PopoverContent anchor={anchor} side={side} initialFocus={focusPrimary} data-testid="tour-step" data-placement="anchored">
+        <StepBody {...props} primary={primary}>
           <PopoverTitle className="text-body font-semibold text-foreground">{title}</PopoverTitle>
           <PopoverDescription className="text-body text-muted-foreground">{text}</PopoverDescription>
         </StepBody>
