@@ -125,6 +125,10 @@ export const LongReport: Story = {
 
     async function expectFullReport() {
       const bounds = report.getBoundingClientRect();
+      const header = canvas.getByTestId('ship-header').getBoundingClientRect();
+      if (window.innerWidth === 390) {
+        await expect(note.getBoundingClientRect().width).toBeGreaterThan(header.width / 2);
+      }
       await expect(getComputedStyle(note).whiteSpace).toBe('normal');
       await expect(getComputedStyle(note).textOverflow).not.toBe('ellipsis');
       await expect(note.scrollWidth).toBeLessThanOrEqual(note.clientWidth);
@@ -150,7 +154,7 @@ export const LongReport: Story = {
     const { page } = await import('vitest/browser');
     const original = { width: window.innerWidth, height: window.innerHeight };
     try {
-      for (const width of [360, 375, 1440, 1920, 2560]) {
+      for (const width of [360, 375, 390, 1440, 1920, 2560]) {
         await page.viewport(width, 1200);
         await expectFullReport();
       }
