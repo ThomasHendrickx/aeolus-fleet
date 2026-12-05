@@ -1,5 +1,5 @@
 import type { FleetId } from '@aeolus-fleet/common';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { assert, beforeEach, describe, expect, it } from 'vitest';
 
 import { addAgentShip, addViewerShip, crewAboard, deliveryInFlight, initialiseFleet, operatorCaller, withInstallationSettings } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
@@ -35,7 +35,7 @@ describe("reading the caller's fleet's limits", () => {
     await expect(readLimits(argo)).resolves.toEqual({
       ships: { limit: null, count: 1 },
       dailyMessages: { limit: null, count: 0, resetsAt: new Date('2026-10-05T00:00:00.000Z') },
-      retention: { days: null, keptFrom: null },
+      retention: { days: null, isSetForFleet: false, keptFrom: null },
     });
   });
 
@@ -52,8 +52,27 @@ describe("reading the caller's fleet's limits", () => {
     await expect(readLimits(argo)).resolves.toEqual({
       ships: { limit: 10, count: 2 },
       dailyMessages: { limit: 1000, count: 1, resetsAt: new Date('2026-10-05T00:00:00.000Z') },
-      retention: { days: 30, keptFrom: null },
+      retention: { days: 30, isSetForFleet: false, keptFrom: null },
     });
+  });
+
+  it('distinguishes retention explicitly set for the fleet from the installation default', async () => {
+    withInstallationSettings(core, { defaultRetentionDays: 30 });
+    const keptFrom = new Date('2026-09-04T11:00:00.000Z');
+    core.state.fleetPrunes.push({ fleetId, prunedAt: core.clock.now(), keptFrom });
+    const defaults = await core.fleets.limitSettings(fleetId);
+    assert(defaults);
+
+    await core.fleets.setLimitSettings(fleetId, { ...defaults, retention: { kind: 'fleet', days: 1 } });
+    expect((await readLimits(argo)).retention).toEqual({ days: 1, isSetForFleet: true, keptFrom });
+    await core.fleets.setLimitSettings(fleetId, { ...defaults, retention: { kind: 'fleet', days: null } });
+    expect(await readLimits(argo)).toEqual({
+      ships: { limit: null, count: 1 },
+      dailyMessages: { limit: null, count: 0, resetsAt: new Date('2026-10-05T00:00:00.000Z') },
+      retention: { days: null, isSetForFleet: true, keptFrom },
+    });
+    await core.fleets.setLimitSettings(fleetId, defaults);
+    expect((await readLimits(argo)).retention).toEqual({ days: 30, isSetForFleet: false, keptFrom });
   });
 
   it('says where its finished history begins once a pruning pass let older history go', async () => {
