@@ -1,0 +1,71 @@
+{
+  "task": "run-aeolus-fleet-1300-fix-03-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1300",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "With installation retention 30 days, no ship or daily-message limits and a fleet retention override of unlimited, Fleet overview displays Limits and exactly “Finished history is kept for good”.",
+      "met": false,
+      "evidence": "Ticket reproduction; fleet-limits.tsx returns null when hasLimits sees three null effective limits."
+    },
+    {
+      "id": "AC2",
+      "criterion": "With no limits and retention following an unlimited installation default, the overview has no Limits section.",
+      "met": false,
+      "evidence": "Existing e2e/console-limits.e2e.test.ts scenario and limits.test.ts."
+    },
+    {
+      "id": "AC3",
+      "criterion": "With no ship or message caps, inherited 30-day retention and explicit 1-day retention display their respective 30 days and 1 day lines; restoring the finite default shows 30 days again.",
+      "met": false,
+      "evidence": "Retention design R1 and existing retentionLine tests; ticket confirms initial finite cases."
+    },
+    {
+      "id": "AC4",
+      "criterion": "When a ship or daily-message cap is configured, meters, No limit labels, account-link visibility and reached-limit notices remain unchanged; retained-history start notices still reflect keptFrom.",
+      "met": false,
+      "evidence": "Existing console-limits e2e, ship-page e2e and fleet limits consumer paths."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The fleet limits read distinguishes explicit unlimited retention from inherited unset retention without changing effective days, keptFrom, quota counts, reset time or access scope.",
+      "met": false,
+      "evidence": "Current common schema and read-fleet-limits return only days and keptFrom; tests need to prove the new distinction."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1300_fix_03",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "Identified the loss of retention-setting distinction in fleet.limits and the overview visibility guard; standard cross-layer fix.",
+  "cause": "The read model collapses explicit fleet unlimited and inherited unset into days=null (appliedRetention and read-fleet-limits); hasLimits then hides the overview section before retentionLine can render its existing unlimited text.",
+  "plan": "First add a failing end-to-end scenario covering the ticket's default/override transition and preserve the existing no-limits scenario. Add read-model, contract and console predicate tests for explicit vs inherited unlimited. Carry a narrow retention configuration discriminator through the existing fleet.limits read and schema, reusing the existing setting representation and keeping effective days/keptFrom unchanged. Update the console guard and fixtures and run related core/console/REST/e2e regressions. No additional query from the console or enforcement changes.",
+  "size": "standard",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update.\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 685ms\n\nadded 899 packages in 31s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1300_fix_03/requirements.md"
+  ]
+}
