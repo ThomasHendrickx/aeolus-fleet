@@ -60,3 +60,13 @@ B1 fixed. No deviations or follow-ups.
 ```yaml
 decision: done
 ```
+
+## Fix: size check
+
+Moved the shared retention schemas and type into the fleet schema module, which the installation schema already depends on indirectly. Removed the separate retention schema file and barrel addition. The shape, exports through the public barrel, behavior, tests and B1 documentation are unchanged.
+
+**How to verify:** `npm run check:push` passed (322 database tests, typecheck, lint, 7,572 unit tests passed and one skipped, query plans).
+
+```yaml
+decision: done
+```
