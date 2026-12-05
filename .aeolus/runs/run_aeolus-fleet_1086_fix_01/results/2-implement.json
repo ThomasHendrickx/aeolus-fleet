@@ -1,0 +1,52 @@
+{
+  "task": "run-aeolus-fleet-1086-fix-01-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1086",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Select several (or all shown) undeliverable deliveries and dismiss them in one request.",
+      "met": true,
+      "evidence": "StuckDrilldown selection and useUndeliverableActions drive one fleet.dismissBatch mutation; Selected Deliveries story and Needs attention API integration batch scenario pass."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The dismissed rows leave the list immediately; refused rows return with the reason and the operator receives success or failure feedback.",
+      "met": true,
+      "evidence": "health-view.test.ts exercises immediate filtering and mixed-outcome reconciliation; Processing Deliveries and Refused Delivery stories pass. Per-row reasons and success/error feedback remain visible."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Resend supports the same batch selection, single request, immediate removal, and refusal recovery.",
+      "met": true,
+      "evidence": "The same hook uses fleet.resendBatch. Needs attention API integration verifies original sender and replacement lineage; the Postgres needs-attention suite passes all 10 tests, including concurrent resend and racing dismiss."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1086_fix_01",
+  "step": 2,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Added single-request batch dismiss and resend with optimistic removal and per-delivery refusal recovery.",
+  "commit": "89b342ad96641438053637cbc8dc0e1f4ea64265",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7575/7576",
+      "skipped": 1
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1086_fix_01/implementation.md"
+  ],
+  "notes": [
+    "Repository check:push passed (typecheck, lint, 323 integration-gate tests, 7575 unit tests, query plans). Targeted Needs attention Postgres and API scenarios passed, as did 15 StuckDrilldown stories. No end-to-end spec was run.",
+    "The bounded batch uses the existing 500-item page limit; larger selections are refused explicitly before submission. Successful terminal deliveries remain hidden from stale reads, with refused rows restored. Existing single-item ship-page actions are unchanged."
+  ]
+}

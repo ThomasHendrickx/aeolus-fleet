@@ -1,0 +1,45 @@
+{
+  "task": "run-aeolus-fleet-1086-fix-01-78ae56-9-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1086",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Select several (or all shown) undeliverable deliveries and dismiss them in one request.",
+      "met": true,
+      "evidence": "Unchanged since round 2 (no product file differs between 95d0faee1 and ec56b1f57): fleet.dismissBatch from useUndeliverableActions; needs-attention.test.ts, dismiss-delivery.test.ts, api.integration.test.ts batch scenario, SelectedDeliveries story. Browser journey: end to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The dismissed rows leave the list immediately; refused rows return with the reason and the operator receives success or failure feedback.",
+      "met": true,
+      "evidence": "Unchanged since round 2: use-undeliverable-actions.ts visibleStuckPlaces/hiddenAfterBatch, health-view.test.ts, ProcessingDeliveries and RefusedDelivery stories. Hiding before a held response: end to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Resend supports the same batch selection, single request, immediate removal, and refusal recovery.",
+      "met": true,
+      "evidence": "Unchanged since round 2: fleet.resendBatch composes ResendDelivery per delivery; api.integration.test.ts batch scenario checks replacement lineage; UI path shared with AC2: end to end: QA."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1086_fix_01",
+  "step": 9,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve finish repair: PR #2166 body now has a Walk section; check-walk-section passes and the Walk replay test passes; repair commit is empty, no product change.",
+  "commit": "ec56b1f57981f13514427e8f230cf93c24faafdf",
+  "blocking": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "Guardrails run 47455972246 at c295403d6 failed only its Walk section step. With the current PR #2166 body, node scripts/check-walk-section.ts 1b571bc99 ec56b1f57 prints 'Walk section: ok' and scripts/replay-walk-section.test.ts passes 6/6.",
+    "gh pr checks 2166 reports no checks on the branch now: its head feb4486cb is a [skip ci] bookkeeping commit. The finish stage must make sure CI runs again against the updated body (a pull_request event re-run or a non-skip-ci head), or Guardrails stays red."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1086_fix_01/review-3.md"
+  ]
+}
