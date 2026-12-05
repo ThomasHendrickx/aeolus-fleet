@@ -49,6 +49,35 @@ export const PermissionNamedOnce: Story = {
     await expect(locked).toHaveAttribute('data-disabled');
   },
 };
+/** Scopes that extend one another (crm:read, crm:read-name, crm:read-detail) each name, describe and toggle their own checkbox (#2143). */
+export const OverlappingScopes: Story = {
+  args: {
+    scopes: ['messages:send'],
+    choices: [
+      { scope: 'crm:read-name', description: 'Read contact names.' },
+      { scope: 'crm:read-detail', description: 'Read contact details.' },
+      { scope: 'crm:read', description: 'Read the CRM.' },
+    ],
+  },
+  play: async () => {
+    // Given the editor open on scopes whose codes extend one another.
+    await userEvent.click(screen.getByTestId('ship-permissions-change'));
+    // Then each checkbox is named and described by its own permission.
+    const read = screen.getByRole('checkbox', { name: 'Read the CRM' });
+    const readName = screen.getByRole('checkbox', { name: 'Read contact names' });
+    const readDetail = screen.getByRole('checkbox', { name: 'Read contact details' });
+    await expect(read).toHaveAccessibleDescription('crm:read · Read the CRM.');
+    await expect(readName).toHaveAccessibleDescription('crm:read-name · Read contact names.');
+    await expect(readDetail).toHaveAccessibleDescription('crm:read-detail · Read contact details.');
+    // When the description text of each row is clicked, its own checkbox is checked, and only it.
+    await userEvent.click(screen.getByText('· Read contact names.', { exact: false }));
+    await expect(readName).toBeChecked();
+    await expect(read).not.toBeChecked();
+    await userEvent.click(screen.getByText('· Read the CRM.', { exact: false }));
+    await expect(read).toBeChecked();
+    await expect(readDetail).not.toBeChecked();
+  },
+};
 export const Save: Story = {
   play: async ({ args }) => {
     // Given an editable ship.
