@@ -98,14 +98,21 @@ function FullReport({ report, now, viewerFleetId, testId }: { report: Report; no
   const changedAt = new Date(report.reportChangedAt);
   return (
     <span data-testid={testId} data-state={report.state} title={reportText(report)} className="flex min-w-0 flex-col gap-0.5 text-body">
-      {/* The note flows on after the state and wraps under it, so a narrow cell still gives it the whole width. */}
+      {/* The state floats at the start, so the note's first line begins beside it, breaking a long first word there, and wraps under it, giving a narrow cell the whole width. */}
       <span className="min-w-0 wrap-anywhere">
-        <ShipState state={report.state} className="mr-1.5 align-top" />
+        <ShipState state={report.state} className="float-left mr-1.5" />
         {report.note === null ? null : <span className="text-foreground">{report.note}</span>}
       </span>
       {report.task === null && report.step === null ? null : (
         <span className="flex min-w-0 flex-wrap items-center gap-x-2">
-          {report.task === null ? null : <TaskLabel task={{ ...report.task, canOpen: report.taskView?.canOpen === true, fleetName: report.taskView?.fleetName ?? null }} viewerFleetId={viewerFleetId} testId={`${testId}-task`} />}
+          {report.task === null ? null : (
+            <TaskLabel
+              task={{ ...report.task, canOpen: report.taskView?.canOpen === true, fleetName: report.taskView?.fleetName ?? null }}
+              viewerFleetId={viewerFleetId}
+              isShrinking
+              testId={`${testId}-task`}
+            />
+          )}
           {report.step === null ? null : <StepText text={reportStepText(report.step, 'full')} testId={`${testId}-step`} />}
         </span>
       )}
@@ -122,7 +129,18 @@ function FullReport({ report, now, viewerFleetId, testId }: { report: Report; no
 }
 
 /** The task per kind: a link where the server allows it, URL tasks in a new tab, muted text otherwise; its title holds the whole URL or the ids. */
-function TaskLabel({ task, viewerFleetId, testId }: { task: ReportTask; viewerFleetId: FleetId | undefined; testId: string }) {
+function TaskLabel({
+  task,
+  viewerFleetId,
+  isShrinking = false,
+  testId,
+}: {
+  task: ReportTask;
+  viewerFleetId: FleetId | undefined;
+  /** The ship page: on a line of its own the label shrinks to the cell, truncated, as the note there never truncates. */
+  isShrinking?: boolean;
+  testId: string;
+}) {
   const { icon, label, title, href } = reportTaskLabel(task, viewerFleetId);
   const Icon = TASK_ICONS[icon];
   const content = (
@@ -131,8 +149,8 @@ function TaskLabel({ task, viewerFleetId, testId }: { task: ReportTask; viewerFl
       <span className="truncate">{label}</span>
     </>
   );
-  // The label keeps its width up to a cap, so the note truncates first, as a long URL does past the cap.
-  const frame = 'inline-flex min-w-0 max-w-48 shrink-0 items-center gap-1 font-mono text-meta';
+  // In a row the label keeps its width up to a cap, so the note truncates first, as a long URL does past the cap.
+  const frame = classNames('inline-flex min-w-0 max-w-48 items-center gap-1 font-mono text-meta', isShrinking ? 'shrink' : 'shrink-0');
   return href === null ? (
     <span data-testid={testId} title={title} className={classNames(frame, 'text-muted-foreground')}>
       {content}
