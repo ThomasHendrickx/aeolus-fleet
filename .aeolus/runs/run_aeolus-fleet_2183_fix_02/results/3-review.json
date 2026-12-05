@@ -1,0 +1,73 @@
+{
+  "task": "run-aeolus-fleet-2183-fix-02-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2183",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2183_fix_02",
+  "step": 3,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approved: the timeline sentence wraps and the phone header gives the report the full width; 72/72 related browser stories pass.",
+  "commit": "6824e39b289811277344bfe0b984a7baff205701",
+  "blocking": [],
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At 390 px, the timeline row for a working report containing a long unbroken path displays the complete sentence, wrapped within the timeline row and viewport without horizontal scrolling or clipping.",
+      "met": true,
+      "evidence": "ship-timeline.tsx:103 adds wrap-anywhere to the timeline Sentence only; ship-timeline.stories.tsx LongReport checks every text rect of the sentence inside its row and the viewport at 390 and 1440 px, and no document scroll. Passed in my run."
+    },
+    {
+      "id": "AC2",
+      "criterion": "At 390 px, the full current report uses a practical width across the available header space and shows the entire note, rather than a narrow remaining column beside the Working state.",
+      "met": true,
+      "evidence": "ship-header.tsx:158-161 spans the Location cell (and Ship id) over both phone columns when a report exists; ship-header.stories.tsx LongReport and LongReportPhone assert note width above half the header at 390 px and full note geometry at six widths. Passed."
+    },
+    {
+      "id": "AC3",
+      "criterion": "At phone width, report state, task link, step, changed time, activity, location/model and adjacent meta cells remain readable or operable without overlap; the timeline icon, date and nearby message links/rows remain intact.",
+      "met": true,
+      "evidence": "ship-header.stories.tsx LongReport checks Working state, task href, step, changed time, activity, model, Crewed since, Commissioned, Ship id and Copy ship id; ship-timeline.stories.tsx LongReport checks icon, time and that the nearby message button opens its message. Phone grid stays hole-free: span 2, 1+1, span 2."
+    },
+    {
+      "id": "AC4",
+      "criterion": "At desktop width, the header and timeline retain their existing arrangement, full report visibility and linked interactions, with no horizontal overflow.",
+      "met": true,
+      "evidence": "The span classes are max-sm only, so the four-column desktop grid is unchanged; header LongReport runs at 1440, 1920 and 2560 px and timeline LongReport at 1440 px with the message interaction and no horizontal scroll. Passed."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed; generated Prisma Client (7.10.1); added 899 packages in 33s. Deprecation and install-script warnings only."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "passes": [],
+  "lessons": [
+    {
+      "text": "Browser story runs need the Playwright headless shell matching the installed Playwright; after npm ci, run npx playwright install chromium --only-shell when the executable is missing.",
+      "paths": [
+        "packages/console"
+      ]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2183_fix_02/review-1.md"
+  ]
+}

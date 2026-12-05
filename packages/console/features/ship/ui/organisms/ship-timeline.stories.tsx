@@ -21,6 +21,65 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+const LONG_PATH = '/workspace/reports/verylongunbrokenreferenceverylongunbrokenreferenceverylongunbrokenreferenceverylongunbrokenreference';
+
+export const LongReport: Story = {
+  args: {
+    entries: [{
+      seq: 10,
+      id: 'evt_01j8xk4tqzr3a9w6m2v5n7yb40',
+      type: 'ShipReported',
+      occurredAt: NOW.toISOString(),
+      actor: REVIEWER,
+      ship: REVIEWER,
+      message: null,
+      signedInAccountId: null,
+      details: { state: 'working', note: LONG_PATH },
+    }, ...TIMELINE],
+  },
+  play: async ({ canvas, args, userEvent }) => {
+    const sentence = canvas.getByText(`Reported working: ${LONG_PATH}`);
+    const row = canvas.getAllByTestId('ship-timeline-entry').find((entry) => entry.contains(sentence));
+    const nearbyMessage = TIMELINE[1]?.message;
+    if (row === undefined || nearbyMessage == null) {
+      throw new globalThis.Error('Expected a report row followed by a message');
+    }
+    const range = document.createRange();
+    range.selectNodeContents(sentence);
+
+    async function expectFullSentence(row: Element) {
+      const bounds = row.getBoundingClientRect();
+      for (const line of range.getClientRects()) {
+        await expect(line.left).toBeGreaterThanOrEqual(bounds.left);
+        await expect(line.right).toBeLessThanOrEqual(bounds.right);
+        await expect(line.right).toBeLessThanOrEqual(window.innerWidth);
+        await expect(line.bottom).toBeLessThanOrEqual(bounds.bottom);
+      }
+      await expect(row.querySelector('time')).toBeVisible();
+      await expect(row.querySelector('svg')).toBeVisible();
+      await expect(canvas.getByRole('button', { name: /Received a message from/ })).toBeVisible();
+      await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    }
+
+    if (!('__vitest_browser__' in window)) {
+      await expectFullSentence(row);
+      return;
+    }
+    const { page } = await import('vitest/browser');
+    const original = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      for (const width of [390, 1440]) {
+        await page.viewport(width, 1200);
+        await expectFullSentence(row);
+        await userEvent.click(canvas.getByRole('button', { name: /Received a message from/ }));
+        await expect(args.onOpenMessage).toHaveBeenCalledWith(nearbyMessage.id);
+      }
+    } finally {
+      await page.viewport(original.width, original.height);
+    }
+  },
+};
 /** Retirement names the recorded new owner, including argo as the fallback. */
 export const OwnerRetired: Story = {
   args: {
