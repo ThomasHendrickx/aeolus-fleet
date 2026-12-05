@@ -1,0 +1,66 @@
+{
+  "task": "run-aeolus-fleet-1300-fix-01-78ae56-4-fix",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1300",
+  "status": "done",
+  "decision": "done",
+  "runId": "run_aeolus-fleet_1300_fix_01",
+  "step": 4,
+  "stage": "fix",
+  "summary": "Fixed B1: documented explicit unlimited retention visibility and fleet.limits retention.source.",
+  "commit": "1638702859ed45f84cac59e928d9360bacb4e297",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "With both count limits unset, a fleet explicitly set to unlimited retention shows Limits and the exact line “Finished history is kept for good”.",
+      "met": true,
+      "evidence": "packages/console/lib/limits.ts:232; limits.test.ts explicit unlimited case; limits.integration.test.ts source fleet. End to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "A fleet following an unset installation retention default with both count limits unset continues to hide Limits.",
+      "met": true,
+      "evidence": "limits.ts:232; limits.test.ts 'are shown when any limit applies, and not without one'; read-fleet-limits.test.ts source default. End to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "With both count limits unset, inherited 30-day retention and a fleet override of 1 day show the corresponding 30 days and 1 day lines; reverting to inherited retention restores the default.",
+      "met": true,
+      "evidence": "read-fleet-limits.test.ts one-day override and revert; limits.test.ts retention line wording. End to end: QA."
+    },
+    {
+      "id": "AC4",
+      "criterion": "When a ship or daily-message limit applies, the meters, counts, captions and existing View limits eligibility remain unchanged; unlimited retention still reads kept for good.",
+      "met": true,
+      "evidence": "fleet-limits.tsx unchanged; existing limits.test.ts meter, caption and retention tests pass (1769 related unit tests run). End to end: QA."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The fleet read distinguishes explicit unlimited retention from inherited unset retention without changing effective days, keptFrom or limit enforcement.",
+      "met": true,
+      "evidence": "applied-limits.ts:18 adds retentionSource beside unchanged appliedLimitsOf; enforcement callers unaffected; read-fleet-limits, limits.integration, rest.integration and common schema tests."
+    }
+  ],
+  "findings": [],
+  "answers": [
+    {
+      "id": "B1",
+      "fixed": "1638702859ed45f84cac59e928d9360bacb4e297"
+    }
+  ],
+  "worktree": [],
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7572/7573",
+      "skipped": 1
+    }
+  ],
+  "notes": [
+    "Documentation and component doc comment only; no runtime behavior changed. npm run check:push passed: 322 database expected-list integration tests, typecheck, lint, 7572 unit tests (1 skipped), and query plans. Browser QA remains independent."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
