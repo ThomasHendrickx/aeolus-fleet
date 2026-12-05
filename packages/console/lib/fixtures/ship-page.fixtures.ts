@@ -131,6 +131,12 @@ export const SIGNED_IN_ACCOUNT_ID = accountIdSchema.parse('acc-01mathilde');
 /** The ping, sent by argo while an account was signed in as it. */
 export const SIGNED_IN_PING_TIMELINE: TimelineEntry[] = PING_TIMELINE.map((entry) => (entry.actor?.id === ARGO.id ? { ...entry, signedInAccountId: SIGNED_IN_ACCOUNT_ID } : entry));
 
+/** A direct message from planner to reviewer-01, then handed to its session. */
+export const INCOMING_MESSAGE_TIMELINE: TimelineEntry[] = [
+  event(9, { type: 'DeliveryHanded', occurredAt: minutesAgo(4), actor: REVIEWER, ship: REVIEWER, message: fromPlanner, details: {} }),
+  event(8, { type: 'MessageAccepted', occurredAt: minutesAgo(5), actor: PLANNER, ship: REVIEWER, message: fromPlanner, details: {} }),
+];
+
 /** reviewer-01's timeline, newest first. */
 export const TIMELINE: TimelineEntry[] = [
   event(9, { type: 'DeliveryAcknowledged', occurredAt: minutesAgo(4), actor: REVIEWER, ship: REVIEWER, message: fromPlanner, details: {} }),

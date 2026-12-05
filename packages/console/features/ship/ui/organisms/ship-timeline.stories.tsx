@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
-import { expect, fn, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
-import { ARGO, NOW, PING_TIMELINE, PLANNER, REVIEWER, SIGNED_IN_ACCOUNT_ID, SIGNED_IN_PING_TIMELINE, TIMELINE } from '../../../../lib/fixtures/ship-page.fixtures';
+import { ARGO, INCOMING_MESSAGE_TIMELINE, NOW, PING_TIMELINE, PLANNER, REVIEWER, SIGNED_IN_ACCOUNT_ID, SIGNED_IN_PING_TIMELINE, TIMELINE } from '../../../../lib/fixtures/ship-page.fixtures';
 import { ShipTimeline } from './ship-timeline';
 
 const meta = {
@@ -21,6 +21,23 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+/** The recipient opens an accepted incoming message, independently of its delivery row. */
+export const IncomingMessage: Story = {
+  args: { shipId: REVIEWER.id, entries: INCOMING_MESSAGE_TIMELINE, onOpenMessage: fn() },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement);
+    const rows = canvas.getAllByTestId('ship-timeline-entry');
+    await expect(rows.map((row) => row.getAttribute('data-type'))).toEqual(['DeliveryHanded', 'MessageAccepted']);
+
+    const accepted = canvas.getByRole('button', { name: /^Received a message from planner/ });
+    await expect(accepted.closest('li')).toHaveAttribute('data-type', 'MessageAccepted');
+    await expect(within(accepted).getByRole('link', { name: /planner/ })).toHaveAttribute('href', `/ships/${PLANNER.id}`);
+
+    await userEvent.click(accepted);
+    await expect(args.onOpenMessage).toHaveBeenCalledTimes(1);
+    await expect(args.onOpenMessage).toHaveBeenCalledWith('msg_01j8zd2vqzr3a9w6m2v5n70001');
+  },
+};
 /** Retirement names the recorded new owner, including argo as the fallback. */
 export const OwnerRetired: Story = {
   args: {
