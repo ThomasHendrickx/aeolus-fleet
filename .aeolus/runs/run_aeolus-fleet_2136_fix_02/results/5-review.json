@@ -1,0 +1,82 @@
+{
+  "task": "run-aeolus-fleet-2136-fix-02-78ae56-5-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2136",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2136_fix_02",
+  "step": 5,
+  "stage": "review",
+  "decision": "changes",
+  "summary": "Runs on fits again (B1, B2 fixed), but narrowing Report to 14% makes its next-step button overlap Squadron and labels at 1280 px; one blocking item.",
+  "commit": "1a09c6874473854cd71acd34f378917fcd93eb6a",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At a 1280 px window in fleet overview List view, the Seen cell visibly renders the activity kind and age (or the word unknown) alongside its last-seen age, without requiring hover, for every activity kind.",
+      "met": true,
+      "evidence": "fleet-table.tsx:221,323-326; fleet-table.stories.tsx ActivityLaptop (976 px, all kinds and unknown, text scrollWidth <= clientWidth), red on base in 9f4bebb37, passing at 1a09c6874. End to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The 1920 px list continues to show both ages and the activity icon/text; a row without observed activity continues to show only its last-seen age, or nothing if it has no session.",
+      "met": true,
+      "evidence": "fleet-table.stories.tsx ActivityWide (1616 px) with triage and awaiting-ship assertions, passing. End to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "At 1280 and 1920 px the table fits its available content width without horizontal scrolling or overlap, all column headers and the Ship, Status, Report, Squadron and labels, Runs on and Actions cells remain usable, and row menu and Seen sorting remain accessible.",
+      "met": false,
+      "evidence": "Not met: Runs on fits again (B1, B2 fixed), but at 976 px content Report (14%) has a 96 px content box and its shrink-0 145 px next-step button overlaps the Squadron and labels cell by 32-35 px (B3); no story checks the Report cell."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ship detail activity retains its existing full wording and hover title, unknown tone and null state; the phone list continues to show its existing session metadata and actions.",
+      "met": true,
+      "evidence": "activity-line.tsx and PhoneList untouched; activity-line.stories.tsx (5) and ActivityPhone, Phone, MockupRowsPhone stories passing. End to end: QA."
+    }
+  ],
+  "blocking": [
+    {
+      "id": "B3",
+      "file": "packages/console/features/fleet/ui/organisms/fleet-table.tsx",
+      "finding": "Report dropped from 20% to 14% (fleet-table.tsx:219), so at 1280 px (976 px content) the Report content box is about 96 px while the row's next step is a shrink-0 nowrap 145 px button (Get the starting prompt for a ship awaiting crew, Get new crew line for a silent member): it overruns by 48-51 px and covers 32-35 px of the Squadron and labels cell (awaiting-ship in ActivityLaptop; builder-web and triage-bot in Default, CleanOverview, FlagshipAndMember). Base gave about 184 px, so it fitted. Task and step reports (TaskAndStep) now overrun by 92-100 px instead of about 40 px. The round-1 fix moved the overlap from Runs on to Report, so AC3 is not met. Fix: keep Report wide enough for its next step (base 20%, about 150 px content at 976 px) and find Seen's room without narrowing a column with shrink-0 content, for example stack last seen above the activity line in Seen. Extend activityAtWidth (fleet-table.stories.tsx:283) to assert per row at 976 and 1616 px that the Report cell's descendants, the next-step button in particular, end within the cell: red now, green with the fix."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1); added 899 packages in 19s."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "lessons": [
+    {
+      "text": "Before taking width from a fixed table column, check every child it can render for shrink-0 or nowrap content (row action buttons, task labels), not only its truncating text; measure each neighbour's cell in a browser at the target width.",
+      "paths": [
+        "packages/console/features/fleet/ui/organisms/fleet-table.tsx"
+      ]
+    }
+  ],
+  "notes": [
+    "Probe numbers at 976 px content: columns Ship 165, Status 119, Report 129, Squadron and labels 138, Runs on 230, Seen 138, Actions 56; next-step button 145 px from 326 to 471, Report cell 310-438.",
+    "Stories: 59/59 passed for fleet-table.stories.tsx and activity-line.stories.tsx at 1a09c6874; eslint clean on both changed files. No end-to-end specs run."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2136_fix_02/review-2.md"
+  ]
+}
