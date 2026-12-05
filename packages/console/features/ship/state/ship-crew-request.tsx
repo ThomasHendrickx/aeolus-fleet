@@ -1,6 +1,6 @@
 'use client';
 
-import type { ShipDetail, TimelineEntry } from '@aeolus-fleet/common';
+import type { ComputerSide, ShipDetail, TimelineEntry } from '@aeolus-fleet/common';
 import { useState } from 'react';
 
 import { shipLoginOf } from '../../../lib/api-key-logins';
@@ -17,6 +17,7 @@ import { isUnclaimedPromptOut } from '../../../lib/starting-prompt';
 import { useMachines, useTrierarchPluginSettings } from '../../../lib/trierarch-plugin';
 import { showToast } from '@aeolus-fleet/ui';
 import { CrewRequestCard, type CrewRequestBusy } from '../ui/organisms/crew-request-card';
+import { shipLocationDescription } from '../services/ship-location';
 import { useRequestCrewFlow } from './request-crew-flow';
 
 // Dialogs load when first opened, not with the page.
@@ -24,8 +25,8 @@ const CrewReleaseDialog = lazyDialog(() => import('../../../components/organisms
 const StartingPromptDialog = lazyDialog(() => import('../../../components/organisms/starting-prompt-dialog').then((module) => module.StartingPromptDialog), (props) => props.isOpen);
 
 /** Where a ship's session runs, as the release confirm names it. */
-function sessionLocationOf(ship: ShipDetail): string | null {
-  return ship.location === null ? null : (ship.location.description ?? ship.location.kind.toLowerCase());
+function sessionLocationOf(ship: ShipDetail, servedBy: ComputerSide | null | undefined): string | null {
+  return ship.location === null ? null : (shipLocationDescription(ship, servedBy) ?? ship.location.kind.toLowerCase());
 }
 
 /**
@@ -36,7 +37,7 @@ function sessionLocationOf(ship: ShipDetail): string | null {
  * the request, then ends a hand crew's lease. Nothing for argo, the viewer
  * ship or a retired ship, which never hold one.
  */
-export function ShipCrewRequest({ ship, timeline, now }: { ship: ShipDetail; timeline: readonly TimelineEntry[]; now: Date }) {
+export function ShipCrewRequest({ ship, timeline, now, servedBy }: { ship: ShipDetail; timeline: readonly TimelineEntry[]; now: Date; servedBy?: ComputerSide | null }) {
   const access = useAccess();
   const plugin = useTrierarchPluginSettings();
   const hasTrierarchs = plugin.data !== undefined && plugin.data.state !== 'none';
@@ -174,7 +175,7 @@ export function ShipCrewRequest({ ship, timeline, now }: { ship: ShipDetail; tim
         <CrewReleaseDialog
           shipName={ship.name}
           stage={stage}
-          sessionLocation={sessionLocationOf(ship)}
+          sessionLocation={sessionLocationOf(ship, servedBy)}
           inFlightCount={ship.inFlightDeliveries}
           isOpen={isReleasing}
           onOpenChange={setIsReleasing}

@@ -1,4 +1,4 @@
-import { idSchema, SHIP_LABELS_MAX, type ShipDetail } from '@aeolus-fleet/common';
+import { idSchema, SHIP_LABELS_MAX, type ComputerSide, type ShipDetail } from '@aeolus-fleet/common';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { KeyRound } from 'lucide-react';
 import { expect, fn, within } from 'storybook/test';
@@ -15,6 +15,8 @@ import { shipWayView } from '../../services/ship-way';
 import { ShipWayLines } from '../molecules/ship-way-lines';
 import { ShipOwner } from '../molecules/ship-owner';
 import { VIEWER_FLEET_ID } from '../../../../lib/fixtures/report.fixtures';
+import { crewRequestStage } from '../../../../lib/crew-request';
+import { CrewRequestCard } from './crew-request-card';
 
 const meta = {
   title: 'Organisms/ShipHeader',
@@ -426,16 +428,40 @@ export const Trierarch: Story = {
   },
 };
 
+const COMPUTER = { ...PLANNER, name: 'computer-one' };
+const SERVED_BY: ComputerSide = { kind: 'trierarch', trierarch: COMPUTER };
+const ASSIGNED_SHIP: ShipDetail = {
+  ...CREWED_SHIP,
+  location: { kind: 'OTHER', description: 'label-one' },
+  crewRequest: { settings: {}, settingsVersion: 1, requestedAt: minutesAgo(20), requestedBy: null, assignedTo: COMPUTER, status: 'running', reason: null, crewedBy: null, attempt: 0, startedAt: minutesAgo(11), guard: null, approvals: null, givenBack: [] },
+};
+
+function assignedCard(hasTrierarchs: boolean) {
+  return <CrewRequestCard stage={crewRequestStage(ASSIGNED_SHIP)} requestedBy={null} now={NOW} canManage={false} isAwaitingCrew={false} hasTrierarchs={hasTrierarchs} onRequest={fn()} onRemove={fn()} onRelease={fn()} onRestart={fn()} onGetStartingPrompt={fn()} />;
+}
+
 export const AssignedComputer: Story = {
   args: {
-    ship: {
-      ...CREWED_SHIP,
-      location: { kind: 'OTHER', description: 'label-one' },
-      crewRequest: { settings: {}, settingsVersion: 1, requestedAt: minutesAgo(20), requestedBy: null, assignedTo: { ...PLANNER, name: 'computer-one' }, status: 'running', reason: null, crewedBy: null, attempt: 0, startedAt: minutesAgo(11), guard: null, approvals: null, givenBack: [] },
-    },
+    ship: ASSIGNED_SHIP,
+    crewRequest: assignedCard(true),
+    servedBy: SERVED_BY,
+    way: <ShipWayLines view={shipWayView({ lease: { by: SERVED_BY, turn: null }, waiting: 0, oldest: null }, { now: NOW, machines: [{ shipId: COMPUTER.id, isSilent: true, lastSeenAt: minutesAgo(9) }] })} onOpenMessage={fn()} />,
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('computer-one')).toBeVisible();
+    const requestLink = canvas.getByTestId('crew-request-trierarch');
+    await expect(requestLink).toHaveTextContent('computer-one');
+    await expect(requestLink).toHaveAttribute('href', `/trierarchs/${COMPUTER.id}`);
+    await expect(canvas.getByTestId('ship-delivery')).toHaveTextContent('Trierarch on computer-one silent');
+    await expect(canvas.getByText('Location').parentElement).toHaveTextContent('computer-one');
+    await expect(canvas.queryByText('label-one')).not.toBeInTheDocument();
+  },
+};
+
+export const AssignedComputerWithoutPlugin: Story = {
+  args: { ship: ASSIGNED_SHIP, crewRequest: assignedCard(false) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByTestId('crew-request-trierarch')).toHaveAttribute('href', `/ships/${COMPUTER.id}`);
+    await expect(canvas.getByText('Location').parentElement).toHaveTextContent('computer-one');
     await expect(canvas.queryByText('label-one')).not.toBeInTheDocument();
   },
 };
