@@ -21,3 +21,21 @@ testTimeoutMs: 600000
 worktree:
   setup:
     - [npm, exec, --yes, "--package=node@26", --, npm, ci, --no-audit, --no-fund]
+
+# The PR description checks CI's Guardrails job runs, the minutes each test project
+# takes in full on a stage host, and the slowest CI job (workflow-runner's
+# docs/design/repository-profile-ci.md, section 6).
+pullRequest:
+  checks:
+    - name: Walk section
+      run: [npm, exec, --yes, "--package=node@26", --, node, scripts/check-walk-section.ts, "{base}", "{head}"]
+    - name: Walk section API steps replay
+      run: [npm, exec, --yes, "--package=node@26", --, npx, vitest, run, --project, "scripts:unit", scripts/replay-walk-section.test.ts]
+    - name: Fleet query plans
+      run: [npm, exec, --yes, "--package=node@26", --, node, scripts/check-query-plans.ts, "{base}", "{head}"]
+suites:
+  unit: {minutes: 9}
+  integration: {minutes: 21, command: [npm, run, test:integration]}
+  e2e: {minutes: 13, command: [npm, run, test:e2e]}
+ci:
+  minutes: 21
