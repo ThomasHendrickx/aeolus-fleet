@@ -1,0 +1,70 @@
+{
+  "task": "run-aeolus-fleet-2181-fix-02-78ae56-6-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2181",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "After selecting a descendant and submitting, the inline refusal reads exactly 'The proposed owner chain contains an ownership cycle. Nothing changed.'",
+      "met": true,
+      "evidence": "change-owner-dialog.tsx:114 unchanged since round 1; story Refused asserts the exact text; 13/13 dialog stories passed at 9c9ab85c5 in four runs. Real descendant round trip: end to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Refusal retains open dialog, pick, title/alert, available actions and original owner.",
+      "met": true,
+      "evidence": "Story Refused keeps every assertion; the Current owner check after the list reopens is now retried with waitFor (change-owner-dialog.stories.tsx:180), the same assertion, which fixes the CI race. End to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "An already-punctuated refusal receives exactly one full stop before Nothing changed.",
+      "met": true,
+      "evidence": "change-owner-dialog.tsx:114; story RefusedWithFullStop unchanged and passing."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2181_fix_02",
+  "step": 6,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve the finish repair: the Refused story now waits for the reopened list before it checks the Current owner, and PR #2185 has its Walk section; 13/13 dialog stories passed in four runs.",
+  "commit": "9c9ab85c5a6874b44594f3f95d5ef90008809e04",
+  "blocking": [],
+  "notes": [
+    "Guardrails reads the PR body, so it turns green only on the CI run after the repair commit is pushed (the PR head is still 0cf14fae). Keep the ## Walk section in any later rewrite of the body.",
+    "Targeted console:stories change-owner-dialog run at 9c9ab85c5: 13/13 passed in four consecutive runs."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "lessons": [
+    {
+      "text": "In a story, put an assertion made right after a Base UI combobox list reopens inside waitFor. The list is found before its opening transition makes the options visible, so the check passes locally and fails on slower CI.",
+      "paths": [
+        "packages/console/features/ship/ui/organisms/change-owner-dialog.stories.tsx"
+      ]
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 538ms\n\n\nadded 899 packages in 22s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts."
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2181_fix_02/review-2.md"
+  ]
+}
