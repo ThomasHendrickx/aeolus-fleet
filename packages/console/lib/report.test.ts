@@ -1,5 +1,9 @@
+import { REPORT_NOTE_MAX_LENGTH } from '@aeolus-fleet/common';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
+import { ReportLine } from '../components/molecules/report-line';
 import { REPORT_TONES, reportAge, reportDetailsJson, reportDetailsLabel, reportChangedWhen, reportedWhen, reportText } from './report';
 
 const NOW = new Date('2026-10-03T07:10:00.000Z');
@@ -58,5 +62,34 @@ describe('reportDetailsJson', () => {
 describe('reportDetailsLabel', () => {
   it('names JSON and its size as the server counted it', () => {
     expect(reportDetailsLabel(13)).toBe('JSON · 13 bytes');
+  });
+});
+
+// The markup of ReportLine (components/molecules/report-line.tsx); how it lays out at each width is
+// proven by its stories and ShipHeader's (console:stories).
+describe('ReportLine note (#2154)', () => {
+  const note = 'Reviewing the console fix for the report note: https://github.com/acme/ops/pull/1391/files#diff-'.padEnd(REPORT_NOTE_MAX_LENGTH, '0123456789abcdef');
+  const markup = (variant: 'row' | 'full'): string =>
+    renderToStaticMarkup(
+      createElement(ReportLine, {
+        report: { state: 'working', note, task: null, step: null, reportedAt: NOW.toISOString(), reportChangedAt: NOW.toISOString(), detailsVersion: 0 },
+        now: NOW,
+        variant,
+        viewerFleetId: undefined,
+        testId: 'ship-report',
+      }),
+    );
+
+  it('shows the whole note on the ship page, wrapping and breaking long words, never truncated', () => {
+    const html = markup('full');
+    expect(html).toContain(`>${note}<`);
+    expect(html).not.toContain('truncate');
+    expect(html).toContain('wrap-anywhere');
+  });
+
+  it('keeps a row on one line, the note truncated with its whole text in the title', () => {
+    const html = markup('row');
+    expect(html).toContain('truncate');
+    expect(/^<span [^>]*title="([^"]*)"/.exec(html)?.[1]).toContain(note);
   });
 });
