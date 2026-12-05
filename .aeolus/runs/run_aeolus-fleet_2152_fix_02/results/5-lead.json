@@ -1,0 +1,50 @@
+{
+  "task": "run-aeolus-fleet-2152-fix-02-78ae56-5-lead",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2152",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On a ship page where the current session's computer has trierarch ship name host-a and location/machine description machine-a, the computer is identified by one consistent name, host-a, across the current location, crew request and delivery information; machine-a is not presented as a second computer.",
+      "met": false,
+      "evidence": "session-computer.test.ts AC1 covers the helper; ship-page.tsx:122,156,163 and ship-header.tsx:161 pass/render it; crew-request-card.tsx:77-83,460 and ship-way.test.ts:34-44 identify the trierarch. The separate on-page release confirmation remains inconsistent (B2), and visible coverage is missing (B3)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "A computer's own trierarch ship page likewise does not introduce a second computer name via its location description when that description differs from its ship name.",
+      "met": false,
+      "evidence": "session-computer.test.ts AC2 covers trierarch's own name and ship-header.tsx:161 consumes it; no changed visible story exercises the differing-name trierarch page (B3)."
+    },
+    {
+      "id": "AC3",
+      "criterion": "When there is no known trierarch for a session, its existing location description or location kind remains visible; when uncrewed the existing No session indication remains. A different computer is not conflated with the current one.",
+      "met": false,
+      "evidence": "session-computer.test.ts AC3 covers null-location and unknown trierarch fallback; LocationTag renders kind or No session. Independent stale lease response can mislabel a distinct computer (B1); distinct-ID regression absent (B3)."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Crew request links still open the assigned trierarch's machine/ship by its ID, and delivery state (silent, busy, idle, waiting) and location kind, model and last-seen information remain intact and readable on desktop and mobile.",
+      "met": false,
+      "evidence": "crew-request-card.tsx:77-83 retains ID-based links; ship-way.test.ts:20-61 covers busy, idle, waiting, silent, pull and uncrewed; ship-header.tsx:158-170 retains kind, model, last seen and grid; ship-header.stories.tsx:186-198 has delivery and phone stories. Desktop/mobile: end to end: QA."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2152_fix_02",
+  "step": 5,
+  "stage": "lead",
+  "decision": "replan",
+  "situation": "blocked",
+  "summary": "Replan the fix for same-lease identity, both on-page confirmations, and visible regression coverage.",
+  "why": "B1-B4 stand. The independently refreshed ship detail and way responses are not correlated; a stale way can label a new session with the previous trierarch. The current implementation also leaves an on-page dialog using the raw description and lacks meaningful user-visible assertions. My choice is to replan, not retry the unchanged plan or waive the findings. The analyst’s no-API-change boundary was a proposed implementation constraint, not a ticket requirement. A narrowly scoped, authorized read-model addition to correlate the same existing lease, if needed, is compatible with the existing product behaviour and avoids guessing from labels or timestamps.",
+  "notes": [
+    "B1: Replan around the existing lease ID, never around machine names, crew assignment, timestamps, or query arrival order. ShipDetail.currentLease already has the lease ID when readable. Prisma history.shipWay already selects the open lease ID, but read-ship-way.ts and the fleet.shipWay output discard it. Prefer exposing that same ID through the existing authorized read projection, without extra queries, new routes, mutations, data storage changes, or broadened reach. Verify authorization and ended/null lease handling; if the ID cannot lawfully be exposed, choose an authoritative same-lease read instead. On mismatched, absent or inaccessible identity, use the existing location fallback and do not pair a stale current-session Delivery row with new detail. Keep the own-trierarch naming rule. Match IDs, not strings; preserve independent crew assignment and historical identities. Prove old A/new B with responses arriving in both orders, and matching B restores the canonical name.",
+    "B2: Pass the same page-level presentation to ShipActions and ShipCrewRequest, including Release and Re-crew confirmation opened from that page. Keep overview callers and shared LocationTag behaviour unchanged. Because AGENTS.md mandates moving an old-layout feature when touched, plan the minimal required ship-actions migration with imports and stories; no unrelated redesign.",
+    "B3: Add outside-in console story/component assertions that exercise the actual composed page and both confirmation paths (not just sessionComputerOf), with differing names, own trierarch, unknown/pull/uncrewed fallback, distinct lease IDs and stable assigned trierarch ID link. Assert the raw machine name is absent when a canonical name is known; exercise busy/idle/waiting/silent and readable neighbouring details, with desktop/mobile QA. Keep end-to-end suite ownership with QA. Add read-projection/schema and adapter regressions if the contract is extended; run the relevant unit/story checks and quality gate.",
+    "B4: Move the pure session-location formatter into ship services with one canonical fallback; keep state composition-only and LocationTag generic. Use the mandatory console/frontend and testing skills; if touching common/core, use the applicable core, domain, TypeScript and read-performance skills. Do not rewrite prior commits or waive any acceptance criterion."
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
