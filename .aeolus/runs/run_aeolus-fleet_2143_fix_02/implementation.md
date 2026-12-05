@@ -27,3 +27,32 @@
 ```result
 decision: done
 ```
+
+## 🛠 Implementor (fix, review round 1)
+
+**Summary**
+B1: each id in a permission choice now puts its part before the scope (`<useId>-control-<scope>`, `-name-<scope>`, `-detail-<scope>`), for `htmlFor`, the checkbox `id`, `aria-labelledby` and `aria-describedby` alike. Scopes that extend one another (`crm:read`, `crm:read-name`, `crm:read-detail`) can no longer share an id, since the three prefixes differ before the scope starts. B2: `pickFleetScope` in the e2e walk now acts through the `permissions-choice` testid, narrowed with `.and()` to the checkbox named exactly by the permission name, and asserts `aria-checked` on that role-and-name checkbox separately. The scope search, description check and stored-scope assertions stay. Commits: `4ffb23d58` (red story), `9434c5b08` (B1 fix), `336dbfaaa` (B2).
+
+**Acceptance criteria**
+- [x] AC1: `commission-dialog.stories.tsx` > `PermissionNamedOnce` (exact name `Read the fleet`), and `ship-permissions.stories.tsx` > `OverlappingScopes` (exact names for `crm:read-name`, `crm:read-detail`, `crm:read`: red on `4ffb23d58`, "Unable to find ... checkbox and name Read the CRM", green at `9434c5b08`).
+- [x] AC2: `toHaveAccessibleDescription` for each of the three overlapping scopes in `OverlappingScopes`, plus both `PermissionNamedOnce` stories.
+- [x] AC3: the ship page Permissions panel: `ship-permissions.stories.tsx` > `PermissionNamedOnce` and `OverlappingScopes`.
+- [x] AC4: `OverlappingScopes` clicks the description of the `crm:read-name` row and of the `crm:read` row, and each checks its own checkbox only; locked choices stay disabled (`PermissionNamedOnce`, `Editing`).
+- [ ] AC5: `pickFleetScope` in `e2e/commission-a-ship.e2e.test.ts` searches by scope, acts through the `permissions-choice` testid and asserts by role and exact name. End to end: not run in this stage.
+
+**How to verify**
+- `npx vitest run --reporter=verbose --project console:stories packages/console/features/ship/ui/organisms/ship-permissions.stories.tsx packages/console/features/fleet/ui/organisms/commission-dialog.stories.tsx` (56/56, `Overlapping Scopes` and both `Permission Named Once` seen by name).
+- `npm run check:push`: green (conflicts, database expected lists 322/322, typecheck, lint, unit 7569 passed 1 skipped, query plans).
+
+**End-to-end scenarios affected**
+- `commission-a-ship.e2e.test.ts` (`pickFleetScope`): the action now goes through the `permissions-choice` testid (B2). Not run here → `for QA`.
+
+**Notes for reviewer**
+- A first version of `OverlappingScopes` listed `crm:read` before its extensions and passed on the old ids: `getElementById` takes the first match in document order, which there was the row's own span. Listing the extensions first makes the collision visible, so the story keeps that order.
+
+```result
+decision: done
+answers:
+  - B1: fixed 9434c5b08
+  - B2: fixed 336dbfaaa
+```
