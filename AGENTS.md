@@ -85,6 +85,19 @@ Do what the prompt and the docs ask, nothing more: done means the acceptance cri
 - New rules, checks, exceptions or process steps come only from Thomas: propose, never add.
 - No self-review passes. The one review is a clean-room session after the PR.
 
+## Architecture
+
+- Component boundaries: docs/architecture.md (stack, packages, code structure, tables).
+- Package and context boundaries, and the rules that hold them: Architecture rules.
+- Architectural decisions: docs/decisions/README.md, one line each, pointing to its decision file.
+
+## QA
+
+- Platform: web.
+- Suites: unit, integration (Postgres in Testcontainers), end-to-end (Playwright), stories (Storybook).
+- How to run each suite: `package.json` (`test:*` scripts).
+- How to prepare the host and run QA (Node, Docker, Playwright Chromium, end-to-end commands): `.aeolus/workflow.yml` (`qa`).
+
 ## Never
 
 - Decide product behaviour the docs do not answer, or reopen a recorded decision: stop and raise it as a question.
