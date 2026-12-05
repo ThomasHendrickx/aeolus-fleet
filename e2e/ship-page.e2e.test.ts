@@ -204,6 +204,23 @@ describe('the ship page', () => {
     // The model the planner's session stated with the message, and the scout's harness and current model in the header.
     await expect(sheet.getByTestId('message-model').textContent()).resolves.toBe('claude-opus-5-5');
     await expect(page.getByTestId('ship-model').textContent()).resolves.toMatch(/^Claude Code·claude-opus-5-5$/);
+
+    // The accepted event, not the later delivery event, describes the same message from both ships' viewpoints.
+    for (const perspective of [
+      { shipId: scout.shipId, sentence: 'Received a message from planner' },
+      { shipId: planner.shipId, sentence: 'Sent a message to scout' },
+    ]) {
+      await page.goto(`/ships/${perspective.shipId}`);
+      // The timeline is newest first, so the accepted event precedes any delivery event with the same sentence.
+      const accepted = page.getByTestId('ship-timeline').getByTestId('ship-timeline-entry')
+        .filter({ hasText: perspective.sentence }).last();
+      await accepted.waitFor();
+      await expect(accepted.getAttribute('data-type')).resolves.toBe('MessageAccepted');
+      await accepted.getByRole('button').click();
+      await page.getByTestId('message-sheet').getByText('"task": "review"').waitFor();
+      await page.waitForURL(`${web.url}/ships/${perspective.shipId}?message=${asked}`);
+    }
+
     // On the overview, the scout's row says what it runs on and its model.
     await page.goto('/?view=list');
     const row = page.getByTestId('fleet-row-scout');
