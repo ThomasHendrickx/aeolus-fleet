@@ -16,6 +16,7 @@ import {
 } from '../../../lib/fleet';
 import { lazyDialog } from '../../../lib/lazy-dialog';
 import { useAccess, type Access } from '../../../lib/access';
+import { useConsoleConstants } from '../../../lib/console-constants';
 import { retiredLabelsOf, retireLabelLines } from '../../../lib/labels';
 import { useIsShipNameTaken } from '../../../lib/ship-name-taken';
 import { canPing } from '../../../lib/ping';
@@ -29,10 +30,10 @@ import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMe
 import type { StartingPromptDialogState } from '../../../components/organisms/starting-prompt-dialog';
 
 // Dialogs load when first opened, not with the page.
-const ReleaseDialog = lazyDialog(() => import('./release-dialog').then((module) => module.ReleaseDialog), (props) => props.isOpen);
+const ReleaseDialog = lazyDialog(() => import('../ui/organisms/release-dialog').then((module) => module.ReleaseDialog), (props) => props.isOpen);
 const RemoveMemberDialog = lazyDialog(() => import('../../../components/organisms/remove-member-dialog').then((module) => module.RemoveMemberDialog), (props) => props.isOpen);
-const RenameDialog = lazyDialog(() => import('./rename-dialog').then((module) => module.RenameDialog), (props) => props.isOpen);
-const RetireDialog = lazyDialog(() => import('./retire-dialog').then((module) => module.RetireDialog), (props) => props.isOpen);
+const RenameDialog = lazyDialog(() => import('../ui/organisms/rename-dialog').then((module) => module.RenameDialog), (props) => props.isOpen);
+const RetireDialog = lazyDialog(() => import('../ui/organisms/retire-dialog').then((module) => module.RetireDialog), (props) => props.isOpen);
 const StartingPromptDialog = lazyDialog(() => import('../../../components/organisms/starting-prompt-dialog').then((module) => module.StartingPromptDialog), (props) => props.isOpen);
 
 type OpenDialog = 'release' | 'recrew' | 'retire' | 'rename' | 'prompt' | 'remove' | undefined;
@@ -160,6 +161,7 @@ function ShipActionsOf({
   crewLine: { isReady: boolean; start: () => void; dialog: ReactNode };
 }) {
   const access = useAccess();
+  const { shipHandleMaxLength } = useConsoleConstants();
   const [dialog, setDialog] = useState<OpenDialog>();
   const [isComposing, setIsComposing] = useState(false);
   const [replacedPrompt, setReplacedPrompt] = useState<{ issuedAt: string } | undefined>(undefined);
@@ -350,6 +352,7 @@ function ShipActionsOf({
       )}
       <RenameDialog
         shipName={ship.name}
+        shipHandleMaxLength={shipHandleMaxLength}
         takenNames={isNameTaken === true ? [typedName] : []}
         onNameChange={setTypedName}
         isOpen={dialog === 'rename'}

@@ -10,7 +10,7 @@ import { CommissionShip } from '../../features/fleet/state/commission-ship';
 import { FleetLimits } from '../../features/fleet/state/fleet-limits';
 import { FleetOverview } from '../../features/fleet/state/fleet-overview';
 import { KeyNotReachable } from '../../features/sealing/state/key-not-reachable';
-import { ShipActions } from '../../features/ship-actions/organisms/ship-actions';
+import { ShipActions } from '../../features/ship-actions/state/ship-actions';
 import { NewCrewLineFlow } from '../../features/squadrons/state/get-new-crew-line';
 import { LimitNotice } from '../../components/molecules/limit-notice';
 import { ListPage } from '../../components/organisms/list-page';

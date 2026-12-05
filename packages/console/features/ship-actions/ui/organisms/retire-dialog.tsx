@@ -3,7 +3,7 @@
 import { CircleCheck, KeyRound, Tag, Tags, TriangleAlert, UserX, Users } from 'lucide-react';
 import { useState } from 'react';
 
-import { abandonedLine, isTypedMatch, retireButtonLabel } from '../../../lib/ship-dialogs';
+import { abandonedLine, isTypedMatch, retireButtonLabel } from '../../../../lib/ship-dialogs';
 import {
   AlertDialog,
   AlertDialogClose,
@@ -17,7 +17,7 @@ import {
   InlineError,
   TypedConfirm,
 } from '@aeolus-fleet/ui';
-import { ConsequenceList, type Consequence } from '../../../components/molecules/consequence-list';
+import { ConsequenceList, type Consequence } from '../../../../components/molecules/consequence-list';
 
 interface RetireDialogProps {
   shipName: string;

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { SHIP_HANDLE_MAX_LENGTH } from '@aeolus-fleet/common/rules';
 
 import { RenameDialog } from './rename-dialog';
 
@@ -8,6 +9,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: {
     shipName: 'reviewer-01',
+    shipHandleMaxLength: SHIP_HANDLE_MAX_LENGTH,
     takenNames: ['reviewer-01', 'planner', 'tester-01'],
     isOpen: true,
     onOpenChange: () => undefined,

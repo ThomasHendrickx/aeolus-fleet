@@ -3,12 +3,12 @@
 import { CircleCheck, CircleX, TriangleAlert } from 'lucide-react';
 import { useId, useState } from 'react';
 
-import { useConsoleConstants } from '../../../lib/console-constants';
 import { Button, classNames, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, dialogSurface, DialogTitle, Input, Label, InlineError } from '@aeolus-fleet/ui';
-import { asHandle, checkShipName } from '../../../lib/ship-name';
+import { asHandle, checkShipName } from '../../../../lib/ship-name';
 
 interface RenameDialogProps {
   shipName: string;
+  shipHandleMaxLength: number;
   /** The names known to be an active ship's, read for the name typed (`onNameChange`), to say early whether it is free. */
   takenNames: readonly string[];
   /** The name as typed, so the container reads whether an active ship has it. */
@@ -22,8 +22,7 @@ interface RenameDialogProps {
 }
 
 /** The open dialog's fields: they start empty each time it opens. */
-function RenameDialogBody({ shipName, takenNames, onNameChange, isPending, error, onSubmit }: Omit<RenameDialogProps, 'isOpen' | 'onOpenChange'>) {
-  const { shipHandleMaxLength } = useConsoleConstants();
+function RenameDialogBody({ shipName, shipHandleMaxLength, takenNames, onNameChange, isPending, error, onSubmit }: Omit<RenameDialogProps, 'isOpen' | 'onOpenChange'>) {
   const nameId = useId();
   const statusId = useId();
   const [name, setName] = useState('');
