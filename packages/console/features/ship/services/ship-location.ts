@@ -8,5 +8,9 @@ export function shipLocationDescription(ship: Pick<ShipDetail, 'kind' | 'locatio
   if (servedBy?.kind === 'trierarch') {
     return servedBy.trierarch.name;
   }
-  return ship.crewRequest?.assignedTo?.name ?? ship.location.description;
+  const request = ship.crewRequest;
+  if (request?.assignedTo && request.crewedBy?.id === request.assignedTo.id) {
+    return request.assignedTo.name;
+  }
+  return ship.location.description;
 }
