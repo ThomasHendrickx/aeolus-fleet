@@ -1,0 +1,65 @@
+{
+  "task": "run-aeolus-fleet-2183-fix-02-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2183",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At 390 px, the timeline row for a working report containing a long unbroken path displays the complete sentence, wrapped within the timeline row and viewport without horizontal scrolling or clipping.",
+      "met": false,
+      "evidence": "ship-timeline.tsx Row has a min-w-0 content column but Sentence receives no overflow wrapping; timeline card is overflow-hidden."
+    },
+    {
+      "id": "AC2",
+      "criterion": "At 390 px, the full current report uses a practical width across the available header space and shows the entire note, rather than a narrow remaining column beside the Working state.",
+      "met": false,
+      "evidence": "ship-header.tsx MetaStrip uses two phone columns and embeds ReportLine in Location; full variant already wraps, but state consumes width."
+    },
+    {
+      "id": "AC3",
+      "criterion": "At phone width, report state, task link, step, changed time, activity, location/model and adjacent meta cells remain readable or operable without overlap; the timeline icon, date and nearby message links/rows remain intact.",
+      "met": false,
+      "evidence": "ship-header.stories.tsx LongReport and ship-timeline.stories.tsx; geometry regression still to be added."
+    },
+    {
+      "id": "AC4",
+      "criterion": "At desktop width, the header and timeline retain their existing arrangement, full report visibility and linked interactions, with no horizontal overflow.",
+      "met": false,
+      "evidence": "Existing header and timeline stories; desktop regression still to be verified."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2183_fix_02",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "Identified missing timeline word wrapping and a constrained phone report layout; four testable criteria define the fix.",
+  "cause": "The timeline's Sentence gets no emergency wrapping rule inside the overflow-hidden timeline card. The header embeds FullReport inside Location in a two-column mobile meta strip, then puts a nonshrinking state alongside the wrapped note, leaving little usable width.",
+  "plan": "Test first: add 390 px header and timeline browser story regressions that check actual text range rectangles and container/viewport bounds, usable report note width relative to available header width, and neighboring controls; extend ship page e2e using a created working report with a synthetic long path. Apply the existing wrap-anywhere pattern at the timeline call site and design a responsive header layout giving the full report sufficient horizontal space while preserving the desktop arrangement, links and row variant. Re-run the existing header/timeline browser stories and related ship page regressions. No data or API changes.",
+  "size": "standard",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed successfully; generated Prisma Client (7.10.1); added 899 packages in 22s. Dependency deprecation/install-script warnings only."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2183_fix_02/requirements.md"
+  ]
+}
