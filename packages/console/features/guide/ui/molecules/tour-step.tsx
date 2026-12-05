@@ -13,6 +13,8 @@ export interface TourStepProps {
   /** The step's place, counted from 0, and how many steps the guide has: "3 of 6". */
   index: number;
   total: number;
+  /** An explicit restart returns focus even when the step and its anchor stay the same. */
+  restartRevision?: number;
   /** The element the step points at; null shows the step centred on the page (decision 0024). */
   anchor: Element | null;
   /** The side of its anchor the step shows on; it goes to the other side when this one has no room. */
@@ -86,16 +88,16 @@ function StepBody({
  * docs/design/app-navigation).
  */
 export function TourStep(props: TourStepProps) {
-  const { title, text, anchor, side, index } = props;
+  const { title, text, anchor, side, index, restartRevision } = props;
   const primary = useRef<HTMLButtonElement>(null);
   const focusPrimary = () => {
     primary.current?.focus({ preventScroll: true });
     return false;
   };
-  // A centred step, or a later step in the open popover: the popover's initialFocus covers its first opening.
+  // A centred step, a later step in the open popover, or an explicit restart: initialFocus covers the popover's first opening.
   useEffect(() => {
     primary.current?.focus({ preventScroll: true });
-  }, [index, anchor]);
+  }, [index, anchor, restartRevision]);
   if (anchor === null) {
     return (
       <div

@@ -1,8 +1,9 @@
-import type { GuideStep } from '@aeolus-fleet/common';
+import { accountIdSchema } from '@aeolus-fleet/common';
 import type { AppRouter } from '@aeolus-fleet/core';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createTRPCClient, httpLink } from '@trpc/client';
+import type { inferRouterOutputs } from '@trpc/server';
 import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
@@ -17,23 +18,23 @@ import { SettingsItems } from './settings-items';
 
 /** The fleet's HTTP boundary: the first step is already open on Settings. */
 class Fleet {
-  private steps: GuideStep[];
+  private steps: NonNullable<inferRouterOutputs<AppRouter>['console']['guide']>['steps'];
   readonly queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
   readonly trpcClient = createTRPCClient<AppRouter>({ links: [httpLink({
     url: 'https://fleet.example/trpc',
-    fetch: async (input) => {
+    fetch: (input) => {
       const url = new URL(input instanceof Request ? input.url : input);
       if (url.pathname.endsWith('console.guide')) {
-        return Response.json({ result: { data: { steps: this.steps, progress: { step: 0, state: 'open' } } } });
+        return Promise.resolve(Response.json({ result: { data: { steps: this.steps, progress: { step: 0, state: 'open' } } } }));
       }
       if (url.pathname.endsWith('console.recordGuideProgress')) {
-        return Response.json({ result: { data: null } });
+        return Promise.resolve(Response.json({ result: { data: null } }));
       }
-      throw new Error(`Unexpected procedure: ${url.pathname}`);
+      return Promise.reject(new Error(`Unexpected procedure: ${url.pathname}`));
     },
   })] });
   private readonly trpc = createTRPCOptionsProxy<AppRouter>({ client: this.trpcClient, queryClient: this.queryClient });
-  readonly wayOut = createWayOut({ setOnline: () => undefined, forget: () => this.queryClient.clear() });
+  readonly wayOut = createWayOut({ setOnline: () => undefined, forget: () => { this.queryClient.clear(); } });
 
   constructor(readonly total: number) {
     this.steps = [
@@ -42,9 +43,9 @@ class Fleet {
     ];
     const client = this.queryClient;
     const trpc = this.trpc;
-    client.setQueryData(trpc.console.guide.queryKey(), { steps: this.steps, progress: { step: 0, state: 'open' } });
+    client.setQueryData(trpc.console.guide.queryKey(), (): inferRouterOutputs<AppRouter>['console']['guide'] => ({ steps: this.steps, progress: { step: 0, state: 'open' } }));
     client.setQueryData(trpc.console.session.queryKey(), { fleetId: VIEWER_FLEET_ID, fleetName: 'Demo fleet', expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(), kind: 'account', scopes: ['fleet:read'], featureFlags: [] });
-    client.setQueryData(trpc.console.account.queryKey(), { kind: 'account', accountId: 'acc-demo' });
+    client.setQueryData(trpc.console.account.queryKey(), (): inferRouterOutputs<AppRouter>['console']['account'] => ({ kind: 'account', accountId: accountIdSchema.parse('acc-demo') }));
     client.setQueryData(['account-name', 'acc-demo'], 'Demo account');
     client.setQueryData(APPS_LIST_KEY, { kind: 'none' });
     for (const plugin of ['squadrons', 'trierarch-plugin', 'gateway', 'watch-plugin']) {
