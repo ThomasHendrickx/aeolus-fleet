@@ -80,6 +80,7 @@ export const SelectedDeliveries: Story = {
     onResendSelected: fn(),
   },
   play: async ({ canvas, args, userEvent }) => {
+    await expect(canvas.getByRole('checkbox', { name: 'Select delivery: Scout the release branch. from planner' })).toBeChecked();
     await userEvent.click(canvas.getByTestId('drilldown-dismiss-selected'));
     await expect(args.onDismissSelected).toHaveBeenCalledTimes(1);
   },
