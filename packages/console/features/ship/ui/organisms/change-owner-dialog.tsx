@@ -111,7 +111,7 @@ function ChangeOwnerDialogBody({ shipName, shipId, currentOwner, ownerShips, arg
           </div>
         )}
       </div>
-      {error === undefined ? null : <InlineError title="Couldn’t change the owner" description={`${error} Nothing changed.`} />}
+      {error === undefined ? null : <InlineError title="Couldn’t change the owner" description={`${error.replace(/\.$/, '')}. Nothing changed.`} />}
       <DialogFooter>
         <DialogClose render={<Button type="button" disabled={isPending} />}>Cancel</DialogClose>
         <Button type="submit" variant="primary" isLoading={isPending} disabled={!canChange} data-testid="change-owner-submit">

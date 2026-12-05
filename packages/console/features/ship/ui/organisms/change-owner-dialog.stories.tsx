@@ -185,7 +185,9 @@ export const Refused: Story = {
 export const RefusedWithFullStop: Story = {
   args: { error: 'The proposed owner chain contains an ownership cycle.' },
   play: async () => {
-    await expect(await screen.findByText('The proposed owner chain contains an ownership cycle. Nothing changed.')).toBeVisible();
+    await waitFor(async () => {
+      await expect(screen.getByText('The proposed owner chain contains an ownership cycle. Nothing changed.')).toBeVisible();
+    });
   },
 };
 
