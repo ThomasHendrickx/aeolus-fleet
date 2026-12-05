@@ -14,7 +14,7 @@ import { ARGO_SHIP, AWAITING_SHIP, CREWED_SHIP, minutesAgo, NOW, PULL_WAY, RETIR
 import { shipWayView } from '../../services/ship-way';
 import { ShipWayLines } from '../molecules/ship-way-lines';
 import { ShipOwner } from '../molecules/ship-owner';
-import { expectNoteInFull, LONG_REPORT_NOTE, REPORT_TASKS, VIEWER_FLEET_ID } from '../../../../lib/fixtures/report.fixtures';
+import { expectInside, expectNoteInFull, expectStateOnFirstLine, LONG_REPORT_NOTE, REPORT_TASKS, VIEWER_FLEET_ID } from '../../../../lib/fixtures/report.fixtures';
 
 const meta = {
   title: 'Organisms/ShipHeader',
@@ -122,11 +122,12 @@ export const NotFound: Story = { args: { ship: undefined, shipId: UNKNOWN_SHIP_I
 export const Phone: Story = { globals: { viewport: { value: 'mobile1' } } };
 
 /** The longest note a crew can report, with a task, a step and activity: the whole note reads in the Location cell (#2154). */
+const LONG_REPORT = { state: 'working', note: LONG_REPORT_NOTE, task: REPORT_TASKS.pullRequest, step: { at: 2, of: 3 }, reportedAt: minutesAgo(1), reportChangedAt: minutesAgo(4), detailsVersion: 0, details: null, detailsBytes: null } as const;
 export const LongReport: Story = {
   args: {
     ship: {
       ...CREWED_SHIP,
-      report: { state: 'working', note: LONG_REPORT_NOTE, task: REPORT_TASKS.pullRequest, step: { at: 2, of: 3 }, reportedAt: minutesAgo(1), reportChangedAt: minutesAgo(4), detailsVersion: 0, details: null, detailsBytes: null },
+      report: LONG_REPORT,
       activity: { at: minutesAgo(2), kind: 'tool', tool: 'Bash', reportedAt: minutesAgo(0.2), intervalSeconds: 30 },
     },
   },
@@ -142,6 +143,19 @@ export const LongReport: Story = {
   },
 };
 export const LongReportPhone: Story = { ...LongReport, globals: { viewport: { value: 'mobile1' } } };
+/** On phone, a task label longer than the Location cell stays inside it (#2154). */
+export const LongTaskPhone: Story = {
+  args: { ship: { ...CREWED_SHIP, report: { ...LONG_REPORT, task: REPORT_TASKS.longUrl } } },
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const location = canvas.getByText('Location', { selector: 'dt' }).parentElement;
+    if (location === null) throw new Error('the Location cell is missing');
+    await expect(canvas.getByTestId('ship-report-task')).toBeVisible();
+    await expectInside(canvas.getByTestId('ship-report-task'), location);
+    await expectStateOnFirstLine(within(canvas.getByTestId('ship-report')).getByTestId('ship-state'), canvas.getByText(LONG_REPORT_NOTE));
+  },
+};
 
 const LABEL_CHIPS = [
   { labelId: 'lbl_project', valueId: 'lbv_project_hemma', key: 'project', value: 'hemma', mark: 'none', ownerName: 'argo' },

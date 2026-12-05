@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, within } from 'storybook/test';
 
 import { ReportLine } from './report-line';
-import { expectNoteInFull, LONG_REPORT_NOTE, REPORT_TASKS, VIEWER_FLEET_ID } from '../../lib/fixtures/report.fixtures';
+import { expectInside, expectNoteInFull, expectStateOnFirstLine, LONG_REPORT_NOTE, REPORT_TASKS, VIEWER_FLEET_ID } from '../../lib/fixtures/report.fixtures';
 
 const NOW = new Date('2026-10-03T07:10:00.000Z');
 
@@ -66,11 +66,32 @@ export const ShipPageLongNote: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expectNoteInFull(canvas.getByText(LONG_REPORT_NOTE));
-    const stateTop = canvas.getByTestId('ship-state').getBoundingClientRect().top;
-    await expect(stateTop - canvas.getByText(LONG_REPORT_NOTE).getBoundingClientRect().top).toBeLessThan(4);
+    await expectStateOnFirstLine(canvas.getByTestId('ship-state'), canvas.getByText(LONG_REPORT_NOTE));
     await expect(canvas.getByTestId('ship-report-task')).toBeVisible();
     await expect(canvas.getByTestId('ship-report-step')).toBeVisible();
     await expect(canvas.getByTestId('ship-report-changed')).toBeVisible();
+  },
+};
+/** A note that opens with a long unbroken word, in a cell as narrow as the phone's Location cell: its first characters still sit beside the state (#2154). */
+const LONG_FIRST_WORD_NOTE = 'https://github.com/acme/ops/pull/1391/files then the summary';
+export const ShipPageLongFirstWordPhone: Story = {
+  decorators: [(Story) => <div className="w-28">{Story()}</div>],
+  args: { variant: 'full', report: { ...MERGING, note: LONG_FIRST_WORD_NOTE } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expectStateOnFirstLine(canvas.getByTestId('ship-state'), canvas.getByText(LONG_FIRST_WORD_NOTE));
+  },
+};
+/** A task label longer than the phone's Location cell shrinks to it, truncated, its whole URL in the title (#2154). */
+export const ShipPageLongTaskPhone: Story = {
+  decorators: [(Story) => <div className="w-28">{Story()}</div>],
+  args: { variant: 'full', report: { ...MERGING, note: LONG_REPORT_NOTE, task: REPORT_TASKS.longUrl } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const task = canvas.getByTestId('ship-report-task');
+    await expect(task).toBeVisible();
+    await expect(task).toHaveAttribute('title', REPORT_TASKS.longUrl.url);
+    await expectInside(task, canvas.getByTestId('ship-report'));
   },
 };
 /** A row keeps the longest note on one line, truncated, the whole text in its title. */
