@@ -57,6 +57,10 @@ describe('harnessDetection (#365)', () => {
     expect(harnessDetection({ version: '2.1.293', modelsConfirmedAt: '2026-10-08T15:00:00.000Z' }, now)).toBe('2.1.293 · models confirmed 3 h ago');
   });
 
+  it('words a recent confirmation as just now', () => {
+    expect(harnessDetection({ version: '2.1.293', modelsConfirmedAt: '2026-10-08T17:59:45.000Z' }, now)).toBe('2.1.293 · models confirmed just now');
+  });
+
   it('says no model is confirmed when none is', () => {
     expect(harnessDetection({ version: '2.1.293', modelsConfirmedAt: null }, now)).toBe('2.1.293 · no model confirmed');
   });

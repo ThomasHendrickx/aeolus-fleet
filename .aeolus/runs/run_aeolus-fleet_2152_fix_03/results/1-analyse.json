@@ -1,0 +1,65 @@
+{
+  "task": "run-aeolus-fleet-2152-fix-03-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2152",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On a ship page where the assigned or serving trierarch is called host-a and the same computer is reported as machine-a, the computer is identified by one consistent name throughout the current ship summary: crew request, Location and Delivery (where present).",
+      "met": false,
+      "evidence": "Analyzed against the current Console source; implementation and QA are not part of this stage."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The computer's link still opens the same machine (or trierarch ship if the plugin is absent), and silent/starting/restarting/releasing messages identify the same computer consistently without losing their status.",
+      "met": false,
+      "evidence": "Analyzed against the current Console source; implementation and QA are not part of this stage."
+    },
+    {
+      "id": "AC3",
+      "criterion": "A hand-crewed ship or a ship without a known serving trierarch continues to display its reported location, including an OTHER description; no session, plugin-watcher and pull states retain their existing meaning.",
+      "met": false,
+      "evidence": "Analyzed against the current Console source; implementation and QA are not part of this stage."
+    },
+    {
+      "id": "AC4",
+      "criterion": "A trierarch ship’s own page does not present its own reported computer label as a second computer name beside its ship name; the location kind and neighbouring model, activity, report and timing fields remain available.",
+      "met": false,
+      "evidence": "Analyzed against the current Console source; implementation and QA are not part of this stage."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2152_fix_03",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "Independent trierarch and location names cause duplicate computer identity on the ship summary; unify its current presentation.",
+  "cause": "ShipHeader.MetaStrip renders ship.location.description independently of the assigned trierarch name rendered by CrewRequestCard and the serving trierarch name rendered by shipWayView. The trierarch's own ship title may also conflict with its lease description.",
+  "plan": "Test first with distinct synthetic names and a shared trierarch ID, then make the current ship-page display use a single identity for that known computer, retaining a location kind but not a conflicting name and retaining the ID-based link. Use the existing trierarch ship name already used by the request and delivery paths, preserve hand-crew fallback and status, and add regression cases for the trierarch's own page, silent and missing-plugin states. Keep generic LocationTag, persisted identity and historical delivery text unchanged. Standard because multiple page surfaces, states and shared wording need coordinated design.",
+  "size": "standard",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\nLoaded Prisma config from prisma.config.ts.\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 576ms\nadded 899 packages in 29s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2152_fix_03/requirements.md"
+  ]
+}
