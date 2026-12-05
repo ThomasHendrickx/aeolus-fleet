@@ -1,7 +1,7 @@
 import type { FleetId } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { addAgentShip, addViewerShip, crewAboard, deliveryInFlight, initialiseFleet, operatorCaller, withInstallationSettings } from '../../../test/support/core-fixtures.js';
+import { addAgentShip, addViewerShip, crewAboard, deliveryInFlight, initialiseFleet, operatorCaller, registryUseCases, withInstallationSettings } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import type { ShipCaller } from './caller.js';
 import { createReadFleetLimits, type ReadFleetLimits } from './read-fleet-limits.js';
@@ -54,6 +54,19 @@ describe("reading the caller's fleet's limits", () => {
       dailyMessages: { limit: 1000, count: 1, resetsAt: new Date('2026-10-05T00:00:00.000Z') },
       retention: { days: 30, keptFrom: null },
     });
+  });
+
+  it('distinguishes explicit unlimited retention from the installation default', async () => {
+    withInstallationSettings(core, { defaultRetentionDays: 30 });
+    const { setFleetLimits } = registryUseCases(core);
+
+    await setFleetLimits({ fleetId, retention: { kind: 'fleet', days: null } });
+
+    await expect(readLimits(argo)).resolves.toMatchObject({ retention: { days: null, setting: { kind: 'fleet', days: null } } });
+    await setFleetLimits({ fleetId, retention: { kind: 'fleet', days: 1 } });
+    await expect(readLimits(argo)).resolves.toMatchObject({ retention: { days: 1, setting: { kind: 'fleet', days: 1 } } });
+    await setFleetLimits({ fleetId, retention: { kind: 'default' } });
+    await expect(readLimits(argo)).resolves.toMatchObject({ retention: { days: 30, setting: { kind: 'default' } } });
   });
 
   it('says where its finished history begins once a pruning pass let older history go', async () => {

@@ -551,6 +551,11 @@ describe('fleetLimitsOutputSchema', () => {
     expect(fleetLimitsOutputSchema.parse(limits)).toEqual(limits);
   });
 
+  it('preserves the explicit fleet setting when retention is unlimited', () => {
+    const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, retention: { days: null, keptFrom: null, setting: { kind: 'fleet', days: null } } };
+    expect(fleetLimitsOutputSchema.parse(limits)).toEqual(limits);
+  });
+
   it('refuses a retention of 0 days', () => {
     const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, retention: { days: 0, keptFrom: null } };
 

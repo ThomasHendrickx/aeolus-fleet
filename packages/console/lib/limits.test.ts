@@ -97,4 +97,13 @@ describe('the limit meters', () => {
     expect(hasLimits({ ships: { limit: null, count: 1 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, retention: { days: null, keptFrom: null } })).toBe(false);
     expect(hasLimits(undefined)).toBe(false);
   });
+
+  it('shows limits when finished history is explicitly kept for good', () => {
+    const limits = {
+      ships: { limit: null, count: 1 },
+      dailyMessages: { limit: null, count: 0, resetsAt: RESETS },
+      retention: { days: null, keptFrom: null, setting: { kind: 'fleet', days: null } },
+    } satisfies Parameters<typeof hasLimits>[0];
+    expect(hasLimits(limits)).toBe(true);
+  });
 });
