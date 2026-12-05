@@ -1,0 +1,62 @@
+{
+  "task": "run-aeolus-fleet-2153-fix-02-78ae56-7-fix",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2153",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "A MessageAccepted row on the distinct recipient's Timeline names the sender and reads Received a message from A.",
+      "met": true,
+      "evidence": "timeline-sentence.ts:157 and :473; timeline-sentence.test.ts both-perspective case; read-ship-timeline.test.ts same event with named parties on both timelines. End to end: none (QA off)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The sender's Timeline describes the same accepted message as sent to B, and B's outgoing reply remains outgoing.",
+      "met": true,
+      "evidence": "timeline-sentence.ts:152-155; timeline-sentence.test.ts original on planner and reply on scout read Sent with icon sent."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Both rows preserve ship-name rendering, message-opening and distinct delivery-state rows.",
+      "met": false,
+      "evidence": "IncomingMessage in ship-timeline.stories.tsx asserts the accepted row wording and sender link, separate DeliveryHanded row, and a click opening the accepted message ID exactly once. Typecheck and lint passed; the browser story is reserved for CI by the unit-only stage profile."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ping and group-recipient wording remain unchanged; direction uses viewed ship ID.",
+      "met": true,
+      "evidence": "timeline-sentence.ts:149-155; existing ping and type-recipient cases plus new two-id cases in timeline-sentence.test.ts pass."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2153_fix_02",
+  "step": 7,
+  "stage": "fix",
+  "decision": "done",
+  "summary": "Added the incoming Timeline message-opening interaction story requested in B1; production behaviour unchanged.",
+  "commit": "61f5c10266e51700e6586eecd04285fd0b8d8132",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7571/7572",
+      "skipped": 1
+    }
+  ],
+  "answers": [
+    {
+      "id": "B1",
+      "fixed": "61f5c10266e51700e6586eecd04285fd0b8d8132"
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "Changed-file ESLint and full workspace typecheck passed. Full unit suite passed 535 files, 7571 tests passed and 1 skipped.",
+    "The workflow profile permits unit tests only. The IncomingMessage story is typechecked and linted but its play function has not run here; console:stories in CI must exercise it. No E2E or integration tests were run.",
+    "The original production symptom remains unreproduced in unit tests; this is a tests-only change. No production defect or redTestFiles are claimed."
+  ]
+}
