@@ -10,7 +10,7 @@ import { ShipLabels } from '../../../../components/molecules/ship-labels';
 import { ShipHeader } from './ship-header';
 import { AREA, carried, labelContext, labelledFleet, PROJECT } from '../../../../lib/fixtures/labels.fixtures';
 import { ShipLabelsEdit } from './ship-labels-edit';
-import { ARGO_SHIP, AWAITING_SHIP, CREWED_SHIP, minutesAgo, NOW, PULL_WAY, RETIRED_SHIP, UNKNOWN_SHIP_ID, WATCHER_BUSY_WAY } from '../../../../lib/fixtures/ship-page.fixtures';
+import { ARGO_SHIP, AWAITING_SHIP, CREWED_SHIP, minutesAgo, NOW, PULL_WAY, RETIRED_SHIP, UNKNOWN_SHIP_ID, WATCHER_BUSY_WAY, PLANNER } from '../../../../lib/fixtures/ship-page.fixtures';
 import { shipWayView } from '../../services/ship-way';
 import { ShipWayLines } from '../molecules/ship-way-lines';
 import { ShipOwner } from '../molecules/ship-owner';
@@ -409,7 +409,7 @@ export const ArgoHasNoOwnerRow: Story = {
 
 /** The approved detail mockup keeps the free type and adds the computer's kind. */
 export const Trierarch: Story = {
-  args: { ship: { ...CREWED_SHIP, name: 'mac-studio', type: 'trierarch', kind: 'trierarch', model: null, harness: null } },
+  args: { ship: { ...CREWED_SHIP, name: 'computer-one', type: 'trierarch', kind: 'trierarch', location: { kind: 'OTHER', description: 'label-one' }, model: null, harness: null } },
   play: async ({ canvasElement }) => {
     // Given a computer's trierarch ship, with its existing addressing type.
     const header = within(within(canvasElement).getByTestId('ship-header'));
@@ -421,5 +421,28 @@ export const Trierarch: Story = {
     await expect(kind).toHaveTextContent('Kind: Trierarch');
     await expect(header.getByTestId('ship-report')).toBeVisible();
     await expect(header.getByText('trierarch', { exact: true })).toBeVisible();
+    await expect(header.queryByText('label-one')).not.toBeInTheDocument();
+    await expect(header.getByText('Other', { exact: true })).toBeVisible();
+  },
+};
+
+export const AssignedComputer: Story = {
+  args: {
+    ship: {
+      ...CREWED_SHIP,
+      location: { kind: 'OTHER', description: 'label-one' },
+      crewRequest: { settings: {}, settingsVersion: 1, requestedAt: minutesAgo(20), requestedBy: null, assignedTo: { ...PLANNER, name: 'computer-one' }, status: 'running', reason: null, crewedBy: null, attempt: 0, startedAt: minutesAgo(11), guard: null, approvals: null, givenBack: [] },
+    },
+  },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('computer-one')).toBeVisible();
+    await expect(canvas.queryByText('label-one')).not.toBeInTheDocument();
+  },
+};
+
+export const HandCrewLocation: Story = {
+  args: { ship: { ...CREWED_SHIP, location: { kind: 'OTHER', description: 'label-two' } } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('label-two')).toBeVisible();
   },
 };
