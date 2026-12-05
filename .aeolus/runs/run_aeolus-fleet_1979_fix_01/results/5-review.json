@@ -1,0 +1,64 @@
+{
+  "task": "run-aeolus-fleet-1979-fix-01-78ae56-5-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1979",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "For an account signed in as itself, with an installation guide whose audience is accounts or everyone, Settings > Help shows Take the tour on desktop and phone, including after the guide was skipped or finished.",
+      "met": true,
+      "evidence": "read-guide.ts:15-23 and account-notices-guide.test.ts:67-88 prove account/everyone eligibility and readability after skip/finish; guide.ts:184,216-218 and HelpSettings callback (help-settings.tsx:56-60), Desktop and Phone stories. End to end: none (QA off)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Activating Take the tour opens the first guide step on its configured page, with count 1 of N and keyboard focus on Next (or Finish for a single-step guide).",
+      "met": false,
+      "evidence": "guide.ts:183-218 opens step 0 and routes; TourStep count and the Centred, SingleStep, PointingAtItsAnchor stories prove initial focus when newly mounted. But tour-step.tsx:88-98,122 does not refocus an already open step 0 on the same page when Take the tour is activated again. B1 remains. End to end: none (QA off)."
+    },
+    {
+      "id": "AC3",
+      "criterion": "When no installation guide exists or its audience excludes the current sign-in, Take the tour remains absent; other Help rows retain their existing desktop and phone behaviour.",
+      "met": true,
+      "evidence": "read-guide.ts:18-23, read-guide.test.ts and account-notices-guide.test.ts:100-104 cover no guide/excluded audience; HelpSettings conditional row, Desktop/Phone/WithoutTour stories and guideViewOf tests. End to end: none (QA off)."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1979_fix_01",
+  "step": 5,
+  "stage": "review",
+  "decision": "changes",
+  "summary": "B1 partly fixed: newly displayed steps focus correctly, but restarting an already open first step does not.",
+  "commit": "9212b6b9c7473b8e13c5baf6f6f4d4c7243f2555",
+  "blocking": [
+    {
+      "id": "B1",
+      "file": "packages/console/features/guide/ui/molecules/tour-step.tsx",
+      "finding": "AC2 still fails when the guide is already open at step 0 on Settings, which is a valid configured first page with no anchor. HelpSettings leaves Take the tour available (help-settings.tsx:56-60; guide.ts:216-218), and the nonmodal/centred step allows using the row. On activation moveTo repeats the same open progress and does not navigate. The new focus effect at tour-step.tsx:96-98 depends only on index and anchor, so neither it nor the open-only popover initialFocus reruns; focus stays on the activating row rather than Next/Finish. The action contract at docs/design/app-navigation/README.md:182 and decision 0024-guide.md:6 does not limit activation to skipped/finished tours. Preserve the existing initial-open focus and propagate explicit restart intent to the existing focus mechanism even when the index and anchor are unchanged. Add an interaction regression that activates Take the tour when the first step is already showing and asserts primary focus. This completes the original B1, within the accepted design."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1); added 899 packages in 21s; npm deprecation and install-scripts warnings."
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1979_fix_01/review-2.md"
+  ]
+}
