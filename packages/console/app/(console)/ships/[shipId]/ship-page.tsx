@@ -15,7 +15,7 @@ import { NewCrewLineFlow } from '../../../../features/squadrons/state/get-new-cr
 import { ShipHeader } from '../../../../features/ship/ui/organisms/ship-header';
 import { ShipWayLines } from '../../../../features/ship/ui/molecules/ship-way-lines';
 import { shipWayView } from '../../../../features/ship/services/ship-way';
-import { sessionComputerOf } from '../../../../features/ship/services/session-computer';
+import { sessionPresentationOf } from '../../../../features/ship/services/session-presentation';
 import { gatewayReaderOf, gatewayShipOf } from '../../../../features/ship/services/gateway-reader';
 import { ShipPageLabels } from '../../../../features/ship/state/ship-page-labels';
 import { ShipPagePermissions } from '../../../../features/ship/state/ship-page-permissions';
@@ -107,8 +107,9 @@ export function ShipPageFor({ shipId, tab, messageId }: { shipId: ShipId; tab: S
   // A ship the session does not read whole shows as one it cannot find (decision 0034).
   const isNotFound = trpcErrorCode(ship.error) === 'NOT_FOUND' || ship.data === null;
   const isRemoved = ship.data?.removedAt != null;
+  const session = ship.data ? sessionPresentationOf(ship.data, way.data) : undefined;
   // argo's own side is this console; a ship no session crews has none.
-  const wayView = way.data && (ship.data?.kind === 'agent' || ship.data?.kind === 'trierarch') ? shipWayView(way.data, { now, machines: machines.data ?? [] }) : undefined;
+  const wayView = session?.way && (ship.data?.kind === 'agent' || ship.data?.kind === 'trierarch') ? shipWayView(session.way, { now, machines: machines.data ?? [] }) : undefined;
   // In a sealed fleet, a ship the gateway reads says so (decision 0068, B19); nothing until the sealing is read.
   const gatewayReader = ship.data
     ? gatewayReaderOf({
@@ -118,8 +119,6 @@ export function ShipPageFor({ shipId, tab, messageId }: { shipId: ShipId; tab: S
         gateway: gatewayShipOf(gateway.data),
       })
     : undefined;
-  // One computer, one name (#2152): the trierarch's, where the lease says one serves the session.
-  const sessionComputer = ship.data ? sessionComputerOf(ship.data, way.data?.lease?.by ?? null) : null;
   // A ship in a squadron sits below it: Squadrons, then its squadron.
   const inSquadron = shipsInSquadrons(squadrons.data ?? []).get(shipId);
   // Listing schedules needs fleet:manage (0062). A removed ship's schedules are gone (0070).
@@ -152,15 +151,15 @@ export function ShipPageFor({ shipId, tab, messageId }: { shipId: ShipId; tab: S
           state={isNotFound ? 'not-found' : ship.data ? 'ready' : 'loading'}
           now={now}
           viewerFleetId={viewerFleetId}
-          actions={ship.data ? <ShipActions ship={ship.data} compose={ComposeMessage} crewLineFlow={NewCrewLineFlow} /> : undefined}
-          crewRequest={ship.data ? <ShipCrewRequest ship={ship.data} sessionComputer={sessionComputer} timeline={timeline.items ?? []} now={now} /> : undefined}
+          actions={ship.data ? <ShipActions ship={ship.data} sessionLocation={session?.location} compose={ComposeMessage} crewLineFlow={NewCrewLineFlow} /> : undefined}
+          crewRequest={ship.data ? <ShipCrewRequest ship={ship.data} sessionLocation={session?.location} timeline={timeline.items ?? []} now={now} /> : undefined}
           labels={ship.data ? <ShipPageLabels ship={ship.data} /> : undefined}
           permissions={ship.data ? <ShipPagePermissions ship={ship.data} /> : undefined}
           owner={ship.data && ship.data.ownerShipId !== null ? <ShipPageOwner ship={ship.data} /> : undefined}
           isPluginShip={pluginShipIds.has(shipId)}
-          way={wayView && way.data?.lease ? <ShipWayLines view={wayView} onOpenMessage={openMessageAt} /> : undefined}
+          way={wayView ? <ShipWayLines view={wayView} onOpenMessage={openMessageAt} /> : undefined}
           gatewayReader={gatewayReader}
-          sessionComputer={sessionComputer}
+          sessionComputer={session?.computer}
         />
         {isNotFound || isRemoved ? null : <ShipSquadron shipId={shipId} now={now} />}
         {isNotFound || isRemoved ? null : <NotHandled shipId={shipId} />}

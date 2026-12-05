@@ -18,6 +18,7 @@ import { lazyDialog } from '../../../lib/lazy-dialog';
 import { useAccess, type Access } from '../../../lib/access';
 import { useConsoleConstants } from '../../../lib/console-constants';
 import { retiredLabelsOf, retireLabelLines } from '../../../lib/labels';
+import { sessionLocationName } from '../../../lib/location';
 import { useIsShipNameTaken } from '../../../lib/ship-name-taken';
 import { canPing } from '../../../lib/ping';
 import { useShip } from '../../../lib/ship';
@@ -78,17 +79,11 @@ export type CrewLineFlowSlot = ComponentType<{
 
 interface ShipActionsProps {
   ship: ListedShip;
+  /** Where the page names the current session. Other callers use the reported location. */
+  sessionLocation?: string | null;
   layout?: ShipActionsLayout;
   compose: ComposeSlot;
   crewLineFlow: CrewLineFlowSlot;
-}
-
-/** Where a crewed ship's session runs, as the release dialog names it. */
-function sessionLocationOf(ship: ListedShip): string | null {
-  if (ship.location === null) {
-    return null;
-  }
-  return ship.location.description ?? ship.location.kind.toLowerCase();
 }
 
 /**
@@ -121,7 +116,7 @@ function sessionLocationOf(ship: ListedShip): string | null {
  * Open squadron. The viewer ship itself offers only Copy ship id: it is never
  * released, retired, renamed or pinged, and receives nothing (decision 0022).
  */
-export function ShipActions({ ship, layout = 'buttons', compose, crewLineFlow: CrewLineFlow }: ShipActionsProps) {
+export function ShipActions({ ship, sessionLocation = sessionLocationName(ship.location), layout = 'buttons', compose, crewLineFlow: CrewLineFlow }: ShipActionsProps) {
   const connection = useSquadronsConnection();
   const squadrons = useSquadrons();
   const squadron = squadrons.data?.find(
@@ -136,7 +131,7 @@ export function ShipActions({ ship, layout = 'buttons', compose, crewLineFlow: C
   return (
     <CrewLineFlow of={squadron && member ? { squadronId: squadron.id, member, ship: memberDetail.data ?? undefined } : undefined}>
       {(crewLine) => (
-        <ShipActionsOf ship={ship} layout={layout} compose={compose} squadron={squadron} member={member} isMembershipPending={isMembershipPending} crewLine={crewLine} />
+        <ShipActionsOf ship={ship} sessionLocation={sessionLocation} layout={layout} compose={compose} squadron={squadron} member={member} isMembershipPending={isMembershipPending} crewLine={crewLine} />
       )}
     </CrewLineFlow>
   );
@@ -145,6 +140,7 @@ export function ShipActions({ ship, layout = 'buttons', compose, crewLineFlow: C
 /** The actions once the ship's squadron, if any, and its crew line flow are known. */
 function ShipActionsOf({
   ship,
+  sessionLocation,
   layout,
   compose: Compose,
   squadron,
@@ -153,6 +149,7 @@ function ShipActionsOf({
   crewLine,
 }: {
   ship: ListedShip;
+  sessionLocation: string | null;
   layout: ShipActionsLayout;
   compose: ComposeSlot;
   squadron: Squadron | undefined;
@@ -285,7 +282,7 @@ function ShipActionsOf({
       <ActionsIn layout={layout} ship={ship} actions={allowedActions(actions, access)} />
       <ReleaseDialog
         shipName={ship.name}
-        sessionLocation={sessionLocationOf(ship)}
+        sessionLocation={sessionLocation}
         inFlightCount={counted.data?.inFlightDeliveries ?? 0}
         mode={dialog === 'recrew' ? 'recrew' : 'release'}
         isOpen={(dialog === 'release' || dialog === 'recrew') && counted.data !== undefined}

@@ -25,3 +25,8 @@ export function locationText(ship: Pick<ListedShip, 'location'>): string | null 
   const kind = KIND_WORDS[location.kind];
   return location.description === null ? kind : `${kind} · ${location.description}`;
 }
+
+/** The session's location for a release confirmation: its computer, or its location kind. */
+export function sessionLocationName(location: ListedShip['location'], computer = location?.description ?? null): string | null {
+  return location === null ? null : (computer ?? location.kind.toLowerCase());
+}

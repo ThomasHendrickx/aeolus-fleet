@@ -11,6 +11,7 @@ import { crewRequestStage, releaseSteps, statusChangedAt, type CrewRequestStage 
 import { settingsRows } from '../../../lib/crew-settings-form';
 import { useGetStartingPrompt, useLabelContext, useReleaseShip, useRemoveCrewRequest, useRequestCrew } from '../../../lib/fleet';
 import { pickedChips } from '../../../lib/labels';
+import { sessionLocationName } from '../../../lib/location';
 import { useCrewSettings } from '../../../lib/crew-settings';
 import { machineLabelIdsOf } from '../../../lib/machine-labels';
 import { isUnclaimedPromptOut } from '../../../lib/starting-prompt';
@@ -23,11 +24,6 @@ import { useRequestCrewFlow } from './request-crew-flow';
 const CrewReleaseDialog = lazyDialog(() => import('../../../components/organisms/crew-release-dialog').then((module) => module.CrewReleaseDialog), (props) => props.isOpen);
 const StartingPromptDialog = lazyDialog(() => import('../../../components/organisms/starting-prompt-dialog').then((module) => module.StartingPromptDialog), (props) => props.isOpen);
 
-/** Where a ship's session runs, as the release confirm names it: its computer, else its location kind. */
-function sessionLocationOf(ship: ShipDetail, sessionComputer: string | null): string | null {
-  return ship.location === null ? null : (sessionComputer ?? ship.location.kind.toLowerCase());
-}
-
 /**
  * A ship's crew request card, wired to the fleet (#245): Request crew writes a
  * request with no settings, or with the trierarch plugin on opens the form
@@ -38,13 +34,13 @@ function sessionLocationOf(ship: ShipDetail, sessionComputer: string | null): st
  */
 export function ShipCrewRequest({
   ship,
-  sessionComputer = ship.location?.description ?? null,
+  sessionLocation = sessionLocationName(ship.location),
   timeline,
   now,
 }: {
   ship: ShipDetail;
-  /** The computer its session runs on, as the page names it (#2152). */
-  sessionComputer?: string | null;
+  /** Where its session runs, as the page names it (#2152). */
+  sessionLocation?: string | null;
   timeline: readonly TimelineEntry[];
   now: Date;
 }) {
@@ -185,7 +181,7 @@ export function ShipCrewRequest({
         <CrewReleaseDialog
           shipName={ship.name}
           stage={stage}
-          sessionLocation={sessionLocationOf(ship, sessionComputer)}
+          sessionLocation={sessionLocation}
           inFlightCount={ship.inFlightDeliveries}
           isOpen={isReleasing}
           onOpenChange={setIsReleasing}

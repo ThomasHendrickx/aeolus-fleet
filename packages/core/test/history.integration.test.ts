@@ -333,6 +333,19 @@ describe('the history reads on Postgres', () => {
     await expect(core.useCases.readShipWay(argo, { shipId: lookout.shipId })).resolves.toMatchObject({ value: { lease: { id: lookout.leaseId, by: null, turn: null } } });
   });
 
+  it('identifies the replacement lease after a ship is released and crewed again', async () => {
+    expect(unwrap(await core.useCases.readShipWay(argo, { shipId: scout.shipId })).lease?.id).toBe(scout.leaseId);
+    unwrap(await core.useCases.releaseShip(argo, { shipId: scout.shipId }));
+    expect(unwrap(await core.useCases.readShipWay(argo, { shipId: scout.shipId })).lease).toBeNull();
+
+    const { secret } = unwrap(await core.useCases.getStartingPrompt(argo, { shipId: scout.shipId }));
+    const { crewToken } = unwrap(await core.useCases.claimShip({ shipId: scout.shipId, secret, location: { kind: 'SERVER' }, harness: 'claude-code' }));
+    const replacement = unwrap(await core.useCases.authenticate.byCrewToken(crewToken));
+
+    expect(replacement.leaseId).not.toBe(scout.leaseId);
+    expect(unwrap(await core.useCases.readShipWay(argo, { shipId: scout.shipId })).lease?.id).toBe(replacement.leaseId);
+  });
+
   it('know no ship or message of another fleet', async () => {
     const messageId = await send(planner, { to: { kind: 'ship', shipId: scout.shipId } });
     const elsewhere = { ...argo, fleetId: idSchema('fleet').parse(`flt_${'0'.repeat(26)}`) };
