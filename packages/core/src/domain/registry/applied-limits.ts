@@ -1,6 +1,6 @@
 import type { FleetId } from '@aeolus-fleet/common';
 
-import { appliedLimitsOf, FOLLOWING_DEFAULTS, type AppliedLimits } from './limits.js';
+import { appliedLimitsOf, fleetLimitsOf, FOLLOWING_DEFAULTS, type AppliedLimits, type FleetLimits } from './limits.js';
 import type { FleetRepository, InstallationSettingsRepository } from './ports.js';
 
 export interface AppliedLimitsTx {
@@ -16,4 +16,10 @@ export interface AppliedLimitsTx {
 export async function appliedLimits(tx: AppliedLimitsTx, fleetId: FleetId): Promise<AppliedLimits> {
   const settings = (await tx.fleets.limitSettings(fleetId)) ?? FOLLOWING_DEFAULTS;
   return appliedLimitsOf(settings, await tx.installationSettings.read());
+}
+
+/** The limits for display, preserving how each is set alongside what applies. */
+export async function configuredLimits(tx: AppliedLimitsTx, fleetId: FleetId): Promise<FleetLimits> {
+  const settings = (await tx.fleets.limitSettings(fleetId)) ?? FOLLOWING_DEFAULTS;
+  return fleetLimitsOf({ fleetId, settings, installation: await tx.installationSettings.read() });
 }
