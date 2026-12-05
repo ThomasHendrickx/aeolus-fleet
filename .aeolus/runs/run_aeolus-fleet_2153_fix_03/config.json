@@ -1,0 +1,187 @@
+[
+  {
+    "key": "branch",
+    "value": "run/{runId}",
+    "source": "built-in"
+  },
+  {
+    "key": "key",
+    "value": null,
+    "source": "built-in"
+  },
+  {
+    "key": "tests",
+    "value": [
+      "unit"
+    ],
+    "source": "ThomasHendrickx/aeolus-fleet@1b571bc996c9b3a1bf74b5d19a26791453e579eb:.aeolus/workflow.yml:4"
+  },
+  {
+    "key": "qaTests",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "qa.setup",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "qa.suitePaths",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "qa.looks",
+    "value": "attach",
+    "source": "built-in"
+  },
+  {
+    "key": "qa.automation",
+    "value": null,
+    "source": "built-in"
+  },
+  {
+    "key": "expert",
+    "value": {
+      "costLimit": 10
+    },
+    "source": "aeolus-guard-rules@eae66849a2a21406cba42087fb3ac09757b08d14:defaults/profile.yml:2"
+  },
+  {
+    "key": "testPaths",
+    "value": [
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "**/*.stories.tsx",
+      "**/test/**",
+      "**/e2e/**",
+      "packages/**/*.fixtures.ts",
+      "packages/**/fixtures/**"
+    ],
+    "source": "ThomasHendrickx/aeolus-fleet@1b571bc996c9b3a1bf74b5d19a26791453e579eb:.aeolus/workflow.yml:6"
+  },
+  {
+    "key": "redFirst",
+    "value": true,
+    "source": "ThomasHendrickx/aeolus-fleet@1b571bc996c9b3a1bf74b5d19a26791453e579eb:.aeolus/workflow.yml:14"
+  },
+  {
+    "key": "changeLines",
+    "value": 400,
+    "source": "aeolus-guard-rules@eae66849a2a21406cba42087fb3ac09757b08d14:defaults/profile.yml:1"
+  },
+  {
+    "key": "changeFiles",
+    "value": null,
+    "source": "built-in"
+  },
+  {
+    "key": "ignorePaths",
+    "value": null,
+    "source": "built-in"
+  },
+  {
+    "key": "installCommand",
+    "value": [
+      "npm",
+      "exec",
+      "--yes",
+      "--package=node@26",
+      "--",
+      "npm",
+      "ci",
+      "--no-audit",
+      "--no-fund"
+    ],
+    "source": "ThomasHendrickx/aeolus-fleet@1b571bc996c9b3a1bf74b5d19a26791453e579eb:.aeolus/workflow.yml:17"
+  },
+  {
+    "key": "testCommand",
+    "value": [
+      "npm",
+      "exec",
+      "--yes",
+      "--package=node@26",
+      "--",
+      "node",
+      "./node_modules/vitest/vitest.mjs",
+      "run",
+      "--project",
+      "*:unit"
+    ],
+    "source": "ThomasHendrickx/aeolus-fleet@1b571bc996c9b3a1bf74b5d19a26791453e579eb:.aeolus/workflow.yml:18"
+  },
+  {
+    "key": "testTimeoutMs",
+    "value": 600000,
+    "source": "ThomasHendrickx/aeolus-fleet@1b571bc996c9b3a1bf74b5d19a26791453e579eb:.aeolus/workflow.yml:19"
+  },
+  {
+    "key": "models",
+    "value": null,
+    "source": "built-in"
+  },
+  {
+    "key": "review",
+    "value": null,
+    "source": "built-in"
+  },
+  {
+    "key": "branches",
+    "value": {},
+    "source": "built-in"
+  },
+  {
+    "key": "integrations",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "vars",
+    "value": {},
+    "source": "built-in"
+  },
+  {
+    "key": "settings",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "worktree.setup",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "worktree.skip",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "pullRequest.mode",
+    "value": "pr",
+    "source": "built-in"
+  },
+  {
+    "key": "pullRequest.byWorkflow",
+    "value": {},
+    "source": "built-in"
+  },
+  {
+    "key": "pullRequest.sections",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "protectedPaths",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "qa.platforms.default",
+    "value": {
+      "name": "default"
+    },
+    "source": "built-in"
+  }
+]

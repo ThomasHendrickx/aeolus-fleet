@@ -1,0 +1,32 @@
+{
+  "task": "run-aeolus-fleet-2153-fix-03-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2153",
+  "status": "done",
+  "decision": "ready",
+  "size": "standard",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On the receiving ship's Timeline, a direct message from another ship names the sender and reads as received from it.",
+      "met": false,
+      "evidence": "Existing timeline-sentence.ts and timeline-sentence.test.ts implement this; actual running-product criterion not yet verified."
+    },
+    {
+      "id": "AC2",
+      "criterion": "On the sender's Timeline the same message reads as sent to the recipient; either row opens the same message.",
+      "met": false,
+      "evidence": "ship-timeline.tsx and existing e2e/ship-page.e2e.test.ts cover outbound and message opening; both perspectives not yet verified."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2153_fix_03",
+  "step": 1,
+  "stage": "analyse",
+  "summary": "Expected inbound wording already exists; verify real receiving timeline with an event-specific regression before changing code.",
+  "cause": "No confirmed root cause on supplied HEAD. Existing formatter distinguishes the sender from viewed ship and the route passes viewed ship ID. Existing E2E exchange does not assert incoming MessageAccepted specifically.",
+  "plan": "First extend existing two-ship end-to-end exchange to assert MessageAccepted on both timelines, correct names and direction, and same message sheet. Run against supplied branch. If red, inspect actual projected sender and viewed ship ID and repair only confirmed failing layer, with corresponding unit/integration red regression. If green, retain correct production code and report verified existing behaviour with regression coverage. Preserve ping, group and genuine self-sends.",
+  "worktree": [],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2153_fix_03/requirements.md"
+  ]
+}

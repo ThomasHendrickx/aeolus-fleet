@@ -1,0 +1,35 @@
+{
+  "task": "run-aeolus-fleet-2153-fix-03-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2153",
+  "status": "done",
+  "decision": "approve",
+  "runId": "run_aeolus-fleet_2153_fix_03",
+  "step": 3,
+  "stage": "review",
+  "summary": "Approve: tests-only change pins the accepted-message sentence from both ships' Timelines and the row opening its message; unit tests green.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On the receiving ship's Timeline, a direct message from another ship names the sender and reads as received from it.",
+      "met": true,
+      "evidence": "timeline-sentence.ts:144-157,469-473; timeline-sentence.test.ts 'names the other ship on each timeline for the same accepted direct message' passed; e2e/ship-page.e2e.test.ts:208-222 for CI (QA off)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "On the sender's Timeline the same message reads as sent to the recipient; either row opens the same message.",
+      "met": true,
+      "evidence": "timeline-sentence.ts:152-155; ship-timeline.tsx Row button -> onOpenMessage; ship-page.tsx:99-104 sets ?message=; same unit test passed; e2e/ship-page.e2e.test.ts:208-222 opens both rows and checks the sheet and URL (CI, QA off)."
+    }
+  ],
+  "findings": [],
+  "commit": "3fe6b9c6a7225d291c8d7f6a583edbe80fee86f8",
+  "blocking": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2153_fix_03/review-1.md"
+  ]
+}
