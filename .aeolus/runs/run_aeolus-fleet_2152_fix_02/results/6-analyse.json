@@ -1,0 +1,48 @@
+{
+  "task": "run-aeolus-fleet-2152-fix-02-78ae56-6-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2152",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On a ship page where the current session's computer has trierarch ship name host-a and location/machine description machine-a, the computer is identified by one consistent name, host-a, across the current location, crew request and delivery information; machine-a is not presented as a second computer.",
+      "met": false,
+      "evidence": "Review B2/B3: independent current-session confirmation still uses raw description; composed visible regression absent."
+    },
+    {
+      "id": "AC2",
+      "criterion": "A computer's own trierarch ship page likewise does not introduce a second computer name via its location description when that description differs from its ship name.",
+      "met": false,
+      "evidence": "Review B3: helper covers own name but visible differing-name trierarch scenario absent."
+    },
+    {
+      "id": "AC3",
+      "criterion": "When there is no known trierarch for a session, its existing location description or location kind remains visible; when uncrewed the existing No session indication remains. A different computer is not conflated with the current one.",
+      "met": false,
+      "evidence": "Review B1: fleet.shipWay discards the open lease ID, so independent detail/way snapshots can misidentify a different computer."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Crew request links still open the assigned trierarch's machine/ship by its ID, and delivery state (silent, busy, idle, waiting) and location kind, model and last-seen information remain intact and readable on desktop and mobile.",
+      "met": false,
+      "evidence": "Review B3: preserve and assert existing stable link and delivery/metadata states; responsive QA remains."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2152_fix_02",
+  "step": 6,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "Replanned B1-B4: correlate authorized lease IDs, name both confirmations consistently and prove visible behaviour.",
+  "cause": "The first fix combines independent ship detail and way snapshots without lease identity; shipWay drops the existing ID, ShipActions still names the raw description, and the helper-only tests do not prove composed UI behaviour.",
+  "plan": "Test outside-in for both refresh orders, both confirmations, fallback and stable status/links, and authorized read projection for open/ended/replaced leases. Carry existing lease ID through fleet.shipWay without extra reads; match equal non-null IDs before showing trierarch or current-session Delivery information. Keep own-trierarch naming, fallback and independent assignment. Share pure formatter in ship services, minimally migrate ShipActions and pass the same presentation to both dialog paths; retain other callers. Run relevant unit/story, integration/QA and quality checks.",
+  "size": "standard",
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2152_fix_02/requirements.md"
+  ]
+}
