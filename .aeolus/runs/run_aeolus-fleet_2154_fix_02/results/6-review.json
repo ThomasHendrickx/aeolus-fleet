@@ -1,0 +1,64 @@
+{
+  "task": "run-aeolus-fleet-2154-fix-02-78ae56-6-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2154",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2154_fix_02",
+  "step": 6,
+  "stage": "review",
+  "decision": "changes",
+  "summary": "Two responsive blockers: long task labels can escape phone cells and first-line state alignment is not guaranteed or tested.",
+  "commit": "8be070aedca71a591710564af5f0d9eafa534ea6",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On the ship page the report note shows in full at every width (1280 and 375): no ellipsis or clipping; long notes wrap and unbroken words break.",
+      "met": true,
+      "evidence": "FullReport report-line.tsx:100-105 uses wrap-anywhere and inline note; ShipPageLongNote and LongReport/LongReportPhone measure ellipsis, overflow and wrap; report.test.ts full variant checks markup. Browser stories were reported green by implementor, not rerun in this environment."
+    },
+    {
+      "id": "AC2",
+      "criterion": "With a 200-character note, the state, task, step, changed time and Activity line stay visible and nothing overlaps neighbouring cells or rows.",
+      "met": false,
+      "evidence": "Not met (B1): report-line.tsx:107-109 wraps the task and step, but the individual TaskLabel at :135 remains shrink-0 max-w-48, allowing a long URL task to overflow a narrow cell. LongReportPhone only uses a short PR."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Row reports (fleet overview, squadron member list, Health silent members) stay one truncated line with the full text in the title.",
+      "met": true,
+      "evidence": "RowReport report-line.tsx:78-93 unchanged; fleet-table.tsx:203, member-list.tsx:60, silent-members.tsx:49 still use row. LongNoteRow and report.test.ts row case check truncation and title."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The state icon and word align with the first line of the note when it wraps.",
+      "met": false,
+      "evidence": "Not met (B2): report-line.tsx:102-104 permits the first note word to move to the next line; report-line.stories.tsx:70 one-sided comparison passes when this happens."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The ReportLine doc comment and its design row say the ship page shows the note in full and rows truncate.",
+      "met": true,
+      "evidence": "ReportLine doc comment report-line.tsx:20-27 and docs/design/README.md:109 state full note wraps and row truncates (documentation check)."
+    }
+  ],
+  "findings": [],
+  "blocking": [
+    {
+      "id": "B1",
+      "file": "packages/console/components/molecules/report-line.tsx",
+      "finding": "At lines 107-109 the new wrapping flex line does not constrain an individual task label. TaskLabel at line 135 is shrink-0 with a 192px cap; a valid long non-GitHub URL task can still exceed the phone Location cell (~107px) even when it wraps onto its own line. AC2 fails: constrain the full-variant task item to the available cell width while retaining its cap, title, and unchanged row behavior; add a long-task phone story that checks containment."
+    },
+    {
+      "id": "B2",
+      "file": "packages/console/components/molecules/report-line.stories.tsx",
+      "finding": "Line 70 checks stateTop - noteTop < 4, so if the note begins on the next line below the state, the negative difference passes. The inline ShipState at report-line.tsx:102-104 can leave insufficient space for the first word, which then starts on the next line. AC4 requires both on the first line. Keep the state and first note content aligned even in that narrow case, use an absolute first-line position comparison, and cover this at phone width."
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2154_fix_02/review-1.md"
+  ]
+}
