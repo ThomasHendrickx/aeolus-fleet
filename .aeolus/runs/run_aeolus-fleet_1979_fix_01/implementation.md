@@ -46,3 +46,31 @@ answers:
   - id: B1
     fixed: bf510034f7ae832c902e381e936c9dfa546a8322
 ```
+
+## 🛠 Implementor (step 8, replan)
+
+**Summary**
+The signed-in console now holds a guide-specific, client-only restart revision in a React provider. Explicit Take the tour activation advances it separately from persisted progress. The independently mounted Settings and ConsoleGuide hooks share this revision; ConsoleGuide forwards it to TourStep and its existing primary-focus effect. This restores focus on Next or Finish when the first unanchored step is already open on Settings, preserving count, navigation, eligibility, recording and preventScroll.
+
+**Acceptance criteria**
+- [x] AC1: Account guide eligibility and skipped/finished readability passed in account-notices-guide.test.ts; HelpSettings Desktop and Phone passed. Row logic stays unchanged.
+- [x] AC2: settings-tour.stories.tsx Repeat Restores Next Focus (including two repeat activations and a refresh with no focus steal) and Repeat Restores Finish Focus exercised the real Settings row through SettingsItems and independently consumed ConsoleGuide in SignedInLayout. Both failed on the old code because focus remained on Take the tour, then passed. Existing centred, one-step and anchored TourStep stories passed.
+- [x] AC3: read-guide.test.ts, account-notices-guide.test.ts, guide.test.ts and HelpSettings Without Tour, Desktop and Phone passed; eligibility and neighbouring rows are unchanged.
+
+**How to verify**
+Run the targeted Storybook tests with npm exec --yes --package=node@26 -- node ./node_modules/vitest/vitest.mjs run --project console:stories packages/console/features/settings/state/settings-tour.stories.tsx packages/console/features/settings/ui/organisms/help-settings.stories.tsx packages/console/features/guide/ui/molecules/tour-step.stories.tsx --reporter verbose. With an eligible account guide open at its unanchored first step on Settings, activate Settings > Help > Take the tour twice. The step remains 1 of N and the primary action receives focus both times. For one step, that action is Finish.
+
+**End-to-end scenarios affected**
+- none; QA off and no E2E files changed.
+
+**Notes for reviewer**
+- Red test commit preceded the focused green commit. Targeted stories: 12/12. Targeted unit tests: 20/20. Repository check:push passed: no conflicts, database expected lists 323/323, typecheck, lint, unit tests 7578 passed and 1 skipped, query plans.
+- No account session or staging walk was performed; staging still needs an installation guide whose audience includes accounts before its walk can expect Take the tour.
+
+```yaml
+decision: done
+commit: 27c06b4d0bbb2ade0d4dc4c0d0ddf696e38816e3
+answers:
+  - id: B1
+    fixed: 27c06b4d0bbb2ade0d4dc4c0d0ddf696e38816e3
+```
