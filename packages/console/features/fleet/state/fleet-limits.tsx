@@ -7,13 +7,14 @@ import { hasLimits, retentionLine } from '../../../lib/limits';
 import { LimitMeter } from '../ui/molecules/limit-meter';
 
 /**
- * The fleet's limits on the overview, when any applies (fleet.limits): ships
+ * The fleet's limits on the overview, when any applies or the fleet has its
+ * own retention, kept for good included (fleet.limits): ships
  * used of the ship limit, and messages sent today of the daily limit with when
  * it resets, as meters; a limit not set shows No limit beside one that is.
  * Under the meters, how long the fleet keeps its finished history, or that it
  * keeps it for good. View limits opens the hosted account when the console
- * knows it and the session is not a viewer. With no limit and no retention
- * at all, as on a self-hosted installation, nothing shows.
+ * knows it and the session is not a viewer. With neither count limit and an
+ * unset inherited retention, nothing shows.
  */
 export function FleetLimits() {
   const limits = useFleetLimits().data;
