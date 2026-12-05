@@ -1,0 +1,76 @@
+{
+  "task": "run-aeolus-fleet-2183-fix-02-78ae56-6-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2183",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At 390 px, the timeline row for a working report containing a long unbroken path displays the complete sentence, wrapped within the timeline row and viewport without horizontal scrolling or clipping.",
+      "met": true,
+      "evidence": "Unchanged since round 1 (no product file changed 6824e39..a89c054). ship-timeline.tsx:103 adds wrap-anywhere to the timeline Sentence only; ship-timeline.stories.tsx LongReport checks every text rect of the sentence inside its row and the viewport at 390 and 1440 px, and no document scroll. Passed in my run."
+    },
+    {
+      "id": "AC2",
+      "criterion": "At 390 px, the full current report uses a practical width across the available header space and shows the entire note, rather than a narrow remaining column beside the Working state.",
+      "met": true,
+      "evidence": "Unchanged since round 1 (no product file changed 6824e39..a89c054). ship-header.tsx:158-161 spans the Location cell (and Ship id) over both phone columns when a report exists; ship-header.stories.tsx LongReport and LongReportPhone assert note width above half the header at 390 px and full note geometry at six widths. Passed."
+    },
+    {
+      "id": "AC3",
+      "criterion": "At phone width, report state, task link, step, changed time, activity, location/model and adjacent meta cells remain readable or operable without overlap; the timeline icon, date and nearby message links/rows remain intact.",
+      "met": true,
+      "evidence": "Unchanged since round 1 (no product file changed 6824e39..a89c054). ship-header.stories.tsx LongReport checks Working state, task href, step, changed time, activity, model, Crewed since, Commissioned, Ship id and Copy ship id; ship-timeline.stories.tsx LongReport checks icon, time and that the nearby message button opens its message. Phone grid stays hole-free: span 2, 1+1, span 2."
+    },
+    {
+      "id": "AC4",
+      "criterion": "At desktop width, the header and timeline retain their existing arrangement, full report visibility and linked interactions, with no horizontal overflow.",
+      "met": true,
+      "evidence": "Unchanged since round 1 (no product file changed 6824e39..a89c054). The span classes are max-sm only, so the four-column desktop grid is unchanged; header LongReport runs at 1440, 1920 and 2560 px and timeline LongReport at 1440 px with the message interaction and no horizontal scroll. Passed."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2183_fix_02",
+  "step": 6,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approved the finish repair: PR #2186 body now has a Walk section (check-walk-section ok, replay 14/14); no product code changed.",
+  "commit": "f13e84edb5839e762086dbce5a59edc2367c83a8",
+  "blocking": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed; generated Prisma Client (7.10.1); added 899 packages in 44s. Deprecation and install-script warnings only."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "Guardrails on PR #2186 still shows failure for 04b1ce1: a body edit does not re-trigger ci.yml (pull_request default types). Re-run Guardrails or push a new head so it reads the new body."
+  ],
+  "lessons": [
+    {
+      "text": "A pull request body edit does not re-run CI here (ci.yml uses pull_request default types); after repairing a body-checked guardrail (Walk section, query plans), re-run the job or push again.",
+      "paths": [
+        ".github/workflows/ci.yml",
+        "scripts/check-walk-section.ts"
+      ]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2183_fix_02/review-2.md"
+  ]
+}
