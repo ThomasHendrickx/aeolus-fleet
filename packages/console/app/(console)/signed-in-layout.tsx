@@ -15,6 +15,7 @@ import { useAccountMenu } from '../../lib/account';
 import { useAppSwitcher } from '../../lib/app-switcher';
 import { ConsoleFrameContext, destinationOf } from '../../lib/console-frame';
 import { ARRIVED_PARAMETER } from '../../lib/fleet-switch';
+import { GuideRestartProvider } from '../../lib/guide-restart';
 import { useOpenInboxCount } from '../../lib/inbox';
 import { useStuckCount } from '../../lib/fleet-health';
 import { useNow } from '../../lib/now';
@@ -77,9 +78,11 @@ export function SignedInLayout({ children }: { children: ReactNode }) {
         ),
       }}
     >
-      <ConsoleFrame nav={{ active, inboxCount, stuckCount, needsCrewCount: pluginNav.needsCrewCount, hasSquadrons: pluginNav.hasSquadrons, hasTrierarchs: pluginNav.hasTrierarchs, trierarchsCount: pluginNav.trierarchsCount, hasNetwork: pluginNav.hasNetwork }}>
-        {children}
-      </ConsoleFrame>
+      <GuideRestartProvider>
+        <ConsoleFrame nav={{ active, inboxCount, stuckCount, needsCrewCount: pluginNav.needsCrewCount, hasSquadrons: pluginNav.hasSquadrons, hasTrierarchs: pluginNav.hasTrierarchs, trierarchsCount: pluginNav.trierarchsCount, hasNetwork: pluginNav.hasNetwork }}>
+          {children}
+        </ConsoleFrame>
+      </GuideRestartProvider>
       <ComposeMessage
         isOpen={isComposing || isComposeAsked}
         onOpenChange={(isOpen) => {

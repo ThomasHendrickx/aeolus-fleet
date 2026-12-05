@@ -80,6 +80,23 @@ describe('the guide an account reads', () => {
     await expect(useCases.readGuide(burak)).resolves.toMatchObject({ progress: { step: 0, state: 'open' } });
   });
 
+  it.each(['skipped', 'finished'] as const)('stays readable once the account has %s it, so Settings still offers Take the tour (#1979)', async (state) => {
+    await useCases.setGuide({ guide: { audience: 'accounts', steps } });
+
+    unwrap(await useCases.recordGuideProgress(mathilde, { step: 1, state }));
+
+    await expect(useCases.readGuide(mathilde)).resolves.toEqual({ steps, progress: { step: 1, state } });
+  });
+
+  it('opens at the first step again when the account takes the tour after finishing it (#1979)', async () => {
+    await useCases.setGuide({ guide: { audience: 'everyone', steps } });
+    unwrap(await useCases.recordGuideProgress(mathilde, { step: 1, state: 'finished' }));
+
+    unwrap(await useCases.recordGuideProgress(mathilde, { step: 0, state: 'open' }));
+
+    await expect(useCases.readGuide(mathilde)).resolves.toEqual({ steps, progress: { step: 0, state: 'open' } });
+  });
+
   it("is none for an account when the guide is the operators'", async () => {
     await useCases.setGuide({ guide: { audience: 'operators', steps } });
 

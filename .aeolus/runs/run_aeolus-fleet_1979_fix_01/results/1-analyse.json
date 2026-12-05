@@ -1,0 +1,59 @@
+{
+  "task": "run-aeolus-fleet-1979-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1979",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "For an account signed in as itself, with an installation guide whose audience is accounts or everyone, Settings > Help shows Take the tour on desktop and phone, including after the guide was skipped or finished.",
+      "met": false,
+      "evidence": "HelpSettings and useSettingsItems already wire this row to useConsoleGuide; reported staging absence, and existing browser guide test covers viewer rather than account."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Activating Take the tour opens the first guide step on its configured page, with count 1 of N and keyboard focus on Next (or Finish for a single-step guide).",
+      "met": false,
+      "evidence": "lib/guide.ts already resets step 0 and navigates; viewer regression exists, account browser path not demonstrated."
+    },
+    {
+      "id": "AC3",
+      "criterion": "When no installation guide exists or its audience excludes the current sign-in, Take the tour remains absent; other Help rows retain their existing desktop and phone behaviour.",
+      "met": true,
+      "evidence": "read-guide.ts returns null for no matching guide; HelpSettings omits the callback-dependent row; help-settings stories and console-guide browser tests cover conditional visibility and shortcuts."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1979_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "size": "standard",
+  "summary": "Tour already wired conditionally; reproduce with an eligible account guide before changing the console.",
+  "cause": "The row is suppressed whenever console.guide does not return steps. The existing settings callback and server audience filtering implement the approved design; #1974's walk omitted a configured accounts/everyone guide prerequisite. Staging guide configuration or query failure is unverified, so a product defect is not yet established.",
+  "plan": "Test first with a genuine account sign-in and an accounts guide (reuse the fake account app fixture and existing guide setup); skip/finish, navigate to Settings, activate Take the tour, verify restart and first-step focus, on desktop and phone. Exercise everyone, no guide and excluded audience; preserve viewer regressions and nearby Help rows. If the eligible scenario fails, trace the account guide query and callback and fix only the proven failing layer. If it passes, retain the regression coverage, report the staging prerequisite/configuration mismatch for correction instead of weakening audience rules. No new component or contract is justified.",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Prisma Client (7.10.1) generated successfully. Added 899 packages in 21s; npm emitted deprecation and install-scripts warnings."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1979_fix_01/requirements.md"
+  ]
+}
