@@ -1,7 +1,7 @@
 import { createIdGenerator, type HarbourOutput } from '@aeolus-fleet/common';
 import { describe, expect, it } from 'vitest';
 
-import { harbourGroupsOf, harbourSummaryOf } from './harbour';
+import { harbourGroupsOf, harbourProgressOf, harbourSummaryOf } from './harbour';
 
 const newId = createIdGenerator();
 
@@ -10,6 +10,33 @@ type Tile = HarbourOutput['items'][number];
 function aTile(name: string, { kind = 'agent', state = 'idle', note = null, lastActivityAt = null }: Partial<Omit<Tile, 'id' | 'name'>> = {}): Tile {
   return { id: newId('ship'), name, kind, state, note, lastActivityAt };
 }
+
+describe('Harbour cards while later pages and counts are still loading', () => {
+  it('shows the first ships without waiting for the remaining pages or fleet counts', () => {
+    const builder = aTile('builder');
+    const pages = [{ items: [builder] }];
+
+    const progress = harbourProgressOf({ pages, hasNextPage: true });
+
+    expect(progress.groups).toEqual([{ kind: 'agents', tiles: [builder] }]);
+    expect(progress.shown).toBeUndefined();
+  });
+
+  it('keeps the count pending until all pages arrive, then shows every unique ship', () => {
+    const builder = aTile('builder');
+    const scout = aTile('scout');
+    const pages = [{ items: [builder] }, { items: [scout, builder] }];
+
+    expect(harbourProgressOf({ pages, hasNextPage: false })).toEqual({
+      groups: [{ kind: 'agents', tiles: [builder, scout] }],
+      shown: 2,
+    });
+  });
+
+  it('does not show an empty fleet before the first page answers', () => {
+    expect(harbourProgressOf({ pages: undefined, hasNextPage: false })).toEqual({ groups: undefined, shown: undefined });
+  });
+});
 
 describe("harbourGroupsOf: Harbour's groups from the tiles fleet.harbour answers", () => {
   it('groups the tiles by kind: People (argo and person ships), Agents, Plugins, then Through the gateway (app ships), leaving out a kind with no ship', () => {

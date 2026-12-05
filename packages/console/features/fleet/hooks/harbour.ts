@@ -8,7 +8,7 @@ import { useEffect } from 'react';
 
 import { nextCursorOf } from '../../../lib/paged-list';
 import { useTRPC } from '../../../lib/trpc';
-import { harbourGroupsOf, type HarbourGroup } from '../services/harbour';
+import { harbourProgressOf, type HarbourGroup } from '../services/harbour';
 
 /** The bar's search and filters as `fleet.harbour` reads them. */
 export type HarbourFilter = NonNullable<NonNullable<HarbourInput>['filter']>;
@@ -19,8 +19,8 @@ export type HarbourFilter = NonNullable<NonNullable<HarbourInput>['filter']>;
  * every page read on from the last one's cursor until none follows. A live
  * event reloads only its ship's tile (lib/live-fleet.ts); a resync reads it
  * whole again; no interval refresh. While a new pick's tiles come, the last
- * ones stay, updating. Undefined until every page is read; a failed page
- * fails it, with a retry.
+ * ones stay, updating. Ships show as soon as the first page arrives; the
+ * count is pending until the last page. A failed page fails it, with a retry.
  */
 export function useHarbour(filter: HarbourFilter, isEnabled: boolean): {
   groups: HarbourGroup[] | undefined;
@@ -47,10 +47,8 @@ export function useHarbour(filter: HarbourFilter, isEnabled: boolean): {
     }
   }, [isEnabled, hasNextPage, isFetching, isError, fetchNextPage]);
 
-  const tiles = query.data !== undefined && !hasNextPage ? query.data.pages.flatMap((page) => page.items) : undefined;
   return {
-    groups: tiles && harbourGroupsOf(tiles),
-    shown: tiles?.length,
+    ...harbourProgressOf({ pages: query.data?.pages, hasNextPage }),
     isUpdating: query.isPlaceholderData,
     isFailed: isError,
     error: query.error,

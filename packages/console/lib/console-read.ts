@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 
-import { measureCall } from './call-telemetry';
-import type { SessionState } from './console-gate';
+import { measureCall, measurePhase } from './call-telemetry';
+import type { CheckedSession } from './console-gate';
 import type { PluginAnswer } from './plugin-answer';
 
 /**
@@ -15,10 +15,10 @@ export interface ConsoleRead<I, T> {
   /** The input the read takes, parsed here from the request's `input`: outside data. */
   input: z.ZodType<I>;
   // A method, so a read of any input fits ConsoleReads; the handler only ever pairs a read with its own input.
-  read(input: I): Promise<PluginAnswer<T>>;
+  read(input: I, session: CheckedSession): Promise<PluginAnswer<T>>;
 }
 
-export function consoleRead<I, T>(input: z.ZodType<I>, read: (input: I) => Promise<PluginAnswer<T>>): ConsoleRead<I, T> {
+export function consoleRead<I, T>(input: z.ZodType<I>, read: (input: I, session: CheckedSession) => Promise<PluginAnswer<T>>): ConsoleRead<I, T> {
   return { input, read };
 }
 
@@ -54,21 +54,21 @@ function inputOf(request: Request): { isReadable: boolean; value: unknown } {
  * as one it does not have while the session check does not answer; either
  * way nothing tells which reads or plugins this console has.
  */
-export function answerConsoleRead(request: Request, options: { name: string; reads: ConsoleReads; sessionOf: (request: Request) => Promise<SessionState> }): Promise<Response> {
+export function answerConsoleRead(request: Request, options: { name: string; reads: ConsoleReads; sessionOf: (request: Request) => Promise<CheckedSession> }): Promise<Response> {
   // Measured by the read's name, or as one unknown read: the name comes from the request.
   const call = Object.hasOwn(options.reads, options.name) ? `reads.${options.name}` : 'reads.unknown';
   return measureCall(call, () => answer(request, options));
 }
 
-async function answer(request: Request, { name, reads, sessionOf }: { name: string; reads: ConsoleReads; sessionOf: (request: Request) => Promise<SessionState> }): Promise<Response> {
-  const session = await sessionOf(request);
-  if (session === 'ended') {
+async function answer(request: Request, { name, reads, sessionOf }: { name: string; reads: ConsoleReads; sessionOf: (request: Request) => Promise<CheckedSession> }): Promise<Response> {
+  const session = await measurePhase('reads.session', () => sessionOf(request));
+  if (session.state === 'ended') {
     return Response.json(SESSION_ENDED, { status: UNAUTHORIZED });
   }
-  if (session === 'signedInElsewhere') {
+  if (session.state === 'signedInElsewhere') {
     return Response.json(SIGNED_IN_ELSEWHERE, { status: UNAUTHORIZED });
   }
-  if (session === 'unknown') {
+  if (session.state === 'unknown') {
     return Response.json(NO_SUCH_READ, { status: NOT_FOUND });
   }
   // Only the reads' own names: an inherited one, such as toString, is no read.
@@ -81,5 +81,5 @@ async function answer(request: Request, { name, reads, sessionOf }: { name: stri
   if (!raw.isReadable || !parsed.success) {
     return Response.json(UNREADABLE, { status: BAD_REQUEST });
   }
-  return Response.json(await named.read(parsed.data));
+  return Response.json(await measurePhase('reads.answer', () => named.read(parsed.data, session)));
 }

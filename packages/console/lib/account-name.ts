@@ -1,4 +1,4 @@
-import { accountOutputSchema, consoleSessionOutputSchema, type AccountId } from '@aeolus-fleet/common';
+import { accountOutputSchema, consoleSessionOutputSchema, type AccountId, type FleetId } from '@aeolus-fleet/common';
 import { z } from 'zod';
 
 import { basicAuthOf, accountAppFrom, type AccountApp } from './account-app';
@@ -52,7 +52,7 @@ export async function askAccountApp(call: { accountApp: AccountApp; fleetId: str
 }
 
 /** The name of the account signed in as argo in this console session. */
-export async function accountNameFor(input: { environment: Environment; cookie: string; fetchImplementation?: typeof fetch }): Promise<string | null> {
+export async function accountNameFor(input: { environment: Environment; cookie: string; fleetId?: FleetId; fetchImplementation?: typeof fetch }): Promise<string | null> {
   const { environment, cookie, fetchImplementation = fetch } = input;
   const accountApp = accountAppFrom(environment);
   if (accountApp === undefined) {
@@ -60,15 +60,15 @@ export async function accountNameFor(input: { environment: Environment; cookie: 
   }
   try {
     const serverUrl = serverInternalUrlFrom(environment);
-    const [session, account] = await Promise.all([
-      query({ serverUrl, procedure: 'console.session', cookie, output: consoleSessionOutputSchema, fetchImplementation }),
+    const [fleetId, account] = await Promise.all([
+      input.fleetId ?? query({ serverUrl, procedure: 'console.session', cookie, output: consoleSessionOutputSchema, fetchImplementation }).then((session) => session.fleetId),
       query({ serverUrl, procedure: 'console.account', cookie, output: accountOutputSchema, fetchImplementation }),
     ]);
     const accountId = account.kind === 'account' ? account.accountId : (account.session.accountId ?? null);
     if (accountId === null) {
       return null;
     }
-    return await askAccountApp({ accountApp, fleetId: session.fleetId, accountId, fetchImplementation });
+    return await askAccountApp({ accountApp, fleetId, accountId, fetchImplementation });
   } catch {
     return null;
   }
@@ -82,6 +82,7 @@ export async function accountNameFor(input: { environment: Environment; cookie: 
 export async function accountNamesFor(input: {
   environment: Environment;
   cookie: string;
+  fleetId?: FleetId;
   accountIds: readonly AccountId[];
   fetchImplementation?: typeof fetch;
 }): Promise<Partial<Record<AccountId, string>>> {
@@ -91,9 +92,9 @@ export async function accountNamesFor(input: {
     return {};
   }
   try {
-    const session = await query({ serverUrl: serverInternalUrlFrom(environment), procedure: 'console.session', cookie, output: consoleSessionOutputSchema, fetchImplementation });
+    const fleetId = input.fleetId ?? (await query({ serverUrl: serverInternalUrlFrom(environment), procedure: 'console.session', cookie, output: consoleSessionOutputSchema, fetchImplementation })).fleetId;
     const named = await Promise.all(
-      [...new Set(accountIds)].map(async (accountId) => ({ accountId, name: await askAccountApp({ accountApp, fleetId: session.fleetId, accountId, fetchImplementation }) })),
+      [...new Set(accountIds)].map(async (accountId) => ({ accountId, name: await askAccountApp({ accountApp, fleetId, accountId, fetchImplementation }) })),
     );
     return Object.fromEntries(named.flatMap(({ accountId, name }) => (name === null ? [] : [[accountId, name]])));
   } catch {

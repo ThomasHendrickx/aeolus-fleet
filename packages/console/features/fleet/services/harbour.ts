@@ -58,6 +58,21 @@ export function harbourGroupsOf(tiles: readonly HarbourTile[]): HarbourGroup[] {
   });
 }
 
+/** Show the ships already read, while reserving the final count until the last page. */
+export function harbourProgressOf({ pages, hasNextPage }: { pages: readonly { items: readonly HarbourTile[] }[] | undefined; hasNextPage: boolean }): {
+  groups: HarbourGroup[] | undefined;
+  shown: number | undefined;
+} {
+  if (pages === undefined) {
+    return { groups: undefined, shown: undefined };
+  }
+  const groups = harbourGroupsOf(pages.flatMap((page) => page.items));
+  return {
+    groups: hasNextPage && groups.length === 0 ? undefined : groups,
+    shown: hasNextPage ? undefined : groups.reduce((total, group) => total + group.tiles.length, 0),
+  };
+}
+
 /** The subtitle words each state so; working and idle first, as most ships are. */
 const SUMMARY_PARTS: readonly { state: HarbourState; words: string }[] = [
   { state: 'working', words: 'working' },

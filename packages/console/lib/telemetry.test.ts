@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { answerConsoleRead, consoleRead } from './console-read';
+import { answerReportRead } from './report-read';
 import { startTelemetry, type Telemetry } from './telemetry';
 
 // Every console read becomes a span and a point in its duration histogram,
@@ -17,7 +18,7 @@ const EXPORT_INTERVAL_MS = 3_600_000;
 const reads = {
   squadrons: consoleRead(z.undefined(), () => Promise.resolve({ kind: 'answered', data: ['sqd_1'] })),
 };
-const signedIn = { sessionOf: () => Promise.resolve('live' as const) };
+const signedIn = { sessionOf: () => Promise.resolve({ state: 'live' as const }) };
 
 let telemetry: Telemetry | undefined;
 let spans: InMemorySpanExporter;
@@ -95,8 +96,24 @@ describe('with an OTLP endpoint set', () => {
     await read('squadrons');
 
     const finished = await finishedSpans();
-    expect(finished.map((span) => span.name)).toEqual(['reads.squadrons']);
-    expect(finished[0]?.attributes).toMatchObject({ 'rpc.method': 'reads.squadrons', 'rpc.response.status_code': 'OK' });
+    expect(finished.map((span) => span.name)).toEqual(['reads.session', 'reads.answer', 'reads.squadrons']);
+    expect(finished.find((span) => span.name === 'reads.squadrons')?.attributes).toMatchObject({ 'rpc.method': 'reads.squadrons', 'rpc.response.status_code': 'OK' });
+  });
+
+  it('separates a report route duration from its upstream response time', async () => {
+    telemetry = await startTelemetry(ENDPOINT, { spanExporter: spans, metricReader });
+
+    await answerReportRead(new Request('http://console/api/reports/fleet.list'), {
+      procedure: 'fleet.list',
+      environment: {},
+      fetchImplementation: () => Promise.resolve(Response.json({ result: { data: { items: [], nextCursor: null } } })),
+    });
+
+    const finished = await finishedSpans();
+    expect(finished.map((span) => span.name)).toEqual(['reports.fleet', 'reports.fleet.list']);
+    expect((await callDurations()).map((point) => point.attributes)).toEqual([
+      { 'rpc.system': 'aeolus-console', 'rpc.method': 'reports.fleet.list', 'rpc.response.status_code': 'OK' },
+    ]);
   });
 
   it("records a read as a point in its duration histogram, with how it ended", async () => {

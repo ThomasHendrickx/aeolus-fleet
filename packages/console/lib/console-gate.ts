@@ -1,3 +1,4 @@
+import { idSchema, type FleetId } from '@aeolus-fleet/common';
 import { z } from 'zod';
 
 import { isSignedInElsewhere } from './errors';
@@ -50,17 +51,25 @@ export function signInUrlFor(
  */
 export type SessionState = 'live' | 'liveAsAccount' | 'ended' | 'signedInElsewhere' | 'unknown' | 'nothingToManage';
 
-/** The scopes of the account the server's answer is a sign-in of; none when it is not an account's. */
-async function accountScopesOf(response: Response): Promise<readonly unknown[] | undefined> {
+/** The fleet is taken only from this request's successful gate check, never from the browser or a previous read. */
+export interface CheckedSession {
+  state: SessionState;
+  fleetId?: FleetId;
+}
+
+async function liveSessionOf(response: Response): Promise<CheckedSession> {
   try {
     const body: unknown = await response.json();
     const data = typeof body === 'object' && body !== null && 'result' in body && typeof body.result === 'object' && body.result !== null && 'data' in body.result ? body.result.data : undefined;
+    const fleetId = idSchema('fleet').safeParse(typeof data === 'object' && data !== null && 'fleetId' in data ? data.fleetId : undefined);
+    const fleet = fleetId.success ? { fleetId: fleetId.data } : {};
     if (typeof data !== 'object' || data === null || !('kind' in data) || data.kind !== 'account' || !('scopes' in data) || !Array.isArray(data.scopes)) {
-      return undefined;
+      return { state: 'live', ...fleet };
     }
-    return z.array(z.unknown()).parse(data.scopes);
+    const scopes = z.array(z.unknown()).parse(data.scopes);
+    return { state: scopes.includes('fleet:read') ? 'liveAsAccount' : 'nothingToManage', ...fleet };
   } catch {
-    return undefined;
+    return { state: 'live' };
   }
 }
 
@@ -76,7 +85,7 @@ async function refusedSessionOf(response: Response): Promise<'ended' | 'signedIn
 }
 
 /** The session the cookie names, asked of the server's `console.session` (decision 0012). */
-async function askedSessionOf(request: { serverUrl: string; cookie: string }, fetchImplementation: typeof fetch): Promise<SessionState> {
+async function askedSessionOf(request: { serverUrl: string; cookie: string }, fetchImplementation: typeof fetch): Promise<CheckedSession> {
   try {
     const response = await fetchImplementation(`${request.serverUrl}/trpc/console.session`, {
       headers: { cookie: request.cookie },
@@ -84,24 +93,24 @@ async function askedSessionOf(request: { serverUrl: string; cookie: string }, fe
       signal: AbortSignal.timeout(SESSION_CHECK_TIMEOUT_MS),
     });
     if (response.ok) {
-      const scopes = await accountScopesOf(response);
-      if (scopes === undefined) {
-        return 'live';
-      }
-      return scopes.includes('fleet:read') ? 'liveAsAccount' : 'nothingToManage';
+      return await liveSessionOf(response);
     }
-    return response.status === UNAUTHORIZED ? await refusedSessionOf(response) : 'unknown';
+    return { state: response.status === UNAUTHORIZED ? await refusedSessionOf(response) : 'unknown' };
   } catch {
-    return 'unknown';
+    return { state: 'unknown' };
   }
 }
 
 /** The request's session as the server knows it; without a session cookie it is ended, and the server is asked nothing. */
-export async function sessionOf(request: Request, at: { serverUrl: string; fetchImplementation?: typeof fetch }): Promise<SessionState> {
+export async function checkedSessionOf(request: Request, at: { serverUrl: string; fetchImplementation?: typeof fetch }): Promise<CheckedSession> {
   const cookie = request.headers.get('cookie') ?? '';
   const hasSessionCookie = cookie.split(';').some((part) => part.trim().startsWith(`${SESSION_COOKIE}=`) || part.trim().startsWith(`${ACCOUNT_TOKEN_COOKIE}=`));
   if (!hasSessionCookie) {
-    return 'ended';
+    return { state: 'ended' };
   }
   return askedSessionOf({ serverUrl: at.serverUrl, cookie }, at.fetchImplementation ?? fetch);
+}
+
+export async function sessionOf(request: Request, at: { serverUrl: string; fetchImplementation?: typeof fetch }): Promise<SessionState> {
+  return (await checkedSessionOf(request, at)).state;
 }

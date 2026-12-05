@@ -75,7 +75,7 @@ export function FleetOverview({
   };
 
   const bar = isOnlyArgo || isFailed || !isRead ? null : (
-    <FleetBar view={view} onViewChange={onViewChange} counts={counts} types={types} labels={labels} shown={isCards ? harbour.shown : listCounts?.shown} isUpdating={isUpdating} />
+    <FleetBar view={view} onViewChange={onViewChange} counts={counts} types={types} labels={labels} shown={isCards ? harbour.shown : listCounts?.shown} isUpdating={isUpdating || (isCards && harbour.shown === undefined)} />
   );
   const alertsPanel = openAlerts === undefined ? null : <OpenAlerts alerts={openAlerts.alerts} hasMore={openAlerts.hasMore} now={now} />;
   const noMatch = <NoMatch query={view.query} hasFilters={activeFilterCount(view.filters) > 0} fleetShips={counts?.ships} onClear={clear} />;
@@ -104,7 +104,7 @@ export function FleetOverview({
             </>
           }
           empty={noMatch}
-          state={isFailed ? 'error' : isRead ? 'ready' : 'loading'}
+          state={isFailed ? 'error' : harbour.groups !== undefined ? 'ready' : 'loading'}
           errorDetail={errorDetailOf(harbour.error ?? numbers.error)}
           onRetry={() => {
             numbers.retry();
