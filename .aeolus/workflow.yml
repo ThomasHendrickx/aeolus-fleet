@@ -9,6 +9,8 @@ testPaths:
   - "**/*.stories.tsx"
   - "**/test/**"
   - "**/e2e/**"
+  - "packages/**/*.fixtures.ts"
+  - "packages/**/fixtures/**"
 redFirst: true
 
 # CI uses Node 26. Select it explicitly on hosts with a different default.
