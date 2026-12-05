@@ -1,0 +1,31 @@
+{
+  "task": "run-aeolus-fleet-2181-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2181",
+  "runId": "run_aeolus-fleet_2181_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "status": "blocked",
+  "decision": "blocked",
+  "cause": "setup",
+  "summary": "Configured npm ci failed on both attempts because npm did not find a usable lockfile in the run worktree.",
+  "criteria": [],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": false,
+      "attempts": 2,
+      "tail": "npm error: npm ci requires a lockfile with lockfileVersion >= 1. Run an install with npm@5 or later to generate a package-lock.json file, then try again.\nnpm error Run \"npm help ci\" for more info.\n[Usage output and local log path omitted.]"
+    }
+  ]
+}
