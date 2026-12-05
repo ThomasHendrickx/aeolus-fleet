@@ -1,0 +1,54 @@
+{
+  "task": "run-aeolus-fleet-2146-fix-01-78ae56-6-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2146",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Each of the review's three missing tests exists and would fail without the behaviour, or the finding is closed with a concrete reason.",
+      "met": true,
+      "evidence": "report-crew-status.test.ts: assignment test with a sentinel snapshot on the unassigned request, and release test with nonempty problems; getShip and listFleet order assertions plus crew-request.integration.test.ts:78; ApprovalsAnswerNotCounted story order and ApprovalsAskingFailed story title with seconds from the last occurrence. Order end to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Reuse existing Note presentation and avoid independent assertive alerts for historical problems.",
+      "met": true,
+      "evidence": "crew-request-card.tsx ApprovalProblemLine renders through Note isHistorical (role note); the ApprovalsAnswerNotCounted story asserts no alert in the Approvals row; other notes keep their roles."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Consolidate the lowercase just-now formatting rule.",
+      "met": true,
+      "evidence": "lib/relative-time.ts inlineRelativeTime is the only lowercasing branch (grep); relative-time, activity, harness, report and ping unit tests pass."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Preserve card layout, copy, link and states.",
+      "met": true,
+      "evidence": "57 crew-request-card and machine-card stories pass at 91df849, including the unknown, empty and both-kind approvals stories and checkGuardLayout."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2146_fix_01",
+  "step": 7,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Published documented Walk-section CI repair for PR #2174; the Walk check and all configured unit tests passed.",
+  "commit": "2f6e27060ff0f21ca2cfffaa941873bf68c3c556",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "skipped": 1,
+      "flaky": 0,
+      "count": "7581/7582"
+    }
+  ],
+  "worktree": [],
+  "notes": [
+    "The failure was the PR body's missing Walk section. The PR body remains corrected; no source or guardrail change was needed. A separate work commit documents verification of the finish repair, and this result is committed separately."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2146_fix_01/implementation.md"
+  ]
+}

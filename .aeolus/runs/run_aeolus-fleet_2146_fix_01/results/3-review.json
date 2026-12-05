@@ -1,0 +1,50 @@
+{
+  "task": "run-aeolus-fleet-2146-fix-01-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2146",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Each of the review's three missing tests exists and would fail without the behaviour, or the finding is closed with a concrete reason.",
+      "met": true,
+      "evidence": "report-crew-status.test.ts: assignment test with a sentinel snapshot on the unassigned request, and release test with nonempty problems; getShip and listFleet order assertions plus crew-request.integration.test.ts:78; ApprovalsAnswerNotCounted story order and ApprovalsAskingFailed story title with seconds from the last occurrence. Order end to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Reuse existing Note presentation and avoid independent assertive alerts for historical problems.",
+      "met": true,
+      "evidence": "crew-request-card.tsx ApprovalProblemLine renders through Note isHistorical (role note); the ApprovalsAnswerNotCounted story asserts no alert in the Approvals row; other notes keep their roles."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Consolidate the lowercase just-now formatting rule.",
+      "met": true,
+      "evidence": "lib/relative-time.ts inlineRelativeTime is the only lowercasing branch (grep); relative-time, activity, harness, report and ping unit tests pass."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Preserve card layout, copy, link and states.",
+      "met": true,
+      "evidence": "57 crew-request-card and machine-card stories pass at 91df849, including the unknown, empty and both-kind approvals stories and checkGuardLayout."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2146_fix_01",
+  "step": 3,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve: lifecycle, order and hover tests fail on revert; Note and inline relative time reused; 141 unit and 57 story tests pass.",
+  "commit": "91df849b3c0bea15b69450758fadc919259900ba",
+  "blocking": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "QA may add a report-to-page scenario for newest-first order on /ships/:id; the review covered it by the domain, Postgres and story layers."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2146_fix_01/review-1.md"
+  ]
+}

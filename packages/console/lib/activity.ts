@@ -1,7 +1,7 @@
 import type { ActivityKind, ListedActivity } from '@aeolus-fleet/common';
 import { isActivityUnknown } from '@aeolus-fleet/common/rules';
 
-import { relativeTime } from './relative-time';
+import { inlineRelativeTime } from './relative-time';
 import { reportAge } from './report';
 
 /** An activity kind as a row words it, short: "tool 2 min". */
@@ -24,15 +24,10 @@ export function activityRow(activity: ListedActivity, now: Date): ActivityText {
 /** The ship page's Activity line (docs/design/monitoring, 4.3): "Tool call 2 min ago", or "Activity unknown, trierarch last reported 25 min ago". */
 export function activityLine(activity: ListedActivity, now: Date): ActivityText {
   return isUnknownAt(activity, now)
-    ? { isUnknown: true, text: `Activity unknown, trierarch last reported ${ago(new Date(activity.reportedAt), now)}` }
-    : { isUnknown: false, text: `${LINE_WORDS[activity.kind]} ${ago(new Date(activity.at), now)}` };
+    ? { isUnknown: true, text: `Activity unknown, trierarch last reported ${inlineRelativeTime(new Date(activity.reportedAt), now)}` }
+    : { isUnknown: false, text: `${LINE_WORDS[activity.kind]} ${inlineRelativeTime(new Date(activity.at), now)}` };
 }
 
 function isUnknownAt(activity: ListedActivity, now: Date): boolean {
   return isActivityUnknown({ reportedAt: new Date(activity.reportedAt), intervalSeconds: activity.intervalSeconds }, now);
-}
-
-function ago(at: Date, now: Date): string {
-  const when = relativeTime(at, now);
-  return when === 'Just now' ? 'just now' : when;
 }

@@ -1,0 +1,55 @@
+{
+  "task": "run-aeolus-fleet-2146-fix-01-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2146",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Each of the review's three missing tests exists and would fail without the behaviour, or the finding is closed with a concrete reason.",
+      "met": true,
+      "evidence": "Two lifecycle tests pass in report-crew-status.test.ts; ordered getShip/listFleet assertions pass (25 Postgres integration tests); ApprovalsAnswerNotCounted and ApprovalsAskingFailed Chromium stories pass, checking sequence and full last-occurrence title. New full E2E scenario is reserved for QA; the existing ordered integration and rendered story cover both boundaries, with ShipCrewRequest forwarding approvals unchanged."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Reuse existing Note presentation and avoid independent assertive alerts for historical problems.",
+      "met": true,
+      "evidence": "ApprovalProblemLine uses Note with isHistorical; story asserts zero alerts in the Approvals row and existing live notes retain roles."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Consolidate the lowercase just-now formatting rule.",
+      "met": true,
+      "evidence": "inlineRelativeTime is the sole lowercase formatter; relative-time.test.ts, activity.test.ts, harness.test.ts, report.test.ts and ping.test.ts pass."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Preserve card layout, copy, link and states.",
+      "met": true,
+      "evidence": "57 crew request and machine Chromium stories pass, preserving count, copy, links, states and Guard layout; Note reuses historical spacing and wrapping."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2146_fix_01",
+  "step": 2,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Added approval lifecycle and hover regression coverage; reused Note and inline relative time.",
+  "commit": "4d70ad3dff53a36de908a076a2730a217808af9c",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "skipped": 1,
+      "count": "7581/7582"
+    }
+  ],
+  "worktree": [],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2146_fix_01/implementation.md"
+  ],
+  "notes": [
+    "npm run check:push passed: 323 integration tests, typecheck, lint, 7581 unit tests passed (1 skipped), query plans passed. Related crew request Postgres tests: 25 passed. Chromium stories: 57 passed.",
+    "New E2E scenarios are reserved for QA by the implementor role. The existing Postgres ordered reads and Chromium story cover both boundaries; no new E2E scenario was written or run.",
+    "The verbose existing ApprovalsEachFailedCheck story emitted a duplicate-key fixture warning and passed. No related production key change was made."
+  ]
+}

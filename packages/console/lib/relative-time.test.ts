@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { clockTime, dayDate, dayMonth, duration, fullDateTime, lastSeen, relativeTime, secondsTime, shortDateTime, sinceTime } from './relative-time';
+import { clockTime, dayDate, dayMonth, duration, fullDateTime, inlineRelativeTime, lastSeen, relativeTime, secondsTime, shortDateTime, sinceTime } from './relative-time';
 
 const NOW = new Date(2026, 8, 28, 14, 21, 5);
 
@@ -11,6 +11,13 @@ function before(ms: number): Date {
 describe('relativeTime', () => {
   it('says "Just now" under a minute', () => {
     expect(relativeTime(before(59_000), NOW)).toBe('Just now');
+  });
+
+  it('uses sentence casing without changing other relative or absolute times', () => {
+    expect(inlineRelativeTime(before(59_000), NOW)).toBe('just now');
+    expect(inlineRelativeTime(before(60_000), NOW)).toBe('1 min ago');
+    expect(inlineRelativeTime(before(3_600_000), NOW)).toBe('1 h ago');
+    expect(inlineRelativeTime(before(24 * 3_600_000), NOW)).toBe('27 Sep, 14:21');
   });
 
   it('counts whole minutes under an hour', () => {

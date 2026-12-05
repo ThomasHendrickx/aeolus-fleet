@@ -1,0 +1,44 @@
+{
+  "task": "run-aeolus-fleet-2146-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2146",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Each of the review's three missing tests exists and would fail without the behaviour, or the finding is closed with a concrete reason.",
+      "met": false,
+      "evidence": "Analysis identified existing order assertions in crew-request.integration.test.ts and card stories, and missing release/assignment-specific and full title assertions. Implementation and test execution pending."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Reuse existing Note presentation and avoid independent assertive alerts for historical problems.",
+      "met": false,
+      "evidence": "crew-request-card.tsx duplicates Note container markup in ApprovalProblemLine."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Consolidate the lowercase just-now formatting rule.",
+      "met": false,
+      "evidence": "Equivalent branches in activity.ts, ping.ts, report.ts, harness.ts, machine-card.tsx and crew-request-card.tsx."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Preserve card layout, copy, link and states.",
+      "met": false,
+      "evidence": "Existing crew-request-card.stories.tsx is the regression baseline; execution pending."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2146_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "Defined regression coverage and two bounded presentation refactors; no approval behavior change.",
+  "cause": "The approved behaviors largely exist, but lifecycle and timestamp tests do not isolate the required behavior; current order coverage stops short of the real browser flow. ApprovalProblemLine repeats Note markup and independent alert roles; relative-time casing is repeated.",
+  "plan": "Start with lifecycle tests that isolate the assignment reset and release transition, and full-title and ordered real-report-to-browser assertions. Preserve existing integration and story tests. Then share Note presentation and provide a single opt-in lowercase Just now formatter, adding targeted regression checks for existing callers. No schema or external producer changes.",
+  "size": "standard",
+  "worktree": [],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2146_fix_01/requirements.md"
+  ]
+}
