@@ -70,3 +70,13 @@ Moved the shared retention schemas and type into the fleet schema module, which 
 ```yaml
 decision: done
 ```
+
+## Fix: verification retry
+
+B1 remains resolved by the blueprint and architecture documentation commit. No product code or tests changed in this retry. The original behavior was implemented red-first in d5c5e6bc3 and 410ff0bce; the later schema relocation ba9756a1c preserves the behavior.
+
+**How to verify:** Installed locked dependencies with the profile's install command, then `npm run check:push` passed: 322 database tests, workspace typecheck, lint, 535 unit test files (7,572 passed, one skipped), and query plans. End-to-end verification remains QA's responsibility.
+
+```yaml
+decision: done
+```
