@@ -1,0 +1,79 @@
+{
+  "task": "run-aeolus-fleet-2136-fix-02-78ae56-6-fix",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2136",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2136_fix_02",
+  "step": 6,
+  "stage": "fix",
+  "decision": "done",
+  "summary": "Restored enough Report room for the next-step action while stacking Seen age and activity at both tested widths.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At a 1280 px window in fleet overview List view, the Seen cell visibly renders the activity kind and age (or the word unknown) alongside its last-seen age, without requiring hover, for every activity kind.",
+      "met": true,
+      "evidence": "ActivityLaptop at 976 px verifies all seven activity kinds and unknown, text scrollWidth <= clientWidth, both rectangles within Seen and unchanged 40 px activity rows."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The 1920 px list continues to show both ages and the activity icon/text; a row without observed activity continues to show only its last-seen age, or nothing if it has no session.",
+      "met": true,
+      "evidence": "ActivityWide at 1616 px verifies activity containment and no-activity/no-session rows; both ages remain visible."
+    },
+    {
+      "id": "AC3",
+      "criterion": "At 1280 and 1920 px the table fits its available content width without horizontal scrolling or overlap, all column headers and the Ship, Status, Report, Squadron and labels, Runs on and Actions cells remain usable, and row menu and Seen sorting remain accessible.",
+      "met": true,
+      "evidence": "ActivityLaptop and ActivityWide verify row action containment, Runs on tag containment, table width, action visibility and Seen sorting; report next-step test failed on prior layout (461.90625 > 438.078125) and passes after the fix. End-to-end: QA."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ship detail activity retains its existing full wording and hover title, unknown tone and null state; the phone list continues to show its existing session metadata and actions.",
+      "met": true,
+      "evidence": "FleetTable and ActivityLine browser stories passed 59/59. Phone list, shared ActivityLine and wording/title remain unchanged."
+    }
+  ],
+  "findings": [],
+  "commit": "5302017014afd3256489cbf339dd5887956cac37",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7593/7594",
+      "skipped": 1
+    }
+  ],
+  "answers": [
+    {
+      "id": "B3",
+      "fixed": "5302017014afd3256489cbf339dd5887956cac37"
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1); added 899 packages in 15s."
+    }
+  ],
+  "notes": [
+    "Red browser story at 2d25254d3 reproduced Report action right edge 461.90625 beyond its cell right edge 438.078125; green at work commit, 59/59 FleetTable and ActivityLine stories.",
+    "Report gets 18% with 4 px side padding (more content room than its original 20% with 16 px padding); Seen gets 13% and stacks the existing activity and last-seen age. Runs on remains 25%; Ship and Squadron each give one percentage point. Full and phone ActivityLine are unchanged.",
+    "npm run check:push (Node 26) passed: 323 expected-list integration tests, typecheck, lint, 7593 unit tests (1 skipped), and query plans. No end-to-end specs run."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
