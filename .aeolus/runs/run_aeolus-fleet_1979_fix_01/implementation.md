@@ -74,3 +74,25 @@ answers:
   - id: B1
     fixed: 27c06b4d0bbb2ade0d4dc4c0d0ddf696e38816e3
 ```
+
+## 🛠 Implementor (step 9, result correction)
+
+**Summary**
+The step 8 implementation and verification remain unchanged. The only send-back was the result's answers field, because B1 is not a finding of the last review in the runner's current stage context. This result omits that field.
+
+**Acceptance criteria**
+- [x] AC1, AC2 and AC3: the evidence and green checks from step 8 remain applicable. No product files changed.
+
+**How to verify**
+See step 8 above. Worktree setup succeeded for this retry.
+
+**End-to-end scenarios affected**
+- none.
+
+**Notes for reviewer**
+- Metadata-only correction. The already pushed work commit and the previously observed checks are unchanged.
+
+```yaml
+decision: done
+commit: 27c06b4d0bbb2ade0d4dc4c0d0ddf696e38816e3
+```
