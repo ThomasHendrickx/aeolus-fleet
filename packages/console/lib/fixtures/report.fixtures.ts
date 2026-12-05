@@ -11,7 +11,9 @@ export const LONG_REPORT_NOTE = 'Reviewing the console fix for the report note, 
 export async function expectNoteInFull(note: HTMLElement) {
   const style = getComputedStyle(note);
   await expect(style.textOverflow).not.toBe('ellipsis');
-  await expect(note.scrollWidth).toBeLessThanOrEqual(note.clientWidth);
+  // An inline note has no scroll box of its own: the line that holds it must not overflow.
+  const box = style.display === 'inline' ? (note.parentElement ?? note) : note;
+  await expect(box.scrollWidth).toBeLessThanOrEqual(box.clientWidth);
   await expect(note.getBoundingClientRect().height).toBeGreaterThan(2 * parseFloat(style.fontSize));
 }
 

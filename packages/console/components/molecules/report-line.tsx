@@ -19,12 +19,12 @@ type Report = NonNullable<ListedShip['report']>;
 /**
  * What a ship says it is doing (docs/design/png/ReportLine.png,
  * docs/design/monitoring): the state as ShipState draws it (docs/design/state-colours), the task
- * per kind and the step, the note in the foreground, truncated. In a row, all
- * on one line with when it reported, short ("2 min"), or both times in the
- * title. On the ship page, the note on the first line, the task and the step
- * under it, then when the report last changed ("changed 4 min ago"), apart
- * from last seen. "No report yet" before the crew reports. Never colour
- * alone: the icon and the word say the state.
+ * per kind and the step, the note in the foreground. In a row, all on one
+ * line, the note truncated, with when it reported, short ("2 min"), or both
+ * times in the title. On the ship page, the note in full, wrapping beside the
+ * state, the task and the step under it, then when the report last changed
+ * ("changed 4 min ago"), apart from last seen. "No report yet" before the
+ * crew reports. Never colour alone: the icon and the word say the state.
  */
 export function ReportLine({
   report,
@@ -98,12 +98,13 @@ function FullReport({ report, now, viewerFleetId, testId }: { report: Report; no
   const changedAt = new Date(report.reportChangedAt);
   return (
     <span data-testid={testId} data-state={report.state} title={reportText(report)} className="flex min-w-0 flex-col gap-0.5 text-body">
-      <span className="flex min-w-0 items-center gap-1.5">
-        <ShipState state={report.state} className="shrink-0" />
-        {report.note === null ? null : <span className="min-w-0 truncate text-foreground">{report.note}</span>}
+      {/* The note flows on after the state and wraps under it, so a narrow cell still gives it the whole width. */}
+      <span className="min-w-0 wrap-anywhere">
+        <ShipState state={report.state} className="mr-1.5 align-top" />
+        {report.note === null ? null : <span className="text-foreground">{report.note}</span>}
       </span>
       {report.task === null && report.step === null ? null : (
-        <span className="flex min-w-0 items-center gap-2">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2">
           {report.task === null ? null : <TaskLabel task={{ ...report.task, canOpen: report.taskView?.canOpen === true, fleetName: report.taskView?.fleetName ?? null }} viewerFleetId={viewerFleetId} testId={`${testId}-task`} />}
           {report.step === null ? null : <StepText text={reportStepText(report.step, 'full')} testId={`${testId}-step`} />}
         </span>
