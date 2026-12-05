@@ -18,7 +18,7 @@ const EXPORT_INTERVAL_MS = 3_600_000;
 const reads = {
   squadrons: consoleRead(z.undefined(), () => Promise.resolve({ kind: 'answered', data: ['sqd_1'] })),
 };
-const signedIn = { sessionOf: () => Promise.resolve('live' as const) };
+const signedIn = { sessionOf: () => Promise.resolve({ state: 'live' as const }) };
 
 let telemetry: Telemetry | undefined;
 let spans: InMemorySpanExporter;

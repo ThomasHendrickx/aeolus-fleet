@@ -1,4 +1,4 @@
-import { sessionOf } from '../../../../lib/console-gate';
+import { checkedSessionOf } from '../../../../lib/console-gate';
 import { answerConsoleRead } from '../../../../lib/console-read';
 import { CONSOLE_READS } from '../../../../lib/console-reads';
 import { serverInternalUrlFrom } from '../../../../lib/server-url';
@@ -11,6 +11,6 @@ export async function GET(request: Request, { params }: RouteContext<'/api/reads
   return answerConsoleRead(request, {
     name: (await params).read,
     reads: CONSOLE_READS,
-    sessionOf: (asking) => sessionOf(asking, { serverUrl: serverInternalUrlFrom(process.env) }),
+    sessionOf: (asking) => checkedSessionOf(asking, { serverUrl: serverInternalUrlFrom(process.env) }),
   });
 }

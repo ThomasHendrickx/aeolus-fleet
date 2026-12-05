@@ -11,10 +11,10 @@ const reads = {
   squadrons: consoleRead(z.undefined(), () => Promise.resolve({ kind: 'refused', message: 'squadrons did not answer: try again in a moment' })),
 };
 
-const signedIn = { sessionOf: () => Promise.resolve('live' as const) };
-const sessionEnded = { sessionOf: () => Promise.resolve('ended' as const) };
-const sessionUnknown = { sessionOf: () => Promise.resolve('unknown' as const) };
-const signedInElsewhere = { sessionOf: () => Promise.resolve('signedInElsewhere' as const) };
+const signedIn = { sessionOf: () => Promise.resolve({ state: 'live' as const }) };
+const sessionEnded = { sessionOf: () => Promise.resolve({ state: 'ended' as const }) };
+const sessionUnknown = { sessionOf: () => Promise.resolve({ state: 'unknown' as const }) };
+const signedInElsewhere = { sessionOf: () => Promise.resolve({ state: 'signedInElsewhere' as const }) };
 
 /** Every read's status and answer, the console's and one it does not have, asked with the given session. */
 async function everyReadAnswered(session: typeof signedIn | typeof sessionEnded | typeof sessionUnknown | typeof signedInElsewhere): Promise<{ names: string[]; answers: { status: number; body: unknown }[] }> {
@@ -39,11 +39,11 @@ describe("a console read, answered by the web app's server", () => {
     const id = createIdGenerator();
     const firstFleet = id('fleet');
     const secondFleet = id('fleet');
-    const slow = Promise.withResolvers<void>();
-    const started = Promise.withResolvers<void>();
+    const slow = Promise.withResolvers<undefined>();
+    const started = Promise.withResolvers<undefined>();
     const localReads = {
       slow: consoleRead(z.undefined(), async (_, checked) => {
-        started.resolve();
+        started.resolve(undefined);
         await slow.promise;
         return { kind: 'answered', data: checked.fleetId };
       }),
@@ -61,7 +61,7 @@ describe("a console read, answered by the web app's server", () => {
 
       await expect(second.json()).resolves.toEqual({ kind: 'answered', data: secondFleet });
     } finally {
-      slow.resolve();
+      slow.resolve(undefined);
     }
     await expect((await first).json()).resolves.toEqual({ kind: 'answered', data: firstFleet });
   });

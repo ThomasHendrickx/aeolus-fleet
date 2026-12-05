@@ -44,9 +44,9 @@ export const CONSOLE_READS = {
   'inbox-entry': consoleRead(z.object({ deliveryId: idSchema('delivery') }), ({ deliveryId }) => readInboxEntry(deliveryId)),
   'inbox-thread': consoleRead(z.object({ messageId: idSchema('message') }), ({ messageId }) => readThread(messageId)),
   'crew-settings-check': consoleRead(z.object({ settings: z.unknown() }), ({ settings }) => checkCrewSettings(settings)),
-  'account-name': consoleRead(z.undefined(), readAccountName),
+  'account-name': consoleRead(z.undefined(), (_, session) => readAccountName(session.fleetId)),
   'apps-list': consoleRead(z.undefined(), readAppsList),
   'palette-across-apps': consoleRead(z.object({ fleetId: idSchema('fleet') }), readPaletteAcrossApps),
-  'account-names': consoleRead(z.object({ accountIds: z.array(accountIdSchema).max(ACCOUNT_NAMES_MAX) }), ({ accountIds }) => readAccountNames(accountIds)),
+  'account-names': consoleRead(z.object({ accountIds: z.array(accountIdSchema).max(ACCOUNT_NAMES_MAX) }), ({ accountIds }, session) => readAccountNames(accountIds, session.fleetId)),
   'crew-settings': consoleRead(z.object({ settings: z.array(z.unknown()) }), async ({ settings }) => ({ kind: 'answered', data: await parseCrewSettings(settings) })),
 };
