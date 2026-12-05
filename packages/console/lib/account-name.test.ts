@@ -39,6 +39,14 @@ function aWorld(options: { accountId?: string | null; accountApp?: Response | 'd
 }
 
 describe("the name of the account signed in as argo (decisions 0054, 0058)", () => {
+  it('uses the fleet from the fresh session check rather than asking for it again', async () => {
+    const world = aWorld();
+
+    await expect(accountNameFor({ environment: ACCOUNT_APP, cookie: COOKIE, fleetId: FLEET_ID, fetchImplementation: world.fetchImplementation })).resolves.toBe('mathilde@acme.example');
+
+    expect(world.calls.map(({ url }) => new URL(url).pathname)).toEqual(['/trpc/console.account', '/api/console/account-name']);
+  });
+
   it("is the name the account app gives for the session's account in the session's fleet, asked with the console's client credentials", async () => {
     const world = aWorld();
 
@@ -78,6 +86,15 @@ describe('the names of the accounts a timeline names as signed in as argo (decis
   const mathilde = accountIdSchema.parse('acc-01mathilde');
   const lena = accountIdSchema.parse('acc-01lena');
   const accountAppAsks = (world: ReturnType<typeof aWorld>) => world.calls.filter(({ url }) => url.startsWith('https://account-app.example/'));
+
+  it('reads the account names of the fleet already authenticated for this request without a second session call', async () => {
+    const world = aWorld({ names: { 'acc-01mathilde': 'mathilde@acme.example' } });
+
+    await expect(accountNamesFor({ environment: ACCOUNT_APP, cookie: COOKIE, fleetId: FLEET_ID, accountIds: [mathilde], fetchImplementation: world.fetchImplementation })).resolves.toEqual({
+      'acc-01mathilde': 'mathilde@acme.example',
+    });
+    expect(world.calls.map(({ url }) => new URL(url).pathname)).toEqual(['/api/console/account-name']);
+  });
 
   it("are the names the account app gives in the session's fleet, each account asked once with the console's client credentials", async () => {
     const world = aWorld({ names: { 'acc-01mathilde': 'mathilde@acme.example', 'acc-01lena': 'lena@acme.example' } });
