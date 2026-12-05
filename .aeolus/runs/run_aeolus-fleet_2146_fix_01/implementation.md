@@ -33,3 +33,22 @@ The assignment and release rules already existed, so the lifecycle work is regre
 ```yaml
 decision: done
 ```
+
+## Finish CI repair
+
+**Summary**
+
+Guardrails failed only at the Walk section check because PR #2174 had a draft placeholder body. The PR now contains the required Walk, including the ordered Approvals row and full timestamp hover. No source or guardrail change is necessary.
+
+**How to verify**
+
+- The Walk section check against the current PR body and merge base: `Walk section: ok`.
+- The configured unit project: 535 test files passed, 7,581 tests passed, 1 skipped.
+
+**Notes for reviewer**
+
+The existing acceptance criteria, independent review evidence and end-to-end coverage are unchanged. This commit records the PR metadata repair as the finish-stage work; the stage result is committed separately.
+
+```yaml
+decision: done
+```
