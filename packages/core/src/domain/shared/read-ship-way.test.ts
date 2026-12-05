@@ -39,7 +39,7 @@ describe("reading a ship's side of the way", () => {
   });
 
   it('gives a pull lease no computer side and no turn', async () => {
-    expect((await read()).lease).toEqual({ by: null, turn: null });
+    expect((await read()).lease).toEqual({ id: scene.scout.leaseId, by: null, turn: null });
   });
 
   it('names the plugin watcher of a session crewed by hand once its lease is pushed, with the turn its hooks reported', async () => {
@@ -47,7 +47,7 @@ describe("reading a ship's side of the way", () => {
     const busyAt = scene.core.clock.now();
     unwrap(await scene.registry.reportTurn(scene.scout, { turn: 'busy', at: busyAt }));
 
-    expect((await read()).lease).toEqual({ by: { kind: 'pluginWatcher' }, turn: { state: 'busy', at: busyAt } });
+    expect((await read()).lease).toEqual({ id: scene.scout.leaseId, by: { kind: 'pluginWatcher' }, turn: { state: 'busy', at: busyAt } });
   });
 
   it.each([
