@@ -1,0 +1,65 @@
+{
+  "task": "run-aeolus-fleet-1300-fix-02-78ae56-7-fix",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1300",
+  "runId": "run_aeolus-fleet_1300_fix_02",
+  "step": 8,
+  "stage": "fix",
+  "status": "blocked",
+  "decision": "blocked",
+  "cause": "redFirst",
+  "summary": "The retry passed product checks but redFirst still rejects the immutable schema relocation.",
+  "note": "The result fails its checks: redFirst: ba9756a1ce \"refactor(common): keep retention schema with fleet limits (#1300)\" changes production code (packages/common/src/schemas/fleet.ts, packages/common/src/schemas/index.ts, packages/common/src/schemas/installation.ts, ...) with no (red) test commit before it; the result names no redTestFiles; step 6 Lead directed escalation if the verification retry still failed. No change to production behavior or permitted commit ordering can resolve this historical check.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "With ship and daily-message quotas unset, explicitly setting fleet retention to unlimited while installation default is 30 days shows Limits and the exact line Finished history is kept for good; both existing meters say No limit.",
+      "met": true,
+      "evidence": "packages/console/lib/limits.ts:44 hasLimits counts setting.kind fleet; limits.test.ts explicit kept-for-good case, ExplicitUnlimitedRetention story, read-fleet-limits.test.ts and limits.integration.test.ts; end to end: QA"
+    },
+    {
+      "id": "AC2",
+      "criterion": "With quotas unset and retention following an unset installation default, Limits remains absent.",
+      "met": true,
+      "evidence": "packages/console/lib/limits.ts:44 default/null stays false; limits.test.ts \"are shown when any limit applies, and not without one\"; read-fleet-limits.test.ts default setting; end to end: QA"
+    },
+    {
+      "id": "AC3",
+      "criterion": "With quotas unset, inherited 30-day retention and a fleet override of 1 day show their corresponding text; setting retention back to default restores 30 days.",
+      "met": true,
+      "evidence": "retentionLine unchanged on effective days; read-fleet-limits.test.ts and limits.integration.test.ts transitions fleet null, fleet 1, default 30; retentionLine day/days tests; end to end: QA"
+    },
+    {
+      "id": "AC4",
+      "criterion": "Existing quota meters, reached-limit notices, access-dependent account link and kept-history cutoff remain unchanged.",
+      "met": true,
+      "evidence": "Meter, notice and keptFrom code untouched; enforcement and pruning still use appliedLimits; existing limits.test.ts cases, account-link stories, rest and indexed-plan integration tests; 1742 related unit tests passed"
+    }
+  ],
+  "findings": [],
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7572/7573",
+      "skipped": 1
+    }
+  ],
+  "answers": [
+    {
+      "id": "B1",
+      "fixed": "24404d5ceff2cb8b0d46431c2f2c5024020aded5"
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "The unit outcome is from step 7's completed check:push on the identical product tree (535 unit test files, 322 database tests, typecheck, lint, query plans). Step 8 stopped upon the repeated rejection as directed by Lead; no new tests or code changes.",
+    "Original change was red-first d5c5e6bc3 then green 410ff0bce. The rejected ba9756a1ce is a behavior-preserving relocation. B1 remains fixed. Runner is the ship's owner; escalate the checker rejection rather than rewrite history or fabricate new red evidence."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1300_fix_02/implementation.md"
+  ]
+}

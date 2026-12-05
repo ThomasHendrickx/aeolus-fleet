@@ -80,3 +80,11 @@ B1 remains resolved by the blueprint and architecture documentation commit. No p
 ```yaml
 decision: done
 ```
+
+## Fix: repeated checker rejection
+
+The runner again rejects ba9756a1ce under redFirst because it changes production paths with no preceding red commit for that refactor, and the result names no redTestFiles. Step 7 verified the unchanged product tree successfully. B1 remains fixed. Following the Lead's decision, stop and escalate the repeated checker rejection rather than rewrite history or modify product code.
+
+```yaml
+decision: blocked
+```
