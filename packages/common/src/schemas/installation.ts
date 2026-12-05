@@ -8,7 +8,7 @@ import { featureFlagSchema, fleetFeatureFlagSchema } from './feature-flags.js';
 import { OPERATOR_EMAIL_MAX_LENGTH } from './console.js';
 import { healthOutputSchema } from './health.js';
 import { idempotencyKeySchema } from './idempotency-key.js';
-import { retentionDaysSchema, retentionSettingSchema } from './retention-setting.js';
+import { retentionDaysSchema, retentionSettingSchema } from './fleet.js';
 
 /**
  * The installation API (docs/architecture.md, "Installation"): what a service
