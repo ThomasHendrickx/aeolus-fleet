@@ -100,7 +100,7 @@ function Row({
         <Icon />
       </span>
       <span className="flex min-w-0 flex-col gap-1">
-        <Sentence parts={parts} className="text-body text-foreground max-sm:text-body-touch" />
+        <Sentence parts={parts} className="text-body text-foreground wrap-anywhere max-sm:text-body-touch" />
         <span className="text-meta text-muted-foreground">
           <time dateTime={entry.occurredAt} title={fullDateTime(at)} className="tabular-nums">
             {relativeTime(at, now)}

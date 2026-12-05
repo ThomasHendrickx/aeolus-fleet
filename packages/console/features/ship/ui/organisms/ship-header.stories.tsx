@@ -138,12 +138,15 @@ export const LongReport: Story = {
       }
       await expect(within(report).getByTestId('ship-state')).toHaveTextContent('Working');
       await expect(canvas.getByTestId('ship-report-task')).toBeVisible();
+      await expect(canvas.getByTestId('ship-report-task')).toHaveAttribute('href', 'https://github.com/acme/ops/pull/88');
       await expect(canvas.getByTestId('ship-report-step')).toBeVisible();
       await expect(canvas.getByTestId('ship-report-changed')).toHaveTextContent('changed 4 min ago');
       await expect(canvas.getByTestId('ship-activity')).toBeVisible();
+      await expect(canvas.getByTestId('ship-model')).toBeVisible();
       await expect(canvas.getByText('Crewed since')).toBeVisible();
       await expect(canvas.getByText('Commissioned')).toBeVisible();
       await expect(canvas.getByText('Ship id')).toBeVisible();
+      await expect(canvas.getByRole('button', { name: 'Copy ship id' })).toBeVisible();
       await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     }
 

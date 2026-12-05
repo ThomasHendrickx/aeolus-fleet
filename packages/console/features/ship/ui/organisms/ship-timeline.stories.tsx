@@ -38,13 +38,17 @@ export const LongReport: Story = {
       details: { state: 'working', note: LONG_PATH },
     }, ...TIMELINE],
   },
-  play: async ({ canvas }) => {
+  play: async ({ canvas, args, userEvent }) => {
     const sentence = canvas.getByText(`Reported working: ${LONG_PATH}`);
-    const row = canvas.getAllByTestId('ship-timeline-entry')[0];
+    const row = canvas.getAllByTestId('ship-timeline-entry').find((entry) => entry.contains(sentence));
+    const nearbyMessage = TIMELINE[1]?.message;
+    if (row === undefined || nearbyMessage == null) {
+      throw new globalThis.Error('Expected a report row followed by a message');
+    }
     const range = document.createRange();
     range.selectNodeContents(sentence);
 
-    async function expectFullSentence() {
+    async function expectFullSentence(row: Element) {
       const bounds = row.getBoundingClientRect();
       for (const line of range.getClientRects()) {
         await expect(line.left).toBeGreaterThanOrEqual(bounds.left);
@@ -54,11 +58,12 @@ export const LongReport: Story = {
       }
       await expect(row.querySelector('time')).toBeVisible();
       await expect(row.querySelector('svg')).toBeVisible();
+      await expect(canvas.getByRole('button', { name: /Received a message from/ })).toBeVisible();
       await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
     }
 
     if (!('__vitest_browser__' in window)) {
-      await expectFullSentence();
+      await expectFullSentence(row);
       return;
     }
     const { page } = await import('vitest/browser');
@@ -66,7 +71,9 @@ export const LongReport: Story = {
     try {
       for (const width of [390, 1440]) {
         await page.viewport(width, 1200);
-        await expectFullSentence();
+        await expectFullSentence(row);
+        await userEvent.click(canvas.getByRole('button', { name: /Received a message from/ }));
+        await expect(args.onOpenMessage).toHaveBeenCalledWith(nearbyMessage.id);
       }
     } finally {
       await page.viewport(original.width, original.height);

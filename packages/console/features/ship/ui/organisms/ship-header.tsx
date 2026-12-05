@@ -119,9 +119,9 @@ function ShipOpenAlert({ alert, now }: { alert: AlertOutput; now: Date }) {
   return <AlertPanel heading={headline} lines={[{ key: alert.id, text: detail ?? '', caption }]} testId="ship-open-alert" />;
 }
 
-function MetaCell({ label, children }: { label: string; children: ReactNode }) {
+function MetaCell({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 bg-card px-3.5 py-3">
+    <div className={classNames('flex min-w-0 flex-col gap-1 bg-card px-3.5 py-3', className)}>
       <dt className="text-meta text-muted-foreground">{label}</dt>
       <dd className="flex min-w-0 items-center gap-1.5 text-body text-foreground">{children}</dd>
     </div>
@@ -155,9 +155,10 @@ function MetaStrip({
   const expectations = expectationLines(ship.expectations, { reportTask: ship.report?.task ?? null, now, viewerFleetId });
   const since = ship.crewedSince === null ? null : new Date(ship.crewedSince);
   const commissionedAt = new Date(ship.commissionedAt);
+  const reportCellWidth = ship.report === null ? undefined : 'max-sm:col-span-2';
   return (
     <dl className="grid grid-cols-4 gap-px overflow-hidden rounded-lg border border-border bg-border max-sm:grid-cols-2">
-      <MetaCell label="Location">
+      <MetaCell label="Location" className={reportCellWidth}>
         <span className="inline-flex min-w-0 flex-col gap-0.5">
           <LocationTag kind={ship.location?.kind ?? null} description={shipLocationDescription(ship, servedBy)} size="md" />
           <ModelLine harness={ship.harness} model={ship.model?.id ?? null} isHarnessUnknown={ship.kind === 'agent' && ship.status === 'crewed' && ship.harness === null} testId="ship-model" />
@@ -190,7 +191,7 @@ function MetaStrip({
           {isOperator ? `Fleet created ${dayDate(commissionedAt)}` : dayDate(commissionedAt)}
         </time>
       </MetaCell>
-      <MetaCell label="Ship id">
+      <MetaCell label="Ship id" className={reportCellWidth}>
         <span className="truncate font-mono text-id">{ship.id}</span>
         <CopyButton value={ship.id} label="Copy ship id" />
       </MetaCell>
