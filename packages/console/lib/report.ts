@@ -1,6 +1,6 @@
 import type { ListedShip, ReportDetails, ReportState } from '@aeolus-fleet/common';
 
-import { relativeTime } from './relative-time';
+import { inlineRelativeTime, relativeTime } from './relative-time';
 
 const SECOND_MS = 1_000;
 const MINUTE_MS = 60_000;
@@ -33,14 +33,12 @@ export function reportAge(reportedAt: Date, now: Date): string {
 
 /** When a crew reported, for a title beside when the report changed: "reported 2 min ago", "reported just now". */
 export function reportedWhen(reportedAt: Date, now: Date): string {
-  const when = relativeTime(reportedAt, now);
-  return `reported ${when === 'Just now' ? 'just now' : when}`;
+  return `reported ${inlineRelativeTime(reportedAt, now)}`;
 }
 
 /** When the report last changed, for the ship page: "changed 4 min ago", "changed just now". */
 export function reportChangedWhen(changedAt: Date, now: Date): string {
-  const when = relativeTime(changedAt, now);
-  return `changed ${when === 'Just now' ? 'just now' : when}`;
+  return `changed ${inlineRelativeTime(changedAt, now)}`;
 }
 
 /** The whole report in one line, for a title or a copy: "Blocked: waiting for review". */

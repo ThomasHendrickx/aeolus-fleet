@@ -262,7 +262,7 @@ async function checkGuardLayout(element: HTMLElement) {
 /** Approval problems (docs/design/approval-problems, section 5): an asking failure that repeats, a rejected answer with its message. */
 const ASKING_FAILED = {
   kind: 'asking-failed',
-  at: minutesAgo(2),
+  at: new Date(NOW.getTime() - 125_000).toISOString(),
   firstAt: minutesAgo(9),
   count: 4,
   action: 'Bash: rm -rf build',
@@ -308,7 +308,7 @@ export const ApprovalsAskingFailed: Story = {
     ]);
     await expect(within(approvals).getByText('2 min ago')).toHaveAttribute('dateTime', ASKING_FAILED.at);
     const at = new Date(ASKING_FAILED.at);
-    const expectedTitle = `28 Sep 2026, ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}:00`;
+    const expectedTitle = `${String(at.getDate())} Sep 2026, ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}:55`;
     await expect(within(approvals).getByText('2 min ago')).toHaveAttribute('title', expectedTitle);
     await checkGuardLayout(within(canvasElement).getByTestId('crew-request'));
   },

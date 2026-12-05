@@ -10,7 +10,7 @@ import type { SettingsRow } from '../../../../lib/crew-settings-form';
 import { harnessWord } from '../../../../lib/harness';
 import type { LabelChip as LabelChipData } from '../../../../lib/labels';
 import { machineLabelsText, noMatchWords } from '../../../../lib/machine-labels';
-import { clockTime, fullDateTime, relativeTime, sinceTime } from '../../../../lib/relative-time';
+import { clockTime, fullDateTime, inlineRelativeTime, relativeTime, sinceTime } from '../../../../lib/relative-time';
 import { capitalised, OPERATOR_NAME } from '../../../../lib/sentence';
 import { Button, Tooltip, TooltipContent, TooltipTrigger, InlineError, StatusBadge } from '@aeolus-fleet/ui';
 import { LabelChip } from '../../../../components/molecules/label-chip';
@@ -108,16 +108,18 @@ const NOTE_TONES = {
 } as const;
 
 /** A fact about the crew under the card's head: muted, or in its alert tone (docs/design/conventions.md, "Colour"). */
-function Note({ tone, icon, children }: { tone: keyof typeof NOTE_TONES; icon: ReactNode; children: ReactNode }) {
-  const role = tone === 'attention' ? 'alert' : tone === 'waiting' ? 'status' : 'note';
+function Note({
+  tone, icon, children, isHistorical = false,
+}: { tone: keyof typeof NOTE_TONES; icon: ReactNode; children: ReactNode; isHistorical?: boolean }) {
+  const role = isHistorical ? 'note' : tone === 'attention' ? 'alert' : tone === 'waiting' ? 'status' : 'note';
   return (
     <div
       role={role}
-      data-testid="crew-request-note"
-      className={`flex items-start gap-2 rounded-lg border px-3 py-2.5 text-meta [&_svg]:mt-0.5 [&_svg]:size-(--size-icon-sm) [&_svg]:shrink-0 ${NOTE_TONES[tone]}`}
+      data-testid={isHistorical ? 'crew-request-approval-problem' : 'crew-request-note'}
+      className={`flex items-start gap-2 rounded-lg border px-3 ${isHistorical ? 'py-2' : 'py-2.5'} text-meta [&_svg]:mt-0.5 [&_svg]:size-(--size-icon-sm) [&_svg]:shrink-0 ${NOTE_TONES[tone]}`}
     >
       {icon}
-      <span>{children}</span>
+      <span className={isHistorical ? 'min-w-0 break-words' : undefined}>{children}</span>
     </div>
   );
 }
@@ -216,32 +218,24 @@ const ANSWER_CHECK_WORDS: Record<Extract<ApprovalProblem, { kind: 'answer-not-co
 
 /** One problem in the attention tone: the kind, when, how often, the action and the cause; a rejected answer links to its message. */
 function ApprovalProblemLine({ problem, now }: { problem: ApprovalProblem; now: Date }) {
-  const when = relativeTime(new Date(problem.at), now);
   return (
-    <div
-      role="alert"
-      data-testid="crew-request-approval-problem"
-      className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-meta [&_svg]:mt-0.5 [&_svg]:size-(--size-icon-sm) [&_svg]:shrink-0 ${NOTE_TONES.attention}`}
-    >
-      <CircleX aria-hidden />
-      <span className="min-w-0 break-words">
-        <strong className="font-medium">{problem.kind === 'asking-failed' ? 'Asking failed' : 'Answer not counted'}</strong>{' '}
-        <Time at={problem.at} now={now}>
-          {when === 'Just now' ? 'just now' : when}
-        </Time>
-        {problem.count > 1 ? `, ${String(problem.count)} times` : null}: <span className="font-mono text-id break-all">{problem.action}</span>.{' '}
-        {problem.kind === 'asking-failed' ? (
-          problem.cause
-        ) : (
-          <>
-            {ANSWER_CHECK_WORDS[problem.cause]}{' '}
-            <Link href={`/messages/${problem.messageId}`} data-testid="crew-request-approval-message" className="font-medium underline underline-offset-3">
-              Open message
-            </Link>
-          </>
-        )}
-      </span>
-    </div>
+    <Note tone="attention" icon={<CircleX aria-hidden />} isHistorical>
+      <strong className="font-medium">{problem.kind === 'asking-failed' ? 'Asking failed' : 'Answer not counted'}</strong>{' '}
+      <Time at={problem.at} now={now}>
+        {inlineRelativeTime(new Date(problem.at), now)}
+      </Time>
+      {problem.count > 1 ? `, ${String(problem.count)} times` : null}: <span className="font-mono text-id break-all">{problem.action}</span>.{' '}
+      {problem.kind === 'asking-failed' ? (
+        problem.cause
+      ) : (
+        <>
+          {ANSWER_CHECK_WORDS[problem.cause]}{' '}
+          <Link href={`/messages/${problem.messageId}`} data-testid="crew-request-approval-message" className="font-medium underline underline-offset-3">
+            Open message
+          </Link>
+        </>
+      )}
+    </Note>
   );
 }
 
