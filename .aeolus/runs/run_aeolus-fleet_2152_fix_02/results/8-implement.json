@@ -1,0 +1,77 @@
+{
+  "task": "run-aeolus-fleet-2152-fix-02-78ae56-8-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2152",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On a ship page where the current session's computer has trierarch ship name host-a and location/machine description machine-a, the computer is identified by one consistent name, host-a, across the current location, crew request and delivery information; machine-a is not presented as a second computer.",
+      "met": true,
+      "evidence": "Actual ShipPageFor Storybook scenarios Detail Refreshes First, Way Refreshes First, Release And Recrew and Hand Crew Release passed: matched lease shows host-a without machine-a; both dialog paths use the same name."
+    },
+    {
+      "id": "AC2",
+      "criterion": "A computer's own trierarch ship page likewise does not introduce a second computer name via its location description when that description differs from its ship name.",
+      "met": true,
+      "evidence": "Actual ShipPageFor Trierarch Own Page scenario passed; the own trierarch name remains canonical without a matching way snapshot."
+    },
+    {
+      "id": "AC3",
+      "criterion": "When there is no known trierarch for a session, its existing location description or location kind remains visible; when uncrewed the existing No session indication remains. A different computer is not conflated with the current one.",
+      "met": true,
+      "evidence": "Actual ShipPageFor Detail Refreshes First, Way Refreshes First, Unknown Trierarch, Lease Identity Unavailable and No Session scenarios passed. Core unit tests and Postgres history integration prove the open, ended and replacement lease ID; authorized console API integration proves it matches ShipDetail.currentLease.id."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Crew request links still open the assigned trierarch's machine/ship by its ID, and delivery state (silent, busy, idle, waiting) and location kind, model and last-seen information remain intact and readable on desktop and mobile.",
+      "met": true,
+      "evidence": "Actual page stories assert the unchanged assignment link by ID, Device, model, last seen, Idle and Received; Release On Phone passed. Existing ship-way unit cases for busy, idle, silent and waiting passed in the full gate."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2152_fix_02",
+  "step": 8,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Correlate the ship's open lease across detail and way; show its computer consistently in the page and both release confirmations.",
+  "commit": "652dc829556d8d8336d82e3e1be329460a67c826",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7575/7575"
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "answers": [
+    {
+      "id": "B1",
+      "fixed": "652dc829556d8d8336d82e3e1be329460a67c826"
+    },
+    {
+      "id": "B2",
+      "fixed": "652dc829556d8d8336d82e3e1be329460a67c826"
+    },
+    {
+      "id": "B3",
+      "fixed": "652dc829556d8d8336d82e3e1be329460a67c826"
+    },
+    {
+      "id": "B4",
+      "fixed": "652dc829556d8d8336d82e3e1be329460a67c826"
+    }
+  ],
+  "notes": [
+    "Red tests showed the missing lease ID and visible stale or inconsistent names; the core and page fixes pass their named regressions.",
+    "The final npm run check:push passed: 323 integration tests, all workspace typechecks, lint, 7575 unit tests, and query plans. Targeted Postgres authorization/history integrations: 69 passed. Actual page and moved ShipActions stories: 29 passed.",
+    "Read contract: fleet.shipWay's non-null lease now carries its existing typed ID. The Prisma projection changes no query. Plans: None, because the selected lease ID was already read.",
+    "Canonical presentation lives in ship/services; the generic location-kind fallback lives in shared lib/location because two features use it. Overview and Needs crew callers retain the original presentation."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2152_fix_02/implementation.md"
+  ]
+}
