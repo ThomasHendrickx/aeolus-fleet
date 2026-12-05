@@ -153,3 +153,83 @@ Start state: an authenticated console operator on the fleet overview with crewed
 - Blast radius: console. Fleet List layout and adjacent desktop columns.
 
 Closes #2136
+
+```json
+{
+  "task": "run-aeolus-fleet-2136-fix-02-78ae56-10-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2136",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2136_fix_02",
+  "step": 10,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Repaired PR #2180’s missing Walk section; guardrail, Walk replay and full check:push pass with the approved UI unchanged.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At a 1280 px window in fleet overview List view, the Seen cell visibly renders the activity kind and age (or the word unknown) alongside its last-seen age, without requiring hover, for every activity kind.",
+      "met": true,
+      "evidence": "fleet-table.tsx:227,323-326 (Seen 13%, last seen stacked above activity); fleet-table.stories.tsx ActivityLaptop (976 px, all kinds and unknown, text scrollWidth <= clientWidth, within Seen, 40 px rows), red on base in 9f4bebb37, passing at 9c0f6ce8b. End to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The 1920 px list continues to show both ages and the activity icon/text; a row without observed activity continues to show only its last-seen age, or nothing if it has no session.",
+      "met": true,
+      "evidence": "fleet-table.stories.tsx ActivityWide (1616 px) with triage and awaiting-ship assertions, passing. End to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "At 1280 and 1920 px the table fits its available content width without horizontal scrolling or overlap, all column headers and the Ship, Status, Report, Squadron and labels, Runs on and Actions cells remain usable, and row menu and Seen sorting remain accessible.",
+      "met": true,
+      "evidence": "fleet-table.tsx:216-225,314 (Report 18% px-1, Runs on 25%); activityAtWidth asserts table width, row menu, Runs on tag and Report next step (red in 2d25254d3, green at 530201701); scratch probe at 976/1616 px over 15 stories found no new overlap, production next step ends 10.8 px inside Report. End to end: QA."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ship detail activity retains its existing full wording and hover title, unknown tone and null state; the phone list continues to show its existing session metadata and actions.",
+      "met": true,
+      "evidence": "activity-line.tsx and PhoneList untouched; activity-line.stories.tsx (5) and ActivityPhone, Phone, MockupRowsPhone passing. End to end: QA."
+    }
+  ],
+  "findings": [],
+  "commit": "1725ecb6d7e25ede59e71f1d67981b611600314a",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7593/7594",
+      "skipped": 1
+    }
+  ],
+  "pr": "https://github.com/ThomasHendrickx/aeolus-fleet/pull/2180",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1) in 501ms; added 899 packages in 15s."
+    }
+  ],
+  "notes": [
+    "The failure was Guardrails / Walk section, not a product defect. The draft PR body now contains the required start state and numbered user-visible Walk, evidence, merge danger and issue link; the approved product diff remains unchanged.",
+    "Walk section: ok against the updated body; Walk API replay 6/6; full check:push passed (323 integration tests, typecheck, lint, 7593 unit tests with one skip, query plans). No manual walk or end-to-end specs run.",
+    "Preserve the Walk in the final PR body; CI must use a fresh pull_request event with the updated body, not rerun the old event payload."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2136_fix_02/implementation.md"
+  ]
+}
+```
