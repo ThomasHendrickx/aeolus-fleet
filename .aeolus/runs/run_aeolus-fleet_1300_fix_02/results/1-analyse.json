@@ -1,0 +1,48 @@
+{
+  "task": "run-aeolus-fleet-1300-fix-02-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1300",
+  "runId": "run_aeolus-fleet_1300_fix_02",
+  "step": 1,
+  "stage": "analyse",
+  "status": "done",
+  "decision": "ready",
+  "size": "standard",
+  "summary": "Explicit unlimited retention loses its origin in the fleet-manager read model before Overview checks visibility.",
+  "cause": "FleetLimitReads.applied returns effective retention only, then fleet.limits exposes just days and keptFrom. Explicit fleet/null and inherited unset are indistinguishable; hasLimits hides the card before retentionLine can show kept for good.",
+  "plan": "Red first: add console-limits E2E for no limits, inherited 30, fleet 1, fleet null and back to default; add unit, schema and Postgres/tRPC regressions for explicit versus inherited null. Reuse existing RetentionSetting and resolution, conveying setting origin via existing fleet:read read contract without altering enforcement, pruning or persistence. Update schema/serializer and fixtures, then adjust predicate while preserving existing copy, meters and access rules. Run affected unit, integration, Storybook, E2E and existing quota/pruning regressions. Standard size because read-model and API contract changes span packages.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "With ship and daily-message quotas unset, explicitly setting fleet retention to unlimited while installation default is 30 days shows Limits and the exact line Finished history is kept for good; both existing meters say No limit.",
+      "met": false,
+      "evidence": "Confirmed missing by inspection: fleet.limits strips setting origin; hasLimits returns false for three effective nulls."
+    },
+    {
+      "id": "AC2",
+      "criterion": "With quotas unset and retention following an unset installation default, Limits remains absent.",
+      "met": false,
+      "evidence": "Existing console-limits E2E and hasLimits unit test document the condition; not rerun."
+    },
+    {
+      "id": "AC3",
+      "criterion": "With quotas unset, inherited 30-day retention and a fleet override of 1 day show their corresponding text; setting retention back to default restores 30 days.",
+      "met": false,
+      "evidence": "Existing retentionLine covers singular/plural; exercise configuration transitions in E2E."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Existing quota meters, reached-limit notices, access-dependent account link and kept-history cutoff remain unchanged.",
+      "met": false,
+      "evidence": "Regression coverage in limits unit, story and integration suites; not rerun."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1300_fix_02/requirements.md"
+  ]
+}
