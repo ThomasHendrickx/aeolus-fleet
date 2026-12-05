@@ -177,7 +177,9 @@ export const Refused: Story = {
     await expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
     await expect(within(dialog).getByRole('button', { name: 'Change owner' })).toBeEnabled();
     const choices = await openTheList();
-    await expect(within(choices).getByRole('option', { name: /charlotte.*Current/ })).toBeVisible();
+    await waitFor(async () => {
+      await expect(within(choices).getByRole('option', { name: /charlotte.*Current/ })).toBeVisible();
+    });
   },
 };
 
