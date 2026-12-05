@@ -11,4 +11,8 @@ Issue <https://github.com/thomashendrickx/aeolus-fleet/issues/2152>
 - **Step 5.** Implement done: Use the trierarch ship name consistently in the ship summary while preserving reported locations for hand crew. Next: review, round 1 of 3.
 - **Step 6.** Review changes: Request changes: B1, a hand crew of a ship still assigned to a trierarch shows the trierarch name as its location. Next: fix.
 - **Step 7.** Fix done: Preserve the reported location when argo hand crews a ship assigned to a trierarch. Next: review, round 2 of 3.
-- **Step 8.** Review approve: Approve: B1 fixed, a hand crew of an assigned ship keeps its reported location; all four criteria hold. The run is finished.
+- **Step 8.** Review approve: Approve: B1 fixed, a hand crew of an assigned ship keeps its reported location; all four criteria hold. Waiting for green CI before marking the PR ready.
+- **Step 9.** Checked CI for the run’s finish. Waiting for green CI before marking the PR ready.
+- **Step 10.** Checked CI for the run’s finish. Next: implement.
+- **Step 11.** Implement done: Fixed the failing Walk section guardrail by documenting the visible ship-page change on PR #2176. Next: review, round 3 of 3.
+- **Step 12.** Review approve: Approve the finish repair: PR #2176 now has a Walk section, Guardrails passes, no product code changed. The run is finished.
