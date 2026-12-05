@@ -102,3 +102,54 @@ The Activity Laptop story failed on the base layout (58 px text scroll width, 2 
   ]
 }
 ```
+
+## Finish repair (step 10)
+
+The Guardrails job failed at Walk section because draft PR #2180 had only the run preamble. The approved implementation and regression commits are unchanged. Updated the PR body with a user-visible Walk and verified the actual body against `scripts/check-walk-section.ts` (Walk section: ok). No manual walk has been performed.
+
+The stage unit tests passed (7593 passed, one skipped); Walk API replay with the updated body passed (6/6). The full repository `check:push` gate passed, including typecheck, lint, 323 integration checks, unit tests and query plans.
+
+Preserve the following body when finishing the draft. CI must run for a new pull request event with the updated body, rather than rerunning the old event payload.
+
+## Summary
+
+The fleet List view now stacks the last-seen age above terminal activity in the Seen column, leaving readable activity text at laptop widths. The Report column keeps enough room for its next-step text.
+
+```
+Seen
+  last-seen age
+  terminal icon + activity kind and age
+```
+
+## Evidence
+
+- Before: Activity Laptop reproduced 58 px of activity text in a 2 px client width.
+- After: Activity Laptop and Activity Wide assert that the activity text fits within the Seen cell, the table fits its content area, and the report next step and row menu remain accessible. Review recorded 59/59 FleetTable and ActivityLine stories passing.
+
+## Walk
+
+Start state: an authenticated console operator on the fleet overview with crewed ships reporting recent activity of each kind, a ship with unknown or stale activity, a ship without observed activity, and a ship awaiting a session. Use a desktop browser.
+
+1. Set the browser window to 1280 px wide.
+   Shows: the fleet overview is usable at laptop width.
+2. Select List.
+   Shows: the Seen column displays last-seen age and the terminal activity icon and kind with its age (or unknown), without needing hover. A row without observed activity displays only its last-seen age; a row without a session has no age. The table and row actions remain within the available width.
+3. Sort by Seen.
+   Shows: rows reorder by last-seen age and the activity text remains readable.
+4. Open a row action menu.
+   Shows: the menu opens and its actions are accessible.
+5. Dismiss the menu.
+   Shows: the list is visible again.
+6. Set the browser window to 1920 px wide.
+   Shows: both age and activity remain readable, with neighbouring columns and report next steps usable.
+7. Open a crewed ship's details.
+   Shows: its existing full activity wording and hover title are unchanged.
+8. Set the browser to a phone width and return to the fleet overview.
+   Shows: the phone layout retains session metadata and its row actions.
+
+## Merge danger
+
+- Door: two-way. Reverting restores the former table proportions and Seen cell layout.
+- Blast radius: console. Fleet List layout and adjacent desktop columns.
+
+Closes #2136
