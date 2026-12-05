@@ -1,0 +1,53 @@
+{
+  "task": "run-aeolus-fleet-1300-fix-02-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1300",
+  "runId": "run_aeolus-fleet_1300_fix_02",
+  "step": 3,
+  "stage": "review",
+  "status": "done",
+  "decision": "changes",
+  "summary": "Code meets AC1 to AC4 with tests; blueprint and architecture docs not updated for the new visibility rule and retention.setting (B1).",
+  "commit": "2ca11da000c0268bb13427a4502fba0a6bdc1065",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "With ship and daily-message quotas unset, explicitly setting fleet retention to unlimited while installation default is 30 days shows Limits and the exact line Finished history is kept for good; both existing meters say No limit.",
+      "met": true,
+      "evidence": "packages/console/lib/limits.ts:44 hasLimits counts setting.kind fleet; limits.test.ts explicit kept-for-good case, ExplicitUnlimitedRetention story, read-fleet-limits.test.ts and limits.integration.test.ts; end to end: QA"
+    },
+    {
+      "id": "AC2",
+      "criterion": "With quotas unset and retention following an unset installation default, Limits remains absent.",
+      "met": true,
+      "evidence": "packages/console/lib/limits.ts:44 default/null stays false; limits.test.ts \"are shown when any limit applies, and not without one\"; read-fleet-limits.test.ts default setting; end to end: QA"
+    },
+    {
+      "id": "AC3",
+      "criterion": "With quotas unset, inherited 30-day retention and a fleet override of 1 day show their corresponding text; setting retention back to default restores 30 days.",
+      "met": true,
+      "evidence": "retentionLine unchanged on effective days; read-fleet-limits.test.ts and limits.integration.test.ts transitions fleet null, fleet 1, default 30; retentionLine day/days tests; end to end: QA"
+    },
+    {
+      "id": "AC4",
+      "criterion": "Existing quota meters, reached-limit notices, access-dependent account link and kept-history cutoff remain unchanged.",
+      "met": true,
+      "evidence": "Meter, notice and keptFrom code untouched; enforcement and pruning still use appliedLimits; existing limits.test.ts cases, account-link stories, rest and indexed-plan integration tests; 1742 related unit tests passed"
+    }
+  ],
+  "blocking": [
+    {
+      "id": "B1",
+      "finding": "docs/blueprint.md:630 still says Limits hides with no limit and no retention, and docs/architecture.md:64 lists fleet.limits retention without the new required retention.setting. Fix: reword the blueprint visibility rule (shows when any limit applies or the fleet sets its own retention, including kept for good; hidden when no limit applies and retention follows an unset default) and add the retention setting to the fleet.limits description in architecture.md.",
+      "file": "docs/blueprint.md"
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1300_fix_02/review-1.md"
+  ]
+}
