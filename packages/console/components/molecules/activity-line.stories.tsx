@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
+import { expect, within } from 'storybook/test';
 
 import { ActivityLine } from './activity-line';
 
@@ -17,8 +18,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Row: Story = {};
-export const RowUnknown: Story = { args: { activity: TRIERARCH_DOWN } };
-export const ShipPage: Story = { args: { variant: 'full' } };
+/** The hover holds the activity text whole, so a row that cuts it with an ellipsis can still be read. */
+const hoverHolds = (text: string): Story['play'] => async ({ canvasElement }) => {
+  await expect(within(canvasElement).getByTestId('ship-activity').getAttribute('title')).toMatch(new RegExp(`^${text} · `));
+};
+
+export const Row: Story = { play: hoverHolds('tool 2 min') };
+export const RowUnknown: Story = { args: { activity: TRIERARCH_DOWN }, play: hoverHolds('unknown') };
+export const ShipPage: Story = { args: { variant: 'full' }, play: hoverHolds('Tool call 2 min ago') };
 export const ShipPageUnknown: Story = { args: { variant: 'full', activity: TRIERARCH_DOWN } };
 export const CrewedByHand: Story = { args: { activity: null } };
