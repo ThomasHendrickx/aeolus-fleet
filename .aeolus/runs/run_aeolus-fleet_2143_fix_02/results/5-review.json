@@ -1,0 +1,53 @@
+{
+  "task": "run-aeolus-fleet-2143-fix-02-78ae56-5-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2143",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "In Commission a ship > Extra permissions, each permission checkbox accessible name is its permission name once and nothing else (getByRole checkbox name Read the fleet exact finds it).",
+      "met": true,
+      "evidence": "commission-dialog.tsx:303 uses PermissionChoices; permission-choices.tsx:28,30 name-only aria-labelledby; commission-dialog.stories.tsx:69-76 PermissionNamedOnce asserts exact name."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The scope code and description (or hint) stay exposed as the checkbox accessible description, not in its name.",
+      "met": true,
+      "evidence": "permission-choices.tsx:28,31 references scope and hint/description separately; commission-dialog.stories.tsx:73 and ship-permissions.stories.tsx:45-49,69-71 check full descriptions."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The ship page Permissions panel, which shares PermissionChoices, names its checkboxes the same way.",
+      "met": true,
+      "evidence": "ship-permissions.tsx:40 uses the same molecule; ship-permissions.stories.tsx:43-49,64-71 checks ordinary, locked and overlapping scope names/descriptions."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Clicking anywhere on a choice row still toggles its checkbox; locked or disabled choices stay disabled.",
+      "met": true,
+      "evidence": "permission-choices.tsx:25-31 ties label to matching unique control ID and retains disabled guard; commission-dialog.stories.tsx:75-76 and ship-permissions.stories.tsx:73-78 assert independent row activation, and :35-36,47-49 disabled state."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The e2e commission walk that picks an extra permission by its scope code still finds and checks it.",
+      "met": true,
+      "evidence": "e2e/commission-a-ship.e2e.test.ts:84-94 searches scope and clicks through permissions-choice testid intersected with exact-name role; separate checked assertion and :257-265,273-280 stored-scope assertions remain. End to end: none (QA off); not run."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2143_fix_02",
+  "step": 5,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve: B1 and B2 resolved; all five criteria evidenced. Local diagnostics unavailable because dependencies are not installed.",
+  "commit": "1d533c10e5955043e954ce93f5094b8bb61c7cd3",
+  "blocking": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2143_fix_02/review-2.md"
+  ]
+}
