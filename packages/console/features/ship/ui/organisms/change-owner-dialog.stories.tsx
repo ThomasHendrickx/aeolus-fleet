@@ -168,10 +168,28 @@ export const Refused: Story = {
     await pickAndChange(list, /orchestrator/);
     await expect(args.onSubmit).toHaveBeenCalledWith(AGENT.id);
     await waitFor(async () => {
-      await expect(await screen.findByText("The proposed owner chain contains an ownership cycle Nothing changed.")).toBeVisible();
+      await expect(await screen.findByText('The proposed owner chain contains an ownership cycle. Nothing changed.')).toBeVisible();
     });
-    await expect(screen.getByText('Couldn’t change the owner')).toBeVisible();
-    await expect(screen.getByTestId('change-owner-field')).toHaveValue(AGENT.name);
+    const dialog = screen.getByTestId('change-owner-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(within(dialog).getByRole('alert')).toHaveTextContent('Couldn’t change the owner');
+    await expect(within(dialog).getByTestId('change-owner-field')).toHaveValue(AGENT.name);
+    await expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();
+    await expect(within(dialog).getByRole('button', { name: 'Change owner' })).toBeEnabled();
+    const choices = await openTheList();
+    await waitFor(async () => {
+      await expect(within(choices).getByRole('option', { name: /charlotte.*Current/ })).toBeVisible();
+    });
+  },
+};
+
+/** A refusal already ending in a full stop still has just one sentence boundary. */
+export const RefusedWithFullStop: Story = {
+  args: { error: 'The proposed owner chain contains an ownership cycle.' },
+  play: async () => {
+    await waitFor(async () => {
+      await expect(screen.getByText('The proposed owner chain contains an ownership cycle. Nothing changed.')).toBeVisible();
+    });
   },
 };
 
