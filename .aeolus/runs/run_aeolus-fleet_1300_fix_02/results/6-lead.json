@@ -1,0 +1,48 @@
+{
+  "task": "run-aeolus-fleet-1300-fix-02-78ae56-6-lead",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1300",
+  "runId": "run_aeolus-fleet_1300_fix_02",
+  "step": 6,
+  "stage": "lead",
+  "status": "done",
+  "decision": "one-more-round",
+  "situation": "blocked",
+  "summary": "Retry fix once without production changes; the behavior was implemented red-first and the rejected commit only moved the existing schema.",
+  "why": "The original implementation has red commit d5c5e6bc3 before green 410ff0bce, as confirmed in review-1.md. Step 4 fixed B1 in the documentation. Step 5's ba9756a1c only relocates identical retention schema declarations, preserves public exports and changes their import site; it does not add behavior. The step 5 report records a passing check:push. The runner's redFirst check nevertheless rejects the step 5 result because that stage had no new red commit. This history cannot be rewritten, and inventing a red test after the fact is not evidence. One additional fix round from the current head can report the already resolved finding and rerun the required checks without changing product code; if the checker still rejects the immutable historical commit, route the exact error to the owner rather than attempting another code change or bypassing the check.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "With ship and daily-message quotas unset, explicitly setting fleet retention to unlimited while installation default is 30 days shows Limits and the exact line Finished history is kept for good; both existing meters say No limit.",
+      "met": true,
+      "evidence": "packages/console/lib/limits.ts:44 hasLimits counts setting.kind fleet; limits.test.ts explicit kept-for-good case, ExplicitUnlimitedRetention story, read-fleet-limits.test.ts and limits.integration.test.ts; end to end: QA; prior review evidence, no new QA performed by Lead."
+    },
+    {
+      "id": "AC2",
+      "criterion": "With quotas unset and retention following an unset installation default, Limits remains absent.",
+      "met": true,
+      "evidence": "packages/console/lib/limits.ts:44 default/null stays false; limits.test.ts \"are shown when any limit applies, and not without one\"; read-fleet-limits.test.ts default setting; end to end: QA; prior review evidence, no new QA performed by Lead."
+    },
+    {
+      "id": "AC3",
+      "criterion": "With quotas unset, inherited 30-day retention and a fleet override of 1 day show their corresponding text; setting retention back to default restores 30 days.",
+      "met": true,
+      "evidence": "retentionLine unchanged on effective days; read-fleet-limits.test.ts and limits.integration.test.ts transitions fleet null, fleet 1, default 30; retentionLine day/days tests; end to end: QA; prior review evidence, no new QA performed by Lead."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Existing quota meters, reached-limit notices, access-dependent account link and kept-history cutoff remain unchanged.",
+      "met": true,
+      "evidence": "Meter, notice and keptFrom code untouched; enforcement and pruning still use appliedLimits; existing limits.test.ts cases, account-link stories, rest and indexed-plan integration tests; 1742 related unit tests passed; prior review evidence, no new QA performed by Lead."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "notes": [
+    "Next fix stage: preserve the current branch and B1 documentation; no production changes, no synthetic red tests, no history rewrite. Run the required test project and accurately report B1 as fixed by 24404d5ce; cite the original red/green commits and the behavior-preserving refactor as historical evidence. Use the current valid origin head and the new stage's own identity and result path. If redFirst still rejects existing history, stop and expose the check error to the owner; do not circumvent it.",
+    "After a valid fix result, return to review and QA, including the real browser retention transitions; QA is not waived."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
