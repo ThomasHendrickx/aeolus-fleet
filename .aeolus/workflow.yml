@@ -17,3 +17,7 @@ redFirst: true
 installCommand: [npm, exec, --yes, "--package=node@26", --, npm, ci, --no-audit, --no-fund]
 testCommand: [npm, exec, --yes, "--package=node@26", --, node, ./node_modules/vitest/vitest.mjs, run, --project, "*:unit"]
 testTimeoutMs: 600000
+# Stage worktrees start without node_modules: each stage installs first, as installCommand does.
+worktree:
+  setup:
+    - [npm, exec, --yes, "--package=node@26", --, npm, ci, --no-audit, --no-fund]
