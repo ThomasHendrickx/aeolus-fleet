@@ -1,0 +1,77 @@
+{
+  "task": "run-aeolus-fleet-2149-fix-01-78ae56-3-lead",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2149",
+  "status": "needs-decision",
+  "decision": "ask",
+  "runId": "run_aeolus-fleet_2149_fix_01",
+  "step": 3,
+  "stage": "lead",
+  "situation": "blocked",
+  "summary": "Ask for an authorized representative timing environment before claiming the console latency incident fixed.",
+  "why": "The implementation proves two avoidable waits were reduced and adds measurement points; it does not establish the dominant incident delay or the required normal/peak first-ship and read latency. Hosted list task enrichment remains synchronous. Requirements AC1-AC3 are still open; AC4 and AC5 have reported unit evidence. Repeating speculative code changes cannot supply the missing deployment measurements. My choice is to obtain sanitized baseline traces and an authorized representative signed-in test environment, then replan around measured bottlenecks. No change to authentication or task authorization is justified by the present evidence.",
+  "note": "Can the owner provide sanitized phase timing from the affected deployment and authorize a representative signed-in test environment and normal/peak load measurement for this branch? No credentials or identifying data should be put in the run or GitHub.",
+  "pick": "Provide measurement setup and replan",
+  "choices": [
+    {
+      "label": "Provide measurement setup and replan",
+      "detail": "Supply sanitized baseline timing and arrange authorized representative signed-in measurement of the changed branch. Replan around matching card/list and normal/peak timings. Use existing reads.session, reads.answer, reports.fleet, reports.fleet.body, reports.session and reports.taskViews instrumentation; attribute waits before selecting further code changes. Verify AC1-AC3, keep AC4 and AC5, and retain the existing committed work. Do not treat local tests alone as production evidence.",
+      "decision": "replan"
+    },
+    {
+      "label": "Stop until representative measurement is possible",
+      "detail": "Preserve the committed improvements and blocked evidence, without marking the issue fixed or waiving any criterion. Resume when sanitized baseline and a representative authorized test environment are available.",
+      "decision": "stop"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Signed-in overview containing ships shows its first real ship within two seconds under representative normal and peak load, within the five-second page budget.",
+      "met": false,
+      "evidence": "Harbour first-page tests and FleetOverview render state remove the wait for later pages and the independent count request. The normal/peak two-second browser timing is not measured; no representative deployment or signed-in load trace was supplied."
+    },
+    {
+      "id": "AC2",
+      "criterion": "With fast dependencies, console-owned reads behind the overview answer close to their upstream calls; prove via before/after route and dependency timing, targeting the existing read budgets p95 <100 ms, p99 <500 ms and errors <1%.",
+      "met": false,
+      "evidence": "account-name.test.ts proves one fewer console.session call for each gated account-name read; telemetry.test.ts proves report route and upstream phase spans. Production before/after latency percentiles and error rate are not measured."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Optional header, plugin and task enrichment work does not unnecessarily block ship presentation; filtering, paging, cards/list and live updates still work.",
+      "met": false,
+      "evidence": "Harbour cards appear from loaded pages and count stays pending; live-fleet.test.ts preserves page and filter updates. Independent named reads are covered by console-read.test.ts. Hosted report list enrichment remains synchronous until the trace identifies its impact; no browser check was run."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Existing session expiry, signed-in-elsewhere, refusals and per-viewer cross-fleet task authorization remain unchanged.",
+      "met": true,
+      "evidence": "console-gate.test.ts, console-read.test.ts, proxy.test.ts, session-fetch.test.ts and report-read.test.ts preserve ended/signed-in-elsewhere/refusal handling and fresh per-request and cross-fleet task authorization; message-task-views tests remain unchanged."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Regression evidence separates console overhead from upstream latency and preserves independently requested reads rather than batching behind the slowest.",
+      "met": true,
+      "evidence": "telemetry.test.ts verifies report route histogram and upstream phase spans, and console-read.test.ts proves a fast read completes while another is held with a different authenticated fleet. account-name.test.ts proves the redundant dependency call is gone."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed: generated Prisma Client (7.10.1) in 509ms; added 899 packages in 19s. Deprecated dependencies and install-script allowScripts warnings only."
+    }
+  ]
+}
