@@ -1,10 +1,9 @@
 import type { FleetId } from '@aeolus-fleet/common';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { assert, beforeEach, describe, expect, it } from 'vitest';
 
 import { addAgentShip, addViewerShip, crewAboard, deliveryInFlight, initialiseFleet, operatorCaller, withInstallationSettings } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import type { ShipCaller } from './caller.js';
-import { FOLLOWING_DEFAULTS } from '../registry/limits.js';
 import { createReadFleetLimits, type ReadFleetLimits } from './read-fleet-limits.js';
 
 let core: InMemoryCore;
@@ -61,16 +60,18 @@ describe("reading the caller's fleet's limits", () => {
     withInstallationSettings(core, { defaultRetentionDays: 30 });
     const keptFrom = new Date('2026-09-04T11:00:00.000Z');
     core.state.fleetPrunes.push({ fleetId, prunedAt: core.clock.now(), keptFrom });
+    const defaults = await core.fleets.limitSettings(fleetId);
+    assert(defaults);
 
-    await core.fleets.setLimitSettings(fleetId, { ...FOLLOWING_DEFAULTS, retention: { kind: 'fleet', days: 1 } });
+    await core.fleets.setLimitSettings(fleetId, { ...defaults, retention: { kind: 'fleet', days: 1 } });
     expect((await readLimits(argo)).retention).toEqual({ days: 1, isSetForFleet: true, keptFrom });
-    await core.fleets.setLimitSettings(fleetId, { ...FOLLOWING_DEFAULTS, retention: { kind: 'fleet', days: null } });
+    await core.fleets.setLimitSettings(fleetId, { ...defaults, retention: { kind: 'fleet', days: null } });
     expect(await readLimits(argo)).toEqual({
       ships: { limit: null, count: 1 },
       dailyMessages: { limit: null, count: 0, resetsAt: new Date('2026-10-05T00:00:00.000Z') },
       retention: { days: null, isSetForFleet: true, keptFrom },
     });
-    await core.fleets.setLimitSettings(fleetId, FOLLOWING_DEFAULTS);
+    await core.fleets.setLimitSettings(fleetId, defaults);
     expect((await readLimits(argo)).retention).toEqual({ days: 30, isSetForFleet: false, keptFrom });
   });
 
