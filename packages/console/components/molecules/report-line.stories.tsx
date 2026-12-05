@@ -62,6 +62,21 @@ const MERGING = {
 export const TaskAndStepRow: Story = { args: { report: MERGING } };
 export const TaskAndStepOverview: Story = { args: { report: MERGING, isTimeInTitle: true } };
 export const TaskAndStepShipPage: Story = { args: { variant: 'full', report: MERGING } };
+export const LongNoteRow: Story = {
+  args: { report: { ...MERGING, note: 'Reviewing the complete report before sending the result to the runner' } },
+  decorators: [(Story) => <div className="w-80"><Story /></div>],
+  play: async ({ canvas }) => {
+    const note = canvas.getByText('Reviewing the complete report before sending the result to the runner');
+
+    await expect(getComputedStyle(note).whiteSpace).toBe('nowrap');
+    await expect(getComputedStyle(note).textOverflow).toBe('ellipsis');
+    await expect(note.scrollWidth).toBeGreaterThan(note.clientWidth);
+    await expect(canvas.getByTestId('ship-state')).toHaveTextContent('Working');
+    await expect(canvas.getByTestId('ship-report-task')).toBeVisible();
+    await expect(canvas.getByTestId('ship-report-step')).toBeVisible();
+    await expect(canvas.getByText('1 min')).toBeVisible();
+  },
+};
 export const IssueTaskRow: Story = { args: { report: { ...MERGING, task: REPORT_TASKS.issue, step: null } } };
 export const OtherUrlTaskRow: Story = { args: { report: { ...MERGING, task: REPORT_TASKS.otherUrl, step: null } } };
 export const MessageTaskRow: Story = { args: { report: { ...MERGING, note: 'Drafting the guide', task: REPORT_TASKS.message, step: { at: 1, of: 4 } } } };
