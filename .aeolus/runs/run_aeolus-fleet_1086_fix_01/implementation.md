@@ -29,6 +29,12 @@ None deliberately changed. Existing individual Resend and Dismiss controls remai
 - Resend is unavailable for a selection containing a ping or a message still loading. Dismiss remains available.
 - No database query was added or changed; the batch composes the existing transactional use cases.
 
+**Review fix (B1)**
+
+- The delivery checkbox now names the message preview and sender, or the destination while the message is still loading. It no longer announces an opaque delivery ID.
+- The Selected Deliveries story asserts the accessible name. It failed on the original label and all 15 drill-down stories passed after the fix.
+- The repository push gate passed: typecheck, lint, 323 integration-gate tests, 7575 unit tests (1 skipped), and query plans. There is no change to the planned end-to-end scenarios.
+
 ```yaml
 decision: done
 ```
