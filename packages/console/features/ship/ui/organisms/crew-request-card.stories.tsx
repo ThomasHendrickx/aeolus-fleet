@@ -307,6 +307,9 @@ export const ApprovalsAskingFailed: Story = {
       'Asking failed 2 min ago, 4 times: Bash: rm -rf build. The fleet did not answer whoami.',
     ]);
     await expect(within(approvals).getByText('2 min ago')).toHaveAttribute('dateTime', ASKING_FAILED.at);
+    const at = new Date(ASKING_FAILED.at);
+    const expectedTitle = `28 Sep 2026, ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}:00`;
+    await expect(within(approvals).getByText('2 min ago')).toHaveAttribute('title', expectedTitle);
     await checkGuardLayout(within(canvasElement).getByTestId('crew-request'));
   },
 };
@@ -320,6 +323,7 @@ export const ApprovalsAnswerNotCounted: Story = {
       'Asking failed 42 min ago, 2 times: Bash: rm -rf build. The fleet did not answer the send.',
     ]);
     await expect(within(approvals).getByRole('link', { name: 'Open message' })).toHaveAttribute('href', '/messages/msg_01m8vc45a920c40h6kd9ex6p84');
+    await expect(within(approvals).queryAllByRole('alert')).toEqual([]);
     await checkGuardLayout(within(canvasElement).getByTestId('crew-request'));
   },
 };

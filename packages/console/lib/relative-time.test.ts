@@ -13,6 +13,13 @@ describe('relativeTime', () => {
     expect(relativeTime(before(59_000), NOW)).toBe('Just now');
   });
 
+  it('uses sentence casing without changing other relative or absolute times', () => {
+    expect(relativeTime(before(59_000), NOW, 'inline')).toBe('just now');
+    expect(relativeTime(before(60_000), NOW, 'inline')).toBe('1 min ago');
+    expect(relativeTime(before(3_600_000), NOW, 'inline')).toBe('1 h ago');
+    expect(relativeTime(before(24 * 3_600_000), NOW, 'inline')).toBe('27 Sep, 14:21');
+  });
+
   it('counts whole minutes under an hour', () => {
     expect(relativeTime(before(6 * 60_000 + 30_000), NOW)).toBe('6 min ago');
   });
