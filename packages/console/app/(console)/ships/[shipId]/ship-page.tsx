@@ -150,12 +150,13 @@ export function ShipPageFor({ shipId, tab, messageId }: { shipId: ShipId; tab: S
           now={now}
           viewerFleetId={viewerFleetId}
           actions={ship.data ? <ShipActions ship={ship.data} compose={ComposeMessage} crewLineFlow={NewCrewLineFlow} /> : undefined}
-          crewRequest={ship.data ? <ShipCrewRequest ship={ship.data} timeline={timeline.items ?? []} now={now} /> : undefined}
+          crewRequest={ship.data ? <ShipCrewRequest ship={ship.data} timeline={timeline.items ?? []} now={now} servedBy={way.data?.lease?.by} /> : undefined}
           labels={ship.data ? <ShipPageLabels ship={ship.data} /> : undefined}
           permissions={ship.data ? <ShipPagePermissions ship={ship.data} /> : undefined}
           owner={ship.data && ship.data.ownerShipId !== null ? <ShipPageOwner ship={ship.data} /> : undefined}
           isPluginShip={pluginShipIds.has(shipId)}
           way={wayView && way.data?.lease ? <ShipWayLines view={wayView} onOpenMessage={openMessageAt} /> : undefined}
+          servedBy={way.data?.lease?.by}
           gatewayReader={gatewayReader}
         />
         {isNotFound || isRemoved ? null : <ShipSquadron shipId={shipId} now={now} />}

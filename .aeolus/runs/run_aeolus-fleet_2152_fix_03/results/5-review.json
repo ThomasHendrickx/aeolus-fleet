@@ -1,0 +1,79 @@
+{
+  "task": "run-aeolus-fleet-2152-fix-03-78ae56-5-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2152",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On a ship page where the assigned or serving trierarch is called host-a and the same computer is reported as machine-a, the computer is identified by one consistent name throughout the current ship summary: crew request, Location and Delivery (where present).",
+      "met": true,
+      "evidence": "ship-location.ts shipLocationDescription in ship-header.tsx MetaStrip; ship-location.test.ts assigned and serving cases; story ShipHeader/AssignedComputer. end to end: none (QA off)"
+    },
+    {
+      "id": "AC2",
+      "criterion": "The computer's link still opens the same machine (or trierarch ship if the plugin is absent), and silent/starting/restarting/releasing messages identify the same computer consistently without losing their status.",
+      "met": true,
+      "evidence": "Stories AssignedComputer (/trierarchs/<id>, silent Delivery line) and AssignedComputerWithoutPlugin (/ships/<id>); crew request status wording reads stage.trierarch.name, the name Location now shows. end to end: none (QA off)"
+    },
+    {
+      "id": "AC3",
+      "criterion": "A hand-crewed ship or a ship without a known serving trierarch continues to display its reported location, including an OTHER description; no session, plugin-watcher and pull states retain their existing meaning.",
+      "met": false,
+      "evidence": "B1: ship-location.ts:11 names the assigned trierarch for a hand crew (crewedBy argo) of a ship whose request is still assigned, on a pull or plugin-watcher lease; only the no-request case is tested."
+    },
+    {
+      "id": "AC4",
+      "criterion": "A trierarch ship’s own page does not present its own reported computer label as a second computer name beside its ship name; the location kind and neighbouring model, activity, report and timing fields remain available.",
+      "met": true,
+      "evidence": "shipLocationDescription returns null for kind trierarch; ship-location.test.ts trierarch case; story ShipHeader/Trierarch. end to end: none (QA off)"
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2152_fix_03",
+  "step": 5,
+  "stage": "review",
+  "decision": "changes",
+  "summary": "Request changes: B1, a hand crew of a ship still assigned to a trierarch shows the trierarch name as its location.",
+  "commit": "1c332a748bd7fc29849f48485cab802000d905c0",
+  "blocking": [
+    {
+      "id": "B1",
+      "file": "packages/console/features/ship/services/ship-location.ts",
+      "finding": "ship-location.ts:11 falls back to crewRequest.assignedTo.name whenever the request is assigned, also when the session is a hand crew (crewedBy argo, reachable via argo's starting prompt for an assigned ship awaiting crew, managed-or-assigned.ts:43-52) on a pull or plugin-watcher lease, so Location and the release confirm name the wrong computer (AC3). Fix: use the assigned name only when crewRequest.crewedBy?.id equals assignedTo.id or servedBy.kind is trierarch, else the reported description; add ship-location.test.ts cases for an assigned request crewed by argo (servedBy undefined, null, pluginWatcher) and set crewedBy to the trierarch in the assigned test and ASSIGNED_SHIP story fixture."
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Prisma schema loaded from src/adapters/prisma/schema.prisma.\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 509ms\nadded 899 packages in 15s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "lessons": [
+    {
+      "text": "A crew request assigned to a trierarch does not prove the trierarch runs the session: argo can hand-crew an assigned ship, so read crewRequest.crewedBy (or the lease side) before naming the trierarch as the computer.",
+      "paths": [
+        "packages/console/features/ship/services/ship-location.ts",
+        "packages/console/lib/crew-request.ts"
+      ]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2152_fix_03/review-1.md"
+  ]
+}
