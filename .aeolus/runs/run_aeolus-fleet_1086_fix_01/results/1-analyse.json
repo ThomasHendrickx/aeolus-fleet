@@ -1,0 +1,42 @@
+{
+  "task": "run-aeolus-fleet-1086-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1086",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Select several (or all shown) undeliverable deliveries and dismiss them in one request.",
+      "met": false,
+      "evidence": "Current DrilldownContainer and fleet.dismiss accept one deliveryId only."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The dismissed rows leave the list immediately; refused rows return with the reason and the operator receives success or failure feedback.",
+      "met": false,
+      "evidence": "Current DrilldownContainer only disables pending row actions; it continues to pass unfiltered places to StuckDrilldown."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Resend supports the same batch selection, single request, immediate removal, and refusal recovery.",
+      "met": false,
+      "evidence": "Current DrilldownContainer and fleet.resend likewise use a single deliveryId per call."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1086_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "size": "standard",
+  "summary": "Both Health row actions are single-ID mutations with no optimistic removal; batch contracts and reconciliation are needed.",
+  "cause": "The drill-down uses single-delivery mutation hooks, only toggles pending IDs to disable buttons, waits on the mutation and fleet-wide invalidation, and never removes pending deliveries from the visible places. The single-ID schema/procedures and single-item use cases explain the per-row network requests. Resend has identical shape.",
+  "plan": "Standard design required: prove with tests first that multiple selected IDs trigger one mutation, selected rows disappear prior to a held response, successful rows remain gone, and refused rows recover with reasons. Design a bounded batch contract with individual outcome correlation and preserved existing scoped single-delivery domain semantics, without transport logic duplication. Add contract, use-case and Postgres regression tests of authorization, refusal, repeat/race, events and resends; use existing Health E2E and stories to prove multi-selection, mixed outcomes, live reconciliation, ping and viewer safeguards. Refresh once per settled batch; retain ordinary ship-page actions.",
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1086_fix_01/requirements.md"
+  ]
+}

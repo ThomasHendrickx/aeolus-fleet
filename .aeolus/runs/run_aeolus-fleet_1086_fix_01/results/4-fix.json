@@ -1,0 +1,59 @@
+{
+  "task": "run-aeolus-fleet-1086-fix-01-78ae56-4-fix",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1086",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Select several (or all shown) undeliverable deliveries and dismiss them in one request.",
+      "met": true,
+      "evidence": "StuckDrilldown selection and useUndeliverableActions drive one fleet.dismissBatch mutation; Selected Deliveries story and Needs attention API integration batch scenario pass. Selected Deliveries now also asserts the accessible checkbox name using the visible preview and sender."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The dismissed rows leave the list immediately; refused rows return with the reason and the operator receives success or failure feedback.",
+      "met": true,
+      "evidence": "health-view.test.ts exercises immediate filtering and mixed-outcome reconciliation; Processing Deliveries and Refused Delivery stories pass. Per-row reasons and success/error feedback remain visible."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Resend supports the same batch selection, single request, immediate removal, and refusal recovery.",
+      "met": true,
+      "evidence": "The same hook uses fleet.resendBatch. Needs attention API integration verifies original sender and replacement lineage; the Postgres needs-attention suite passes all 10 tests, including concurrent resend and racing dismiss."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1086_fix_01",
+  "step": 4,
+  "stage": "fix",
+  "decision": "done",
+  "summary": "Resolved B1: delivery selection checkboxes use the message preview and sender, not opaque IDs.",
+  "commit": "e0432e8de5f050b21d9c0026fd62976556ac803a",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7575/7576",
+      "skipped": 1
+    }
+  ],
+  "answers": [
+    {
+      "id": "B1",
+      "fixed": "e0432e8de5f050b21d9c0026fd62976556ac803a"
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1086_fix_01/implementation.md"
+  ],
+  "notes": [
+    "Selected Deliveries story failed before the fix on its accessible checkbox name; all 15 StuckDrilldown stories passed after it.",
+    "npm run check:push passed: 323 integration-gate tests, typecheck, lint, 7575 unit tests, query plan checks. No end-to-end spec was run.",
+    "The AC2 held-response browser journey remains for QA; the implementation and its tests were not altered by this accessibility fix."
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "task": "run-aeolus-fleet-1086-fix-01-78ae56-8-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1086",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Select several (or all shown) undeliverable deliveries and dismiss them in one request.",
+      "met": true,
+      "evidence": "Existing reviewed batch contract and useUndeliverableActions; unit suite green."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The dismissed rows leave the list immediately; refused rows return with reasons and feedback.",
+      "met": true,
+      "evidence": "Existing reviewed health-view reconciliation tests and optimistic selection stories; unit suite green."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Resend has the same batch selection, optimistic removal and refusal recovery.",
+      "met": true,
+      "evidence": "Existing reviewed resend batch composition and shared action path; unit suite green."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1086_fix_01",
+  "step": 8,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Repaired Guardrails by adding a Walk section to PR #2166; no product code change.",
+  "commit": "ec56b1f57981f13514427e8f230cf93c24faafdf",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7575/7576",
+      "skipped": 1
+    }
+  ],
+  "worktree": [],
+  "notes": [
+    "CI Guardrails failed only the Walk section check because the draft pull request body omitted it. Updated PR #2166 with Summary, Evidence, a concrete console Walk and Merge danger. The exact check-walk-section command now reports OK. All 535 unit test files passed (7575 tests passed, 1 skipped). A metadata-only empty work commit records the PR repair and allows finish CI to run against the updated body."
+  ]
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createIdGenerator } from '../ids/index.js';
+import { PAGE_SIZE_MAX } from './page.js';
 import {
   dismissDeliveryInputSchema,
   dismissDeliveryOutputSchema,
@@ -8,12 +9,38 @@ import {
   needsAttentionOutputSchema,
   resendDeliveryInputSchema,
   resendDeliveryOutputSchema,
+  deliveryBatchInputSchema,
+  deliveryBatchOutputSchema,
 } from './needs-attention.js';
 
 const newId = createIdGenerator();
 const builder = { id: newId('ship'), name: 'builder-core' };
 const tester = { id: newId('ship'), name: 'tester-01' };
 const AT = '2026-10-01T09:00:00.000Z';
+
+describe('deliveryBatchInputSchema', () => {
+  it('accepts multiple selected deliveries and refuses an empty batch', () => {
+    const input = { deliveryIds: [newId('delivery'), newId('delivery')] };
+    expect(deliveryBatchInputSchema.parse(input)).toEqual(input);
+    expect(deliveryBatchInputSchema.safeParse({ deliveryIds: [] }).success).toBe(false);
+  });
+
+  it('accepts the maximum batch and refuses one delivery over it', () => {
+    const deliveryIds = Array.from({ length: PAGE_SIZE_MAX }, () => newId('delivery'));
+    expect(deliveryBatchInputSchema.safeParse({ deliveryIds }).success).toBe(true);
+    expect(deliveryBatchInputSchema.safeParse({ deliveryIds: [...deliveryIds, newId('delivery')] }).success).toBe(false);
+  });
+});
+
+describe('deliveryBatchOutputSchema', () => {
+  it('correlates the accepted deliveries and individual refusals', () => {
+    const output = [
+      { deliveryId: newId('delivery'), isOk: true },
+      { deliveryId: newId('delivery'), isOk: false, reason: 'A ping is not resent' },
+    ];
+    expect(deliveryBatchOutputSchema.parse(output)).toEqual(output);
+  });
+});
 
 /** A last page of Needs attention holding the deliveries. */
 const lastPage = (...items: unknown[]) => ({ items, nextCursor: null });

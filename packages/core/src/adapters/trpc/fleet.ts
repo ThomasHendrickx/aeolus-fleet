@@ -29,6 +29,8 @@ import {
   lastNamedOwnerOutputSchema,
   dismissDeliveryInputSchema,
   dismissDeliveryOutputSchema,
+  deliveryBatchInputSchema,
+  deliveryBatchOutputSchema,
   fleetEventsInputSchema,
   followFleetInputSchema,
   followFleetOutputSchema,
@@ -1478,6 +1480,18 @@ export const fleetRouter = router({
     .input(resendDeliveryInputSchema)
     .output(resendDeliveryOutputSchema)
     .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.resendDelivery(ctx.caller, input))),
+
+  /** Dismisses the selected deliveries, reporting each refusal separately. */
+  dismissBatch: actorScopedProcedure('messages:resend')
+    .input(deliveryBatchInputSchema)
+    .output(deliveryBatchOutputSchema)
+    .mutation(async ({ ctx, input }) => ctx.useCases.dismissDeliveryBatch(ctx.caller, input)),
+
+  /** Resends the selected deliveries with the same per-delivery guarantees. */
+  resendBatch: actorScopedProcedure('messages:resend')
+    .input(deliveryBatchInputSchema)
+    .output(deliveryBatchOutputSchema)
+    .mutation(async ({ ctx, input }) => ctx.useCases.resendDeliveryBatch(ctx.caller, input)),
 
   /** A page of the caller's inbox, argo's for the console: the messages to it the filter keeps, newest first. */
   inbox: actorScopedProcedure('fleet:read')

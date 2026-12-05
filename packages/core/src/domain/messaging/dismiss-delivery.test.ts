@@ -14,6 +14,7 @@ import { unwrap } from '../../testing/result.js';
 import type { ShipCaller, Crew } from '../shared/caller.js';
 import type { Selector } from '../shared/selector.js';
 import { UNDELIVERABLE_AT_ATTEMPT } from './delivery.js';
+import { deliveryBatchAction } from './delivery-batch-action.js';
 import { newKey } from '../../testing/keys.js';
 import { readReachScenario, type ReadReachScenario } from '../../../test/support/read-reach-scenario.js';
 import { shipWithScopes } from '../../../test/support/crew-fixtures.js';
@@ -64,6 +65,19 @@ function stored(deliveryId: DeliveryId) {
 }
 
 describe('dismissing an undeliverable delivery', () => {
+  it('dismisses selected deliveries while reporting a refusal without losing other outcomes', async () => {
+    const first = await undeliverable();
+    const second = await undeliverable();
+    const missing = core.ids('delivery');
+    expect(await deliveryBatchAction(useCases.dismissDelivery, { caller: argo, deliveryIds: [first, missing, second, first] })).toEqual([
+      { deliveryId: first, isOk: true },
+      { deliveryId: missing, isOk: false, reason: `Delivery ${missing} does not exist` },
+      { deliveryId: second, isOk: true },
+    ]);
+    expect([stored(first)?.state, stored(second)?.state]).toEqual(['dismissed', 'dismissed']);
+    expect(core.state.events.filter((event) => event.type === 'DeliveryDismissed')).toHaveLength(2);
+  });
+
   it('sets it to dismissed, keeping its claims', async () => {
     const deliveryId = await undeliverable();
 

@@ -1,0 +1,35 @@
+## 🧐 Reviewer (round 1)
+
+**Verdict:** request-changes
+**Commit:** 9e2209aae9d562222154c3e639d044258215c6a1
+
+**Acceptance criteria**
+- [x] AC1: Select several or all shown and dismiss in one request: `useUndeliverableActions` (`packages/console/features/health/hooks/use-undeliverable-actions.ts:112-123`) sends the selected IDs of every shown place in one `fleet.dismissBatch` call (`packages/core/src/adapters/trpc/fleet.ts:1485`); tests: `deliveryBatchInputSchema` (`packages/common/src/schemas/needs-attention.test.ts`), the batch scenario in `packages/core/src/domain/messaging/dismiss-delivery.test.ts`, `Needs attention at the API` batch scenario in `packages/core/test/api.integration.test.ts`, `SelectedDeliveries` story. The browser journey across places: end to end: QA.
+- [ ] AC2: Rows leave at once, refused ones return with reason, success and failure feedback: code `use-undeliverable-actions.ts:118-138` with `visibleStuckPlaces` / `hiddenAfterBatch` (`health-view.ts`); unit tests `optimistic delivery actions` in `health-view.test.ts`, stories `ProcessingDeliveries` and `RefusedDelivery`. That the hook hides before the response (held response) is not unit tested: end to end: QA.
+- [x] AC3: Resend batch with one replacement from the original sender: `resendBatch` (`fleet.ts:1491`) composes the existing `ResendDelivery` per delivery (`delivery-batch-action.ts`); test: API batch scenario counts one message with `resendOfMessageId` from argo; existing resend unit and `needs-attention.integration.test.ts` cover idempotency and races. UI optimistic path shared with AC2: end to end: QA.
+- [ ] AC4: Unselected rows stay; only refused rows return; no stale flicker: `hiddenAfterBatch` keeps successes hidden from stale reads, tested in `health-view.test.ts`; one refresh per settled batch (`packages/console/lib/needs-attention.ts:73-85`). Live-update flicker in the running page: end to end: QA.
+- [ ] AC5: Only authorized operators; ping never resent; batch keeps reach and scope: `actorScopedProcedure('messages:resend')` on both batch procedures, FORBIDDEN tested in `api.integration.test.ts`; per-delivery reach and ping refusal stay in `ResendDelivery` (existing `resend-delivery.test.ts`); hook returns no handlers without `canResend`. Read-only and ping selection in the page: end to end: QA (see Suggestions for the missing story assertions).
+- [ ] AC6: Empty state or remaining places with Load more; accessible selection controls: `stuck-drilldown.tsx:110-127` (empty state keeps `more`), `Empty` and `ProcessingDeliveries` stories. Blocked by **B1** (row checkbox name). Narrow and wide layouts: end to end: QA.
+- [x] AC7: Timelines keep dismisses; no duplicates; per-delivery transactions kept: `deliveryBatchAction` deduplicates IDs and runs each existing transactional use case in order (`packages/core/src/domain/messaging/delivery-batch-action.ts:17`); test: batch scenario in `dismiss-delivery.test.ts` (a repeated ID gives two `DeliveryDismissed` events for two deliveries); existing resend idempotency and Postgres race scenarios. `check`: the composition adds no query.
+
+**Blocking**
+- **B1** `packages/console/features/health/ui/organisms/stuck-drilldown.tsx:172`: each row's new selection checkbox is named `Select delivery dlv_…`, the raw delivery ID. A screen reader user hears an opaque ID for every row and cannot tell which message they select, so AC6 ("selection controls have accessible names") is not met in substance. Fix within the change: name it after what the row shows, for example `aria-labelledby` pointing at the row's message preview (or `Select ${message?.preview ?? 'message'} from ${message.sender.name}`), and assert the name in the `SelectedDeliveries` story with `getAllByRole('checkbox', { name: … })`.
+
+**Suggestions**
+- `packages/core/src/domain/messaging/delivery-batch-action.ts:17`: a use case that throws (not a refusal result, for example a lost database connection) mid-batch rejects the whole call after earlier deliveries committed; the hook then marks every selected delivery refused (`use-undeliverable-actions.ts:37`) and the error toast counts committed ones as failed until the refresh lands. The refresh reconciles the list, so this is a follow-up: consider catching per delivery with a generic reason, or say in the toast that the list is being refreshed.
+- `packages/console/features/health/hooks/use-undeliverable-actions.ts:45`: a single row Resend lost its old description `A new message went to <place>. The original is dismissed.` Small regression in feedback wording.
+- `packages/console/features/health/ui/organisms/stuck-drilldown.stories.tsx:123`: `ReadOnly` has no play asserting that no selection controls show, and no story selects a ping to assert `Resend selected` is disabled while `Dismiss selected` stays enabled (AC5), nor one with every row hidden and `more` present (AC6). Cheap story assertions would pin these.
+- The page journey (held response, rows leaving before it settles, mixed outcome, read-only session, cross-place select all, phone width) is for QA, as `implementation.md` says.
+
+**Looked at**
+- correctness: hook state (hidden, selected, failures, isActing), reconciliation after success, refusal and request failure, the 500 cap, the empty state with Load more, the batch composition (dedup, order, per-delivery reach, ping refusal, prevented resend), scope on both procedures, error message exposure (domain messages only, as `okOrThrow` already shows them).
+- reuse-placement: batch helper composes the existing `DismissDelivery`/`ResendDelivery` without duplicating rules; pure view helpers in `features/health/services`, the hook in `features/health/hooks`; reuses `Checkbox`, `Button`, `DISMISSED_TOAST`, `useRefreshFleet`, `PAGE_SIZE_MAX`. No duplicate found.
+- tests: ran `vitest run --project '*:unit'` on `needs-attention.test.ts` (common and console), `health-view.test.ts`, `dismiss-delivery.test.ts`, `resend-delivery.test.ts` at 9e2209aae: 5 files, 89 tests passed. `npm run typecheck` passed; eslint on the changed files clean. Integration and stories not run (containers and browser; CI runs them). The hook's optimistic ordering has no unit test (no hook-test pattern in the repo): left to QA.
+- accessibility: select-all label tied by `htmlFor`, live selected count, `role="status"` while processing, `role="alert"` per refusal, disabled states; row checkbox name is B1.
+- api: two new tRPC mutations, input bounded to 500 and validated by zod, output correlated per delivery, same `messages:resend` scope; no existing field changed; REST and MCP doors untouched.
+- project-rules: AGENTS.md conventions over the added lines: house rules (npm, English, no em dashes: none found), domain language (delivery, dismiss, resend: none), domain imports (`delivery-batch-action.ts` imports only common and domain shared: none), every state change with its event (kept by the composed use cases: none), red commits precede `feat`/`fix` (`b141c1574`, `ed749d1c6`: none), no `vi.fn` in core and common (none).
+
+```yaml
+decision: changes
+blocking: [B1]
+```
