@@ -1,0 +1,70 @@
+{
+  "task": "run-aeolus-fleet-1300-fix-03-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1300",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "With installation retention 30 days, no ship or daily-message limits and a fleet retention override of unlimited, Fleet overview displays Limits and exactly “Finished history is kept for good”.",
+      "met": true,
+      "evidence": "packages/console/lib/limits.ts hasLimits on retention.isSetForFleet; limits.test.ts explicit-unlimited case; read-fleet-limits.test.ts distinction case."
+    },
+    {
+      "id": "AC2",
+      "criterion": "With no limits and retention following an unlimited installation default, the overview has no Limits section.",
+      "met": true,
+      "evidence": "Default setting gives isSetForFleet false; limits.test.ts \"not without one\" and read-fleet-limits.test.ts first case."
+    },
+    {
+      "id": "AC3",
+      "criterion": "With no ship or message caps, inherited 30-day retention and explicit 1-day retention display their respective 30 days and 1 day lines; restoring the finite default shows 30 days again.",
+      "met": true,
+      "evidence": "read-fleet-limits.test.ts walks 1 day, unlimited, back to 30 days; limits.test.ts retentionLine copy for 30 and 1 day."
+    },
+    {
+      "id": "AC4",
+      "criterion": "When a ship or daily-message cap is configured, meters, No limit labels, account-link visibility and reached-limit notices remain unchanged; retained-history start notices still reflect keptFrom.",
+      "met": true,
+      "evidence": "Cap branches of hasLimits and reached helpers unchanged; limits.test.ts cap cases; keptFrom preserved in read-fleet-limits.test.ts."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The fleet limits read distinguishes explicit unlimited retention from inherited unset retention without changing effective days, keptFrom, quota counts, reset time or access scope.",
+      "met": true,
+      "evidence": "configuredLimits reuses fleetLimitsOf; read-fleet-limits.test.ts and common schemas/fleet.test.ts; fleet:read scope unchanged."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1300_fix_03",
+  "step": 3,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve: explicit unlimited retention shows the Limits section; inherited unlimited stays hidden; 251/251 related unit tests, typecheck and lint pass.",
+  "commit": "d10271a85d3b6e1dac975ab713f45027d6928296",
+  "blocking": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nGenerated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 480ms\n\nadded 899 packages in 23s"
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1300_fix_03/review-1.md"
+  ]
+}
