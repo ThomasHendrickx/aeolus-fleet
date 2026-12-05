@@ -52,3 +52,11 @@ The existing acceptance criteria, independent review evidence and end-to-end cov
 ```yaml
 decision: done
 ```
+
+## Finish repair verification after send-back (step 10)
+
+The remote run branch includes the earlier Walk repair and step 9 result. The PR body still contains the ordered Approvals and timestamp-hover Walk. The Guardrails Walk check against the failing CI run's base passes with that live PR body. The configured unit project was rerun: 535 files passed, 7,581 tests passed and 1 skipped. No further source or guardrail modification is needed.
+
+```yaml
+decision: done
+```
