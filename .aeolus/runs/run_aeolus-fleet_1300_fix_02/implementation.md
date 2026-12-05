@@ -34,3 +34,29 @@ None.
 ```yaml
 decision: done
 ```
+
+## Fix: review B1
+
+**Summary**
+
+Updated `docs/blueprint.md` to describe when Limits remains visible for explicit fleet retention, including kept for good, and when inherited unset retention hides it. Updated `docs/architecture.md` to describe the required configured retention setting alongside effective days and keptFrom.
+
+**Acceptance criteria**
+
+AC1 to AC4 remain met by the implementation and existing tests. No product code or tests changed.
+
+**How to verify**
+
+`npm run check:push` passed: 322 database tests, typecheck, lint, 7,572 unit tests passed (one skipped), and query plans.
+
+**End-to-end scenarios affected**
+
+None beyond those already listed above.
+
+**Notes for reviewer**
+
+B1 fixed. No deviations or follow-ups.
+
+```yaml
+decision: done
+```
