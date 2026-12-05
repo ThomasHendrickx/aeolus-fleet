@@ -1,0 +1,73 @@
+{
+  "task": "run-aeolus-fleet-2152-fix-03-78ae56-10-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2152",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On a ship page where the assigned or serving trierarch is called host-a and the same computer is reported as machine-a, the computer is identified by one consistent name throughout the current ship summary: crew request, Location and Delivery (where present).",
+      "met": true,
+      "evidence": "ship-location.ts shipLocationDescription (servedBy trierarch, or assignedTo when crewedBy is the assigned trierarch) used by ship-header.tsx MetaStrip; ship-location.test.ts assigned (crewedBy COMPUTER) and serving cases; story ShipHeader/AssignedComputer. end to end: none (QA off)"
+    },
+    {
+      "id": "AC2",
+      "criterion": "The computer's link still opens the same machine (or trierarch ship if the plugin is absent), and silent/starting/restarting/releasing messages identify the same computer consistently without losing their status.",
+      "met": true,
+      "evidence": "Stories AssignedComputer and AssignedComputerWithoutPlugin (ID-based hrefs, silent Delivery line), unchanged by the fix round; crew request status wording reads stage.trierarch.name, the name Location shows. end to end: none (QA off)"
+    },
+    {
+      "id": "AC3",
+      "criterion": "A hand-crewed ship or a ship without a known serving trierarch continues to display its reported location, including an OTHER description; no session, plugin-watcher and pull states retain their existing meaning.",
+      "met": true,
+      "evidence": "ship-location.ts:11-15 names the assigned trierarch only when crewRequest.crewedBy.id equals assignedTo.id; ship-location.test.ts 'preserves the reported location when argo hand crews an assigned ship' (servedBy undefined, null, pluginWatcher -> label-one) and the no-request fallback case; story HandCrewLocation. end to end: none (QA off)"
+    },
+    {
+      "id": "AC4",
+      "criterion": "A trierarch ship's own page does not present its own reported computer label as a second computer name beside its ship name; the location kind and neighbouring model, activity, report and timing fields remain available.",
+      "met": true,
+      "evidence": "shipLocationDescription returns null for kind trierarch; ship-location.test.ts trierarch case; story ShipHeader/Trierarch. end to end: none (QA off)"
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2152_fix_03",
+  "step": 10,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Fixed the failing Walk section guardrail by documenting the visible ship-page change on PR #2176.",
+  "commit": "14c618e53ddeca5ed57fa98663bd231b83f9331f",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7587/7588",
+      "skipped": 1
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "tail": "Prisma schema loaded from src/adapters/prisma/schema.prisma.\nGenerated Prisma Client (7.10.1).\nadded 899 packages in 38s",
+      "attempts": 1
+    }
+  ],
+  "notes": [
+    "The Guardrails failure was missing PR body metadata, not product code. Added a concrete Walk to PR #2176; scripts/check-walk-section.ts passed using the revised PR body against the CI base and current head.",
+    "All 536 unit test files passed (7587 passed, 1 skipped). No product code or guardrail checks changed. The work commit records the metadata fix and allows the check to run against the updated PR."
+  ],
+  "pr": "https://github.com/ThomasHendrickx/aeolus-fleet/pull/2176",
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
