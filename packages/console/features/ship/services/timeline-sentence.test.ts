@@ -82,6 +82,12 @@ describe('timelineSentence', () => {
     expect(onScoutsPage(claimed).sentence).toBe('Claimed by a session on Device');
   });
 
+  it('names the claim’s trierarch rather than its reported location', () => {
+    const claimed = anEntry('ShipClaimed', { details: { location: 'DEVICE', locationDescription: 'machine-a', trierarchName: 'host-a' } });
+
+    expect(onScoutsPage(claimed)).toEqual({ sentence: 'Claimed by a session on host-a', tone: 'ok', icon: 'claimed' });
+  });
+
   it.each([
     ['released', 'Released by argo.'],
     ['deregistered', 'Its session deregistered.'],
