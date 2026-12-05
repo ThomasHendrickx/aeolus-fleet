@@ -100,6 +100,7 @@ import { createAnswerPing, type AnswerPing } from './domain/messaging/answer-pin
 import { createCheckInbox, type CheckInbox } from './domain/messaging/check-inbox.js';
 import { createWatchWakeups, type WatchWakeups } from './domain/messaging/watch-wakeups.js';
 import { createDismissDelivery, type DismissDelivery } from './domain/messaging/dismiss-delivery.js';
+import { deliveryBatchAction, type DeliveryBatchAction } from './domain/messaging/delivery-batch-action.js';
 import { createMarkDone, type MarkDone } from './domain/messaging/mark-done.js';
 import { createMarkRead, type MarkRead } from './domain/messaging/mark-read.js';
 import type { WakeStreams } from './domain/messaging/ports.js';
@@ -375,6 +376,8 @@ export interface UseCases {
   watchWakeups: WatchWakeups;
   dismissDelivery: DismissDelivery;
   resendDelivery: ResendDelivery;
+  dismissDeliveryBatch: DeliveryBatchAction;
+  resendDeliveryBatch: DeliveryBatchAction;
   markRead: MarkRead;
   markDone: MarkDone;
   replyToMessage: ReplyToMessage;
@@ -491,6 +494,8 @@ export function createUseCases(options: {
     flags: createPrismaFeatureFlagRepository(prisma),
   };
   const sealing = { sealer: aesGcmPayloadSealer, dataKeys: createFleetDataKeys({ sealings, vault: keyVault, sealer: aesGcmPayloadSealer, recoveryKeys: ageRecoveryKeys, clock, uow, ids }) };
+  const dismissDelivery = createDismissDelivery({ uow, clock, ids, readReach });
+  const resendDelivery = createResendDelivery({ uow, clock, ids, hasher: sha256Hasher, readReach, sealing });
 
   return {
     ping: createPing({ clock, fleets: createPrismaFleetCounter(prisma) }),
@@ -672,8 +677,10 @@ export function createUseCases(options: {
     pingShip: createPingShip({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     checkInbox: createCheckInbox({ uow }),
     watchWakeups: createWatchWakeups({ uow, wakeStreams }),
-    dismissDelivery: createDismissDelivery({ uow, clock, ids, readReach }),
-    resendDelivery: createResendDelivery({ uow, clock, ids, hasher: sha256Hasher, readReach, sealing }),
+    dismissDelivery,
+    resendDelivery,
+    dismissDeliveryBatch: (caller, input) => deliveryBatchAction(dismissDelivery, { caller, ...input }),
+    resendDeliveryBatch: (caller, input) => deliveryBatchAction(resendDelivery, { caller, ...input }),
     markRead: createMarkRead({ uow, clock }),
     markDone: createMarkDone({ uow, clock, ids }),
     replyToMessage: createReplyToMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),

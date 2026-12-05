@@ -1,4 +1,4 @@
-import type { Health, StuckCause, StuckSummary } from '@aeolus-fleet/common';
+import type { DeliveryBatchOutcome, DeliveryId, Health, StuckCause, StuckSummary } from '@aeolus-fleet/common';
 
 /**
  * What the Health page reads from the fleet's health (decision 0042): the
@@ -9,6 +9,20 @@ import type { Health, StuckCause, StuckSummary } from '@aeolus-fleet/common';
  */
 
 export type StuckPlace = Health['stuck'][number];
+
+/** The optimistic view hides acted-on deliveries, never the untouched rows in their place. */
+export function visibleStuckPlaces(places: readonly StuckPlace[], hidden: ReadonlySet<DeliveryId>): StuckPlace[] {
+  return places.flatMap((place) => {
+    const deliveries = place.deliveries.filter((delivery) => !hidden.has(delivery.deliveryId));
+    return deliveries.length === 0 ? [] : [{ ...place, deliveries }];
+  });
+}
+
+/** A successful delivery is terminal; a refused action restores only that delivery. */
+export function hiddenAfterBatch(hidden: ReadonlySet<DeliveryId>, outcomes: readonly DeliveryBatchOutcome[]): ReadonlySet<DeliveryId> {
+  const refused = new Set(outcomes.filter((outcome) => !outcome.isOk).map((outcome) => outcome.deliveryId));
+  return new Set([...hidden].filter((id) => !refused.has(id)));
+}
 
 /** The order the causes show in: what only the operator moves first, what clears by itself last. */
 export const CAUSE_ORDER: readonly StuckCause[] = ['noShipCanTake', 'waitingForCrew', 'stalledInFlight', 'undeliverable'];

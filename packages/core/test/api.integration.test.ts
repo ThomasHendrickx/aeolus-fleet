@@ -1669,12 +1669,29 @@ describe('Needs attention at the API', () => {
     await expect(codeOf(asArgo.fleet.resend.mutate({ deliveryId: newId('delivery') }))).resolves.toBe('NOT_FOUND');
   });
 
+  it('dismisses and resends batches without letting individual refusals undo successes', async () => {
+    const asArgo = await signedInArgo();
+    const first = await undeliverableFromArgo(asArgo);
+    const second = await undeliverableFromArgo(asArgo);
+    const absent = newId('delivery');
+    const dismissed = await asArgo.fleet.dismissBatch.mutate({ deliveryIds: [first.deliveryId, absent] });
+    const resent = await asArgo.fleet.resendBatch.mutate({ deliveryIds: [second.deliveryId, absent] });
+
+    expect(dismissed).toEqual([{ deliveryId: first.deliveryId, isOk: true }, { deliveryId: absent, isOk: false, reason: `Delivery ${absent} does not exist` }]);
+    expect(resent).toEqual([{ deliveryId: second.deliveryId, isOk: true }, { deliveryId: absent, isOk: false, reason: `Delivery ${absent} does not exist` }]);
+    expect((await asArgo.fleet.needsAttention.query({})).items.map((entry) => entry.deliveryId)).not.toContain(first.deliveryId);
+    expect((await asArgo.fleet.needsAttention.query({})).items.map((entry) => entry.deliveryId)).not.toContain(second.deliveryId);
+    await expect(database.message.count({ where: { resendOfMessageId: second.messageId, senderShipId: argoId } })).resolves.toBe(1);
+  });
+
   it('refuse dismiss and resend without messages:resend, fleet:manage included, and the list without fleet:read (decision 0046)', async () => {
     const manager = client({ authorization: `Bearer ${await crewedShip(['fleet:read', 'fleet:manage'])}` });
     const agent = client({ authorization: `Bearer ${await crewedShip()}` });
 
     await expect(refusalOf(manager.fleet.dismiss.mutate({ deliveryId: newId('delivery') }))).resolves.toEqual({ code: 'FORBIDDEN', message: 'This call needs the messages:resend scope' });
     await expect(refusalOf(manager.fleet.resend.mutate({ deliveryId: newId('delivery') }))).resolves.toEqual({ code: 'FORBIDDEN', message: 'This call needs the messages:resend scope' });
+    await expect(codeOf(manager.fleet.dismissBatch.mutate({ deliveryIds: [newId('delivery')] }))).resolves.toBe('FORBIDDEN');
+    await expect(codeOf(manager.fleet.resendBatch.mutate({ deliveryIds: [newId('delivery')] }))).resolves.toBe('FORBIDDEN');
     await expect(codeOf(agent.fleet.needsAttention.query({}))).resolves.toBe('FORBIDDEN');
   });
 });
