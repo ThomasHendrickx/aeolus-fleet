@@ -1,0 +1,60 @@
+{
+  "task": "run-aeolus-fleet-1979-fix-01-78ae56-6-lead",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1979",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "For an account signed in as itself, with an installation guide whose audience is accounts or everyone, Settings > Help shows Take the tour on desktop and phone, including after the guide was skipped or finished.",
+      "met": true,
+      "evidence": "read-guide.ts:15-23 and account-notices-guide.test.ts:67-88 prove account/everyone eligibility and readability after skip/finish; guide.ts:184,216-218 and HelpSettings callback (help-settings.tsx:56-60), Desktop and Phone stories. End to end: none (QA off)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Activating Take the tour opens the first guide step on its configured page, with count 1 of N and keyboard focus on Next (or Finish for a single-step guide).",
+      "met": false,
+      "evidence": "guide.ts:183-218 opens step 0 and routes; TourStep count and the Centred, SingleStep, PointingAtItsAnchor stories prove initial focus when newly mounted. But tour-step.tsx:88-98,122 does not refocus an already open step 0 on the same page when Take the tour is activated again. B1 remains. End to end: none (QA off)."
+    },
+    {
+      "id": "AC3",
+      "criterion": "When no installation guide exists or its audience excludes the current sign-in, Take the tour remains absent; other Help rows retain their existing desktop and phone behaviour.",
+      "met": true,
+      "evidence": "read-guide.ts:18-23, read-guide.test.ts and account-notices-guide.test.ts:100-104 cover no guide/excluded audience; HelpSettings conditional row, Desktop/Phone/WithoutTour stories and guideViewOf tests. End to end: none (QA off)."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1979_fix_01",
+  "step": 6,
+  "stage": "lead",
+  "decision": "replan",
+  "summary": "B1 stands for same-step restart; replan around explicit shared restart intent, not guide progress changes.",
+  "situation": "loop",
+  "why": "Review round 2 identifies a real remaining AC2 case: HelpSettings still offers Take the tour while step 0 is open, and decision 0024 and the approved interaction table promise restart and primary focus without excluding this state. The round 1 fix handles newly mounted and changed steps, but guide.ts repeats identical progress for same-page step 0 and TourStep only refocuses when index or anchor changes. The fault is event identity, not guide eligibility, routing, persistence or popover default focus.",
+  "notes": [
+    "Replan B1 only: express Take the tour as a distinct UI restart request, shared by the Settings action and the layout's ConsoleGuide. Use the existing application state if suitable, otherwise a narrowly scoped React provider shared by those callers. A local useState inside either useConsoleGuide invocation is insufficient because Settings and ConsoleGuide call the hook independently. Keep the restart revision client-only and separate from the persisted guide progress; increment it only on explicit activation, not query invalidation or ordinary navigation. Pass it through ConsoleGuide to TourStep's existing primary focus mechanism so it refocuses even on unchanged index and anchor. Preserve existing mount and navigation focus, preventScroll, eligibility and Skip/Finish behavior. Do not use a timeout, DOM lookup from Settings, a duplicate mutation, or persisted progress fields.",
+    "Add a red interaction regression at the closest supported composed console story/test boundary: configure step 0 on Settings with no anchor, let the initial primary focus occur, activate the actual Take the tour row while the first step remains open, and assert the count stays 1 of N and focus returns to Next (Finish for one step). The regression must cover the independent Settings and ConsoleGuide consumers, not just a changed TourStep prop. Preserve the existing anchored, centred and single-step initial-focus stories. Run targeted tests and the stage gates; do not edit E2E files because QA is off.",
+    "AC1 and AC3 stand unchanged. Staging's eligible-guide prerequisite remains a plausible but unverified explanation of the original report; report it separately rather than changing audience rules."
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Loaded Prisma config; generated Prisma Client (7.10.1) in 478ms. Added 899 packages in 25s. npm emitted deprecation and install-scripts warnings."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
