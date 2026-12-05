@@ -1,0 +1,34 @@
+{
+  "task": "run-aeolus-fleet-2154-fix-02-78ae56-5-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2154",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2154_fix_02",
+  "step": 5,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "ReportLine markup cases moved into the base-tracked console:unit report.test.ts: red on base, green at head; standalone test file removed.",
+  "commit": "0ca52dbdb22b74439aa0b074a13f187f347eda7e",
+  "redTestFiles": ["packages/console/lib/report.test.ts"],
+  "worktree": [],
+  "criteria": [
+    { "id": "AC1", "criterion": "On the ship page the report note shows in full at every width (1280 and 375): no ellipsis or clipping; long notes wrap and unbroken words break.", "met": true, "evidence": "console:stories ShipPageLongNote, LongReport and LongReportPhone (step 2); console:unit packages/console/lib/report.test.ts 'ReportLine note (#2154)' full variant case: failed on base 1f4c642a6 with \"expected '<span data-testid=\\\"ship-report\\\" data-…' not to contain 'truncate'\", passes at 0ca52dbdb." },
+    { "id": "AC2", "criterion": "With a 200-character note, the state, task, step, changed time and Activity line stay visible and nothing overlaps neighbouring cells or rows.", "met": true, "evidence": "LongReport and LongReportPhone (ship-header.stories.tsx, console:stories) check task, step, changed time and Activity are visible and the Location cell does not overflow (step 2, code unchanged since)." },
+    { "id": "AC3", "criterion": "Row reports (fleet overview, squadron member list, Health silent members) stay one truncated line with the full text in the title.", "met": true, "evidence": "RowReport unchanged; LongNoteRow story and the row case in packages/console/lib/report.test.ts (truncate, whole note in the title), passing." },
+    { "id": "AC4", "criterion": "The state icon and word align with the first line of the note when it wraps.", "met": true, "evidence": "The state sits inline at the start of the note's first line (align-top); ShipPageLongNote checks their tops match within 4 px (step 2)." },
+    { "id": "AC5", "criterion": "The ReportLine doc comment and its design row say the ship page shows the note in full and rows truncate.", "met": true, "evidence": "Doc comment in packages/console/components/molecules/report-line.tsx and the ReportLine row of docs/design/README.md, updated in c4fd8a666." }
+  ],
+  "tests": [
+    { "project": "unit", "outcome": "passed", "count": "7571/7571", "skipped": 1 }
+  ],
+  "findings": [],
+  "pitfalls": { "applied": [], "repeated": [] },
+  "files": [".aeolus/runs/run_aeolus-fleet_2154_fix_02/implementation.md"],
+  "notes": [
+    "As the Lead decided: the two ReportLine markup cases moved from packages/console/lib/report-line.test.ts into a describe in the base-tracked packages/console/lib/report.test.ts, self-contained; the standalone file removed in the same test-only commit 0ca52dbdb. No product or story change.",
+    "Red check: the modified report.test.ts run in a scratch worktree at base 1f4c642a6 failed 1 of 13 (the full variant case, 'not to contain truncate'); at head 13 of 13 pass.",
+    "Also ran: npm run typecheck, npm run lint (green), vitest --project '*:unit' 7571 passed, 1 skipped. check:push as a whole not run (its integration step needs Postgres containers). Earlier commit chronology stays a merge follow-up."
+  ],
+  "lessons": [
+    { "text": "In aeolus-fleet, redTestFiles must name a test file the base already tracks: put red evidence for a console change into an existing console:unit file (lib/ or features/ *.test.ts) rather than a new one.", "paths": ["packages/console/lib/report.test.ts"] }
+  ]
+}

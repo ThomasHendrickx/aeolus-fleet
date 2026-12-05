@@ -50,3 +50,31 @@ Sent back on `redFirst`: the profile's `testPaths` count `packages/console/lib/f
 ```result
 decision: done
 ```
+
+## 🛠 Implementor (step 5, after the Lead's one more round)
+
+**Summary**
+The replay refused `packages/console/lib/report-line.test.ts` as red evidence because the base does not track it. As the Lead decided, its two `ReportLine` markup cases now sit in a `ReportLine note (#2154)` describe in the base-tracked `packages/console/lib/report.test.ts` (`console:unit`), self-contained (no fixture import), and the standalone file is removed, in one test-only commit (`0ca52dbdb`). No product or story change; the existing `report.test.ts` cases are kept as they were.
+
+**Acceptance criteria**
+- [x] AC1: unchanged from step 2; the markup case `shows the whole note on the ship page, wrapping and breaking long words, never truncated` is now in `lib/report.test.ts`.
+- [x] AC2: unchanged from step 2 (`LongReport`, `LongReportPhone`, `console:stories`).
+- [x] AC3: unchanged from step 2; the row case `keeps a row on one line, the note truncated with its whole text in the title` is now in `lib/report.test.ts`.
+- [x] AC4: unchanged from step 2 (`ShipPageLongNote`).
+- [x] AC5: unchanged from step 2.
+
+**How to verify**
+- `npx vitest run --project console:unit packages/console/lib/report.test.ts` from the repo root: 13 passed at head.
+- Red on base: the modified `report.test.ts` run in a scratch worktree at base `1f4c642a6` failed 1 of 13: `expected '<span data-testid="ship-report" data-…' not to contain 'truncate'` (the full variant case); the row case and the existing cases passed.
+- `npm run typecheck`, `npm run lint` (green), `vitest run --project '*:unit'`: 7571 passed, 1 skipped.
+
+**End-to-end scenarios affected**
+- none
+
+**Notes for reviewer**
+- `redTestFiles` is `packages/console/lib/report.test.ts` only.
+- Commit chronology (red fixture in `ba8a4fc5a`, the later test commits): follow-up for the merge, commits are not rewritten.
+
+```result
+decision: done
+```
