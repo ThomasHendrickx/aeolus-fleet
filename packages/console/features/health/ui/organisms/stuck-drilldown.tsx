@@ -169,7 +169,7 @@ export function StuckDrilldown({ cause, state, places, ships, messages, onRetry,
                     <li key={delivery.deliveryId} data-testid="drilldown-row" data-delivery-id={delivery.deliveryId} className="col-span-4 grid grid-cols-subgrid items-center gap-y-2 py-3 max-sm:col-span-1">
                       <div className="flex min-w-0 flex-col gap-0.5">
                         {delivery.state === 'undeliverable' && onSelect !== undefined && (
-                          <Checkbox aria-label={`Select delivery ${delivery.deliveryId}`} checked={selectedIds?.has(delivery.deliveryId) ?? false} onCheckedChange={(isSelected) => { onSelect(delivery.deliveryId, isSelected); }} disabled={isActing} data-testid="drilldown-select" />
+                          <Checkbox aria-label={message === undefined ? `Select delivery to ${placeName(place.place)} (message loading)` : `Select delivery: ${message.preview} from ${message.sender.name}`} checked={selectedIds?.has(delivery.deliveryId) ?? false} onCheckedChange={(isSelected) => { onSelect(delivery.deliveryId, isSelected); }} disabled={isActing} data-testid="drilldown-select" />
                         )}
                         {opensOn === undefined ? (
                           <span className="truncate text-body text-foreground">{message?.preview ?? '…'}</span>
