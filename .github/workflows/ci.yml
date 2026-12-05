@@ -3,7 +3,10 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, 'hotfix/**', 'run/**']
+    # Runner story branches (feature run ids hold _feat_) get push CI: their merge queue waits
+    # for green CI on the story branch head. Bug-fix run branches and every <branch>.work
+    # branch get none: their pull requests already run CI, and a push run beside it is waste.
+    branches: [main, 'hotfix/**', 'run/*_feat_*', '!run/**.work']
 
 permissions:
   contents: read
