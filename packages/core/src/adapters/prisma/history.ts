@@ -15,6 +15,7 @@ import {
   turnStateSchema,
   leaseWakerSchema,
   type DeliveryId,
+  type EventId,
   type FleetId,
   type LabelValueId,
   type LeaseId,
@@ -242,6 +243,32 @@ async function deliveryHistory(db: Db, input: { fleetId: FleetId; deliveryIds: r
   return [...ordinary.map(toSequencedEvent), ...projected].toSorted((first, second) => second.seq - first.seq);
 }
 
+/** Each claim uses its own preceding starting prompt, not the ship's current crew request or lease. */
+export function claimTrierarchsStatement(fleetId: FleetId, claimIds: readonly EventId[]): Prisma.Sql {
+  return Prisma.sql`
+    SELECT claim.id, CASE WHEN claimed.kind = 'trierarch' THEN claimed.name
+                         WHEN issuer.kind = 'trierarch' THEN issuer.name END AS name
+    FROM events claim
+    JOIN ships claimed ON claimed.fleet_id = claim.fleet_id AND claimed.id = claim.ship_id
+    LEFT JOIN LATERAL (
+      SELECT prompt.actor_ship_id
+      FROM events prompt
+      WHERE prompt.fleet_id = claim.fleet_id AND prompt.ship_id = claim.ship_id
+        AND prompt.type = 'StartingPromptIssued' AND prompt.seq < claim.seq
+      ORDER BY prompt.seq DESC LIMIT 1
+    ) issued ON true
+    LEFT JOIN ships issuer ON issuer.fleet_id = claim.fleet_id AND issuer.id = issued.actor_ship_id
+    WHERE claim.fleet_id = ${fleetId} AND claim.id IN (${Prisma.join(claimIds)}) AND claim.type = 'ShipClaimed'`;
+}
+
+async function claimTrierarchs(db: Db, of: { fleetId: FleetId; claimIds: readonly EventId[] }): Promise<ReadonlyMap<EventId, string | null>> {
+  if (of.claimIds.length === 0) return new Map();
+  const rows = z.array(z.object({ id: idSchema('event'), name: z.string().nullable() })).parse(
+    await db.$queryRaw(claimTrierarchsStatement(of.fleetId, of.claimIds)),
+  );
+  return new Map(rows.map((row) => [row.id, row.name]));
+}
+
 export function createPrismaShipHistory(db: Db): ShipHistory {
   return {
     timeline: async (fleetId, { shipId, cursor, limit }) => {
@@ -266,8 +293,12 @@ export function createPrismaShipHistory(db: Db): ShipHistory {
       const { items: rows, nextCursor } = pageOf(newestFirst, { limit, cursorOf: (row) => idSchema('event').parse(row.id) });
       const events = rows.map(toSequencedEvent);
       const messageIds = [...new Set(events.flatMap((event) => (event.messageId === undefined ? [] : [event.messageId])))];
+      const [messageRows, trierarchs] = await Promise.all([
+        db.message.findMany({ where: { fleetId, id: { in: messageIds } } }),
+        claimTrierarchs(db, { fleetId, claimIds: events.filter((event) => event.type === 'ShipClaimed').map((event) => event.id) }),
+      ]);
       const messages = new Map(
-        (await db.message.findMany({ where: { fleetId, id: { in: messageIds } } }))
+        messageRows
           .map(toMessage)
           .map((message) => [message.id, message]),
       );
@@ -284,6 +315,7 @@ export function createPrismaShipHistory(db: Db): ShipHistory {
       const labelTexts = await labelTextsOf(db, { fleetId, messages: messages.values() });
       const entries = events.map((event) => {
         const message = event.messageId === undefined ? undefined : messages.get(event.messageId);
+        const trierarchName = trierarchs.get(event.id);
         return {
           seq: event.seq,
           id: event.id,
@@ -301,7 +333,7 @@ export function createPrismaShipHistory(db: Db): ShipHistory {
                 model: message.model,
               }
             : null,
-          details: event.details,
+          details: trierarchName == null ? event.details : { ...event.details, trierarchName },
         };
       });
       return { items: entries, nextCursor };

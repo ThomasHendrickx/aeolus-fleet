@@ -61,6 +61,7 @@ it('reads one current lease and immutable sending evidence by indexed ship and m
     unwrap(await report(argo, { shipId, status: 'running', guard }));
     const facts = await createPrismaFleetListing(client).ship(fleetId, shipId);
     const message = await createPrismaShipHistory(client).message(fleetId, messageId);
+    const timeline = await createPrismaShipHistory(client).timeline(fleetId, { shipId, limit: 20 });
     const stored = toMessage(await client.message.findUniqueOrThrow({ where: { id: messageId } }));
     const at = core.clock.now();
     await createPrismaLeaseRepository(client).saveActivity({ fleetId, shipId, activity: { at, kind: 'tool', tool: 'Read', reportedAt: at, intervalSeconds: 30 } });
@@ -69,6 +70,7 @@ it('reads one current lease and immutable sending evidence by indexed ship and m
     expect(facts?.crewRequest?.guard).toEqual(guard);
     expect(facts?.openLease).toMatchObject({ id: leaseId });
     expect(message).toMatchObject({ senderLeaseId: leaseId });
+    expect(timeline?.items.some((entry) => entry.type === 'ShipClaimed')).toBe(true);
     expect(stored.senderLeaseId).toBe(leaseId);
     const activityWrite = statements.find(({ query }) => query.includes('"activity_at"') && query.startsWith('UPDATE '));
     expect(activityWrite).toBeDefined();
@@ -83,6 +85,9 @@ it('reads one current lease and immutable sending evidence by indexed ship and m
       if (statement.query.includes('LEFT JOIN leases')) {
         expect(plan).toContain('leases_ship_id_open_key');
         expect(plan).not.toMatch(/Seq Scan[^}]*leases/);
+      }
+      if (statement.query.includes('FROM events claim')) {
+        expect(plan).toContain('events_starting_prompt_issued_idx');
       }
     }
   } finally { await client.$disconnect(); }
