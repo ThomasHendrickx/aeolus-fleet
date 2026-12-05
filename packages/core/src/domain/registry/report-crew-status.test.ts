@@ -261,6 +261,26 @@ const problems = [
 ];
 
 describe('approval problems are stored with the approvals and never acted on (#2144)', () => {
+  it('clears stale approval problems on assignment even if the unassigned request holds them', async () => {
+    unwrap(await registry.giveBackCrewRequest(trierarch, { shipId: scoutId, settingsVersion: 1, reason: 'failed' }));
+    const request = await core.crewRequests.find(fleetId, scoutId);
+    expect(request).toBeDefined();
+    if (request === undefined) return;
+    await core.crewRequests.save({ ...request, approvals: { open: 1, recent: [], problems } });
+
+    unwrap(await registry.assignCrew(argo, { shipId: scoutId, trierarchShipId: trierarch.shipId, settingsVersion: 1 }));
+
+    await expect(registry.getShip(argo, { shipId: scoutId })).resolves.toMatchObject({ value: { crewRequest: { approvals: null } } });
+  });
+
+  it('clears nonempty approval problems at the transition to releasing', async () => {
+    unwrap(await registry.reportCrewStatus(trierarch, { shipId: scoutId, status: 'running', approvals: { open: 1, recent: [], problems } }));
+
+    unwrap(await registry.removeCrewRequest(argo, { shipId: scoutId }));
+
+    await expect(registry.getShip(argo, { shipId: scoutId })).resolves.toMatchObject({ value: { crewRequest: { status: 'releasing', approvals: null } } });
+  });
+
   it('stores them, reads them back on the ship and records a change when only they change', async () => {
     unwrap(await registry.reportCrewStatus(trierarch, { shipId: scoutId, status: 'running', approvals: { open: 1, recent: [], problems: [] } }));
     core.state.events.length = 0;
@@ -270,6 +290,7 @@ describe('approval problems are stored with the approvals and never acted on (#2
     expect(core.state.crewRequests.find((request) => request.shipId === scoutId)).toMatchObject({ approvals: { open: 1, recent: [], problems } });
     expect(core.state.events).toEqual([expect.objectContaining({ type: 'CrewStatusChanged' })]);
     await expect(registry.getShip(argo, { shipId: scoutId })).resolves.toMatchObject({ value: { crewRequest: { approvals: { open: 1, recent: [], problems } } } });
+    await expect(registry.listFleet(argo).then((page) => page.ships).then(wholeShips).then((ships) => ships.find((ship) => ship.id === scoutId)?.crewRequest?.approvals)).resolves.toEqual({ open: 1, recent: [], problems });
   });
 
   it('records no change when the same problems come again', async () => {

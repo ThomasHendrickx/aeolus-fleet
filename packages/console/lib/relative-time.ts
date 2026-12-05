@@ -78,6 +78,12 @@ export function relativeTime(at: Date, now: Date): string {
   return `${String(Math.floor(elapsedMs / HOUR_MS))} h ago`;
 }
 
+/** The same time words inside a sentence, with "just now" in lowercase. */
+export function inlineRelativeTime(at: Date, now: Date): string {
+  const when = relativeTime(at, now);
+  return when === 'Just now' ? 'just now' : when;
+}
+
 /**
  * When a crewed ship last called the fleet (issue #67): seconds under a
  * minute, so a live session reads "Last seen 20 s ago", then as other

@@ -1,0 +1,76 @@
+{
+  "task": "run-aeolus-fleet-2143-fix-02-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2143",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2143_fix_02",
+  "step": 2,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Permission checkboxes are named by the permission name once (aria-labelledby), with scope and description as aria-describedby; red stories first, e2e helper picks by name.",
+  "commit": "8c7a94a57bb99a2594c1a4cb3cbed704a7dc69ac",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "In Commission a ship > Extra permissions, each permission checkbox accessible name is its permission name once and nothing else (getByRole checkbox name Read the fleet exact finds it).",
+      "met": true,
+      "evidence": "commission-dialog.stories.tsx > PermissionNamedOnce: getByRole('checkbox', { name: 'Read the fleet' }) red on base (65182862e), green at 8c7a94a57."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The scope code and description (or hint) stay exposed as the checkbox accessible description, not in its name.",
+      "met": true,
+      "evidence": "toHaveAccessibleDescription('fleet:read · ...') in commission-dialog PermissionNamedOnce; locked choice hint 'crm:read-leads · You cannot change this permission.' in ship-permissions PermissionNamedOnce."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The ship page Permissions panel, which shares PermissionChoices, names its checkboxes the same way.",
+      "met": true,
+      "evidence": "ship-permissions.stories.tsx > PermissionNamedOnce: exact names 'Open a meeting' and 'Read leads' with their descriptions; passed."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Clicking anywhere on a choice row still toggles its checkbox; locked or disabled choices stay disabled.",
+      "met": true,
+      "evidence": "commission-dialog PermissionNamedOnce clicks the description text and asserts checked; ship-permissions PermissionNamedOnce and Editing assert locked choices keep data-disabled."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The e2e commission walk that picks an extra permission by its scope code still finds and checks it.",
+      "met": false,
+      "evidence": "pickFleetScope in e2e/commission-a-ship.e2e.test.ts updated: searches by scope, picks getByRole('checkbox', { name, exact: true }). Not run: end-to-end specs run only in QA or CI."
+    }
+  ],
+  "findings": [],
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "skipped": 1,
+      "count": "7569/7569"
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "Deviation: the analysis planned locator('label', { hasText: scope }) in pickFleetScope; the repo's browser-tests/no-restricted-syntax lint rule refuses CSS locators, so the helper now takes the permission name.",
+    "The red commit used exact: true in Testing Library getByRole, which has no such option; the fix commit removes it (a string name matches whole).",
+    "Also run: console:stories for commission-dialog, ship-permissions and ship-page-permissions stories, 60/60 passed; typecheck and lint green. check:push's Testcontainers step was not run here.",
+    "AC5 is for QA or CI: the e2e walk was updated but not run."
+  ],
+  "lessons": [
+    {
+      "text": "Testing Library getByRole has no exact option: a string name already matches the whole accessible name. Typecheck catches it in .stories.tsx.",
+      "paths": ["packages/console/**/*.stories.tsx"]
+    },
+    {
+      "text": "Browser tests here must not use CSS locators (browser-tests/no-restricted-syntax): find a row's control by role and name, not locator('label').",
+      "paths": ["e2e/**"]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2143_fix_02/implementation.md"
+  ]
+}

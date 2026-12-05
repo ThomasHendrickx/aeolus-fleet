@@ -1,4 +1,4 @@
-import { relativeTime } from './relative-time';
+import { inlineRelativeTime } from './relative-time';
 
 /** What a known harness is, for its icon (docs/design/png/LocationTag.png): a coding agent, a chat session, a bot, or argo's console. */
 export type HarnessKind = 'coding' | 'chat' | 'bot' | 'console';
@@ -37,8 +37,7 @@ export function harnessDetection(harness: { version?: string; modelsConfirmedAt?
   if (harness.modelsConfirmedAt === undefined || harness.modelsConfirmedAt === null) {
     return `${harness.version} · no model confirmed`;
   }
-  const relative = relativeTime(new Date(harness.modelsConfirmedAt), now);
-  return `${harness.version} · models confirmed ${relative === 'Just now' ? 'just now' : relative}`;
+  return `${harness.version} · models confirmed ${inlineRelativeTime(new Date(harness.modelsConfirmedAt), now)}`;
 }
 
 /** A crew line's harness as its switch words it: Chat for the line a chat client pastes, which no session states as its harness. */

@@ -35,6 +35,10 @@ describe('reportChangedWhen', () => {
   it('says how long ago the report changed, apart from when it was reported', () => {
     expect(reportChangedWhen(ago(4 * 60_000), NOW)).toBe('changed 4 min ago');
   });
+
+  it('words a recent change as just now', () => {
+    expect(reportChangedWhen(ago(5_000), NOW)).toBe('changed just now');
+  });
 });
 
 describe('reportText', () => {

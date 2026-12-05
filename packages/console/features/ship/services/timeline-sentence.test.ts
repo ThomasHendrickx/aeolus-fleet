@@ -188,11 +188,24 @@ describe('timelineSentence', () => {
     );
   });
 
-  it('says the ship received a message', () => {
-    expect(onScoutsPage(anEntry('MessageAccepted', { actor: planner, message: fromPlanner }))).toEqual({
+  it('names the other ship on each timeline for the same accepted direct message', () => {
+    // Given a message accepted from planner to scout.
+    const entry = anEntry('MessageAccepted', { actor: planner, message: fromPlanner });
+
+    // When each ship's timeline describes that event.
+    const received = onScoutsPage(entry);
+    const sent = timelineSentence(entry, { shipId: planner.id });
+
+    // Then each names the other ship and uses the corresponding direction.
+    expect(received).toEqual({
       sentence: 'Received a message from planner',
       tone: 'ended',
       icon: 'received',
+    });
+    expect({ sentence: plainText(sent.parts), tone: sent.tone, icon: sent.icon }).toEqual({
+      sentence: 'Sent a message to scout',
+      tone: 'ended',
+      icon: 'sent',
     });
   });
 

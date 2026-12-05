@@ -1,0 +1,51 @@
+{
+  "task": "run-aeolus-fleet-2146-fix-01-78ae56-6-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2146",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Each of the review's three missing tests exists and would fail without the behaviour, or the finding is closed with a concrete reason.",
+      "met": true,
+      "evidence": "report-crew-status.test.ts: assignment test with a sentinel snapshot on the unassigned request, and release test with nonempty problems; getShip and listFleet order assertions plus crew-request.integration.test.ts:78; ApprovalsAnswerNotCounted story order and ApprovalsAskingFailed story title with seconds from the last occurrence. Order end to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Reuse existing Note presentation and avoid independent assertive alerts for historical problems.",
+      "met": true,
+      "evidence": "crew-request-card.tsx ApprovalProblemLine renders through Note isHistorical (role note); the ApprovalsAnswerNotCounted story asserts no alert in the Approvals row; other notes keep their roles."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Consolidate the lowercase just-now formatting rule.",
+      "met": true,
+      "evidence": "lib/relative-time.ts inlineRelativeTime is the only lowercasing branch (grep); relative-time, activity, harness, report and ping unit tests pass."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Preserve card layout, copy, link and states.",
+      "met": true,
+      "evidence": "57 crew-request-card and machine-card stories pass at 91df849, including the unknown, empty and both-kind approvals stories and checkGuardLayout."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2146_fix_01",
+  "step": 6,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Repaired Guardrails failure by adding the required Walk section to PR #2174; unit suite and Walk check pass.",
+  "commit": "0f0d95a93f766342d388e31c312a90817dd92890",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "skipped": 1,
+      "flaky": 0,
+      "count": "7581/7582"
+    }
+  ],
+  "worktree": [],
+  "notes": [
+    "The failure was exclusively a missing PR body Walk section, not a code regression. The body now has exact ship-detail and timestamp-hover steps. No production code or guardrail was modified. The prior review's acceptance criteria remain met. The Walk check passed with the actual updated PR body; 535 unit test files passed."
+  ]
+}

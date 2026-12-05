@@ -7,7 +7,7 @@ import { usageLinkOf } from '../../../../lib/usage-link';
 import { harnessLoginOf } from '../../../../lib/api-key-logins';
 import { harnessDetection, harnessWord } from '../../../../lib/harness';
 import { harnessOptions, machineLiveness, type Spot } from '../../../../lib/machines';
-import { clockTime, fullDateTime, lastSeen, relativeTime } from '../../../../lib/relative-time';
+import { clockTime, fullDateTime, inlineRelativeTime, lastSeen } from '../../../../lib/relative-time';
 import type { Machine } from '../../../../lib/trierarch-plugin-schemas';
 import { Button, Badge } from '@aeolus-fleet/ui';
 import { CapacityBar } from '../molecules/capacity-bar';
@@ -59,8 +59,7 @@ export function MachineLiveness({ machine, now }: { machine: Pick<Machine, 'stat
 
 /** "12 min ago", "just now" or "28 Sep, 14:21", after "Last answer". */
 export function lastAnswer(at: Date, now: Date): string {
-  const relative = relativeTime(at, now);
-  return relative === 'Just now' ? 'just now' : relative;
+  return inlineRelativeTime(at, now);
 }
 
 function Column({ title, children, className }: { title: string; children: ReactNode; className?: string }) {

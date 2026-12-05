@@ -106,6 +106,60 @@ export const WithReportDetails: Story = {
     },
   },
 };
+
+const LONG_REPORT_NOTE = 'Checking the complete report with a long unbroken reference: verylongunbrokenreferenceverylongunbrokenreferenceverylongunbrokenreference before sending the result.';
+
+export const LongReport: Story = {
+  args: {
+    ship: {
+      ...CREWED_SHIP,
+      report: { state: 'working', note: LONG_REPORT_NOTE, task: { kind: 'url', url: 'https://github.com/acme/ops/pull/88' }, step: { at: 2, of: 3 }, reportedAt: minutesAgo(1), reportChangedAt: minutesAgo(4), detailsVersion: 0, details: null, detailsBytes: null },
+      activity: { at: minutesAgo(2), kind: 'tool', tool: 'Bash', reportedAt: minutesAgo(0.2), intervalSeconds: 30 },
+    },
+  },
+  play: async ({ canvas }) => {
+    const note = canvas.getByText(LONG_REPORT_NOTE);
+    const report = canvas.getByTestId('ship-report');
+    const range = document.createRange();
+    range.selectNodeContents(note);
+
+    async function expectFullReport() {
+      const bounds = report.getBoundingClientRect();
+      await expect(getComputedStyle(note).whiteSpace).toBe('normal');
+      await expect(getComputedStyle(note).textOverflow).not.toBe('ellipsis');
+      await expect(note.scrollWidth).toBeLessThanOrEqual(note.clientWidth);
+      for (const line of range.getClientRects()) {
+        await expect(line.right).toBeLessThanOrEqual(bounds.right + 1);
+        await expect(line.bottom).toBeLessThanOrEqual(bounds.bottom + 1);
+      }
+      await expect(within(report).getByTestId('ship-state')).toHaveTextContent('Working');
+      await expect(canvas.getByTestId('ship-report-task')).toBeVisible();
+      await expect(canvas.getByTestId('ship-report-step')).toBeVisible();
+      await expect(canvas.getByTestId('ship-report-changed')).toHaveTextContent('changed 4 min ago');
+      await expect(canvas.getByTestId('ship-activity')).toBeVisible();
+      await expect(canvas.getByText('Crewed since')).toBeVisible();
+      await expect(canvas.getByText('Commissioned')).toBeVisible();
+      await expect(canvas.getByText('Ship id')).toBeVisible();
+      await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    }
+
+    if (!('__vitest_browser__' in window)) {
+      await expectFullReport();
+      return;
+    }
+    const { page } = await import('vitest/browser');
+    const original = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      for (const width of [360, 375, 1440, 1920, 2560]) {
+        await page.viewport(width, 1200);
+        await expectFullReport();
+      }
+    } finally {
+      await page.viewport(original.width, original.height);
+    }
+  },
+};
+export const LongReportPhone: Story = { ...LongReport, globals: { viewport: { value: 'mobile1' } } };
 export const Argo: Story = { args: { ship: ARGO_SHIP, actions: undefined } };
 export const Retired: Story = { args: { ship: RETIRED_SHIP }, play: async ({ canvasElement }) => expectStates(canvasElement, [['Retired', 'ended']]) };
 export const Removed: Story = {
