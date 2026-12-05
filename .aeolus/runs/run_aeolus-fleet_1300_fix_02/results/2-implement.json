@@ -1,0 +1,59 @@
+{
+  "task": "run-aeolus-fleet-1300-fix-02-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1300",
+  "runId": "run_aeolus-fleet_1300_fix_02",
+  "step": 2,
+  "stage": "implement",
+  "status": "done",
+  "decision": "done",
+  "summary": "Overview now shows explicit unlimited retention without displaying inherited unset limits.",
+  "commit": "410ff0bcebe8c237d3dfa620bd480c60d3c6195d",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7572/7573",
+      "skipped": 1
+    }
+  ],
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "With ship and daily-message quotas unset, explicitly setting fleet retention to unlimited while installation default is 30 days shows Limits and the exact line Finished history is kept for good; both existing meters say No limit.",
+      "met": true,
+      "evidence": "Named console unit regressions for visibility, kept-for-good wording and no-limit meter state; common schema and core read regressions passed. ExplicitUnlimitedRetention card story added for CI."
+    },
+    {
+      "id": "AC2",
+      "criterion": "With quotas unset and retention following an unset installation default, Limits remains absent.",
+      "met": true,
+      "evidence": "Named console unit shows nothing when all limits are inherited and unset; core read test returns default/null distinctly."
+    },
+    {
+      "id": "AC3",
+      "criterion": "With quotas unset, inherited 30-day retention and a fleet override of 1 day show their corresponding text; setting retention back to default restores 30 days.",
+      "met": true,
+      "evidence": "Core read test and limits.integration.test.ts passed for explicit null, own one day and restored 30-day default; named retentionLine unit covers day/days."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Existing quota meters, reached-limit notices, access-dependent account link and kept-history cutoff remain unchanged.",
+      "met": true,
+      "evidence": "Named limits unit tests and 98 related integration tests passed, including quota boundaries, REST retention, history pruning and indexed-read regression; existing account link stories remain unchanged."
+    }
+  ],
+  "findings": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "Repository check:push passed (322 database tests, workspace typecheck, lint, 7,572 unit tests passed/1 skipped). Related Postgres regressions: 98/98 passed.",
+    "The read contract adds required retention.setting; mention under Breaking in the PR. Existing days and keptFrom remain effective values; no enforcement or persistence changes and no new database query.",
+    "Browser E2E not run or edited in implementor stage; card interaction story added for CI; QA should cover the actual Overview transitions."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1300_fix_02/implementation.md"
+  ]
+}

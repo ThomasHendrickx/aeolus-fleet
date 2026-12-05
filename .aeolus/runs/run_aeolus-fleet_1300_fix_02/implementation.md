@@ -1,0 +1,36 @@
+## 🛠 Implementor
+
+**Summary**
+
+Retain the fleet's configured retention setting in the fleet-manager read result alongside effective days and the history cutoff. The Overview Limits section remains hidden for entirely inherited unset limits, but appears when retention is set explicitly to unlimited. Existing wording, meters and enforcement stay unchanged.
+
+**Acceptance criteria**
+- [x] AC1: With ship and daily-message quotas unset, explicitly setting fleet retention to unlimited while installation default is 30 days shows Limits and the exact line Finished history is kept for good; both existing meters say No limit. Named console unit regressions for visibility, kept-for-good wording and no-limit meter state; common schema and core read regressions passed. ExplicitUnlimitedRetention card story added for CI.
+- [x] AC2: With quotas unset and retention following an unset installation default, Limits remains absent. Named console unit shows nothing when all limits are inherited and unset; core read test returns default/null distinctly.
+- [x] AC3: With quotas unset, inherited 30-day retention and a fleet override of 1 day show their corresponding text; setting retention back to default restores 30 days. Core read test and limits.integration.test.ts passed for explicit null, own one day and restored 30-day default; named retentionLine unit covers day/days.
+- [x] AC4: Existing quota meters, reached-limit notices, access-dependent account link and kept-history cutoff remain unchanged. Named limits unit tests and 98 related integration tests passed, including quota boundaries, REST retention, history pruning and indexed-read regression; existing account link stories remain unchanged.
+
+**How to verify**
+
+- `npm run test:unit`: 7,572 passed and one skipped.
+- `npm run check:push`: green (database expected lists, typecheck, lint, units and query-plan check).
+- Related Postgres integration regressions: `rest.integration.test.ts`, `limits.integration.test.ts`, `installation-fleet-plan.integration.test.ts`, `history-pruning.integration.test.ts`: 98 passed.
+- On Fleet overview, set installation retention to 30 days then fleet retention to 1 day, unlimited and back to default, with both quotas unset. Check Limits and the matching retention text. The inherited unset case stays hidden.
+
+**End-to-end scenarios affected**
+
+- `console-limits.e2e.test.ts`: extend configuration transitions to explicit unlimited and back to default → for QA. No end-to-end spec was run or added.
+
+**Knowledge updates**
+
+None.
+
+**Notes for reviewer**
+
+- Breaking: the `fleet.limits` output now requires `retention.setting`; effective `days` and `keptFrom` are unchanged.
+- The existing fleet limit resolver supplies provenance from the same two settings reads; no migration, additional query, or change to enforcement.
+- The new explicit unlimited story documents the exact text and both No limit meters. Storybook and end-to-end are left to CI/QA.
+
+```yaml
+decision: done
+```
