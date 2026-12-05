@@ -307,13 +307,24 @@ const activityAtWidth = (width: number): Story => ({
       if (activity !== null && seen !== null) {
         const text = within(activity).getByText(/^(tool|text|result|error|refused|asked|answered|unknown)/);
         const bounds = activity.closest('td')?.getBoundingClientRect();
+        // Some of the activity text shows; the rest is cut with an ellipsis and the hover holds it whole.
         await expect(text.clientWidth).toBeGreaterThan(0);
-        await expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+        await expect(getComputedStyle(text).textOverflow).toBe('ellipsis');
+        await expect(activity.getAttribute('title')?.startsWith(`${text.textContent} · `)).toBe(true);
         await expect(activity.getBoundingClientRect().right).toBeLessThanOrEqual(bounds?.right ?? 0);
-        await expect(seen.getBoundingClientRect().right).toBeLessThanOrEqual(bounds?.right ?? 0);
+        // The seen time stands beside the activity, on one line, as on main.
+        await expect(seen.getBoundingClientRect().right).toBeLessThanOrEqual(activity.getBoundingClientRect().left);
+        await expect(seen.getBoundingClientRect().top).toBeLessThan(activity.getBoundingClientRect().bottom);
+        await expect(activity.getBoundingClientRect().top).toBeLessThan(seen.getBoundingClientRect().bottom);
         await expect(row.getBoundingClientRect().height).toBe(40);
       }
     }
+    // The column widths as on main: Ship 18%, Report 20%, Squadron and labels 15%, Seen 9%.
+    const headWidth = (name: string) => canvas.getByRole('columnheader', { name }).getBoundingClientRect().width;
+    const ship = headWidth('Ship');
+    await expect(headWidth('Report') / ship).toBeCloseTo(20 / 18, 1);
+    await expect(headWidth('Squadron and labels') / ship).toBeCloseTo(15 / 18, 1);
+    await expect(headWidth('Seen') / ship).toBeCloseTo(9 / 18, 1);
     await expect(within(canvas.getByTestId('fleet-row-triage')).queryByTestId('fleet-activity')).not.toBeInTheDocument();
     await expect(within(canvas.getByTestId('fleet-row-awaiting-ship')).queryByTestId('fleet-last-seen')).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Seen' }));
