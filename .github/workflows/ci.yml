@@ -3,7 +3,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, 'hotfix/**']
+    branches: [main, 'hotfix/**', 'run/**']
 
 permissions:
   contents: read
