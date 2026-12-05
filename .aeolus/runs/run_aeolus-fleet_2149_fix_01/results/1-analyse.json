@@ -1,0 +1,67 @@
+{
+  "task": "run-aeolus-fleet-2149-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2149",
+  "status": "done",
+  "decision": "ready",
+  "size": "standard",
+  "runId": "run_aeolus-fleet_2149_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "summary": "Mapped console request critical paths and defined latency and permission-preserving regressions; exact dominant wait needs trace attribution.",
+  "cause": "Reported overhead is on the console server. Code shows serial fresh session checks on named reads and conditional synchronous report enrichment. Exact dominant latency is not established by the supplied data; cards also wait for all harbour pages/counts, whereas list reads go through the report route.",
+  "plan": "Measure baseline route and dependency times across cards/list and hosted/non-hosted conditions, including queue/connection/body time. Add failing deterministic regression for the observed avoidable serialization and browser timing/independence coverage. Remove the proven bottleneck with existing server URL and telemetry patterns, independent bounded requests and unchanged authorization; no stale global session cache. Run gate, report and session tests plus overview, sign-in and live fleet regression. Report comparable before/after load timing and any unavailable deployment checks.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Signed-in overview containing ships shows its first real ship within two seconds under representative normal and peak load, within the five-second page budget.",
+      "met": false,
+      "evidence": "Analysis established this criterion; implementation and timing verification remain downstream."
+    },
+    {
+      "id": "AC2",
+      "criterion": "With fast dependencies, console-owned reads behind the overview answer close to their upstream calls; prove via before/after route and dependency timing, targeting the existing read budgets p95 <100 ms, p99 <500 ms and errors <1%.",
+      "met": false,
+      "evidence": "Analysis established this criterion; implementation and timing verification remain downstream."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Optional header, plugin and task enrichment work does not unnecessarily block ship presentation; filtering, paging, cards/list and live updates still work.",
+      "met": false,
+      "evidence": "Analysis established this criterion; implementation and timing verification remain downstream."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Existing session expiry, signed-in-elsewhere, refusals and per-viewer cross-fleet task authorization remain unchanged.",
+      "met": false,
+      "evidence": "Analysis established this criterion; implementation and timing verification remain downstream."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Regression evidence separates console overhead from upstream latency and preserves independently requested reads rather than batching behind the slowest.",
+      "met": false,
+      "evidence": "Analysis established this criterion; implementation and timing verification remain downstream."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1) in 615ms; added 899 packages in 21s. npm warnings: deprecated tsconfck/glob; five packages have install scripts not yet covered by allowScripts."
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2149_fix_01/requirements.md"
+  ]
+}
