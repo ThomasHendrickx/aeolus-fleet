@@ -1,0 +1,56 @@
+{
+  "task": "run-aeolus-fleet-2153-fix-02-78ae56-6-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2153",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "A MessageAccepted row on the distinct recipient's Timeline names the sender and reads Received a message from A.",
+      "met": true,
+      "evidence": "timeline-sentence.ts:157 and :473; timeline-sentence.test.ts both-perspective case; read-ship-timeline.test.ts same event with named parties on both timelines. End to end: none (QA off)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The sender's Timeline describes the same accepted message as sent to B, and B's outgoing reply remains outgoing.",
+      "met": true,
+      "evidence": "timeline-sentence.ts:152-155; timeline-sentence.test.ts original on planner and reply on scout read Sent with icon sent."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Both rows preserve ship-name rendering, message-opening and distinct delivery-state rows.",
+      "met": false,
+      "evidence": "Ship parts and separate delivery events are unit tested, but message-opening (ship-timeline.tsx:126) has no test; see B1."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ping and group-recipient wording remain unchanged; direction uses viewed ship ID.",
+      "met": true,
+      "evidence": "timeline-sentence.ts:149-155; existing ping and type-recipient cases plus new two-id cases in timeline-sentence.test.ts pass."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2153_fix_02",
+  "step": 6,
+  "stage": "review",
+  "decision": "changes",
+  "summary": "Tests-only change is sound, but nothing tests that a Timeline row opens its message (AC3): add a ship-timeline story play test.",
+  "commit": "e340f6057ddf1f678b60422c5c58d3e1d56162ed",
+  "blocking": [
+    {
+      "id": "B1",
+      "file": "packages/console/features/ship/ui/organisms/ship-timeline.tsx",
+      "finding": "AC3 message-opening is untested (ship-timeline.tsx:126 onOpenMessage(message.id)); add a play story in ship-timeline.stories.tsx on the recipient's shipId with an incoming MessageAccepted and a DeliveryHanded for the same message, asserting the row reads Received a message from <sender> with the ship link, the delivery row is separate by data-type, and clicking the accepted row calls onOpenMessage with its message id. console:stories runs in CI."
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "Reported symptom not reproduced at unit level; production already words direction by message.sender.id against the viewed ship id. The PR should say not reproduced rather than fixed."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2153_fix_02/review-1.md"
+  ]
+}
