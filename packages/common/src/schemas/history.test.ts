@@ -14,12 +14,23 @@ import {
   shipMessagesOutputSchema,
   shipTimelineInputSchema,
   shipTimelineOutputSchema,
+  shipWayOutputSchema,
 } from './history.js';
 
 const newId = createIdGenerator();
 const scout = { id: newId('ship'), name: 'scout' };
 const planner = { id: newId('ship'), name: 'planner' };
 const AT = '2026-10-01T09:00:00.000Z';
+
+describe('ship way lease identity', () => {
+  it('preserves the open lease ID and refuses a different entity ID', () => {
+    const way = { lease: { id: newId('lease'), by: null, turn: null }, waiting: 0, oldest: null };
+
+    expect(shipWayOutputSchema.parse(way)).toEqual(way);
+    expect(shipWayOutputSchema.safeParse({ ...way, lease: { ...way.lease, id: scout.id } }).success).toBe(false);
+    expect(shipWayOutputSchema.parse({ ...way, lease: null }).lease).toBeNull();
+  });
+});
 
 describe('shipTimelineInputSchema', () => {
   it('takes a ship id, and the cursor and size of a page of its events', () => {

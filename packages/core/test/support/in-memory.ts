@@ -2722,7 +2722,7 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
         })
         .toSorted((first, second) => first.createdAt.getTime() - second.createdAt.getTime() || first.id.localeCompare(second.id))
         .map((message) => message.id);
-      return Promise.resolve({ lease: wayLeaseOf(lease), waiting });
+      return Promise.resolve({ lease: { ...wayLeaseOf(lease), id: lease.id }, waiting });
     },
   };
 

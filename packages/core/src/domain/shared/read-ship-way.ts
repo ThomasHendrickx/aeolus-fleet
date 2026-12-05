@@ -1,4 +1,4 @@
-import type { ComputerSide, DeliveryId, DeliveryState, IdGenerator, MessageId, ShipId } from '@aeolus-fleet/common';
+import type { ComputerSide, DeliveryId, DeliveryState, IdGenerator, LeaseId, MessageId, ShipId } from '@aeolus-fleet/common';
 
 import { checkRead, type CheckReadTx, type NotReachable } from '../registry/public.js';
 import { isShipCaller, type Caller } from './caller.js';
@@ -12,7 +12,7 @@ import type { UnitOfWork } from './unit-of-work.js';
 /** The ship's side of the way (#756): which part serves it, its turn, and what waits for it. */
 export interface ShipWay {
   /** The open lease's computer side (none: a pull lease) and its turn; null while no session crews the ship. */
-  lease: { by: ComputerSide | null; turn: WayLease['turn'] } | null;
+  lease: { id: LeaseId; by: ComputerSide | null; turn: WayLease['turn'] } | null;
   /** How many deliveries wait for it. */
   waiting: number;
   /** The oldest one waiting, sent first, with its way; null when none waits. */
@@ -51,7 +51,7 @@ export function createReadShipWay(deps: { history: ShipHistory; uow: UnitOfWork<
     const [oldestId] = waiting;
     const oldest = oldestId === undefined ? undefined : await deps.history.message(caller.fleetId, oldestId);
     return ok({
-      lease: lease && { by: computerSideOf(lease), turn: lease.turn },
+      lease: lease && !lease.isEnded ? { id: lease.id, by: computerSideOf(lease), turn: lease.turn } : null,
       waiting: waiting.length,
       oldest: oldest
         ? {

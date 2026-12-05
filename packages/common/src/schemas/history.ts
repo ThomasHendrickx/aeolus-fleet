@@ -333,6 +333,7 @@ export const messageDeliveriesOutputSchema = pageOutputOf(messageDeliverySchema,
 export const shipWayOutputSchema = z.object({
   lease: z
     .object({
+      id: idSchema('lease'),
       by: computerSideSchema.nullable(),
       turn: z.object({ turn: turnStateSchema, at: isoTime }).nullable(),
     })

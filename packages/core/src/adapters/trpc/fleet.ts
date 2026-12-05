@@ -1390,7 +1390,7 @@ export const fleetRouter = router({
     .query(async ({ ctx, input }) => {
       const { lease, waiting, oldest } = okOrThrow(await ctx.useCases.readShipWay(ctx.caller, input));
       return {
-        lease: lease && { by: lease.by, turn: lease.turn && { turn: lease.turn.state, at: lease.turn.at.toISOString() } },
+        lease: lease && { id: lease.id, by: lease.by, turn: lease.turn && { turn: lease.turn.state, at: lease.turn.at.toISOString() } },
         waiting,
         oldest: oldest && {
           ...oldest,

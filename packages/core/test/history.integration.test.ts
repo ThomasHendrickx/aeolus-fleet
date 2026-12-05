@@ -320,7 +320,7 @@ describe('the history reads on Postgres', () => {
     const way = unwrap(await core.useCases.readShipWay(argo, { shipId: scout.shipId }));
 
     expect(way).toMatchObject({
-      lease: { by: { kind: 'pluginWatcher' }, turn: { state: 'idle', at: idleAt } },
+      lease: { id: scout.leaseId, by: { kind: 'pluginWatcher' }, turn: { state: 'idle', at: idleAt } },
       waiting: 2,
       oldest: { messageId: oldest, delivery: { state: 'received', way: { holder: { kind: 'pluginWatcher' } } } },
     });
@@ -330,7 +330,7 @@ describe('the history reads on Postgres', () => {
     unwrap(await core.useCases.releaseShip(argo, { shipId: scout.shipId }));
 
     await expect(core.useCases.readShipWay(argo, { shipId: scout.shipId })).resolves.toMatchObject({ value: { lease: null, waiting: 0, oldest: null } });
-    await expect(core.useCases.readShipWay(argo, { shipId: lookout.shipId })).resolves.toMatchObject({ value: { lease: { by: null, turn: null } } });
+    await expect(core.useCases.readShipWay(argo, { shipId: lookout.shipId })).resolves.toMatchObject({ value: { lease: { id: lookout.leaseId, by: null, turn: null } } });
   });
 
   it('know no ship or message of another fleet', async () => {

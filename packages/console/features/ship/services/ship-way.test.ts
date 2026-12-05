@@ -7,6 +7,7 @@ import {
   NOTHING_WAITING_WAY,
   NOW,
   PULL_WAY,
+  SESSION_LEASE_ID,
   TRIERARCH_WAY,
   WATCHER_BUSY_WAY,
   minutesAgo,
@@ -65,7 +66,7 @@ describe('shipWayView', () => {
     ['personApp', "Person's app"],
     ['adapter', 'Adapter'],
   ] as const)('names the %s its lease stated as what wakes the ship (interop 5.1)', (kind, words) => {
-    const view = shipWayView({ ...NOTHING_WAITING_WAY, lease: { by: { kind }, turn: null } }, { now: NOW });
+    const view = shipWayView({ ...NOTHING_WAITING_WAY, lease: { id: SESSION_LEASE_ID, by: { kind }, turn: null } }, { now: NOW });
 
     expect(textsOf(view)[0]).toBe(words);
   });

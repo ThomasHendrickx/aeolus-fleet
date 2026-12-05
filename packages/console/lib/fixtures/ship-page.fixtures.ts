@@ -25,6 +25,7 @@ const shipId = (suffix: string) => idSchema('ship').parse(`shp_01j8xk4tqzr3a9w6m
 const messageId = (suffix: string) => idSchema('message').parse(`msg_01j8zd2vqzr3a9w6m2v5n7${suffix}`);
 const deliveryId = (suffix: string) => idSchema('delivery').parse(`dlv_01j8zd2vqzr3a9w6m2v5n7${suffix}`);
 const eventId = (suffix: string) => idSchema('event').parse(`evt_01j8zd2vqzr3a9w6m2v5n7${suffix}`);
+export const SESSION_LEASE_ID = idSchema('lease').parse('lse_01j8zd2vqzr3a9w6m2v5n7yb4c');
 
 export const REVIEWER: Party = { id: shipId('yb4c'), name: 'reviewer-01' };
 export const PLANNER: Party = { id: shipId('6s9d'), name: 'planner' };
@@ -558,19 +559,19 @@ function shipWay(lease: ShipWay['lease'], waiting: { count: number; oldest?: Mes
 }
 
 /** Served by the plugin watcher of a session crewed by hand, busy, its oldest pending past 60 min: argo told (3.4). */
-export const WATCHER_BUSY_WAY: ShipWay = shipWay({ by: WATCHER, turn: { turn: 'busy', at: minutesAgo(70) } }, { count: 1, oldest: PENDING_BUSY_MESSAGE });
+export const WATCHER_BUSY_WAY: ShipWay = shipWay({ id: SESSION_LEASE_ID, by: WATCHER, turn: { turn: 'busy', at: minutesAgo(70) } }, { count: 1, oldest: PENDING_BUSY_MESSAGE });
 
 /** Served by the plugin watcher, idle, its oldest of three handed and never confirmed: argo told at 10 min (3.8). */
-export const HANDED_OVERDUE_WAY: ShipWay = shipWay({ by: WATCHER, turn: { turn: 'idle', at: minutesAgo(13) } }, { count: 3, oldest: HANDED_NOT_CONFIRMED_MESSAGE });
+export const HANDED_OVERDUE_WAY: ShipWay = shipWay({ id: SESSION_LEASE_ID, by: WATCHER, turn: { turn: 'idle', at: minutesAgo(13) } }, { count: 3, oldest: HANDED_NOT_CONFIRMED_MESSAGE });
 
 /** Served by the trierarch on mac-mini, idle, its oldest received while the session restarts (3.5). */
-export const TRIERARCH_WAY: ShipWay = shipWay({ by: AT_MAC_MINI, turn: { turn: 'idle', at: minutesAgo(20) } }, { count: 1, oldest: RECEIVED_RESTARTING_MESSAGE });
+export const TRIERARCH_WAY: ShipWay = shipWay({ id: SESSION_LEASE_ID, by: AT_MAC_MINI, turn: { turn: 'idle', at: minutesAgo(20) } }, { count: 1, oldest: RECEIVED_RESTARTING_MESSAGE });
 
 /** Served by the trierarch on mac-mini, idle, nothing waiting. */
-export const NOTHING_WAITING_WAY: ShipWay = shipWay({ by: AT_MAC_MINI, turn: { turn: 'idle', at: minutesAgo(4) } }, { count: 0 });
+export const NOTHING_WAITING_WAY: ShipWay = shipWay({ id: SESSION_LEASE_ID, by: AT_MAC_MINI, turn: { turn: 'idle', at: minutesAgo(4) } }, { count: 0 });
 
 /** A pull lease, no trierarch and no plugin, its oldest handed (pulled) and not acknowledged (4.4). */
-export const PULL_WAY: ShipWay = shipWay({ by: null, turn: null }, { count: 1, oldest: TYPE_MESSAGE });
+export const PULL_WAY: ShipWay = shipWay({ id: SESSION_LEASE_ID, by: null, turn: null }, { count: 1, oldest: TYPE_MESSAGE });
 
 /** No session crews the ship. */
 export const NOT_CREWED_WAY: ShipWay = { lease: null, waiting: 0, oldest: null };

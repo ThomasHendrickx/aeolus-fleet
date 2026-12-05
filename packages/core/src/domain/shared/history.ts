@@ -211,7 +211,7 @@ export type MessageRead<Payload = string> = HistoryMessage<Payload> & {
  * Nothing waits while no session crews it.
  */
 export interface ShipWayRead {
-  lease: WayLease | null;
+  lease: (WayLease & { id: LeaseId }) | null;
   waiting: MessageId[];
 }
 

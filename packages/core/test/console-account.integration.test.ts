@@ -205,7 +205,10 @@ describe('an account signed in by its token cookie', () => {
     await expect(fleet.shipTimeline.query({ shipId: scout }).then(({ items }) => items)).resolves.toEqual(expect.arrayContaining([expect.objectContaining({ type: 'ShipCommissioned' })]));
     await expect(fleet.shipMessages.query({ shipId: scout }).then(({ items }) => items)).resolves.toEqual([expect.objectContaining({ id: toArgo })]);
     await expect(fleet.message.query({ messageId: toArgo })).resolves.toMatchObject({ payload: 'Review is done' });
-    await expect(fleet.shipWay.query({ shipId: scout })).resolves.toMatchObject({ waiting: 0 });
+    expect(ship).toHaveProperty('currentLease.id', expect.stringMatching(/^lse_/));
+    const way = await fleet.shipWay.query({ shipId: scout });
+    expect(way.waiting).toBe(0);
+    expect(ship).toHaveProperty('currentLease.id', way.lease?.id);
     await expect(fleet.needsAttention.query({})).resolves.toBeDefined();
     await expect(fleet.health.query()).resolves.toBeDefined();
     await expect(fleet.limits.query()).resolves.toBeDefined();

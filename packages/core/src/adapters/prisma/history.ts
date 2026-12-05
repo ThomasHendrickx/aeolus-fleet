@@ -599,7 +599,7 @@ export function createPrismaShipHistory(db: Db): ShipHistory {
           ORDER BY d.created_at, d.message_id`,
       );
       const lease = (await wayLeases(db, { fleetId, leaseIds: [leaseId] })).get(leaseId) ?? null;
-      return { lease, waiting: waiting.map((row) => row.messageId) };
+      return { lease: lease && { ...lease, id: leaseId }, waiting: waiting.map((row) => row.messageId) };
     },
   };
 }
