@@ -1,0 +1,78 @@
+{
+  "task": "run-aeolus-fleet-2152-fix-03-78ae56-6-fix",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2152",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "One consistent computer identity throughout the current ship summary for assigned or serving trierarch.",
+      "met": true,
+      "evidence": "ship-location.test.ts assigned and serving tests; ShipHeader/AssignedComputer story."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Computer link and status wording retain their meaning.",
+      "met": true,
+      "evidence": "ShipHeader/AssignedComputer and AssignedComputerWithoutPlugin pass, including silent delivery and both link destinations."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Hand-crewed or unknown serving trierarch ships retain reported location and delivery semantics.",
+      "met": true,
+      "evidence": "Regression in ship-location.test.ts fails red then passes for assigned request crewed by argo with undefined/null/pluginWatcher servedBy. ShipHeader hand-crew story passes."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Trierarch own page does not display an alternate computer label and retains adjacent details.",
+      "met": true,
+      "evidence": "ShipHeader/Trierarch story and ship-location.test.ts pass."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2152_fix_03",
+  "step": 6,
+  "stage": "fix",
+  "decision": "done",
+  "summary": "Preserve the reported location when argo hand crews a ship assigned to a trierarch.",
+  "commit": "2900fb62502e0ce97d1a5bc7754a7a2b367def8e",
+  "answers": [
+    {
+      "id": "B1",
+      "fixed": "2900fb62502e0ce97d1a5bc7754a7a2b367def8e"
+    }
+  ],
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7581/7582",
+      "skipped": 1
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Prisma schema loaded from src/adapters/prisma/schema.prisma.\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 510ms\n\nadded 899 packages in 24s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts."
+    }
+  ],
+  "notes": [
+    "Full check:push passed: 323 integration tests, workspace typecheck, lint, 7581 unit tests and query plans. All 60 ShipHeader stories passed separately. No end-to-end specs run or changed.",
+    "Assigned name fallback now requires assigned and actual crewing ship IDs to match; the serving trierarch remains authoritative."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
