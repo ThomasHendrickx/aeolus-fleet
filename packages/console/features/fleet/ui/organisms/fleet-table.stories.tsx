@@ -293,6 +293,11 @@ const activityAtWidth = (width: number): Story => ({
       const activity = within(row).queryByTestId('fleet-activity');
       const action = within(row).getByRole('button', { name: /^Actions for / });
       await expect(action).toBeVisible();
+      const reportAction = within(row).queryByRole('button', { name: 'Get starting prompt' });
+      if (reportAction !== null) {
+        const reportBounds = reportAction.closest('td')?.getBoundingClientRect();
+        await expect(reportAction.getBoundingClientRect().right).toBeLessThanOrEqual(reportBounds?.right ?? 0);
+      }
       const runsOn = within(row).queryByTestId('fleet-runs-on');
       if (runsOn !== null) {
         const location = runsOn.querySelector('[data-slot="location-tag"]');
