@@ -216,9 +216,9 @@ function ShipNameCell({ ship }: { ship: ListedShip }) {
 const COLUMN_WIDTHS = [
   { key: 'ship', width: 'w-[18%]' },
   { key: 'status', width: 'w-[13%]' },
-  { key: 'report', width: 'w-[20%]' },
+  { key: 'report', width: 'w-[14%]' },
   { key: 'squadron-and-labels', width: 'w-[15%]' },
-  { key: 'runs-on', width: 'w-[19%]' },
+  { key: 'runs-on', width: 'w-[25%]' },
   { key: 'seen', width: 'w-[15%]' },
   // The row menu's button whatever the width.
   { key: 'actions', width: 'w-14' },
