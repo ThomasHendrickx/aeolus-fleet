@@ -17,3 +17,32 @@ No product change. Reading the code from the console row down to the server foun
 **Notes for reviewer**
 - No red commit: the new tests pass on the base code, because the code has no defect to fix. redFirst cannot be met without a behaviour change.
 - The staging walk (#1974 step 3) needs a start state with an installation guide whose audience includes accounts. Without one, decision 0024 hides Take the tour on purpose. Fix the walk's prerequisite or staging's guide configuration, not the console.
+
+## 🛠 Implementor (fix, round 1)
+
+**Summary**
+Review B1: Take the tour reopened the first step without focus on Next. A centred step moved no focus at all, and an anchored step got Base UI's default (the first focusable button, Skip). `TourStep` now holds a ref to its primary button (Next, or Finish on the last step). The anchored popover's `initialFocus` focuses it when it opens. An effect on the step's index and anchor focuses it for a centred step and for each later step, so focus also stays when Back removes itself at step 1 or Finish replaces Next. Focus uses `preventScroll` so it does not fight `useAnchorInView`.
+
+**Acceptance criteria**
+- [x] AC1: unchanged from round 0 (domain tests in `account-notices-guide.test.ts`, `help-settings.stories.tsx` Desktop and Phone).
+- [x] AC2: `packages/console/features/guide/ui/molecules/tour-step.stories.tsx` > Centred (first step of 6, centred: count "1 of 6", focus on Next), SingleStep (one-step guide: "1 of 1", focus on Finish), PointingAtItsAnchor (first step anchored: focus on Next). All three failed on the base code (red commit 607d0bc97) and pass now. Navigation to the step's page stays the shared `useConsoleGuide` path; no browser run as an account (QA off).
+- [x] AC3: unchanged code; existing tests as in round 0.
+
+**How to verify**
+`npx vitest run --project 'console:stories' packages/console/features/guide/ui/molecules/tour-step.stories.tsx`. In the product: Settings > Help > Take the tour; the first step opens with focus on Next (Finish for a one-step guide), with keyboard Enter moving on.
+
+**End-to-end scenarios affected**
+- none: `e2e/console-guide*.e2e.test.ts` click Next by test id and do not assert focus.
+
+**Notes for reviewer**
+- Checks: TourStep stories 7/7; all console stories 1433/1433; `npm run lint`, typecheck and database expected lists passed; `npm run test:unit` 7578 passed, 1 skipped; query plans ok; no conflict with origin/main. `npm run check:push` in one go exceeded the shell's 10 minute limit, so its steps ran one by one.
+- Focus moves on every step the guide shows, not only the first: the design names the first, and without it focus is lost when Back or Next unmounts. Say if it should be the first step only.
+- Review suggestion (domain test names) not acted on: non-blocking.
+
+```yaml
+decision: done
+commit: bf510034f7ae832c902e381e936c9dfa546a8322
+answers:
+  - id: B1
+    fixed: bf510034f7ae832c902e381e936c9dfa546a8322
+```
