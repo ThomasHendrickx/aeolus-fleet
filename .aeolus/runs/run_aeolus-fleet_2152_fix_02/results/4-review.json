@@ -1,0 +1,69 @@
+{
+  "task": "run-aeolus-fleet-2152-fix-02-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2152",
+  "status": "blocked",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On a ship page where the current session's computer has trierarch ship name host-a and location/machine description machine-a, the computer is identified by one consistent name, host-a, across the current location, crew request and delivery information; machine-a is not presented as a second computer.",
+      "met": false,
+      "evidence": "session-computer.test.ts AC1 covers the helper; ship-page.tsx:122,156,163 and ship-header.tsx:161 pass/render it; crew-request-card.tsx:77-83,460 and ship-way.test.ts:34-44 identify the trierarch. The separate on-page release confirmation remains inconsistent (B2), and visible coverage is missing (B3)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "A computer's own trierarch ship page likewise does not introduce a second computer name via its location description when that description differs from its ship name.",
+      "met": false,
+      "evidence": "session-computer.test.ts AC2 covers trierarch's own name and ship-header.tsx:161 consumes it; no changed visible story exercises the differing-name trierarch page (B3)."
+    },
+    {
+      "id": "AC3",
+      "criterion": "When there is no known trierarch for a session, its existing location description or location kind remains visible; when uncrewed the existing No session indication remains. A different computer is not conflated with the current one.",
+      "met": false,
+      "evidence": "session-computer.test.ts AC3 covers null-location and unknown trierarch fallback; LocationTag renders kind or No session. Independent stale lease response can mislabel a distinct computer (B1); distinct-ID regression absent (B3)."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Crew request links still open the assigned trierarch's machine/ship by its ID, and delivery state (silent, busy, idle, waiting) and location kind, model and last-seen information remain intact and readable on desktop and mobile.",
+      "met": false,
+      "evidence": "crew-request-card.tsx:77-83 retains ID-based links; ship-way.test.ts:20-61 covers busy, idle, waiting, silent, pull and uncrewed; ship-header.tsx:158-170 retains kind, model, last seen and grid; ship-header.stories.tsx:186-198 has delivery and phone stories. Desktop/mobile: end to end: QA."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2152_fix_02",
+  "step": 4,
+  "stage": "review",
+  "decision": "blocked",
+  "summary": "Review blocked pending design decision: same-lease correlation and on-page confirmation; four blocking findings.",
+  "note": "Role verdict needs-human; runner allows approve, changes or blocked, so blocked preserves that verdict. Design approval is needed to resolve same-lease correlation beyond the explicit no API-contract-change boundary and the necessary legacy feature migration.",
+  "commit": "e550f03c39f90c38a62333b251935f7dc7f1def4",
+  "blocking": [
+    {
+      "id": "B1",
+      "file": "packages/console/app/(console)/ships/[shipId]/ship-page.tsx",
+      "finding": "Line 122 combines independently refreshed ship detail and way snapshots. After re-crew on computer B, the new location may be shown under the previous lease's trierarch A. ShipDetail.currentLease carries an ID but ShipWay.lease lacks one; require reliable same-lease correlation or an authoritative snapshot and fall back until established. A distinct-lease transition regression is needed. The plan explicitly excludes API-contract changes, so the design must settle this first."
+    },
+    {
+      "id": "B2",
+      "file": "packages/console/features/ship-actions/organisms/ship-actions.tsx",
+      "finding": "Line 286 still names the current session by its raw machine label in the Release/Re-crew confirmation opened from ship-page.tsx:155. Use the same canonical presentation for both on-page paths without changing overview behavior. The old-layout feature must move to the current layout if touched, so revise the design to cover that move."
+    },
+    {
+      "id": "B3",
+      "file": "packages/console/features/ship/ui/organisms/ship-header.tsx",
+      "finding": "Line 161 and ship-crew-request.tsx:188 lack outer-edge user-visible scenario coverage; all four added tests call the naming helper directly and would stay green if either prop were ignored. Add Storybook/component scenarios asserting visible name, absence of raw machine label, fallback and distinct IDs, and release confirmation. Rule: web-frontend meaningful-state stories and behaviour-driven-development outside-in."
+    },
+    {
+      "id": "B4",
+      "file": "packages/console/features/ship/state/ship-crew-request.tsx",
+      "finding": "Lines 27-28 change a pure presentation formatter in state/ (composition only). Extract the formatter into ship services and use it from the container, leaving LocationTag unchanged. Rule: web-frontend structure."
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2152_fix_02/review-1.md"
+  ]
+}
