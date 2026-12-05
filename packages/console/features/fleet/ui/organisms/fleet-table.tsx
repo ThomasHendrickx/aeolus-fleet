@@ -320,7 +320,8 @@ function DesktopTable({
               <TableCell>
                 <RunsOn ship={ship} now={now} />
               </TableCell>
-              <TableCell>
+              {/* No padding: at 1280 px the 9% column leaves the activity no room beside the seen time otherwise (#2136). */}
+              <TableCell className="px-0">
                 <span className="flex min-w-0 items-center gap-2">
                   <SeenTime seenAt={ship.lastSeenAt} now={now} testId="fleet-last-seen" />
                   <ActivityLine activity={ship.activity} now={now} variant="row" testId="fleet-activity" />

@@ -1,0 +1,82 @@
+{
+  "task": "run-aeolus-fleet-2136-fix-02-78ae56-4-fix",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2136",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2136_fix_02",
+  "step": 4,
+  "stage": "fix",
+  "decision": "done",
+  "summary": "Restored Runs on width while keeping Seen readable; added browser geometry regression for location tags.",
+  "commit": "37f1d6dd1e4cdaa01bbe897adb21b4beba356356",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At a 1280 px window in fleet overview List view, the Seen cell visibly renders the activity kind and age (or the word unknown) alongside its last-seen age, without requiring hover, for every activity kind.",
+      "met": true,
+      "evidence": "Activity Laptop at 976 px content: all kinds and unknown fit alongside age without clipping, row height 40 px."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The 1920 px list continues to show both ages and the activity icon/text; a row without observed activity continues to show only its last-seen age, or nothing if it has no session.",
+      "met": true,
+      "evidence": "Activity Wide at 1616 px content: ages fit; no activity and no session cases remain unchanged."
+    },
+    {
+      "id": "AC3",
+      "criterion": "At 1280 and 1920 px the table fits its available content width without horizontal scrolling or overlap, all column headers and the Ship, Status, Report, Squadron and labels, Runs on and Actions cells remain usable, and row menu and Seen sorting remain accessible.",
+      "met": true,
+      "evidence": "New location-tag bounds assertion failed before fix at 976 px (811.80 > 789.25) and passed afterward at both widths; restored original 25% Runs on width, with space from the truncating Report column. Table bounds, actions and Seen sorting pass in both stories."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ship detail activity retains its existing full wording and hover title, unknown tone and null state; the phone list continues to show its existing session metadata and actions.",
+      "met": true,
+      "evidence": "ActivityLine and phone list unchanged; all 59 FleetTable and ActivityLine browser stories passed."
+    }
+  ],
+  "findings": [],
+  "answers": [
+    {
+      "id": "B1",
+      "fixed": "37f1d6dd1e4cdaa01bbe897adb21b4beba356356"
+    },
+    {
+      "id": "B2",
+      "fixed": "37f1d6dd1e4cdaa01bbe897adb21b4beba356356"
+    }
+  ],
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7593/7594",
+      "skipped": 1
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1); added 899 packages in 27s."
+    }
+  ],
+  "notes": [
+    "Red commit: new location bounds assertion failed at laptop width. Green: all 59 FleetTable and ActivityLine browser stories passed.",
+    "Repository check:push passed, including 323 database integration tests, typecheck, lint, unit and query-plan checks. No end-to-end specs run."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}

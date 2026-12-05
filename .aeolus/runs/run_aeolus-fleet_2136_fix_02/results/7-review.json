@@ -1,0 +1,76 @@
+{
+  "task": "run-aeolus-fleet-2136-fix-02-78ae56-7-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2136",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2136_fix_02",
+  "step": 7,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "B3 fixed: Report fits its next step again and Seen stacks last seen above activity; all criteria met, no blocking items.",
+  "commit": "9c0f6ce8bb6fdae74e23e8f06c866bec1e775782",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At a 1280 px window in fleet overview List view, the Seen cell visibly renders the activity kind and age (or the word unknown) alongside its last-seen age, without requiring hover, for every activity kind.",
+      "met": true,
+      "evidence": "fleet-table.tsx:227,323-326 (Seen 13%, last seen stacked above activity); fleet-table.stories.tsx ActivityLaptop (976 px, all kinds and unknown, text scrollWidth <= clientWidth, within Seen, 40 px rows), red on base in 9f4bebb37, passing at 9c0f6ce8b. End to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The 1920 px list continues to show both ages and the activity icon/text; a row without observed activity continues to show only its last-seen age, or nothing if it has no session.",
+      "met": true,
+      "evidence": "fleet-table.stories.tsx ActivityWide (1616 px) with triage and awaiting-ship assertions, passing. End to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "At 1280 and 1920 px the table fits its available content width without horizontal scrolling or overlap, all column headers and the Ship, Status, Report, Squadron and labels, Runs on and Actions cells remain usable, and row menu and Seen sorting remain accessible.",
+      "met": true,
+      "evidence": "fleet-table.tsx:216-225,314 (Report 18% px-1, Runs on 25%); activityAtWidth asserts table width, row menu, Runs on tag and Report next step (red in 2d25254d3, green at 530201701); scratch probe at 976/1616 px over 15 stories found no new overlap, production next step ends 10.8 px inside Report. End to end: QA."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ship detail activity retains its existing full wording and hover title, unknown tone and null state; the phone list continues to show its existing session metadata and actions.",
+      "met": true,
+      "evidence": "activity-line.tsx and PhoneList untouched; activity-line.stories.tsx (5) and ActivityPhone, Phone, MockupRowsPhone passing. End to end: QA."
+    }
+  ],
+  "findings": [],
+  "blocking": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1); added 899 packages in 15s."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "lessons": [
+    {
+      "text": "Measure a table layout fix with the production markup of every cell child (ghost buttons with negative margins, shrink-0 labels), not only the story's stand-ins; a scratch Storybook configDir outside the dot folder glob lets a probe story run in Vitest browser mode.",
+      "paths": [
+        "packages/console/features/fleet/ui/organisms/fleet-table.tsx"
+      ]
+    }
+  ],
+  "notes": [
+    "Probe at 976 px: columns 156, 119, 165, 129, 230, 119, 56 (table 974). Pre-existing overruns remain: TaskAndStep step 7-13.5 px past Report (less than base), Alert badge 24-29 px past Status (unchanged column).",
+    "Stories: 59/59 passed for fleet-table.stories.tsx and activity-line.stories.tsx at 9c0f6ce8b; eslint clean on both changed files. No end-to-end specs run."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2136_fix_02/review-3.md"
+  ]
+}

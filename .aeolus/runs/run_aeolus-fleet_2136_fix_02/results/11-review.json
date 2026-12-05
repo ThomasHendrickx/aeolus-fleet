@@ -1,0 +1,77 @@
+{
+  "task": "run-aeolus-fleet-2136-fix-02-78ae56-11-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2136",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2136_fix_02",
+  "step": 11,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Finish repair approved: PR #2180 body now passes the Walk section check and replay (6/6); product code unchanged since round 3.",
+  "commit": "1725ecb6d7e25ede59e71f1d67981b611600314a",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At a 1280 px window in fleet overview List view, the Seen cell visibly renders the activity kind and age (or the word unknown) alongside its last-seen age, without requiring hover, for every activity kind.",
+      "met": true,
+      "evidence": "fleet-table.tsx:227,323-326 (Seen 13%, last seen stacked above activity); fleet-table.stories.tsx ActivityLaptop (976 px, every kind and unknown, text fits, within Seen). Product code unchanged since the approved round 3 commit 9c0f6ce8b (git diff 9c0f6ce8b..0ee1b2581 outside .aeolus is empty). End to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The 1920 px list continues to show both ages and the activity icon/text; a row without observed activity continues to show only its last-seen age, or nothing if it has no session.",
+      "met": true,
+      "evidence": "fleet-table.stories.tsx ActivityWide (1616 px) with triage and awaiting-ship assertions; product code unchanged since round 3. End to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "At 1280 and 1920 px the table fits its available content width without horizontal scrolling or overlap, all column headers and the Ship, Status, Report, Squadron and labels, Runs on and Actions cells remain usable, and row menu and Seen sorting remain accessible.",
+      "met": true,
+      "evidence": "fleet-table.tsx:216-225,314 (Report 18% px-1, Runs on 25%); activityAtWidth asserts table width, row menu, Runs on tag and Report next step; product code unchanged since round 3. End to end: QA."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ship detail activity retains its existing full wording and hover title, unknown tone and null state; the phone list continues to show its existing session metadata and actions.",
+      "met": true,
+      "evidence": "activity-line.tsx and PhoneList untouched; activity-line.stories.tsx and ActivityPhone, Phone, MockupRowsPhone stories; product code unchanged since round 3. End to end: QA."
+    }
+  ],
+  "findings": [],
+  "blocking": [],
+  "pr": "https://github.com/ThomasHendrickx/aeolus-fleet/pull/2180",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1); added 899 packages in 14s."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "Live PR body: check-walk-section.ts -> Walk section: ok; replay-walk-section.test.ts 6/6 with PR_BODY set. Finish must run CI on a fresh pull_request event with this body; the head commits are [skip ci].",
+    "Suggestions only: add a before/after screenshot to Evidence, split Walk step 8 into two actions. Input body hash 0a2b23fa... differs from the live body sha256 ef1868d4...; keep the Walk if the body is regenerated."
+  ],
+  "lessons": [
+    {
+      "text": "A Guardrails Walk-section failure is a PR body repair: verify it by running scripts/check-walk-section.ts and replay-walk-section.test.ts with PR_BODY set to the live body from gh, and confirm the product diff is empty since the approved commit.",
+      "paths": [
+        "scripts/check-walk-section.ts"
+      ]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2136_fix_02/review-4.md"
+  ]
+}

@@ -10,8 +10,9 @@ import { fullDateTime } from '../../lib/relative-time';
  * (docs/design/monitoring, 4.3 and 4.8): on a row the kind and its age
  * ("tool 2 min"), on the ship page a line ("Tool call 2 min ago"). Past twice
  * the interval the trierarch stated it reads unknown, in the waiting tone and
- * in words, never as stopped work. The title holds the time, the tool of a
- * tool call and when the trierarch wrote it. Nothing for a ship without
+ * in words, never as stopped work. The title holds the activity text whole (a
+ * row may cut it), the time, the tool of a tool call and when the trierarch
+ * wrote it. Nothing for a ship without
  * activity, such as one crewed by hand.
  */
 export function ActivityLine({ activity, now, variant, testId }: { activity: ListedActivity | null; now: Date; variant: 'row' | 'full'; testId?: string }) {
@@ -24,7 +25,7 @@ export function ActivityLine({ activity, now, variant, testId }: { activity: Lis
     <span
       data-testid={testId}
       data-unknown={isUnknown ? '' : undefined}
-      title={`${fullDateTime(new Date(activity.at))}${tool} · trierarch reported ${fullDateTime(new Date(activity.reportedAt))}`}
+      title={`${text} · ${fullDateTime(new Date(activity.at))}${tool} · trierarch reported ${fullDateTime(new Date(activity.reportedAt))}`}
       className={classNames('inline-flex min-w-0 items-center gap-1 text-meta tabular-nums', isUnknown ? 'text-tone-waiting-fg' : 'text-muted-foreground')}
     >
       <Terminal aria-hidden className="size-(--size-icon-sm) shrink-0" />
