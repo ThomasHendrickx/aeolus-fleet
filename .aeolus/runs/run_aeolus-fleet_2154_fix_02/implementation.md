@@ -27,3 +27,26 @@ The ship page cut the report note off on one line (`truncate` in `FullReport`, `
 ```result
 decision: done
 ```
+
+## 🛠 Implementor (step 3, after send-back)
+
+**Summary**
+Sent back on `redFirst`: the profile's `testPaths` count `packages/console/lib/fixtures/report.fixtures.ts` and `docs/` as production, so the (red) commit `ba8a4fc5a` did not qualify, and the stories are `console:stories`, outside the profile's `testCommand` (`*:unit`). The commits cannot be rewritten, so the evidence is now a `redTestFiles` entry: `packages/console/lib/report-line.test.ts` (`console:unit`, commit `fdae0d7ad`) renders `ReportLine` and checks the ship page note renders whole (no `truncate`, `wrap-anywhere`) and a row keeps it truncated with its whole text in the title. It is self-contained (no fixture import), so it runs against the base code.
+
+**Acceptance criteria**
+- [x] AC1 to AC5: unchanged from step 2; AC1 and AC3 now also covered by `lib/report-line.test.ts`.
+
+**How to verify**
+- `npx vitest run --project console:unit lib/report-line.test.ts` (from `packages/console` root as the project sets it): 2 passed at head; with the base markup of `FullReport` restored it failed with `expected '<span data-testid="ship-report" data-…' not to contain 'truncate'`.
+- `npm run typecheck`, `npm run lint` (only error: an uncommitted `.wfr-scratch` probe), `npm run test:unit`: 7571 passed, 1 skipped, without the probe.
+
+**End-to-end scenarios affected**
+- none
+
+**Notes for reviewer**
+- The test sits in `lib/` because `console:unit` includes only `lib/`, `features/` and `scripts/` `.test.ts` files; the component it renders is in `components/molecules/`.
+- Commit split (`ba8a4fc5a` touching a fixture, `c4fd8a666` the fix): follow-up only, commits are not rewritten.
+
+```result
+decision: done
+```

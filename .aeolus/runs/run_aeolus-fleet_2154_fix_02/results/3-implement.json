@@ -1,0 +1,34 @@
+{
+  "task": "run-aeolus-fleet-2154-fix-02-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2154",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2154_fix_02",
+  "step": 3,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Ship page report note wraps in full; redFirst evidence now a console:unit test (lib/report-line.test.ts) red on base, green at head.",
+  "commit": "fdae0d7ad101e21b80c1be47a3021a524a23d63d",
+  "redTestFiles": ["packages/console/lib/report-line.test.ts"],
+  "worktree": [],
+  "criteria": [
+    { "id": "AC1", "criterion": "On the ship page the report note shows in full at every width (1280 and 375): no ellipsis or clipping; long notes wrap and unbroken words break.", "met": true, "evidence": "console:stories ShipPageLongNote (report-line.stories.tsx), LongReport and LongReportPhone (ship-header.stories.tsx) via expectNoteInFull; console:unit packages/console/lib/report-line.test.ts (full variant renders the whole note, wrap-anywhere, no truncate), red on the base markup." },
+    { "id": "AC2", "criterion": "With a 200-character note, the state, task, step, changed time and Activity line stay visible and nothing overlaps neighbouring cells or rows.", "met": true, "evidence": "LongReport and LongReportPhone check ship-report-task, ship-report-step, ship-report-changed and ship-activity are visible and the Location cell's scrollWidth <= clientWidth; the task/step line wraps." },
+    { "id": "AC3", "criterion": "Row reports (fleet overview, squadron member list, Health silent members) stay one truncated line with the full text in the title.", "met": true, "evidence": "RowReport unchanged; LongNoteRow story (ellipsis, full note in title) and lib/report-line.test.ts row case." },
+    { "id": "AC4", "criterion": "The state icon and word align with the first line of the note when it wraps.", "met": true, "evidence": "The state sits inline at the start of the note's first line (align-top); ShipPageLongNote checks their tops match within 4 px." },
+    { "id": "AC5", "criterion": "The ReportLine doc comment and its design row say the ship page shows the note in full and rows truncate.", "met": true, "evidence": "Doc comment in packages/console/components/molecules/report-line.tsx and the ReportLine row of docs/design/README.md updated in c4fd8a666." }
+  ],
+  "tests": [
+    { "project": "unit", "outcome": "passed", "count": "7571/7571", "skipped": 1 }
+  ],
+  "findings": [],
+  "pitfalls": { "applied": [], "repeated": [] },
+  "files": [".aeolus/runs/run_aeolus-fleet_2154_fix_02/implementation.md"],
+  "notes": [
+    "Send-back on redFirst answered with redTestFiles: packages/console/lib/report-line.test.ts (console:unit) failed with the base FullReport markup ('not to contain truncate') and passes at fdae0d7ad. The step 2 commits are not rewritten; their split is a follow-up.",
+    "Deviation from the analysis: the note flows inline after the state instead of beside it in a flex line, so on a phone it gets the whole cell width; the full variant's task and step line wraps (needed for AC2 at 375).",
+    "Also ran: console:stories for report-line and ship-header stories (81 passed in step 2, code unchanged since), npm run typecheck, npm run lint. check:push as a whole not run (its integration step needs Postgres containers)."
+  ],
+  "lessons": [
+    { "text": "In aeolus-fleet the runner's redFirst check counts only testPaths as tests and runs redTestFiles with the unit testCommand: console fixtures and stories do not qualify, so give a console change a self-contained console:unit test (lib/ or features/ *.test.ts) that renders the component and fails on base.", "paths": ["packages/console/lib/report-line.test.ts", ".aeolus/workflow.yml"] }
+  ]
+}
