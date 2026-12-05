@@ -1,0 +1,70 @@
+{
+  "task": "run-aeolus-fleet-2143-fix-02-78ae56-4-fix",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2143",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2143_fix_02",
+  "step": 4,
+  "stage": "fix",
+  "decision": "done",
+  "summary": "B1: permission choice ids put control/name/detail before the scope, so overlapping scopes never share an id (red story first); B2: the e2e pick acts through the permissions-choice testid.",
+  "commit": "336dbfaaa2efd0da0aab4c8a4ee1532719fb9963",
+  "answers": [
+    { "id": "B1", "fixed": "9434c5b0890cc525409934b3cd374cb7dde314a3" },
+    { "id": "B2", "fixed": "336dbfaaa2efd0da0aab4c8a4ee1532719fb9963" }
+  ],
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "In Commission a ship > Extra permissions, each permission checkbox accessible name is its permission name once and nothing else (getByRole checkbox name Read the fleet exact finds it).",
+      "met": true,
+      "evidence": "commission-dialog.stories.tsx > PermissionNamedOnce; ship-permissions.stories.tsx > OverlappingScopes finds crm:read, crm:read-name and crm:read-detail by exact name: red on 4ffb23d58 (no checkbox named Read the CRM), green at 9434c5b08."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The scope code and description (or hint) stay exposed as the checkbox accessible description, not in its name.",
+      "met": true,
+      "evidence": "toHaveAccessibleDescription for each overlapping scope in ship-permissions OverlappingScopes, plus both PermissionNamedOnce stories; passed by name."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The ship page Permissions panel, which shares PermissionChoices, names its checkboxes the same way.",
+      "met": true,
+      "evidence": "ship-permissions.stories.tsx > PermissionNamedOnce and OverlappingScopes, passed by name."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Clicking anywhere on a choice row still toggles its checkbox; locked or disabled choices stay disabled.",
+      "met": true,
+      "evidence": "OverlappingScopes clicks the description of the crm:read-name and crm:read rows and each checks only its own checkbox; PermissionNamedOnce and Editing keep locked choices data-disabled."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The e2e commission walk that picks an extra permission by its scope code still finds and checks it.",
+      "met": false,
+      "evidence": "pickFleetScope in e2e/commission-a-ship.e2e.test.ts searches by scope, acts through getByTestId('permissions-choice').and(the exact-name checkbox) and asserts aria-checked by role and name; lint and typecheck green. Not run: end-to-end specs run only in QA or CI."
+    }
+  ],
+  "findings": [],
+  "tests": [
+    { "project": "unit", "outcome": "passed", "skipped": 1, "count": "7569/7569" },
+    { "project": "console:stories", "outcome": "passed", "count": "56/56" },
+    { "project": "core:integration", "outcome": "passed", "count": "322/322" }
+  ],
+  "worktree": [],
+  "pitfalls": { "applied": [], "repeated": [] },
+  "notes": [
+    "npm run check:push ran green as a whole: conflicts, database expected lists (core:integration 322/322), typecheck, lint, unit tests, query plans.",
+    "OverlappingScopes lists the extended scopes before crm:read on purpose: with crm:read first the old ids still resolved to the right span (getElementById takes the first match), so the collision stayed hidden.",
+    "AC5 is for QA or CI: the e2e walk was updated but not run."
+  ],
+  "lessons": [
+    {
+      "text": "A DOM id collision test only goes red when the colliding element comes first in document order: order the fixture so the wrong element is found first.",
+      "paths": ["packages/console/**/*.stories.tsx"]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2143_fix_02/implementation.md",
+    ".aeolus/runs/run_aeolus-fleet_2143_fix_02/results/4-fix.json"
+  ]
+}
