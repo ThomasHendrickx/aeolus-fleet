@@ -39,3 +39,33 @@ suites:
   e2e: {minutes: 13, command: [npm, run, test:e2e]}
 ci:
   minutes: 21
+
+# What the feature workflow's QA stage runs (aeolus-guard-rules workflows/feature-design.md,
+# "QA inputs and checks"). QA runs every suite CI runs. Integration and end-to-end tests
+# start Postgres in Testcontainers, and end-to-end tests drive Playwright's Chromium.
+qa:
+  platforms:
+    - name: web
+      qaTests: [unit, integration, e2e]
+      e2eCommands:
+        - npm exec --yes --package=node@26 -- npm run build:e2e
+        - npm exec --yes --package=node@26 -- npm run test:e2e
+      setup:
+        - name: Node 26
+          run: npm exec --yes --package=node@26 -- node --version
+          expect: "match:^v26\\."
+          severity: stop
+          fix: Give the host network access to the npm registry, so npm exec can fetch node@26.
+        - name: Docker
+          run: docker info --format '{{.ServerVersion}}'
+          expect: exit0
+          severity: stop
+          fix: Start Docker. Integration and end-to-end tests run Postgres in Testcontainers.
+        - name: Playwright Chromium
+          run: npm exec --yes --package=node@26 -- node -e "require('node:fs').accessSync(require('playwright').chromium.executablePath())"
+          expect: exit0
+          severity: stop
+          fix: npx playwright install chromium
+  # Empty: implement and fix write tests too, so QA's changes stay within testPaths.
+  suitePaths: []
+  looks: attach
