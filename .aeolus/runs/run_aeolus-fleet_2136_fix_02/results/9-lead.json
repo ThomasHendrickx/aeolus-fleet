@@ -1,0 +1,66 @@
+{
+  "task": "run-aeolus-fleet-2136-fix-02-78ae56-9-lead",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2136",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2136_fix_02",
+  "step": 9,
+  "stage": "lead",
+  "decision": "one-more-round",
+  "situation": "rounds",
+  "summary": "Grant one finish-repair round for the missing PR Walk section; keep the approved layout unchanged.",
+  "why": "The three review rounds resolved B1–B3 and the third reviewer approved all four criteria. The finish CI is not a new product review objection: CI run 47497668808 reports Guardrails / Walk section failed, with Storybook tests and build successful. Draft PR #2180 currently contains only the run preamble. scripts/check-walk-section.ts requires a ## Walk section for the changed console UI. This is an actionable PR-body repair, not a reason to split the small approved UI change or reopen product code. Remaining CI jobs were still running when checked; handle any independent failure on its own evidence.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At a 1280 px window in fleet overview List view, the Seen cell visibly renders the activity kind and age (or the word unknown) alongside its last-seen age, without requiring hover, for every activity kind.",
+      "met": true,
+      "evidence": "fleet-table.tsx:227,323-326 (Seen 13%, last seen stacked above activity); fleet-table.stories.tsx ActivityLaptop (976 px, all kinds and unknown, text scrollWidth <= clientWidth, within Seen, 40 px rows), red on base in 9f4bebb37, passing at 9c0f6ce8b. End to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The 1920 px list continues to show both ages and the activity icon/text; a row without observed activity continues to show only its last-seen age, or nothing if it has no session.",
+      "met": true,
+      "evidence": "fleet-table.stories.tsx ActivityWide (1616 px) with triage and awaiting-ship assertions, passing. End to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "At 1280 and 1920 px the table fits its available content width without horizontal scrolling or overlap, all column headers and the Ship, Status, Report, Squadron and labels, Runs on and Actions cells remain usable, and row menu and Seen sorting remain accessible.",
+      "met": true,
+      "evidence": "fleet-table.tsx:216-225,314 (Report 18% px-1, Runs on 25%); activityAtWidth asserts table width, row menu, Runs on tag and Report next step (red in 2d25254d3, green at 530201701); scratch probe at 976/1616 px over 15 stories found no new overlap, production next step ends 10.8 px inside Report. End to end: QA."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Ship detail activity retains its existing full wording and hover title, unknown tone and null state; the phone list continues to show its existing session metadata and actions.",
+      "met": true,
+      "evidence": "activity-line.tsx and PhoneList untouched; activity-line.stories.tsx (5) and ActivityPhone, Phone, MockupRowsPhone passing. End to end: QA."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Prisma Client generated in 479ms; added 899 packages in 17s."
+    }
+  ],
+  "notes": [
+    "Finish repair: update the draft PR #2180 body with the required user-visible Walk (do not use None), following the pull-request skill. Preserve the approved code and its red/green regression commits. The runner must preserve the Walk in its final generated body and trigger CI against the updated body on the run branch; a rerun using the old event payload will fail again.",
+    "Walk start state: signed-in operator, fleet List view with crewed ships reporting recent activity of each kind, an unknown/stale activity, a row without activity, and a row without a session. At 1280 px show last seen and the full activity kind/age or unknown without hover; check adjacent cells and row actions. At 1920 px show both values and the absent states. Open ship detail to check full activity wording/title, and resize to phone to check existing metadata/actions. Include the browser regression evidence already captured in review-3.md; do not claim a manual walk has been run.",
+    "No product change is justified by the Walk check. The next reviewer should verify the PR-body repair against scripts/check-walk-section.ts and the unchanged approved diff; finish must still obtain passing required CI. If other jobs fail, diagnose them from actual failures rather than treating the Walk as the only possible failure."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
