@@ -1,0 +1,64 @@
+{
+  "task": "run-aeolus-fleet-2154-fix-02-78ae56-8-fix",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2154",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2154_fix_02",
+  "step": 8,
+  "stage": "fix",
+  "decision": "done",
+  "summary": "Review B1 and B2 fixed: on the ship page the task label shrinks to the cell and the state floats beside the note's first line; red stories first.",
+  "commit": "41e65174b553332d648f5eb8ee3c2d6edce3a597",
+  "answers": [
+    { "id": "B1", "fixed": "41e65174b553332d648f5eb8ee3c2d6edce3a597" },
+    { "id": "B2", "fixed": "41e65174b553332d648f5eb8ee3c2d6edce3a597" }
+  ],
+  "worktree": [],
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On the ship page the report note shows in full at every width (1280 and 375): no ellipsis or clipping; long notes wrap and unbroken words break.",
+      "met": true,
+      "evidence": "console:stories ShipPageLongNote, LongReport, LongReportPhone and console:unit packages/console/lib/report.test.ts pass at 41e65174b."
+    },
+    {
+      "id": "AC2",
+      "criterion": "With a 200-character note, the state, task, step, changed time and Activity line stay visible and nothing overlaps neighbouring cells or rows.",
+      "met": true,
+      "evidence": "B1: TaskLabel shrinks on the ship page (isShrinking). New stories ShipPageLongTaskPhone (report-line.stories.tsx) and LongTaskPhone (ship-header.stories.tsx, mobile1) check a long URL task stays inside the report and the Location cell; red at e19f93bd7 ('expected 216 to be less than or equal to 136', 'expected 231 to be less than or equal to 159.5'), green at 41e65174b."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Row reports (fleet overview, squadron member list, Health silent members) stay one truncated line with the full text in the title.",
+      "met": true,
+      "evidence": "RowReport and the row TaskLabel (shrink-0) unchanged; LongNoteRow and the row case in packages/console/lib/report.test.ts pass; all 1433 console stories pass."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The state icon and word align with the first line of the note when it wraps.",
+      "met": true,
+      "evidence": "B2: ShipState floats left so the note's first line starts beside it. expectStateOnFirstLine (lib/fixtures/report.fixtures.ts) checks the note's first line box top within 4 px of the state's top (absolute) and starting right of it, in ShipPageLongNote, the new ShipPageLongFirstWordPhone (w-28 cell, note opening with a URL) and LongTaskPhone; red at e19f93bd7 ('expected 18 to be less than 4'), green at 41e65174b."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The ReportLine doc comment and its design row say the ship page shows the note in full and rows truncate.",
+      "met": true,
+      "evidence": "Doc comment in report-line.tsx and the ReportLine row of docs/design/README.md:109 ('the note in full, wrapping beside the state') still match the code."
+    }
+  ],
+  "tests": [
+    { "project": "unit", "outcome": "passed", "count": "7571/7571", "skipped": 1 }
+  ],
+  "findings": [],
+  "pitfalls": { "applied": [], "repeated": [] },
+  "files": [".aeolus/runs/run_aeolus-fleet_2154_fix_02/implementation.md"],
+  "notes": [
+    "Red commit e19f93bd7 adds the stories and fixture helpers (3 stories fail); fix commit 41e65174b changes only report-line.tsx.",
+    "Also ran: console:stories 1433 passed, npm run typecheck and npm run lint green. check:push as a whole not run (its integration step needs Postgres containers)."
+  ],
+  "lessons": [
+    {
+      "text": "To keep an inline lead element (an icon or state) on the first line of wrapping text, float it rather than inlining it: an atomic inline leaves a break opportunity that drops a long first word to the next line. Test first-line alignment with Range.getClientRects()[0], not the element's box.",
+      "paths": ["packages/console/components/molecules/report-line.tsx", "packages/console/lib/fixtures/report.fixtures.ts"]
+    }
+  ]
+}

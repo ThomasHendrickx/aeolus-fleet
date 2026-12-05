@@ -78,3 +78,34 @@ The replay refused `packages/console/lib/report-line.test.ts` as red evidence be
 ```result
 decision: done
 ```
+
+## 🛠 Implementor (step 8, fix for review round 1)
+
+**Summary**
+Fixes the review's two blockers in `FullReport` (`packages/console/components/molecules/report-line.tsx`), ship page only; `RowReport` unchanged.
+- B1: on the ship page `TaskLabel` gets `isShrinking`: `shrink` instead of `shrink-0`, keeping `min-w-0`, the `max-w-48` cap, the truncated label and the whole URL in its title. On its own line in the narrow Location cell it shrinks to the cell. Rows keep `shrink-0`.
+- B2: `ShipState` floats left (`float-left mr-1.5`, was inline `align-top`). The note's first line box starts beside the state with no break opportunity before the first word, so a long first word breaks there (`wrap-anywhere`) instead of dropping to the next line; later lines wrap under the state, keeping the whole cell width.
+Tests first: red commit `e19f93bd7`, fix `41e65174b`.
+
+**Acceptance criteria**
+- [x] AC1: unchanged; `ShipPageLongNote`, `LongReport`, `LongReportPhone` (`console:stories`) and `lib/report.test.ts` green.
+- [x] AC2: new `ShipPageLongTaskPhone` (report-line.stories.tsx, `w-28` cell, `REPORT_TASKS.longUrl`) and `LongTaskPhone` (ship-header.stories.tsx, `mobile1`) check the task is visible, keeps its URL title and its right edge stays inside the report and the Location cell. Red before the fix: `expected 216 to be less than or equal to 136`, `expected 231 to be less than or equal to 159.5`.
+- [x] AC3: `RowReport` and the row `TaskLabel` unchanged; `LongNoteRow` and the row case in `lib/report.test.ts` green.
+- [x] AC4: new helper `expectStateOnFirstLine` (`lib/fixtures/report.fixtures.ts`) measures the note's first line box (`Range.getClientRects()[0]`): its top within 4 px of the state's top (absolute) and its left at or right of the state's right. Used by `ShipPageLongNote`, the new `ShipPageLongFirstWordPhone` (a note opening with a long URL in a `w-28` cell) and `LongTaskPhone`. Red before the fix: `expected 18 to be less than 4`.
+- [x] AC5: unchanged; the doc comment ("the note in full, wrapping beside the state") and the design row still hold.
+
+**How to verify**
+- `npx vitest run --project 'console:stories' packages/console/components/molecules/report-line.stories.tsx packages/console/features/ship/ui/organisms/ship-header.stories.tsx`: 84 passed (3 failed at the red commit).
+- `npx vitest run --project 'console:stories'`: 1433 passed. `npm run test:unit`: 7571 passed, 1 skipped. `npm run typecheck`, `npm run lint`: green.
+- Console: a ship page on a phone whose crew reports a long note opening with a URL and a long non-GitHub URL task.
+
+**End-to-end scenarios affected**
+- none
+
+**Notes for reviewer**
+- The float sits inside the note's span, a flex item and so its own formatting context: it never reaches the task line.
+- `npm run check:push` as a whole not run (its integration step needs Postgres containers); its unit, stories, lint and typecheck parts ran as above.
+
+```result
+decision: done
+```
