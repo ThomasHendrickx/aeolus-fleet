@@ -1,37 +1,31 @@
 ## 🧐 Reviewer (round 2)
 
-**Verdict:** request-changes
-**Commit:** 9212b6b9c7473b8e13c5baf6f6f4d4c7243f2555
+**Verdict:** approve
+**Commit:** e12120b13d1c7d1fdcc3acfcb01a6658c38a4180
+
+Scope: the finish repair for the red CI Guardrails job (Walk section) on PR #2177, `git diff a2b5da16a5d117d138e9f24bdf9e99838f5116af e12120b13d1c7d1fdcc3acfcb01a6658c38a4180`. The product diff approved in round 1 (edb7f2b) is not reopened.
 
 **Acceptance criteria**
-- [x] AC1: For an account signed in as itself, with an installation guide whose audience is accounts or everyone, Settings > Help shows Take the tour on desktop and phone, including after the guide was skipped or finished. read-guide.ts:15-23 and account-notices-guide.test.ts:67-88 prove account/everyone eligibility and readability after skip/finish; guide.ts:184,216-218 and HelpSettings callback (help-settings.tsx:56-60), Desktop and Phone stories. End to end: none (QA off).
-- [ ] AC2: Activating Take the tour opens the first guide step on its configured page, with count 1 of N and keyboard focus on Next (or Finish for a single-step guide). guide.ts:183-218 opens step 0 and routes; TourStep count and the Centred, SingleStep, PointingAtItsAnchor stories prove initial focus when newly mounted. But tour-step.tsx:88-98,122 does not refocus an already open step 0 on the same page when Take the tour is activated again. B1 remains. End to end: none (QA off).
-- [x] AC3: When no installation guide exists or its audience excludes the current sign-in, Take the tour remains absent; other Help rows retain their existing desktop and phone behaviour. read-guide.ts:18-23, read-guide.test.ts and account-notices-guide.test.ts:100-104 cover no guide/excluded audience; HelpSettings conditional row, Desktop/Phone/WithoutTour stories and guideViewOf tests. End to end: none (QA off).
+- [x] AC1: Take the tour shows for an eligible account on desktop and phone, also after skip or finish: unchanged since round 1 (read-guide.ts audience rule, guide.ts:220, help-settings.tsx:56-60; account-notices-guide.test.ts, HelpSettings Desktop and Phone stories). The repair touches no product file. End to end: none (QA off).
+- [x] AC2: activation opens step 1 of N with focus on Next, or Finish for a single step, including repeat activation: unchanged since round 1 (guide.ts:220-223, lib/guide-restart.tsx, console-guide.tsx, tour-step.tsx:91-100,124; settings-tour.stories.tsx Repeat Restores Next Focus and Repeat Restores Finish Focus, tour-step.stories.tsx). End to end: none (QA off).
+- [x] AC3: Take the tour absent without an eligible guide, other Help rows unchanged: unchanged since round 1 (read-guide.ts, guide.ts:220, help-settings.tsx:56; read-guide.test.ts, account-notices-guide.test.ts, HelpSettings Without Tour). End to end: none (QA off).
 
 **Blocking**
-- **B1** `packages/console/features/guide/ui/molecules/tour-step.tsx:96`: AC2 still fails when the guide is already open at step 0 on Settings, which is a valid configured first page with no anchor. HelpSettings leaves Take the tour available (help-settings.tsx:56-60; guide.ts:216-218), and the nonmodal/centred step allows using the row. On activation moveTo repeats the same open progress and does not navigate. The new focus effect at tour-step.tsx:96-98 depends only on index and anchor, so neither it nor the open-only popover initialFocus reruns; focus stays on the activating row rather than Next/Finish. The action contract at docs/design/app-navigation/README.md:182 and decision 0024-guide.md:6 does not limit activation to skipped/finished tours. Preserve the existing initial-open focus and propagate explicit restart intent to the existing focus mechanism even when the index and anchor are unchanged. Add an interaction regression that activates Take the tour when the first step is already showing and asserts primary focus. This completes the original B1, within the accepted design.
+- none
 
 **Suggestions**
-- Retain the prior staging walk prerequisite suggestion separately; the installation configuration was not inspected.
+- none
 
 **Looked at**
-- correctness: traced guide state/read, audience, Settings action, progress and navigation, and first-step reactivation with unchanged index/anchor. Newly mounted centred and anchored steps are fixed; B1 remains for the same-step activation.
-- reuse-placement: searched existing popover and focus usages; reuses shared PopoverContent, Button refs and existing guide flow. No new wrong-layer business logic.
-- tests: at input commit 9212b6b9c7473b8e13c5baf6f6f4d4c7243f2555 (local HEAD 6724479f6ed6a86a7546548ab266b8664616aa89 adds only runner metadata), targeted unit, integration and Storybook projects ran 8 files, 77/77 tests passed. Typecheck and lint exited 0. The new stories assert count and actual initial primary focus, but none exercises reactivation at an unchanged first step. No E2E ran (QA off).
-- accessibility: reviewed centring, anchor lifecycle, primary focus, Back/Next/Finish and the nonmodal popover. Focus on initial display now works; B1 covers missed explicit restart.
-- api: no new contract; existing console guide query and progress mutation checked with account integration/domain tests.
-- project-rules: independently reviewed new lines against AGENTS, web-frontend, console, TypeScript and testing skills; no blocking standards findings. Red/green story commits traced.
-- CI use: no PR supplied; no CI waste assessed.
-
-**Independent review axes**
-- Acceptance: 1 blocking (B1), 2 criteria met.
-- Standards: 0 blocking, no actionable suggestions.
+- correctness: the repair range holds only run records under `.aeolus/runs/run_aeolus-fleet_1979_fix_01/` (implementation.md step 13 notes, inputs, prompts, report.html); `git diff --stat a2b5da16a e12120b13 -- . ':!.aeolus'` is empty, so no product code changed. The fix itself is the PR #2177 body: it now has Summary, Evidence, Walk and Merge danger and `Closes #1979`. Its Walk steps match the code: Skip exists in tour-step.tsx:58, Take the tour in help-settings.tsx:60, and it states the account-audience guide prerequisite and that no staging walk was performed. No em dash in the body.
+- reuse-placement: not applicable, no new code in the repair.
+- tests: `PR_BODY=<PR #2177 body> node scripts/check-walk-section.ts 807ab365a e9cd3f3da` printed `Walk section: ok`; `npx vitest run --project scripts:unit scripts/replay-walk-section.test.ts scripts/check-walk-section.test.ts` with the same body passed 14/14 (2 files), at worktree head e9cd3f3da (same product tree as e12120b13). The implementor's unit run (7590 passed, 1 skipped) is theirs; no product code changed, so no further run was needed.
+- accessibility: not applicable, the repair changes no UI.
+- api: not applicable, the repair changes no interface.
+- project-rules: AGENTS.md house rules over the PR body and the added run notes: no em dashes, English, domain terms; the pull-request skill's Walk and Merge danger sections are present. None broken.
 
 ```yaml
-decision: changes
-commit: 9212b6b9c7473b8e13c5baf6f6f4d4c7243f2555
-blocking:
-  - id: B1
-    file: packages/console/features/guide/ui/molecules/tour-step.tsx
-    finding: The same-step restart must refocus Next or Finish on explicit Take the tour activation.
+decision: approve
+commit: e12120b13d1c7d1fdcc3acfcb01a6658c38a4180
+blocking: []
 ```
