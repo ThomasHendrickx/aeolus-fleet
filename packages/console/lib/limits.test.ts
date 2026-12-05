@@ -91,6 +91,13 @@ describe('the limit meters', () => {
     expect(hasLimits({ ships: { limit: null, count: 1 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, retention: { days: 30, keptFrom: null } })).toBe(true);
   });
 
+  it('are shown even without quotas when retention is explicitly set to unlimited', () => {
+    const limits = { ships: { limit: null, count: 1 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, retention: { days: null, isSetForFleet: true, keptFrom: null } };
+
+    expect(hasLimits(limits)).toBe(true);
+    expect(retentionLine(limits.retention)).toBe('Finished history is kept for good');
+  });
+
   it('are shown when any limit applies, and not without one', () => {
     expect(hasLimits({ ships: { limit: 10, count: 1 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, retention: { days: null, keptFrom: null } })).toBe(true);
     expect(hasLimits({ ships: { limit: null, count: 1 }, dailyMessages: { limit: 1000, count: 0, resetsAt: RESETS }, retention: { days: null, keptFrom: null } })).toBe(true);

@@ -539,20 +539,26 @@ describe('fleetLimitsOutputSchema', () => {
     const limits = {
       ships: { limit: 10, count: 7 },
       dailyMessages: { limit: 1000, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' },
-      retention: { days: 30, keptFrom: '2026-09-04T11:00:00.000Z' },
+      retention: { days: 30, isSetForFleet: false, keptFrom: '2026-09-04T11:00:00.000Z' },
     };
 
     expect(fleetLimitsOutputSchema.parse(limits)).toEqual(limits);
   });
 
   it('gives no limit and no retention (kept for good) as null', () => {
-    const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, retention: { days: null, keptFrom: null } };
+    const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, retention: { days: null, isSetForFleet: false, keptFrom: null } };
+
+    expect(fleetLimitsOutputSchema.parse(limits)).toEqual(limits);
+  });
+
+  it('preserves an explicit unlimited retention setting', () => {
+    const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, retention: { days: null, isSetForFleet: true, keptFrom: null } };
 
     expect(fleetLimitsOutputSchema.parse(limits)).toEqual(limits);
   });
 
   it('refuses a retention of 0 days', () => {
-    const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, retention: { days: 0, keptFrom: null } };
+    const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, retention: { days: 0, isSetForFleet: false, keptFrom: null } };
 
     expect(fleetLimitsOutputSchema.safeParse(limits).success).toBe(false);
   });
