@@ -1,0 +1,61 @@
+{
+  "task": "run-aeolus-fleet-2183-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2183",
+  "status": "done",
+  "decision": "ready",
+  "runId": "run_aeolus-fleet_2183_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "size": "standard",
+  "summary": "Identified phone metadata grid width and missing timeline text wrapping; specified responsive regression coverage.",
+  "cause": "ShipHeader's two-column mobile MetaStrip confines FullReport to the Location cell, while its non-shrinking state further reduces note width. ShipTimeline's text column can shrink but its Sentence has no anywhere wrapping; its overflow-hidden card clips long unbroken report paths.",
+  "plan": "Test first in ShipHeader and ShipTimeline browser stories plus the integrated ship page at 390 px. Plan a local responsive metadata arrangement to give the full report the available strip width while preserving desktop and neighbours, and reuse wrap-anywhere in the timeline's constrained sentence area. No shared component or data contract change. Size standard because the phone metadata rearrangement needs an explicit layout decision and testing of adjacent cells.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "At 390 px on a crewed ship page, a timeline row reading “Reported working: <long unbroken path>” wraps to as many lines as needed; the complete sentence is visible inside the timeline card and does not cause horizontal page scrolling.",
+      "met": false,
+      "evidence": "Specified from ticket and current code; implementation and browser verification are pending."
+    },
+    {
+      "id": "AC2",
+      "criterion": "At 390 px on the same page, the full report note uses a usable phone-width text area (the available metadata strip width rather than the existing narrow half-grid cell); the note is readable in full, including an unbroken path, without ellipsis, clipping or horizontal scrolling.",
+      "met": false,
+      "evidence": "Specified from ticket and current code; implementation and browser verification are pending."
+    },
+    {
+      "id": "AC3",
+      "criterion": "At phone width, report state, task and step when present, report changed time, location/model, last seen, activity and neighbouring crewed-since, commissioned and ship-id facts remain visible and usable; no overlap, clipping or duplicate report.",
+      "met": false,
+      "evidence": "Specified from ticket and current code; implementation and browser verification are pending."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Timeline icon and timestamp remain visible; other event types, including message rows and ship links, retain their sentence, click/navigation behavior and readable wrapping. At desktop width, the full report and timeline remain readable without regression to the existing header arrangement.",
+      "met": false,
+      "evidence": "Specified from ticket and current code; implementation and browser verification are pending."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported [contact address redacted]\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 533ms\n\nadded 899 packages in 16s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.36.6 (postinstall: node scripts/postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow."
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2183_fix_01/requirements.md"
+  ]
+}
