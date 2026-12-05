@@ -449,13 +449,13 @@ tr.row-highlight { background: var(--info-bg); }
     <div class="title-group">
       <div class="eyebrow">
         <a class="ticket-link" href="https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137" target="_blank" rel="noopener">ThomasHendrickx/aeolus-fleet#2137 ↗</a>
-        <span class="own-page"><span class="chip chip-info"><span class="pulse-dot" aria-hidden="true"></span> Running · planner</span></span>
+        <span class="own-page"><span class="chip chip-serious"><span aria-hidden="true">■</span> Stopped · stopped by orchestrator-1 (a stop message)</span></span>
         
       </div>
       <h1 class="own-page">Core: a ship call that says whether a ship is the caller&#39;s direct child (approval path 4.4 hop check)</h1>
       <div class="meta-line own-page">
         <span class="own-page meta-run">
-          <span>2026-12-06 00:17–00:20</span>
+          <span>2026-12-06 00:17–00:23</span>
           <span class="meta-sep">·</span>
           <button type="button" class="copyable" data-copy="run/run_aeolus-fleet_2137_feat_01" data-label="branch name">run/run_aeolus-fleet_2137_feat_01 <span class="copy-hint">copy</span></button>
           <span>from <code>318c8287932fff9c879c473aabd6fbc24d38841c</code></span>
@@ -467,14 +467,17 @@ tr.row-highlight { background: var(--info-bg); }
   </div>
   <div class="own-page"><nav class="stepper" aria-label="Pipeline stages"><a class="step-node pending" href="#sec-scope"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">Analyst</div><div class="step-sub">pending</div></span></a><a class="step-node pending" href="#sec-scope"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">Architect</div><div class="step-sub">pending</div></span></a><a class="step-node pending" href="#sec-trace"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">Implement</div><div class="step-sub">pending</div></span></a><a class="step-node pending" href="#sec-review"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">Review</div><div class="step-sub">pending</div></span></a><a class="step-node pending" href="#sec-qa"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">QA</div><div class="step-sub">pending</div></span></a><a class="step-node pending" href="#sec-hero"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">PR</div><div class="step-sub">pending</div></span></a></nav></div>
 </header>
-<section class="hero-box tone-info" id="sec-hero">
-      <p class="running" data-started="1796512622588" data-expect="0">Running: <b>planner</b> on <code>gpt-6.2-sol</code> for <span class="elapsed">5m 20s</span><span class="late"></span></p>
+<section class="hero-box tone-serious" id="sec-hero">
+      <div class="hero-title">
+        <h2>Stopped · stopped by orchestrator-1 (a stop message)</h2>
+        <span class="chip chip-serious">Resumable at: planner</span>
+      </div>
       
-      
+      <div class="deliverable-meta"><span>Approved commit: <code>none</code></span><span>QA passed on: <code>none</code></span><span>Automation: <code>none</code></span></div>
     </section>
 <div class="tiles">
-  <div class="tile"><div class="value">3m 37s</div><div class="label">total time</div></div>
-  
+  <div class="tile"><div class="value">6m 33s</div><div class="label">total time</div></div>
+  <div class="tile"><div class="value">1</div><div class="label">agent call</div><div class="sub">gpt-6.2-sol<span class="price"> · $0.33</span></div></div>
   <div class="tile"><div class="value">0</div><div class="label">review rounds</div></div>
   
   <div class="tile"><div class="value">0</div><div class="label">QA rounds</div></div>
@@ -482,24 +485,24 @@ tr.row-highlight { background: var(--info-bg); }
   <div class="tile"><div class="value">0</div><div class="label">your decisions</div></div>
   
   
-  
+  <div class="tile serious"><div class="value">2</div><div class="label">guard refusals</div></div>
 </div>
 <section class="card" id="sec-timeline"><h2>Timeline</h2><div class="track" role="list"><span class="muted">No steps yet.</span></div></section>
 
 
 
 
-<section class="card" id="sec-trace">
+<section class="card" id="sec-guards"><h2>Guard refusals (planner 2)</h2><table><thead><tr><th>Time</th><th>Stage</th><th>Tool</th><th>Call</th><th>Reason</th></tr></thead><tbody><tr><td class="num">00:19</td><td>planner</td><td>Bash</td><td><code></code></td><td class="summary">unresolvable</td></tr><tr><td class="num">00:19</td><td>planner</td><td>Bash</td><td><code></code></td><td class="summary">outside the boundary</td></tr></tbody></table></section><section class="card" id="sec-trace">
     <div class="card-head">
       <h2>Execution trace <span class="card-sub">every step, decision &amp; notice</span></h2>
       <div class="seg-control">
-        <button type="button" class="seg-btn active" data-trace-filter="all">All (2)</button>
+        <button type="button" class="seg-btn active" data-trace-filter="all">All (3)</button>
         
         
         <button type="button" class="seg-btn active" id="trace-stage-clear" data-trace-filter="all" hidden></button>
       </div>
     </div>
-    <div class="table-wrap"><table><thead><tr><th>Time</th><th>Step</th><th>Result</th><th>Took</th><th>File</th><th>Summary</th></tr></thead><tbody><tr id="trace-row-0" data-trace-row="1" data-group="" data-decision="0" data-notice="0"><td class="num">23:17:02</td><td class="step"><i class="dot" style="background: var(--border-strong)"></i>planner</td><td>started</td><td class="num"></td><td></td><td class="summary">Feature at v1.6.0 (security: run, qa: automated) started on run/run_aeolus-fleet_2137_feat_01. Next: planner.</td></tr><tr id="trace-row-1" data-trace-row="1" data-group="" data-decision="0" data-notice="0"><td class="num">23:20:39</td><td class="step"><i class="dot" style="background: var(--border-strong)"></i>planner</td><td></td><td class="num"></td><td></td><td class="summary">Planner sent back: The result does not fit its schema (plan): task: is not allowed; status: is not allowed; findings: is not allowed; worktree: is not allowed. Next: planner, once more.</td></tr></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Time</th><th>Step</th><th>Result</th><th>Took</th><th>File</th><th>Summary</th></tr></thead><tbody><tr id="trace-row-0" data-trace-row="1" data-group="" data-decision="0" data-notice="0"><td class="num">23:17:02</td><td class="step"><i class="dot" style="background: var(--border-strong)"></i>planner</td><td>started</td><td class="num"></td><td></td><td class="summary">Feature at v1.6.0 (security: run, qa: automated) started on run/run_aeolus-fleet_2137_feat_01. Next: planner.</td></tr><tr id="trace-row-1" data-trace-row="1" data-group="" data-decision="0" data-notice="0"><td class="num">23:20:39</td><td class="step"><i class="dot" style="background: var(--border-strong)"></i>planner</td><td></td><td class="num"></td><td></td><td class="summary">Planner sent back: The result does not fit its schema (plan): task: is not allowed; status: is not allowed; findings: is not allowed; worktree: is not allowed. Next: planner, once more.</td></tr><tr id="trace-row-2" data-trace-row="1" data-group="" data-decision="0" data-notice="0"><td class="num">23:23:35</td><td class="step"><i class="dot" style="background: var(--border-strong)"></i>planner</td><td>stop</td><td class="num"></td><td></td><td class="summary">Stopped by orchestrator-1: a stop message. The run stopped.</td></tr></tbody></table></div>
   </section>
 
 <section class="card own-page" id="sec-files"><h2>Files <span class="card-sub">(1 · click to preview inline)</span></h2><div class="files"><a href="task.md">task.md</a></div></section>
@@ -855,58 +858,7 @@ if (framed) {
   tellHeight();
 }
 </script>
-<script>
-const running = document.querySelector('.running');
-const tick = () => {
-  if (!running) return;
-  const ms = Date.now() - Number(running.dataset.started);
-  const min = Math.floor(ms / 60000);
-  running.querySelector('.elapsed').textContent = min >= 60 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' min' : min + ' min';
-  const expect = Number(running.dataset.expect);
-  running.querySelector('.late').textContent = expect && ms > expect ? ': longer than expected, check that the agent is still working' : '';
-  const fill = document.getElementById('live-meter-fill');
-  if (fill && expect) {
-    fill.style.width = Math.min(100, Math.round((ms / expect) * 100)) + '%';
-    fill.style.background = ms > expect ? 'var(--serious)' : 'var(--info)';
-  }
-};
-tick();
-setInterval(tick, 15000);
-// Opened on its own, the report loads again when it has been left alone for a while, back where it was. In the
-// dashboard's frame the dashboard loads it again when the run changes (see SCRIPT).
-if (!document.documentElement.classList.contains('framed')) {
-  const key = 'report:' + location.pathname;
-  const saved = (() => {
-    try {
-      return JSON.parse(sessionStorage.getItem(key) || 'null');
-    } catch {
-      return null;
-    }
-  })();
-  const details = () => [...document.querySelectorAll('details')];
-  if (saved) {
-    saved.open.forEach(index => details()[index] && (details()[index].open = true));
-    window.scrollTo(0, saved.scroll);
-  }
-  let timer;
-  const later = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      const viewer = document.getElementById('viewer');
-      const drawer = document.getElementById('drawer-backdrop');
-      if ((viewer && !viewer.hidden) || (drawer && !drawer.hidden)) return later();
-      const open = details().flatMap((node, index) => (node.open ? [index] : []));
-      try {
-        sessionStorage.setItem(key, JSON.stringify({scroll: window.scrollY, open}));
-      } catch {}
-      location.reload();
-    }, 20000);
-  };
-  ['scroll', 'click', 'keydown', 'mousemove'].forEach(name => window.addEventListener(name, later, {passive: true}));
-  later();
-}
-</script>
 </body>
 </html>
 
-<!-- private-repository report step 2 -->
+<!-- private-repository report step 3 -->
