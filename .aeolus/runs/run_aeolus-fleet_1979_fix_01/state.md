@@ -14,4 +14,8 @@ Issue <https://github.com/thomashendrickx/aeolus-fleet/issues/1979>
 - **Step 8.** Analyse ready: Replan AC2 B1: shared explicit restart intent restores focus even when step 0 stays open. Next: implement.
 - **Step 9.** Implement sent back: The result fails its checks: answers: B1 is not a finding of the last review. Next: implement, once more.
 - **Step 10.** Implement done: Explicit Take the tour restarts restore primary focus even with an unchanged open first step. Next: review, round 1 of 3.
-- **Step 11.** Review approve: Approve: explicit Take the tour restarts refocus Next or Finish on an unchanged first step; B1 fixed, no blocking items. The run is finished.
+- **Step 11.** Review approve: Approve: explicit Take the tour restarts refocus Next or Finish on an unchanged first step; B1 fixed, no blocking items. Waiting for green CI before marking the PR ready.
+- **Step 12.** Checked CI for the run’s finish. Waiting for green CI before marking the PR ready.
+- **Step 13.** Checked CI for the run’s finish. Next: implement.
+- **Step 14.** Implement done: Repaired PR #2177's missing Walk section; guard passes and all stage unit tests pass. Next: review, round 2 of 3.
+- **Step 15.** Review approve: Approve the finish repair: PR #2177 body now has a valid Walk section; Walk check passes, no product code changed. The run is finished.
