@@ -88,10 +88,10 @@ async function pickFleetScope(page: Page, { scope, name, description }: { scope:
   if (description !== undefined) {
     await choices.getByText(description).waitFor();
   }
-  // The checkbox is named by its permission name alone; its scope code and description describe it.
-  const choice = choices.getByRole('checkbox', { name, exact: true });
-  await choice.click();
-  await expect.poll(() => choice.getAttribute('aria-checked')).toBe('true');
+  // The action goes through the choice's testid, narrowed to the one row whose checkbox is named by this permission name alone.
+  const checkbox = choices.getByRole('checkbox', { name, exact: true });
+  await choices.getByTestId('permissions-choice').and(checkbox).click();
+  await expect.poll(() => checkbox.getAttribute('aria-checked')).toBe('true');
 }
 
 async function commission(page: Page, ship: { name: string; type: string; note?: string }): Promise<void> {
