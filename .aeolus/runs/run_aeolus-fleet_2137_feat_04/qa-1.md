@@ -15,6 +15,7 @@
 - 22:19 Browser regression → three selected ownership and retirement scenarios passed; 17 other scenarios deliberately not selected.
 - 22:19 REST contract suite → 62/62 passed.
 - 22:19 MCP contract suite → 93/93 passed.
+- 22:22 Runner send-back (regressionTyped) → setup reran successfully; corrected typed regression accounting only. Unit and integration counts are 0/0 in the typed regression totals because they are acceptance verification, not selected browser regression cases. The 160/160 unit and 4/4 integration observations above remain valid. Browser regression remains 3/3.
 
 **Acceptance criteria**
 - [x] AC1: ownerNotes in inputs/6-implement.json records design approval, before implementation.
