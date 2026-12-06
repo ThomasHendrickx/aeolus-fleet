@@ -1,0 +1,88 @@
+{
+  "task": "run-aeolus-fleet-2137-feat-03-78ae56-8-security",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "runId": "run_aeolus-fleet_2137_feat_03",
+  "step": 8,
+  "stage": "security",
+  "status": "done",
+  "decision": "approve",
+  "commit": "e479da5f08f86e6d0f6f670fa9858bcc8e633ee7",
+  "summary": "Checked auth, authorization, fleet isolation, disclosure, injection, secrets and dependencies of the new isDirectChild ship query: approve. Non-blocking: console sessions (argo, viewer) also reach it, harmless; answer is a point-in-time read, as the design accepts.",
+  "blocking": [],
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Thomas approves the short ship-call design at the feature run's design gate before any code is written.",
+      "met": true,
+      "evidence": "Owner note records approval of all three design decisions before the first red test commit."
+    },
+    {
+      "id": "AC2",
+      "criterion": "An authenticated ship can ask core whether the given ship is its current direct child, using core ownership records and not approval request contents or approval.chain; a subsequent read reflects a committed ownership change.",
+      "met": true,
+      "evidence": "Security check: answer read only from ShipRepository.find(caller.fleetId, shipId); caller from the server-side crew token; no chain or actor field in the strict input."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only an active direct child yields yes. A grandchild, another owner's ship, retired or unknown ship yields no in the approved form, including the approved disclosure boundary. Cross-fleet targets cannot yield yes; a person self-root is not a child.",
+      "met": true,
+      "evidence": "Security check: predicate packages/core/src/domain/registry/ship.ts:830 requires active, not self, owner equals caller; fleet-scoped read makes cross-fleet ids not found."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The call is a ship procedure available through tRPC, REST and MCP; REST and MCP contain no separate ownership logic.",
+      "met": true,
+      "evidence": "Security check: one authenticatedProcedure in packages/core/src/adapters/trpc/ship.ts; REST and MCP generated, no own logic."
+    },
+    {
+      "id": "AC5",
+      "criterion": "In-memory-port unit tests cover all cases in AC3 and Postgres integration tests prove the actual query and indexed plan at scale.",
+      "met": true,
+      "evidence": "All seven in-memory scenarios passed. installation-fleet-plan.integration.test.ts checks direct ownership through a single indexed point read at fleet scale (passed); real query recorded with two fleets of 3,000 ships each."
+    },
+    {
+      "id": "AC6",
+      "criterion": "docs/compatibility.md identifies the core release carrying this call for downstream plugins, and the blueprint approval-path text names it.",
+      "met": true,
+      "evidence": "docs/compatibility.md identifies the core/common release carrying #2137; docs/blueprint.md, docs/guide/ship-contract.md and docs/design/approval-path/README.md name the call."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Negative results respect the approved disclosure boundary; unauthenticated calls are refused.",
+      "met": true,
+      "evidence": "Security check: identical false object for every valid negative; 401 without crew token; 400 for malformed id; no other ship facts in output."
+    },
+    {
+      "id": "AC8",
+      "criterion": "Existing discovery and identity reads and ownership writes remain unchanged; new read is non-mutating.",
+      "met": true,
+      "evidence": "Security check: read-only Prisma findFirst, no writes, no new scopes or dependencies."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed; prisma generate produced Prisma Client (7.10.1); added 899 packages in 47s. Deprecation and install-script coverage warnings only."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2137_feat_03/review-1.md"
+  ]
+}
