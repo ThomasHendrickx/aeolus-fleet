@@ -1,0 +1,91 @@
+{
+  "task": "run-aeolus-fleet-2137-feat-04-78ae56-11-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Thomas approves the short design at the feature design gate before implementation.",
+      "met": true,
+      "evidence": "inputs/6-implement.json ownerNotes records the design gate approval before implementation commit 0e3f148 (check)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "An authenticated ship can ask core whether a supplied ship is its direct child now; the answer uses current core ownership records, not question content or approval.chain.",
+      "met": true,
+      "evidence": "is-direct-child.ts reads ShipRepository.find(caller.fleetId, shipId); is-direct-child.integration.test.ts reassignment/retirement test passed at d310080."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only a currently active direct child answers yes; a grandchild, another owner's ship, retired or unknown ship answers no in the approved contract, with disclosure outside direct reach explicitly addressed.",
+      "met": true,
+      "evidence": "is-direct-child.test.ts 5/5 passed (grandchild, unrelated, unknown, self, removed, viewer false); integration transport parity 4/4."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The same ship procedure is available through tRPC, REST and MCP, without independent business logic in the latter two.",
+      "met": true,
+      "evidence": "trpc/ship.ts procedure; integration parity test over tRPC, REST and MCP passed; rest-api.test.ts and mcp-endpoint.test.ts mappings."
+    },
+    {
+      "id": "AC5",
+      "criterion": "In-memory unit tests cover each AC3 case; Postgres integration proves correctness and the query plan at representative scale.",
+      "met": true,
+      "evidence": "is-direct-child.test.ts 5/5; integration indexed point query at 3,000 ships with assertIndexedPlan passed."
+    },
+    {
+      "id": "AC6",
+      "criterion": "docs/compatibility.md lists the call for plugin consumers; the blueprint's approval path names the call.",
+      "met": true,
+      "evidence": "docs/compatibility.md:18, docs/blueprint.md:789, docs/design/approval-path/README.md:203, docs/guide/ship-contract.md (check)."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Ownership reassignment and retirement are reflected on a subsequent call without re-crewing; a person ship's self-owner root is not a direct child. Cross-fleet targets never return yes.",
+      "met": true,
+      "evidence": "is-direct-child.test.ts reassignment/retirement/replacement and self-root/cross-fleet cases; integration reassignment and retirement passed."
+    },
+    {
+      "id": "AC8",
+      "criterion": "Existing identity/discovery contracts and ownership writers remain unchanged unless an approved design explicitly extends a contract. The caller is established from authenticated server context, never a claimed owner in the input.",
+      "met": true,
+      "evidence": "Strict { shipId } schema in common/src/schemas/ship.ts; integration rejects extra owner/fleetId (400) and bad token (401); no writer changed; QA regression R1-R3 passed."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2137_feat_04",
+  "step": 11,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve: QA's commits add no tests, as the approved design says; cited unit 5/5 and integration 4/4 rerun green.",
+  "commit": "d310080646a7141dd26dbe2a0ffa9ee26dfc16af",
+  "blocking": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Prisma Client generated (7.10.1); added 899 packages in 17s."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "QA's commits change only run records under .aeolus; no product, test or end-to-end file changed since implement commit 0e3f148."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2137_feat_04/review-1.md"
+  ]
+}

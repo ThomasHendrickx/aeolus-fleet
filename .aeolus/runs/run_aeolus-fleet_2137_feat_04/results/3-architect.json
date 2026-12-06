@@ -1,0 +1,98 @@
+{
+  "task": "run-aeolus-fleet-2137-feat-04-78ae56-3-architect",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Thomas approves the short design at the feature design gate before implementation.",
+      "met": false,
+      "evidence": "Proposed design awaits Thomas's approval; no production code written."
+    },
+    {
+      "id": "AC2",
+      "criterion": "An authenticated ship can ask core whether a supplied ship is its direct child now; the answer uses current core ownership records, not question content or approval.chain.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only a currently active direct child answers yes; a grandchild, another owner's ship, retired or unknown ship answers no in the approved contract, with disclosure outside direct reach explicitly addressed.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The same ship procedure is available through tRPC, REST and MCP, without independent business logic in the latter two.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    },
+    {
+      "id": "AC5",
+      "criterion": "In-memory unit tests cover each AC3 case; Postgres integration proves correctness and the query plan at representative scale.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    },
+    {
+      "id": "AC6",
+      "criterion": "docs/compatibility.md lists the call for plugin consumers; the blueprint's approval path names the call.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Ownership reassignment and retirement are reflected on a subsequent call without re-crewing; a person ship's self-owner root is not a direct child. Cross-fleet targets never return yes.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    },
+    {
+      "id": "AC8",
+      "criterion": "Existing identity/discovery contracts and ownership writers remain unchanged unless an approved design explicitly extends a contract. The caller is established from authenticated server context, never a claimed owner in the input.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2137_feat_04",
+  "step": 3,
+  "stage": "architect",
+  "decision": "needs-human",
+  "summary": "Proposes a dedicated authenticated, fleet-scoped direct-child read with uniform negative results; domain and indexed Postgres tests and generated API mappings planned; security-sensitive contract awaits design approval.",
+  "risk": "high",
+  "changes": [
+    "packages/common/src/schemas/ship.ts",
+    "packages/core/src/domain/registry/is-direct-child.ts",
+    "packages/core/src/domain/registry/ship.ts",
+    "packages/core/src/domain/registry/is-direct-child.test.ts",
+    "packages/core/src/wiring.ts",
+    "packages/core/test/support/core-fixtures.ts",
+    "packages/core/src/adapters/trpc/ship.ts",
+    "packages/core/src/adapters/rest/rest-api.test.ts",
+    "packages/core/test/is-direct-child.integration.test.ts",
+    "docs/compatibility.md",
+    "docs/guide/ship-contract.md",
+    "docs/blueprint.md"
+  ],
+  "note": "Approve the proposed dedicated isDirectChild call, no additional scope, ID-only input, uniform boolean output and point-in-time semantics. No production code until Thomas approves.",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed; Prisma Client generated; added 899 packages in 17s."
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2137_feat_04/design.md"
+  ]
+}

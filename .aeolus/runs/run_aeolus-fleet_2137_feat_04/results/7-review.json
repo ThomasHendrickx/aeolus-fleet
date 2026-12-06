@@ -1,0 +1,88 @@
+{
+  "task": "run-aeolus-fleet-2137-feat-04-78ae56-7-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Thomas approves the short design at the feature design gate before implementation.",
+      "met": true,
+      "evidence": "Lead design gate (results/4-lead.json) preceded red commit 3339cd765 and feat 0e3f14872; approval recorded in implement stage."
+    },
+    {
+      "id": "AC2",
+      "criterion": "An authenticated ship can ask core whether a supplied ship is its direct child now; the answer uses current core ownership records, not question content or approval.chain.",
+      "met": true,
+      "evidence": "is-direct-child.ts reads the target by server-resolved caller fleet; is-direct-child.test.ts and is-direct-child.integration.test.ts pass."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only a currently active direct child answers yes; a grandchild, another owner's ship, retired or unknown ship answers no in the approved contract, with disclosure outside direct reach explicitly addressed.",
+      "met": true,
+      "evidence": "isDirectChildOf in registry/ship.ts; unit and integration tests cover grandchild, unrelated, unknown, self, retired, removed, foreign; uniform false."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The same ship procedure is available through tRPC, REST and MCP, without independent business logic in the latter two.",
+      "met": true,
+      "evidence": "Single tRPC procedure ship.isDirectChild; generated REST/MCP mappings; parity integration test passes through all three doors."
+    },
+    {
+      "id": "AC5",
+      "criterion": "In-memory unit tests cover each AC3 case; Postgres integration proves correctness and the query plan at representative scale.",
+      "met": true,
+      "evidence": "is-direct-child.test.ts (unit) and is-direct-child.integration.test.ts with assertIndexedPlan at 3,000 ships: 4/4 passed in review."
+    },
+    {
+      "id": "AC6",
+      "criterion": "docs/compatibility.md lists the call for plugin consumers; the blueprint's approval path names the call.",
+      "met": true,
+      "evidence": "docs/compatibility.md, docs/blueprint.md ship calls table, approval-path section 4.4 and ship-contract.md name ship/isDirectChild."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Ownership reassignment and retirement are reflected on a subsequent call without re-crewing; a person ship's self-owner root is not a direct child. Cross-fleet targets never return yes.",
+      "met": true,
+      "evidence": "Unit reassignment/retirement/self-root/cross-fleet scenarios and integration test with the original crew token pass."
+    },
+    {
+      "id": "AC8",
+      "criterion": "Existing identity/discovery contracts and ownership writers remain unchanged unless an approved design explicitly extends a contract. The caller is established from authenticated server context, never a claimed owner in the input.",
+      "met": true,
+      "evidence": "Strict input rejects owner/fleetId fields (400); authenticatedProcedure supplies the caller and refuses on-behalf; whoami/lookup/discover and writers untouched."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2137_feat_04",
+  "step": 7,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve: isDirectChild meets every criterion; touched unit tests 160/160 and Postgres integration 4/4 pass, no blocking items.",
+  "commit": "9b4f054f2510b8dff56dd242ffbcd2b9de56ce24",
+  "blocking": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed; Prisma Client generated (7.10.1); added 899 packages in 16s."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2137_feat_04/review-1.md"
+  ]
+}
