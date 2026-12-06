@@ -1,0 +1,94 @@
+{
+  "task": "run-aeolus-fleet-2137-feat-03-78ae56-3-architect",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Thomas approves the short ship-call design at the feature run's design gate before any code is written.",
+      "met": false,
+      "evidence": "Design is proposed here for Thomas's gate; approval still pending."
+    },
+    {
+      "id": "AC2",
+      "criterion": "An authenticated ship can ask core whether the given ship is its current direct child, using core ownership records and not approval request contents or approval.chain; a subsequent read reflects a committed ownership change.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only an active direct child yields yes. A grandchild, another owner's ship, retired or unknown ship yields no in the approved form, including the approved disclosure boundary. Cross-fleet targets cannot yield yes; a person self-root is not a child.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The call is a ship procedure available through tRPC, REST and MCP; REST and MCP contain no separate ownership logic.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    },
+    {
+      "id": "AC5",
+      "criterion": "In-memory-port unit tests cover all cases in AC3 and Postgres integration tests prove the actual query and indexed plan at scale.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    },
+    {
+      "id": "AC6",
+      "criterion": "docs/compatibility.md identifies the core release carrying this call for downstream plugins, and the blueprint approval-path text names it.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Negative results respect the approved disclosure boundary; unauthenticated calls are refused.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    },
+    {
+      "id": "AC8",
+      "criterion": "Existing discovery and identity reads and ownership writes remain unchanged; new read is non-mutating.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2137_feat_03",
+  "step": 3,
+  "stage": "architect",
+  "decision": "needs-human",
+  "summary": "Proposed a minimal authenticated direct-child query using existing fleet-scoped ownership reads; awaits design gate due to security and public API risk.",
+  "risk": "high",
+  "changes": [
+    "Common ship schemas",
+    "Registry model/use case and wiring",
+    "Authenticated tRPC ship query with generated REST/MCP",
+    "Unit, real Postgres and indexed plan tests, transport contract tests",
+    "Blueprint, ship contract, approval-path and compatibility docs"
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed; generated Prisma Client (7.10.1); added 899 packages in 24s. Dependency deprecation and install-script coverage warnings only."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2137_feat_03/design.md"
+  ]
+}
