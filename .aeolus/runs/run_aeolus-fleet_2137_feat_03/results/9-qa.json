@@ -1,0 +1,92 @@
+{
+  "task": "run-aeolus-fleet-2137-feat-03-78ae56-9-qa",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "status": "done",
+  "decision": "needs-human",
+  "runId": "run_aeolus-fleet_2137_feat_03",
+  "step": 9,
+  "stage": "qa",
+  "summary": "QA setup stopped: required Playwright Chromium is not installed.",
+  "cause": "setup",
+  "note": "Install the pinned browser in the QA worktree with npx playwright install chromium, then rerun QA. The Chromium executable access check returned ENOENT. Node 26 and Docker checks passed; no QA cases ran.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Thomas approved the design (the feature run's design gate) before any code.",
+      "met": false,
+      "evidence": "Not independently verified in this QA stage; setup stopped before test execution."
+    },
+    {
+      "id": "AC2",
+      "criterion": "A ship can ask core whether a given ship is its direct child now, and the answer comes from core's ownership records, never from the request or from `approval.chain`.",
+      "met": false,
+      "evidence": "Not independently verified in this QA stage; setup stopped before test execution."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only a ship the caller directly owns answers yes; a grandchild, a ship of another owner and a retired or unknown ship answer no, in the form the approved design sets (including what a caller may learn about ships outside its reach).",
+      "met": false,
+      "evidence": "Not independently verified in this QA stage; setup stopped before test execution."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The call is a ship procedure reached through tRPC, REST and MCP, with no logic of its own in REST or MCP.",
+      "met": false,
+      "evidence": "Not independently verified in this QA stage; setup stopped before test execution."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Unit tests with in-memory ports cover each case of 3; an integration test against Postgres covers the query and its plan at scale.",
+      "met": false,
+      "evidence": "Not independently verified in this QA stage; setup stopped before test execution."
+    },
+    {
+      "id": "AC6",
+      "criterion": "docs/compatibility.md lists the call for the plugins that may use it, and the blueprint's approval path text names it.",
+      "met": false,
+      "evidence": "Not independently verified in this QA stage; setup stopped before test execution."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed; Prisma Client 7.10.1 generated; 899 packages installed. Deprecation and install-script coverage warnings only."
+    }
+  ],
+  "setup": [
+    {
+      "name": "Node 26",
+      "ok": true,
+      "detail": "v26.14.0"
+    },
+    {
+      "name": "Docker",
+      "ok": true,
+      "detail": "Server version 4.9.3"
+    },
+    {
+      "name": "Playwright Chromium",
+      "ok": false,
+      "detail": "ENOENT: required Chromium executable not installed. Fix: npx playwright install chromium"
+    }
+  ],
+  "screenshots": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "regression": []
+}

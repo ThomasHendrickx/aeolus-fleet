@@ -30,6 +30,7 @@ const FLEET_ORIGIN = 'https://fleet.example.com';
 const SHIP_TOOLS = [
   'register',
   'whoami',
+  'isDirectChild',
   'send',
   'ask',
   'step',
@@ -472,6 +473,23 @@ describe('the ship tools at /mcp', () => {
 });
 
 describe('a ship tool call', () => {
+  it('answers the current direct-child fact through its authenticated tool', async () => {
+    await start();
+    const owner = addAgentShip(core, { fleetId });
+    const child = addAgentShip(core, { fleetId });
+    const other = addAgentShip(core, { fleetId });
+    await core.ships.setOwner({ fleetId, shipId: child.shipId, ownerShipId: owner.shipId });
+    const crewToken = crewShip(core, { fleetId, shipId: owner.shipId });
+    const client = await connect();
+
+    const positive = await callTool(client, { name: 'isDirectChild', arguments: { crewToken, shipId: child.shipId } });
+    const negative = await callTool(client, { name: 'isDirectChild', arguments: { crewToken, shipId: other.shipId } });
+    expect(positive.structuredContent).toEqual({ isDirectChild: true });
+    expect(negative.structuredContent).toEqual({ isDirectChild: false });
+    await expect(refusalText(client, { name: 'isDirectChild', arguments: { shipId: child.shipId } })).resolves.toMatch(/^UNAUTHORIZED:/);
+    await expect(refusalText(client, { name: 'isDirectChild', arguments: { crewToken, shipId: 'invalid' } })).resolves.toMatch(/^BAD_REQUEST:/);
+  });
+
   it('answers with the output as structured content and as JSON text', async () => {
     await start();
     const agent = addAgentShip(core, { fleetId, name: 'scout' });

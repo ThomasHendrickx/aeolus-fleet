@@ -712,6 +712,17 @@ describe('the ship procedures at the API', () => {
     await expect(codeOf(client().ship.whoami.query())).resolves.toBe('UNAUTHORIZED');
   });
 
+  it('answers direct ownership through the authenticated ship query', async () => {
+    const { shipId, secret } = await commissioned('direct-child-check');
+    const { crewToken } = await client().ship.register.mutate({ shipId, secret, location: { kind: 'DEVICE' } });
+    const owner = await signedInArgo();
+    await owner.fleet.setOwner.mutate({ shipId, ownerShipId: argoId });
+
+    await expect(owner.ship.isDirectChild.query({ shipId })).resolves.toEqual({ isDirectChild: true });
+    await expect(asShip(crewToken).ship.isDirectChild.query({ shipId })).resolves.toEqual({ isDirectChild: false });
+    await expect(codeOf(client().ship.isDirectChild.query({ shipId }))).resolves.toBe('UNAUTHORIZED');
+  });
+
   it('answer whoami for the console session: argo', async () => {
     await expect((await signedInArgo()).ship.whoami.query()).resolves.toEqual({
       shipId: argoId,

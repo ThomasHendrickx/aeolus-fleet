@@ -15,6 +15,8 @@ The ship contract is `/api/v1`, REST over the same procedures as `/trpc` and `/m
 
 Clients that read `whoami.ownerRoot` or `whoami.ownerKind` need the core/common release carrying aeolus-fleet#2120. Both fields are described in the [ship contract](guide/ship-contract.md#the-calls).
 
+Approval clients, including the Aeolus Fleet plugin, need the core/common release carrying aeolus-fleet#2137 before calling `ship/isDirectChild` (MCP `isDirectChild`). No released version is assigned yet. The [ship contract](guide/ship-contract.md#the-calls) defines the authenticated boolean read.
+
 | Package | Scopes | Calls under `/api/v1` |
 | --- | --- | --- |
 | squadrons | 0017 | `ship/register`, `whoami`, `receive`, `ack`, `pong`, `send`, `deregister`; `fleet/commission`, `setExpectations` (core 0.35.0), `ship`, `list`, `getStartingPrompt`, `crewRequest`, `removeCrewRequest`, `findLabelValue`, `release`, `retire`, `defineLabel`, `labels`, `assignLabel`, `unassignLabel`, `changeLabelValues`, `declareNetworkRules`, `declareScopes`, `scopes`. `fleet/approveCommission` and `withdrawCommissionApproval`, and `fleet/commission` with `approval: { approvalId, subjectDigest }` and `ownerOf`, need the core release carrying aeolus-fleet#1745 (recorded rights, decision 0046). `fleet/commission` with `ownerOf` alone checks the scopes to grant against the asking ship, refuses a retired one and records `scopesFrom` (core 0.32.4, design on-behalf-scopes) |
