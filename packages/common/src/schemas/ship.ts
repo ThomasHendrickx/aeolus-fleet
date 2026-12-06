@@ -96,5 +96,13 @@ export const whoamiOutputSchema = z.object({
 
 export type WhoamiOutput = z.infer<typeof whoamiOutputSchema>;
 
+/** A current direct-ownership check on an immutable ship id. */
+export const isDirectChildInputSchema = z.strictObject({ shipId: idSchema('ship') });
+export type IsDirectChildInput = z.infer<typeof isDirectChildInputSchema>;
+
+/** All negative answers have the same shape and reveal no other ship facts. */
+export const isDirectChildOutputSchema = z.strictObject({ isDirectChild: z.boolean() });
+export type IsDirectChildOutput = z.infer<typeof isDirectChildOutputSchema>;
+
 /** Output of `ship.deregister`: nothing; the OK is the answer. */
 export const deregisterOutputSchema = z.strictObject({});

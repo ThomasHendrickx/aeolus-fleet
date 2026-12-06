@@ -99,6 +99,22 @@ describe('setting an owner on Postgres', () => {
     ({ shipId: thomasId } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'thomas', type: 'person', kind: 'person' })));
   });
 
+  it('reads direct ownership from committed records, with no writes of its own', async () => {
+    const person: ShipCaller = { fleetId, shipId: thomasId, kind: 'person', scopes: [] };
+    const before = await everyRow(core.prisma);
+    expect(unwrap(await core.useCases.isDirectChild(argo, { shipId: scoutId }))).toEqual({ isDirectChild: true });
+    expect(unwrap(await core.useCases.isDirectChild(person, { shipId: scoutId }))).toEqual({ isDirectChild: false });
+    expect(unwrap(await core.useCases.isDirectChild(person, { shipId: thomasId }))).toEqual({ isDirectChild: false });
+    await expect(everyRow(core.prisma)).resolves.toBe(before);
+
+    unwrap(await core.useCases.setOwner(argo, { shipId: scoutId, ownerShipId: thomasId }));
+    expect(unwrap(await core.useCases.isDirectChild(argo, { shipId: scoutId }))).toEqual({ isDirectChild: false });
+    expect(unwrap(await core.useCases.isDirectChild(person, { shipId: scoutId }))).toEqual({ isDirectChild: true });
+
+    unwrap(await core.useCases.retireShip(argo, { shipId: scoutId }));
+    expect(unwrap(await core.useCases.isDirectChild(person, { shipId: scoutId }))).toEqual({ isDirectChild: false });
+  });
+
   it('stores the new owner with OwnerChanged', async () => {
     unwrap(await core.useCases.setOwner(argo, { shipId: scoutId, ownerShipId: thomasId }));
 

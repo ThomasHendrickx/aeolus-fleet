@@ -83,6 +83,8 @@ import {
   sendInputSchema,
   sendOutputSchema,
   whoamiOutputSchema,
+  isDirectChildInputSchema,
+  isDirectChildOutputSchema,
   type ShipReportOutput,
 } from '@aeolus-fleet/common';
 import { TRPCError } from '@trpc/server';
@@ -158,6 +160,15 @@ export const shipRouter = router({
     })
     .output(whoamiOutputSchema)
     .query(async ({ ctx }) => okOrThrow(await ctx.useCases.whoami(ctx.caller))),
+
+  isDirectChild: authenticatedProcedure
+    .meta({
+      description: 'Checks whether shipId names an active ship you directly own now, distinct from yourself. All other valid ship ids answer false without revealing why.',
+      example: { shipId: 'shp_00000000000000000000000001' },
+    })
+    .input(isDirectChildInputSchema)
+    .output(isDirectChildOutputSchema)
+    .query(async ({ ctx, input }) => okOrThrow(await ctx.useCases.isDirectChild(ctx.caller, input))),
 
   /**
    * Sends a message from the calling ship, `argo` included, to a selector.

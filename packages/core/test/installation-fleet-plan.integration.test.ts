@@ -1,4 +1,4 @@
-import { idSchema, type FleetId } from '@aeolus-fleet/common';
+import { idSchema, SCOPES, type FleetId } from '@aeolus-fleet/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createPrismaClientTellingStatements } from '../src/adapters/prisma/client.js';
@@ -8,6 +8,8 @@ import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 import { Prisma } from '../src/adapters/prisma/generated/client.js';
 import { installationFleetsStatement } from '../src/adapters/prisma/installation.js';
 import { messageWindow } from '../src/domain/registry/installation-fleet.js';
+import { createIsDirectChild } from '../src/domain/registry/is-direct-child.js';
+import type { ShipCaller } from '../src/domain/shared/caller.js';
 import { OPERATOR } from './support/core-fixtures.js';
 import { createPostgresCore, type PostgresCore } from './support/postgres-core.js';
 import { unwrap } from '../src/testing/result.js';
@@ -94,3 +96,32 @@ describe('an installation fleet on a fleet with a long history (#1126)', () => {
      await client.$disconnect();
    }
  });
+
+it('checks direct ownership through a single indexed point read at fleet scale', async () => {
+  const other = unwrap(await core.useCases.createFleet({ requestId: 'direct-child-plan-other', name: 'other fleet', operatorEmail: 'other@example.com' }));
+  const owner = await core.prisma.ship.findFirstOrThrow({ where: { fleetId, kind: 'operator' } });
+  const caller: ShipCaller = { fleetId, shipId: idSchema('ship').parse(owner.id), kind: 'operator', scopes: SCOPES };
+  const child = unwrap(await core.useCases.commissionShip(caller, { idempotencyKey: 'direct-child-plan', name: 'child', type: 'worker' }));
+  const shipsPerFleet = 3_000;
+  await core.prisma.$executeRaw`
+    INSERT INTO ships (id, fleet_id, name, type, kind, scopes, created_at, owner_ship_id)
+    SELECT 'shp_' || lpad((i + CASE WHEN s.fleet_id = ${fleetId} THEN 0 ELSE ${shipsPerFleet}::int END)::text, 26, '0'), s.fleet_id, 'seed-' || i, 'worker', 'agent', '{}', ${core.clock.now()}, s.id
+    FROM ships s, generate_series(1, ${shipsPerFleet}::int) i
+    WHERE s.kind = 'operator' AND s.fleet_id IN (${fleetId}, ${other.fleetId})`;
+  await core.prisma.$executeRaw`ANALYZE ships`;
+  const statements: { query: string; params: string }[] = [];
+  const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => statements.push({ query, params }));
+  try {
+    const check = createIsDirectChild({ ships: createPrismaShipRepository(client) });
+    expect(unwrap(await check(caller, { shipId: child.shipId }))).toEqual({ isDirectChild: true });
+    expect(statements).toHaveLength(1);
+    for (const statement of statements) {
+      expect(statement.query).toContain('fleet_id');
+      const plan = await assertIndexedPlan(core.prisma, statement);
+      expect(plan).toContain('Index');
+      expect(plan).toContain('fleet_id');
+    }
+  } finally {
+    await client.$disconnect();
+  }
+});

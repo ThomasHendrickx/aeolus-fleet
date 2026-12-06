@@ -160,6 +160,7 @@ describe('the OpenAPI spec at /api/v1/openapi.json', () => {
     expect(Object.entries(paths).map(([path, methods]) => [path, Object.keys(methods)])).toEqual([
       ['/ship/register', ['post']],
       ['/ship/whoami', ['get']],
+      ['/ship/isDirectChild', ['post']],
       ['/ship/send', ['post']],
       ['/ship/ask', ['post']],
       ['/ship/step', ['post']],
@@ -566,6 +567,25 @@ describe('the API docs at /api/v1/docs', () => {
 });
 
 describe('a ship call at /api/v1', () => {
+  it('answers direct ownership with a boolean only and refuses unauthenticated or malformed calls', async () => {
+    start();
+    const owner = addAgentShip(core, { fleetId });
+    const child = addAgentShip(core, { fleetId });
+    const other = addAgentShip(core, { fleetId });
+    await core.ships.setOwner({ fleetId, shipId: child.shipId, ownerShipId: owner.shipId });
+    const authorization = `Bearer ${crewShip(core, { fleetId, shipId: owner.shipId })}`;
+    const url = '/api/v1/ship/isDirectChild';
+
+    const positive = await server.inject({ method: 'POST', url, headers: { authorization }, payload: { shipId: child.shipId } });
+    const negative = await server.inject({ method: 'POST', url, headers: { authorization }, payload: { shipId: other.shipId } });
+    expect(positive.statusCode).toBe(200);
+    expect(positive.json()).toEqual({ isDirectChild: true });
+    expect(negative.statusCode).toBe(200);
+    expect(negative.json()).toEqual({ isDirectChild: false });
+    await expect(server.inject({ method: 'POST', url, payload: { shipId: child.shipId } })).resolves.toMatchObject({ statusCode: 401 });
+    await expect(server.inject({ method: 'POST', url, headers: { authorization }, payload: { shipId: 'invalid' } })).resolves.toMatchObject({ statusCode: 400 });
+  });
+
   it('answers with the output as JSON', async () => {
     start();
     const agent = addAgentShip(core, { fleetId, name: 'scout' });
