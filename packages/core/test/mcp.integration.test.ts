@@ -126,6 +126,7 @@ async function refusalOf(client: Client, request: { name: string; arguments: Rec
 const tools = {
   register: { name: 'register', answers: z.object({ crewToken: z.string() }) },
   whoami: { name: 'whoami', answers: z.object({ shipId: z.string(), name: z.string(), type: z.string() }) },
+  isDirectChild: { name: 'isDirectChild', answers: z.strictObject({ isDirectChild: z.boolean() }) },
   send: { name: 'send', answers: z.object({ messageId: z.string() }) },
   receive: {
     name: 'receive',
@@ -152,6 +153,22 @@ async function register(client: Client, ship: { shipId: ShipId; secret: string }
   const { crewToken } = await call(client, { tool: tools.register, arguments: { ...ship, location: { kind: 'DEVICE' }, harness: 'claude-code' } });
   return crewToken;
 }
+
+it('checks the same direct-child fact through MCP, without disclosing reasons for negative answers', async () => {
+  const client = await connect();
+  const owner = await commissioned();
+  const child = await commissioned();
+  const other = await commissioned();
+  const crewToken = await register(client, owner);
+  unwrap(await createUseCases({ prisma: database }).setOwner(argo, { shipId: child.shipId, ownerShipId: owner.shipId }));
+
+  await expect(call(client, { tool: tools.isDirectChild, arguments: { crewToken, shipId: child.shipId } })).resolves.toEqual({ isDirectChild: true });
+  for (const shipId of [owner.shipId, other.shipId, newId('ship')]) {
+    await expect(call(client, { tool: tools.isDirectChild, arguments: { crewToken, shipId } })).resolves.toEqual({ isDirectChild: false });
+  }
+  await expect(refusalOf(client, { name: 'isDirectChild', arguments: { shipId: child.shipId } })).resolves.toMatch(/^UNAUTHORIZED:/);
+  await expect(refusalOf(client, { name: 'isDirectChild', arguments: { crewToken, shipId: 'invalid' } })).resolves.toMatch(/^BAD_REQUEST:/);
+});
 
 describe("the sender's status at /mcp (#1714)", () => {
   const statused = z.object({ deliveryId: z.string(), senderShipId: z.string(), senderStatus: shipStatusSchema });

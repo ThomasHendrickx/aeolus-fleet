@@ -1,0 +1,89 @@
+{
+  "task": "run-aeolus-fleet-2137-feat-03-78ae56-2-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "runId": "run_aeolus-fleet_2137_feat_03",
+  "step": 2,
+  "stage": "analyse",
+  "status": "done",
+  "decision": "analyzed",
+  "summary": "Analyzed the direct-child ownership fact, its privacy and transport requirements, existing reuse points and required design gate; standard size.",
+  "size": "standard",
+  "cause": "Existing ship API exposes caller identity or reachable destinations, but no current target direct-ownership fact for the approval hop.",
+  "plan": "Obtain design approval first; then add tests for current ownership and approved disclosure behavior, prove the indexed Postgres query at scale, implement the approved common contract and single domain read through tRPC, prove REST/MCP parity, and document the release and approval-path reference. No plugin changes.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Thomas approves the short ship-call design at the feature run's design gate before any code is written.",
+      "met": false,
+      "evidence": "Pending design gate; issue #2137 criterion 1 and AGENTS.md Working."
+    },
+    {
+      "id": "AC2",
+      "criterion": "An authenticated ship can ask core whether the given ship is its current direct child, using core ownership records and not approval request contents or approval.chain; a subsequent read reflects a committed ownership change.",
+      "met": false,
+      "evidence": "Not implemented; existing ownership facts are stored by packages/core/src/adapters/prisma/registry.ts and read by whoami only for the caller."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only an active direct child yields yes. A grandchild, another owner's ship, retired or unknown ship yields no in the approved form, including the approved disclosure boundary. Cross-fleet targets cannot yield yes; a person self-root is not a child.",
+      "met": false,
+      "evidence": "Not implemented; docs/decisions/0045-owners.md and docs/architecture.md establish direct reach and fleet isolation."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The call is a ship procedure available through tRPC, REST and MCP; REST and MCP contain no separate ownership logic.",
+      "met": false,
+      "evidence": "Not implemented; packages/core/src/adapters/trpc/ship-contract.ts derives both transport surfaces."
+    },
+    {
+      "id": "AC5",
+      "criterion": "In-memory-port unit tests cover all cases in AC3 and Postgres integration tests prove the actual query and indexed plan at scale.",
+      "met": false,
+      "evidence": "Not run; packages/core/test/owners.integration.test.ts and lookup.integration.test.ts provide relevant patterns."
+    },
+    {
+      "id": "AC6",
+      "criterion": "docs/compatibility.md identifies the core release carrying this call for downstream plugins, and the blueprint approval-path text names it.",
+      "met": false,
+      "evidence": "Pending design and implementation; docs/design/approval-path/README.md section 4.4 does not name a procedure."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Negative results respect the approved disclosure boundary; unauthenticated calls are refused.",
+      "met": false,
+      "evidence": "Pending approved contract and transport tests."
+    },
+    {
+      "id": "AC8",
+      "criterion": "Existing discovery and identity reads and ownership writes remain unchanged; new read is non-mutating.",
+      "met": false,
+      "evidence": "Pending implementation and regression tests."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 1.01s\n\n\nadded 899 packages in 19s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.",
+      "attempts": 1
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2137_feat_03/requirements.md"
+  ]
+}

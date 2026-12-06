@@ -166,6 +166,7 @@ import { createReadAssignedCrewRequests } from '../../src/domain/registry/read-a
 import { createExplainCrewRequest } from '../../src/domain/registry/explain-crew-request.js';
 import { createReadReportLog } from '../../src/domain/registry/report-log.js';
 import { createWhoami } from '../../src/domain/registry/whoami.js';
+import { createIsDirectChild } from '../../src/domain/registry/is-direct-child.js';
 import type { NetworkRule } from '../../src/domain/registry/network-settings.js';
 import { isCrew, type AccountCaller, type Caller, type ShipCaller, type Crew } from '../../src/domain/shared/caller.js';
 import { recordEvent, SYSTEM } from '../../src/domain/shared/events.js';
@@ -372,6 +373,7 @@ export function registryUseCases(core: InMemoryCore) {
     listShipTypes: createListShipTypes({ listing: core.listing, readReach: readReachOf(core) }),
     readOnBehalf: createReadOnBehalf({ ships: core.ships }),
     whoami: createWhoami({ ships: core.ships }),
+    isDirectChild: createIsDirectChild({ ships: core.ships }),
     readLastNamedOwner: createReadLastNamedOwner({ ships: core.ships }),
     report: createReport({ uow: core.uow, clock: core.clock, ids: core.ids }),
     setStatement: createSetStatement({ uow: core.uow, clock: core.clock, ids: core.ids }),

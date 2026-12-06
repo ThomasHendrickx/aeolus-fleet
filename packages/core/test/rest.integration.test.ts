@@ -124,6 +124,21 @@ const deliveriesSchema = z.object({
 });
 
 describe('the ship calls at /api/v1', () => {
+  it('checks only current direct children through REST and requires authentication', async () => {
+    const owner = await commissioned();
+    const child = await commissioned();
+    const other = await commissioned();
+    const crewToken = await register(owner);
+    unwrap(await createUseCases({ prisma: database }).setOwner(argo, { shipId: child.shipId, ownerShipId: owner.shipId }));
+
+    await expect(request('isDirectChild', { crewToken, body: { shipId: child.shipId } })).resolves.toEqual({ status: 200, body: { isDirectChild: true } });
+    for (const shipId of [owner.shipId, other.shipId, newId('ship')]) {
+      await expect(request('isDirectChild', { crewToken, body: { shipId } })).resolves.toEqual({ status: 200, body: { isDirectChild: false } });
+    }
+    await expect(request('isDirectChild', { body: { shipId: child.shipId } })).resolves.toMatchObject({ status: 401 });
+    await expect(request('isDirectChild', { crewToken, body: { shipId: 'invalid' } })).resolves.toMatchObject({ status: 400 });
+  });
+
   it('register a session that states no harness, and its lease keeps none: unknown, never a default (aeolus-fleet#1408)', async () => {
     const { shipId, secret } = await commissioned();
 
@@ -144,6 +159,7 @@ describe('the ship calls at /api/v1', () => {
     expect(Object.keys(paths)).toEqual([
       '/ship/register',
       '/ship/whoami',
+      '/ship/isDirectChild',
       '/ship/send',
       '/ship/ask',
       '/ship/step',
