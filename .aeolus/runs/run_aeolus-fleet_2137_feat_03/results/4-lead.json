@@ -1,0 +1,104 @@
+{
+  "task": "run-aeolus-fleet-2137-feat-03-78ae56-4-lead",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "runId": "run_aeolus-fleet_2137_feat_03",
+  "step": 4,
+  "stage": "lead",
+  "status": "needs-decision",
+  "decision": "ask",
+  "situation": "design-needs-human",
+  "summary": "The design is suitable for the explicit owner design gate; no implementation is authorized until the owner approves.",
+  "why": "Issue #2137 AC1 and AGENTS.md Working require explicit approval before new core functionality is built. The architect's questions are substantive public-contract and authorization decisions, not implementation details. The recommendation is to approve the proposed narrowly scoped, non-disclosing ownership fact; the owner must decide.",
+  "pick": "Approve the proposed design",
+  "choices": [
+    {
+      "label": "Approve the proposed design",
+      "detail": "Approve the three questions and scenario set in design.md: the separate authenticated ship query, minimal boolean response and proposed negative/validation semantics. Continue only after the approval is recorded.",
+      "decision": "implement"
+    },
+    {
+      "label": "Return for redesign",
+      "detail": "Do not approve the current scope or contract; return to the architect and specify what needs changing.",
+      "decision": "redesign"
+    },
+    {
+      "label": "Stop the run",
+      "detail": "Do not authorize implementation of this feature.",
+      "decision": "stop"
+    }
+  ],
+  "note": "Design approval is required before any code. Please choose whether to approve the architect's proposed contract, request redesign, or stop. See .aeolus/runs/run_aeolus-fleet_2137_feat_03/design.md, Questions for approval.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Thomas approves the short ship-call design at the feature run's design gate before any code is written.",
+      "met": false,
+      "evidence": "Design is proposed here for Thomas's gate; approval still pending."
+    },
+    {
+      "id": "AC2",
+      "criterion": "An authenticated ship can ask core whether the given ship is its current direct child, using core ownership records and not approval request contents or approval.chain; a subsequent read reflects a committed ownership change.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only an active direct child yields yes. A grandchild, another owner's ship, retired or unknown ship yields no in the approved form, including the approved disclosure boundary. Cross-fleet targets cannot yield yes; a person self-root is not a child.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The call is a ship procedure available through tRPC, REST and MCP; REST and MCP contain no separate ownership logic.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    },
+    {
+      "id": "AC5",
+      "criterion": "In-memory-port unit tests cover all cases in AC3 and Postgres integration tests prove the actual query and indexed plan at scale.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    },
+    {
+      "id": "AC6",
+      "criterion": "docs/compatibility.md identifies the core release carrying this call for downstream plugins, and the blueprint approval-path text names it.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Negative results respect the approved disclosure boundary; unauthenticated calls are refused.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    },
+    {
+      "id": "AC8",
+      "criterion": "Existing discovery and identity reads and ownership writes remain unchanged; new read is non-mutating.",
+      "met": false,
+      "evidence": "Design maps this criterion to implementation and test plan; no code or test execution in architect stage."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 817ms\n\n\nadded 899 packages in 53s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.",
+      "attempts": 1
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
