@@ -1,0 +1,88 @@
+{
+  "task": "run-aeolus-fleet-2137-feat-03-78ae56-7-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "runId": "run_aeolus-fleet_2137_feat_03",
+  "step": 7,
+  "stage": "review",
+  "status": "done",
+  "decision": "approve",
+  "summary": "Approved: isDirectChild is one authenticated fleet-scoped point read with an identical false for every negative; related unit (249) and Postgres integration (282) tests pass.",
+  "commit": "e9fee7ee3db7f215969aa7a04979937c5118491b",
+  "blocking": [],
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Thomas approves the short ship-call design at the feature run's design gate before any code is written.",
+      "met": true,
+      "evidence": "inputs/6-implement.json ownerNotes records Thomas approving option 1 on all three design questions; the first code commit a41768979 (red, test only) follows the gate commits ec93b6a5f and db538500f."
+    },
+    {
+      "id": "AC2",
+      "criterion": "An authenticated ship can ask core whether the given ship is its current direct child, using core ownership records and not approval request contents or approval.chain; a subsequent read reflects a committed ownership change.",
+      "met": true,
+      "evidence": "packages/core/src/domain/registry/is-direct-child.ts reads ShipRepository.find(caller.fleetId, input.shipId); input is strictObject { shipId } (packages/common/src/schemas/ship.ts). Tests: is-direct-child.test.ts 'reads committed reassignment and retirement on each call', owners.integration.test.ts 'reads direct ownership from committed records'."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only an active direct child yields yes. A grandchild, another owner's ship, retired or unknown ship yields no in the approved form, including the approved disclosure boundary. Cross-fleet targets cannot yield yes; a person self-root is not a child.",
+      "met": true,
+      "evidence": "isDirectChild predicate in packages/core/src/domain/registry/ship.ts:833. is-direct-child.test.ts covers agent/app/person positives and grandchild, unrelated, retired, self-root person, foreign fleet and unknown id, plus pruned remnant, each with the exact { isDirectChild: false } object."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The call is a ship procedure available through tRPC, REST and MCP; REST and MCP contain no separate ownership logic.",
+      "met": true,
+      "evidence": "Only packages/core/src/adapters/trpc/ship.ts adds an authenticatedProcedure; REST and MCP are generated. Tests: api.integration.test.ts, rest-api.test.ts, mcp-endpoint.test.ts, rest.integration.test.ts, mcp.integration.test.ts direct-child cases."
+    },
+    {
+      "id": "AC5",
+      "criterion": "In-memory-port unit tests cover all cases in AC3 and Postgres integration tests prove the actual query and indexed plan at scale.",
+      "met": true,
+      "evidence": "is-direct-child.test.ts (in-memory core); installation-fleet-plan.integration.test.ts 'checks direct ownership through a single indexed point read at fleet scale' captures the real statement with 3,000 ships in each of two fleets and asserts one indexed fleet-scoped read. Ran and passed at e9fee7ee3."
+    },
+    {
+      "id": "AC6",
+      "criterion": "docs/compatibility.md identifies the core release carrying this call for downstream plugins, and the blueprint approval-path text names it.",
+      "met": true,
+      "evidence": "docs/compatibility.md names the core/common release carrying aeolus-fleet#2137 for ship/isDirectChild; docs/blueprint.md ship call table and docs/design/approval-path/README.md section 4.4 name isDirectChild. Doc check, no test practical."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Negative results respect the approved disclosure boundary; unauthenticated calls are refused.",
+      "met": true,
+      "evidence": "Output schema is strictObject { isDirectChild: boolean }. rest-api.test.ts, mcp-endpoint.test.ts, rest.integration.test.ts, mcp.integration.test.ts and api.integration.test.ts assert identical false objects, 401/UNAUTHORIZED without credentials and 400/BAD_REQUEST for a malformed id."
+    },
+    {
+      "id": "AC8",
+      "criterion": "Existing discovery and identity reads and ownership writes remain unchanged; new read is non-mutating.",
+      "met": true,
+      "evidence": "No existing registry read or write changed in the diff. is-direct-child.test.ts compares core.state before and after; owners.integration.test.ts compares everyRow before and after. whoami, lookup, set-owner, retire-ship unit tests pass."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed; prisma generate produced Prisma Client 7.10.1; added 899 packages in 21s. Deprecation and install-script coverage warnings only."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2137_feat_03/review-1.md"
+  ]
+}
