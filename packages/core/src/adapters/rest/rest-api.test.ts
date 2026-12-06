@@ -160,6 +160,7 @@ describe('the OpenAPI spec at /api/v1/openapi.json', () => {
     expect(Object.entries(paths).map(([path, methods]) => [path, Object.keys(methods)])).toEqual([
       ['/ship/register', ['post']],
       ['/ship/whoami', ['get']],
+      ['/ship/isDirectChild', ['post']],
       ['/ship/send', ['post']],
       ['/ship/ask', ['post']],
       ['/ship/step', ['post']],
