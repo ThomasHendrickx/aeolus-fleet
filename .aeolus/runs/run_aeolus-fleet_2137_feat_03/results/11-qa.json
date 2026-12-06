@@ -1,0 +1,1050 @@
+{
+  "task": "run-aeolus-fleet-2137-feat-03-78ae56-11-qa",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "status": "done",
+  "decision": "pass",
+  "runId": "run_aeolus-fleet_2137_feat_03",
+  "step": 11,
+  "stage": "qa",
+  "summary": "QA passed: approved ownership contract, real Postgres scale and transport checks, and browser commission/ownership regression are green.",
+  "commit": "ff44ea2a719a3d123339d7668589ad8451d30a47",
+  "automation": "run/run_aeolus-fleet_2137_feat_03@ff44ea2a719a3d123339d7668589ad8451d30a47",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Thomas approved the design (the feature run's design gate) before any code.",
+      "met": true,
+      "evidence": "Recorded design approval in inputs/6-implement.json ownerNotes; gate commit ec93b6a5f precedes red test commit a41768979."
+    },
+    {
+      "id": "AC2",
+      "criterion": "A ship can ask core whether a given ship is its direct child now, and the answer comes from core's ownership records, never from the request or from `approval.chain`.",
+      "met": true,
+      "evidence": "is-direct-child.test.ts (7 passed); owners.integration.test.ts reads committed ownership with no writes (19 passed)."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only a ship the caller directly owns answers yes; a grandchild, a ship of another owner and a retired or unknown ship answer no, in the form the approved design sets (including what a caller may learn about ships outside its reach).",
+      "met": true,
+      "evidence": "is-direct-child.test.ts identical-negative scenario passed for all approved negative classes; authentication and validation in transport tests."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The call is a ship procedure reached through tRPC, REST and MCP, with no logic of its own in REST or MCP.",
+      "met": true,
+      "evidence": "api.integration.test.ts, rest.integration.test.ts and mcp.integration.test.ts each passed the named direct ownership check; REST and MCP generated from ship procedure."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Unit tests with in-memory ports cover each case of 3; an integration test against Postgres covers the query and its plan at scale.",
+      "met": true,
+      "evidence": "is-direct-child.test.ts 7/7; installation-fleet-plan.integration.test.ts single indexed point read at fleet scale passed."
+    },
+    {
+      "id": "AC6",
+      "criterion": "docs/compatibility.md lists the call for the plugins that may use it, and the blueprint's approval path text names it.",
+      "met": true,
+      "evidence": "Verified docs/compatibility.md, docs/blueprint.md and docs/design/approval-path/README.md name isDirectChild and release requirement."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed; Prisma Client 7.10.1 generated; 899 packages installed in 40s. Deprecation and install-script coverage warnings only."
+    }
+  ],
+  "setup": [
+    {
+      "name": "Node 26",
+      "ok": true,
+      "detail": "v26.14.0"
+    },
+    {
+      "name": "Docker",
+      "ok": true,
+      "detail": "Server version 4.9.3"
+    },
+    {
+      "name": "Playwright Chromium",
+      "ok": true,
+      "detail": "Executable access check passed."
+    }
+  ],
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "91/91",
+      "skipped": 0,
+      "flaky": 0
+    },
+    {
+      "project": "integration",
+      "outcome": "passed",
+      "count": "32/292",
+      "skipped": 260,
+      "flaky": 0
+    },
+    {
+      "project": "e2e",
+      "outcome": "passed",
+      "count": "20/20",
+      "skipped": 0,
+      "flaky": 0
+    }
+  ],
+  "regression": [
+    {
+      "id": "R1",
+      "case": "src/domain/registry/whoami.test.ts > who am I > tells a crewed ship its id, fleet, name, type and owner (decision 0045)",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R2",
+      "case": "src/domain/registry/whoami.test.ts > who am I > tells argo who it is",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R3",
+      "case": "src/domain/registry/whoami.test.ts > who am I > tells a person ship that it owns itself and roots its own chain",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R4",
+      "case": "src/domain/registry/whoami.test.ts > who am I > tells the viewer it has no direct owner or owner root",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R5",
+      "case": "src/domain/registry/whoami.test.ts > who am I > reads the new direct owner after a ship changes owner from argo to a person",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R6",
+      "case": "src/domain/registry/whoami.test.ts > who am I > reads both root changes through a direct agent owner",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R7",
+      "case": "src/domain/registry/whoami.test.ts > who am I > reads both root changes through a direct app owner",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R8",
+      "case": "src/domain/registry/whoami.test.ts > who am I > refuses a ship the caller's fleet does not have",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R9",
+      "case": "src/domain/registry/lookup.test.ts > one reachable ship (#1911) > reveals a requested statement only while current send reach allows it",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R10",
+      "case": "src/domain/registry/lookup.test.ts > one reachable ship (#1911) > answers one name or id with only its header and records nothing",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R11",
+      "case": "src/domain/registry/lookup.test.ts > one reachable ship (#1911) > uses the approved literal first sentence of \"Dr. Smith works.\"",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R12",
+      "case": "src/domain/registry/lookup.test.ts > one reachable ship (#1911) > uses the approved literal first sentence of \"Hello?\\nNext.\"",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R13",
+      "case": "src/domain/registry/lookup.test.ts > one reachable ship (#1911) > uses the approved literal first sentence of \"  No punctuation  \"",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R14",
+      "case": "src/domain/registry/lookup.test.ts > one reachable ship (#1911) > uses the approved literal first sentence of \"One\\nline. Next\"",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R15",
+      "case": "src/domain/registry/lookup.test.ts > one reachable ship (#1911) > uses the approved literal first sentence of \"雪! More\"",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R16",
+      "case": "src/domain/registry/lookup.test.ts > one reachable ship (#1911) > uses the approved literal first sentence of \"  \"",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R17",
+      "case": "src/domain/registry/lookup.test.ts > one reachable ship (#1911) > answers null description without a crew statement despite a commission note",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R18",
+      "case": "src/domain/registry/lookup.test.ts > one reachable ship (#1911) > uses current label reach and built-ins, without visibility from a previous exchange",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R19",
+      "case": "src/domain/registry/lookup.test.ts > one reachable ship (#1911) > answers null for missing, self, viewer, retired, cross-fleet and currently unreachable targets",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R20",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > makes a person's ship the owner, with OwnerChanged caused by argo",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R21",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > makes argo the owner again",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R22",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > changes nothing and writes no event when the ship already has that owner",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R23",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > lets any ship holding fleet:owner change an owner within its manage reach, the event naming it, not only argo",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R24",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > lets an account holding fleet:owner change an owner, the event naming the account by its id",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R25",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > accepts an active agent as the direct owner",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R26",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > accepts an active app as the direct owner",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R27",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses a loop of 1 edges without state or event writes",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R28",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses a loop of 3 edges without state or event writes",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R29",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses an owner in another fleet without writing an event",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R30",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses an already cyclic ancestor chain without state or event writes",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R31",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses a fresh commission inheriting a cyclic owner chain",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R32",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses a plugin as an owner without state or event writes",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R33",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses a trierarch as an owner without state or event writes",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R34",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses a viewer as an owner without state or event writes",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R35",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses a retired owner",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R36",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses an owner that does not exist",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R37",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses a ship that does not exist",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R38",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses argo itself, which has no owner",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R39",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses a person's ship, which owns itself, changing nothing and writing no event",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R40",
+      "case": "src/domain/registry/set-owner.test.ts > setting a ship's owner (decisions 0045, 0053) > refuses a retired ship",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R41",
+      "case": "src/domain/registry/set-owner.test.ts > setting an owner outside the actor's manage reach (decisions 0034, 0053) > is refused as a manage the rules do not allow, recording the refusal and changing nothing",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R42",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a ship > retires a ship awaiting crew for good: retired in the fleet, its secret stops working, ShipRetired by the caller",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R43",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a ship > ends a crewed ship's lease first: its crew token stops working",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R44",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a ship > abandons its direct deliveries, pending and in flight, one DeliveryAbandoned each, and ShipRetired counts them",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R45",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a ship > never abandons a delivery to its type: one it held goes back to the queue for the other ships of the type",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R46",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a ship > leaves an undeliverable direct delivery undeliverable, for Needs attention",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R47",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a ship > is never addressed again: a send to it is refused",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R48",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a ship > frees its name for a new ship",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R49",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a ship > refuses argo, which is permanent",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R50",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a ship > refuses a ship retired already",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R51",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a ship > knows no ship of another fleet",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R52",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a ship > leaves everything as it was when it refuses",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R53",
+      "case": "src/domain/registry/retire-ship.test.ts > an account retiring a ship (decision 0057) > retires a ship in its manage reach, ShipRetired naming the account through the ship that presented it",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R54",
+      "case": "src/domain/registry/retire-ship.test.ts > the labels of a retired ship > go with it: the ship carries none, with one LabelUnassigned each, caused by the retirer",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R55",
+      "case": "src/domain/registry/retire-ship.test.ts > the labels of a retired ship > it owns retire with it: every assignment of them goes, then each label, with LabelUnassigned and LabelRetired",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R56",
+      "case": "src/domain/registry/retire-ship.test.ts > the labels of a retired ship > it owned can be defined again once it retired, by another ship",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R57",
+      "case": "src/domain/registry/retire-ship.test.ts > the labels of a retired ship > it owns stay while it is only released: its meaning retires with its owner, not its crew",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R58",
+      "case": "src/domain/registry/retire-ship.test.ts > the clear requests of a retired trierarch (decision 0032) > go with it, one WorktreeClearRemoved each on its ship, caused by the retirer; another trierarch keeps its own",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R59",
+      "case": "src/domain/registry/retire-ship.test.ts > a ship that declared network rules retired (decision 0037) > withdraws its declared rules at the next settings version, with NetworkRulesDeclared of none caused by the retirer",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R60",
+      "case": "src/domain/registry/retire-ship.test.ts > a ship that declared network rules retired (decision 0037) > leaves the declared rules as they are when another ship retires",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R61",
+      "case": "src/domain/registry/retire-ship.test.ts > a retired owner (decision 0045) > hands each active ship it owned to argo, with OwnerChanged on each",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R62",
+      "case": "src/domain/registry/retire-ship.test.ts > a retired owner (decision 0045) > keeps a person ship that owns itself as its own owner once retired, as a retired ship keeps the owner it had",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R63",
+      "case": "src/domain/registry/retire-ship.test.ts > a retired owner (decision 0045) > leaves a retired ship it owned as it was",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R64",
+      "case": "src/domain/registry/retire-ship.test.ts > a retired owner (decision 0045) > writes no OwnerChanged when the retired ship owns none",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R65",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a plugin namespace's declarer (decision 0046) > frees the namespace and takes its scopes off every active ship, keeping their other scopes",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R66",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a plugin namespace's declarer (decision 0046) > writes one ScopesChanged on each ship that lost scopes, caused by the retiring caller, naming what it lost",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R67",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a plugin namespace's declarer (decision 0046) > lets another ship declare the namespace then",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R68",
+      "case": "src/domain/registry/retire-ship.test.ts > retiring a plugin namespace's declarer (decision 0046) > leaves the namespace and its scopes when a ship that declared nothing retires",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R69",
+      "case": "src/domain/registry/retire-ship.test.ts > the verified facts of a retired ship (decision 0059) > go with it: every writer's facts about it, one VerifiedFactsRemoved per writer, on the ship",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R70",
+      "case": "src/domain/registry/retire-ship.test.ts > the verified facts of a retired ship (decision 0059) > go when their writer retires: its facts about every ship, one VerifiedFactsRemoved on each ship written about",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R71",
+      "case": "src/domain/registry/retire-ship.test.ts > the verified facts of a retired ship (decision 0059) > removes the facts a ship wrote about itself once, as the ship retired",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R72",
+      "case": "src/domain/registry/retire-ship.test.ts > the verified facts of a retired ship (decision 0059) > writes no VerifiedFactsRemoved for a ship with no facts about it or by it",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R73",
+      "case": "src/domain/registry/retire-ship-inheritance.test.ts > retirement inheritance for an agent owner > transfers only active direct children to its immediate person parent with OwnerChanged",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R74",
+      "case": "src/domain/registry/retire-ship-inheritance.test.ts > retirement inheritance for an agent owner > transfers only active direct children to its immediate agent parent with OwnerChanged",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R75",
+      "case": "src/domain/registry/retire-ship-inheritance.test.ts > retirement inheritance for an agent owner > transfers only active direct children to its immediate app parent with OwnerChanged",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R76",
+      "case": "src/domain/registry/retire-ship-inheritance.test.ts > retirement inheritance for an agent owner > transfers only active direct children to its immediate argo parent with OwnerChanged",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R77",
+      "case": "src/domain/registry/retire-ship-inheritance.test.ts > retirement inheritance for an agent owner > leaves retired children with their recorded owner and writes no transfer when no active children remain",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R78",
+      "case": "src/domain/registry/retire-ship-inheritance.test.ts > retirement inheritance for an app owner > transfers only active direct children to its immediate person parent with OwnerChanged",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R79",
+      "case": "src/domain/registry/retire-ship-inheritance.test.ts > retirement inheritance for an app owner > transfers only active direct children to its immediate agent parent with OwnerChanged",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R80",
+      "case": "src/domain/registry/retire-ship-inheritance.test.ts > retirement inheritance for an app owner > transfers only active direct children to its immediate app parent with OwnerChanged",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R81",
+      "case": "src/domain/registry/retire-ship-inheritance.test.ts > retirement inheritance for an app owner > transfers only active direct children to its immediate argo parent with OwnerChanged",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R82",
+      "case": "src/domain/registry/retire-ship-inheritance.test.ts > retirement inheritance for an app owner > leaves retired children with their recorded owner and writes no transfer when no active children remain",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R83",
+      "case": "src/domain/registry/retire-ship-inheritance.test.ts > preserves person-to-argo fallback without transferring the person self-root or grandchildren",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R84",
+      "case": "src/domain/registry/retire-ship-inheritance.test.ts > keeps stored questions addressed to the retired immediate owner after the child inherits its parent",
+      "project": "core:unit",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R85",
+      "case": "stores argo as owner with OwnerSet",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R86",
+      "case": "stores agent commissioner as owner",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R87",
+      "case": "stores app commissioner as owner",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R88",
+      "case": "stores nothing if OwnerSet cannot be written",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R89",
+      "case": "stores new owner with OwnerChanged",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R90",
+      "case": "serializes opposite owner edges",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R91",
+      "case": "stores nothing if OwnerChanged cannot be written",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R92",
+      "case": "retire transfers ships to argo",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R93",
+      "case": "serializes retirement behind ownership holder",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R94",
+      "case": "rolls back retirement if OwnerChanged cannot be written",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R95",
+      "case": "serializes retirement behind commissioner read",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R96",
+      "case": "serializes retirement behind requester read",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R97",
+      "case": "stores named app owner",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R98",
+      "case": "serializes named owner commission before retirement",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R99",
+      "case": "shows owner in whoami and ship read",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R100",
+      "case": "stores person named in console commission",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R101",
+      "case": "answers owner at last commission",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R102",
+      "case": "names owner in whoami and ship read for different commissioners",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R103",
+      "case": "lookup returns full statements over REST/MCP",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R104",
+      "case": "lookup refuses empty input",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R105",
+      "case": "lookup refuses both ID and name",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R106",
+      "case": "lookup refuses malformed ID",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R107",
+      "case": "lookup refuses empty name",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R108",
+      "case": "lookup refuses foreign fleet claim",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R109",
+      "case": "lookup uses current send scope and credentials",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R110",
+      "case": "lookup reads current lease and returns null without visible candidate",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R111",
+      "case": "lookup indexed candidate/open-lease reads",
+      "project": "core:integration",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R112",
+      "case": "lookup acceptance measurement",
+      "project": "core:integration",
+      "outcome": "skipped",
+      "reason": "Opt-in AEOLUS_LOOKUP_SCALE was not set; direct-child scaled query-plan test did run."
+    },
+    {
+      "id": "R113",
+      "case": "offers recently commissioned person in commission flow",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R114",
+      "case": "offers recently commissioned person in change owner flow",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R115",
+      "case": "commissions ship with selected person owner",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R116",
+      "case": "lists newly commissioned ship and first starting prompt",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R117",
+      "case": "handles retry of commission without secret",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R118",
+      "case": "commissions name and type with colon",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R119",
+      "case": "normalizes uppercase input",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R120",
+      "case": "commissions ship with fleet access",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R121",
+      "case": "commissions trierarch with crew scope",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R122",
+      "case": "replaces unclaimed prompt",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R123",
+      "case": "shows crew line per harness",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R124",
+      "case": "copies starting prompt",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R125",
+      "case": "checks name availability",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R126",
+      "case": "shows claimed ship live",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R127",
+      "case": "releases crewed ship",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R128",
+      "case": "keeps crew when release cancelled",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R129",
+      "case": "offers no release for argo or awaiting crew",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R130",
+      "case": "recrews ship with fresh prompt",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R131",
+      "case": "does not replace earlier prompt after re-crew",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R132",
+      "case": "retires ship and shows it under retired",
+      "project": "console:e2e",
+      "outcome": "passed",
+      "reruns": 0
+    }
+  ],
+  "screenshots": [],
+  "looks": [],
+  "defects": [],
+  "failed": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2137_feat_03/qa-1.md"
+  ],
+  "notes": [
+    "No new browser journey per approved API-only design; existing domain and transport test coverage reused.",
+    "259 unrelated integration tests filtered out by targeted runs; one opt-in existing lookup performance measurement skipped. All 143 selected tests passed, no failures or flaky cases."
+  ]
+}
