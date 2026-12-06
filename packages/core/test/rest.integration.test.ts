@@ -144,6 +144,7 @@ describe('the ship calls at /api/v1', () => {
     expect(Object.keys(paths)).toEqual([
       '/ship/register',
       '/ship/whoami',
+      '/ship/isDirectChild',
       '/ship/send',
       '/ship/ask',
       '/ship/step',

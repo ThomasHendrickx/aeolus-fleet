@@ -1,7 +1,7 @@
 import type { ShipId } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { initialiseFleet, operatorCaller, registryUseCases } from '../../../test/support/core-fixtures.js';
+import { addViewerShip, initialiseFleet, operatorCaller, registryUseCases } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { newKey } from '../../testing/keys.js';
 import { unwrap } from '../../testing/result.js';
@@ -65,9 +65,23 @@ describe('current direct child', () => {
 
   it('excludes self-owned person roots and targets outside the caller fleet', async () => {
     const person = await commission('person', 'person');
-    const foreign = operatorCaller(await initialiseFleet(core));
+    const child = await commission('child');
+    const foreign = { ...argo, fleetId: core.ids('fleet') };
 
     expect(await check(person, person.shipId)).toEqual({ isDirectChild: false });
-    expect(await check(foreign, person.shipId)).toEqual({ isDirectChild: false });
+    expect(await check(argo, child.shipId)).toEqual({ isDirectChild: true });
+    expect(await check(foreign, child.shipId)).toEqual({ isDirectChild: false });
+  });
+
+  it('returns false for a removed ship and a viewer without children', async () => {
+    const child = await commission('child');
+    const viewer = addViewerShip(core, { fleetId: argo.fleetId });
+    unwrap(await registry.retireShip(argo, { shipId: child.shipId }));
+    const retired = core.state.ships.find((ship) => ship.id === child.shipId);
+    expect(retired).toBeDefined();
+    if (retired !== undefined) retired.removedAt = core.clock.now();
+
+    expect(await check(argo, child.shipId)).toEqual({ isDirectChild: false });
+    expect(await check({ ...viewer, fleetId: argo.fleetId, kind: 'viewer', scopes: ['fleet:read'] }, child.shipId)).toEqual({ isDirectChild: false });
   });
 });

@@ -825,3 +825,8 @@ function checkNotOperatorShip(ship: Ship, action: 'retired' | 'released' | 'rena
 export function isEligibleOwner(ship: Ship): boolean {
   return ship.kind === 'person' || ship.kind === 'operator' || ship.kind === 'agent' || ship.kind === 'app';
 }
+
+/** Only a distinct, active ship directly owned by this ship is its child. */
+export function isDirectChildOf(ship: Ship, ownerId: ShipId): boolean {
+  return ship.id !== ownerId && ship.owner === ownerId && ship.retiredAt === null && ship.removedAt === null;
+}
