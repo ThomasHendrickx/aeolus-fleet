@@ -32,3 +32,13 @@ The tRPC context interface was extended alongside production and test wiring; th
 ```yaml
 decision: done
 ```
+
+## Finish repair
+
+The Guardrails job failed because the PR body did not contain its required Walk section. The implementation and its tests are unchanged. The corrected PR description includes replayable `isDirectChild` steps for a direct child, a non-child, and the original child after reassignment. The runner must include that description when dispatching finish CI.
+
+The Walk section, Walk API replay and Fleet query plans checks passed with the corrected description. The stage result carries that description.
+
+```yaml
+decision: done
+```
