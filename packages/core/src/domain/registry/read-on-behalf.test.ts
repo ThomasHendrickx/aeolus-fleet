@@ -66,7 +66,7 @@ describe('reading on behalf of a named ship (decision 0034)', () => {
   });
 
   it('refuses a caller without fleet:read', async () => {
-    const trierarch = await shipWithScopes({ registry: fleet.registry, argo: fleet.argo }, { name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] });
+    const trierarch = await shipWithScopes({ registry: fleet.registry, argo: fleet.argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
 
     expect(refusalOf(await readOnBehalf(trierarch, { shipId: fleet.near.shipId }))).toEqual({ kind: 'SCOPE_NOT_HELD', message: 'Reading on behalf of a ship needs the fleet:read scope' });
   });

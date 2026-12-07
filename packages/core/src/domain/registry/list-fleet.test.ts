@@ -680,7 +680,7 @@ describe('selecting the ships of a page by what the overview filters (decision 4
 
   it("selects the ships by the status their trierarch wrote, an assigned request without one as crewing", async () => {
     const plugin = await shipWithScopes({ registry: useCases, argo }, { name: 'trierarch-plugin', type: 'plugin', scopes: ['crew:assign'] });
-    const trierarch = await shipWithScopes({ registry: useCases, argo }, { name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] });
+    const trierarch = await shipWithScopes({ registry: useCases, argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
     for (const shipId of [builderId, testerId]) {
       unwrap(await useCases.requestCrew(argo, { shipId, settings: aCrewSettings() }));
       unwrap(await useCases.assignCrew(plugin, { shipId, trierarchShipId: trierarch.shipId, settingsVersion: 1 }));
@@ -693,7 +693,7 @@ describe('selecting the ships of a page by what the overview filters (decision 4
 
   it('selects the ships needing crew, as the trierarch plugin being connected decides', async () => {
     const plugin = await shipWithScopes({ registry: useCases, argo }, { name: 'trierarch-plugin', type: 'plugin', scopes: ['crew:assign'] });
-    const trierarch = await shipWithScopes({ registry: useCases, argo }, { name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] });
+    const trierarch = await shipWithScopes({ registry: useCases, argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
     unwrap(await useCases.requestCrew(argo, { shipId: builderId, settings: aCrewSettings() }));
     unwrap(await useCases.requestCrew(argo, { shipId: testerId, settings: aCrewSettings() }));
     unwrap(await useCases.assignCrew(plugin, { shipId: testerId, trierarchShipId: trierarch.shipId, settingsVersion: 1 }));
@@ -713,7 +713,7 @@ describe('selecting the ships of a page by what the overview filters (decision 4
 
   it('selects the ships whose crew request is assigned to any trierarch given', async () => {
     const plugin = await shipWithScopes({ registry: useCases, argo }, { name: 'trierarch-plugin', type: 'plugin', scopes: ['crew:assign'] });
-    const mac = await shipWithScopes({ registry: useCases, argo }, { name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] });
+    const mac = await shipWithScopes({ registry: useCases, argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
     const linux = await shipWithScopes({ registry: useCases, argo }, { name: 'linux-box', type: 'trierarch', scopes: ['crew:run'] });
     for (const [shipId, trierarchShipId] of [[builderId, mac.shipId], [testerId, linux.shipId]] as const) {
       unwrap(await useCases.requestCrew(argo, { shipId, settings: aCrewSettings() }));
@@ -738,11 +738,11 @@ describe('selecting the ships of a page by what the overview filters (decision 4
   it.each([
     ['console', ['argo']],
     ['plugin', []],
-    ['trierarch', ['mac-mini']],
+    ['trierarch', ['mac-host-1']],
     ['codex', ['tester']],
     ['other', ['builder', 'scout']],
   ] as const)('selects the ships whose agent kind is %s', async (kind, names) => {
-    unwrap(await useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'mac-mini', type: 'computer', kind: 'trierarch', scopes: ['crew:run'] }));
+    unwrap(await useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'mac-host-1', type: 'computer', kind: 'trierarch', scopes: ['crew:run'] }));
     crewShip(core, { fleetId, shipId: testerId, harness: 'codex' });
 
     await expect(namesSelected({ kind: [kind] })).resolves.toEqual(names);

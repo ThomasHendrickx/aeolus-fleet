@@ -24,7 +24,7 @@ export const PendingTrierarchSilent: Story = {
   args: {
     lines: [
       { icon: 'fleet', tone: 'waiting', text: 'Fleet · 7 min ago' },
-      { icon: 'silent', tone: 'attention', text: 'Trierarch on mac-mini silent since 10:02' },
+      { icon: 'silent', tone: 'attention', text: 'Trierarch on mac-host-1 silent since 10:02' },
     ],
   },
 };
@@ -32,7 +32,7 @@ export const ReceivedByTrierarch: Story = {
   args: {
     status: 'received',
     lines: [
-      { icon: 'computer', tone: 'waiting', text: 'Trierarch on mac-mini · 3 min ago' },
+      { icon: 'computer', tone: 'waiting', text: 'Trierarch on mac-host-1 · 3 min ago' },
       { icon: 'restart', tone: 'waiting', text: 'Session restarting (restart 2)' },
     ],
   },

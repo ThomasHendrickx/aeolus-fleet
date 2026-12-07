@@ -30,7 +30,7 @@ function sideLine(by: ComputerSide | null): WayLine {
   return { ...holderWordsOf(by), tone: 'neutral' };
 }
 
-/** "Trierarch on mac-mini silent since 10:02", when the trierarch plugin says its machine is silent. */
+/** "Trierarch on mac-host-1 silent since 10:02", when the trierarch plugin says its machine is silent. */
 function silentLines(by: ComputerSide | null, context: { now: Date; machines: readonly WayMachine[] }): WayLine[] {
   if (by?.kind !== 'trierarch') {
     return [];

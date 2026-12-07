@@ -267,15 +267,15 @@ describe('commissioning a ship in the console', () => {
 
   it('commissions a trierarch with crew:run, shown on its page', async () => {
     const page = await signedInPage();
-    await fillCommission(page, { name: 'mac-mini', type: 'trierarch' });
+    await fillCommission(page, { name: 'mac-host-1', type: 'trierarch' });
     const dialog = page.getByTestId('commission-dialog');
     await dialog.getByTestId('commission-extra-permissions').click();
     await pickFleetScope(page, { scope: 'crew:run', name: 'Crew ships' });
 
     await dialog.getByTestId('commission-submit').click();
 
-    await promptBlock(page, 'mac-mini').getByRole('button', { name: 'Done' }).click();
-    await shipRow(page, 'mac-mini').getByRole('link', { name: /mac-mini/ }).click();
+    await promptBlock(page, 'mac-host-1').getByRole('button', { name: 'Done' }).click();
+    await shipRow(page, 'mac-host-1').getByRole('link', { name: /mac-host-1/ }).click();
     await page.getByTestId('ship-fleet-scope').getByText('crew:run').waitFor();
     await expect(page.getByTestId('ship-fleet-scope').allTextContents()).resolves.toEqual(expect.arrayContaining(['crew:run']));
   });

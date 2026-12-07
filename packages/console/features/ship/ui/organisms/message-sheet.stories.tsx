@@ -9,7 +9,7 @@ import {
   LABEL_DELIVERIES,
   LABEL_MESSAGE,
   LEASE_ENDED_MESSAGE,
-  MAC_MINI,
+  MAC_HOST_1,
   NOT_HANDLED_MESSAGE,
   NOW,
   PENDING_BUSY_MESSAGE,
@@ -47,11 +47,11 @@ export const Undeliverable: Story = {
 /** A pushed message's happy path (2b): every step with its offset, handled, the reply beneath it. */
 export const PushedHandled: Story = { args: { message: PUSHED_HANDLED_MESSAGE } };
 export const PushedHandledDark: Story = { args: { message: PUSHED_HANDLED_MESSAGE }, globals: { theme: 'dark' } };
-/** Received by the trierarch on mac-mini while its session restarts (3.5). */
+/** Received by the trierarch on mac-host-1 while its session restarts (3.5). */
 export const ReceivedRestarting: Story = { args: { message: RECEIVED_RESTARTING_MESSAGE } };
-/** The trierarch on mac-mini went silent while it holds the message (3.1, 3.10). */
+/** The trierarch on mac-host-1 went silent while it holds the message (3.1, 3.10). */
 export const TrierarchSilent: Story = {
-  args: { message: RECEIVED_RESTARTING_MESSAGE, machines: [{ shipId: MAC_MINI.id, isSilent: true, lastSeenAt: minutesAgo(7) }] },
+  args: { message: RECEIVED_RESTARTING_MESSAGE, machines: [{ shipId: MAC_HOST_1.id, isSilent: true, lastSeenAt: minutesAgo(7) }] },
 };
 /** Pending while the session is busy, argo told at 60 min (3.4). */
 export const PendingSessionBusy: Story = { args: { message: PENDING_BUSY_MESSAGE } };

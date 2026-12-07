@@ -245,7 +245,7 @@ describe('messageInputSchema', () => {
 });
 
 describe('messageOutputSchema', () => {
-  const trierarch = { id: newId('ship'), name: 'mac-mini' };
+  const trierarch = { id: newId('ship'), name: 'mac-host-1' };
   const step = { location: null, harness: null, attempts: null, by: null, handOverNumber: null, channel: null, isAgain: false, isOnceMore: false, overdue: null, leaseEnd: null };
   const message = {
     id: newId('message'),

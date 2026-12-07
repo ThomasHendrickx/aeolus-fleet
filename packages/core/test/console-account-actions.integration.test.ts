@@ -141,7 +141,7 @@ describe('an account signed in to the console, acting on ships', () => {
   });
 
   it('asks for crew, assigns it, explains another and removes a request, each event naming the account', async () => {
-    const trierarch = await commissioned('mac-mini', 'trierarch');
+    const trierarch = await commissioned('mac-host-1', 'trierarch');
     const keeper = await commissioned('keeper');
     const planner = await commissioned('planner');
 

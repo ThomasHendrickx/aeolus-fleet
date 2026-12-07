@@ -7,7 +7,7 @@ import { MachineDetail } from './machine-detail';
 const meta = {
   title: 'Organisms/MachineDetail',
   component: MachineDetail,
-  args: { machine: ALIVE_MACHINE, state: 'ready', spots: SPOTS, location: { kind: 'DEVICE', description: 'Mac mini' }, labels: MACHINE_LABELS.chipsOf([MACHINE_VALUES.macos, MACHINE_VALUES.arm64]), now: NOW },
+  args: { machine: ALIVE_MACHINE, state: 'ready', spots: SPOTS, location: { kind: 'DEVICE', description: 'Mac host 1' }, labels: MACHINE_LABELS.chipsOf([MACHINE_VALUES.macos, MACHINE_VALUES.arm64]), now: NOW },
 } satisfies Meta<typeof MachineDetail>;
 
 export default meta;

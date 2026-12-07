@@ -145,10 +145,10 @@ describe('the scopes of a new ship', () => {
 
   it('adds crew:assign and crew:run, after the fleet scopes (decision 0029)', async () => {
     unwrap(
-      await commissionShip(argo, { idempotencyKey: newKey(), name: 'mac-mini', type: 'trierarch', scopes: ['crew:run', 'crew:assign', 'fleet:read'] }),
+      await commissionShip(argo, { idempotencyKey: newKey(), name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run', 'crew:assign', 'fleet:read'] }),
     );
 
-    expect(scopesOf('mac-mini')).toEqual(['messages:send', 'messages:receive', 'fleet:read', 'crew:assign', 'crew:run']);
+    expect(scopesOf('mac-host-1')).toEqual(['messages:send', 'messages:receive', 'fleet:read', 'crew:assign', 'crew:run']);
   });
 
   it('writes the scopes in ShipCommissioned', async () => {

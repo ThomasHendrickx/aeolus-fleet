@@ -104,7 +104,7 @@ export const FLEET: ListedShip[] = [
   ...MACHINES.map(
     (machine): ListedShip => ({
       id: machine.shipId, name: machine.name, type: 'trierarch', kind: 'agent', status: machine.status, startingPrompt: null,
-      location: machine === NEW_MACHINE ? null : { kind: 'DEVICE', description: machine === ALIVE_MACHINE ? 'Mac mini' : 'MacBook' },
+      location: machine === NEW_MACHINE ? null : { kind: 'DEVICE', description: machine === ALIVE_MACHINE ? 'Mac host 1' : 'MacBook' },
       lastSeenAt: machine.lastSeenAt, ping: null, scopes: ['messages:send', 'messages:receive', 'crew:run'], labels: [], report: null, harness: null, model: null,
       activity: null, openAlertCount: 0, pluginReads: null, awaitingCrewSince: null, crewRequest: null, retiredAt: null, ownerShipId: null,
     }),

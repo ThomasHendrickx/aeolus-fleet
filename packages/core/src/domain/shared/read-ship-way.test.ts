@@ -78,7 +78,7 @@ describe("reading a ship's side of the way", () => {
   it('names the trierarch on its computer that crewed the session', async () => {
     const { registry, argo, core } = scene;
     const plugin = await shipWithScopes({ registry, argo }, { name: 'trierarch-plugin', type: 'plugin', scopes: ['crew:assign'] });
-    const trierarch = await shipWithScopes({ registry, argo }, { name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] });
+    const trierarch = await shipWithScopes({ registry, argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
     const { shipId } = unwrap(await registry.commissionShip(argo, { idempotencyKey: newKey(), name: 'builder', type: 'builder' }));
     unwrap(await registry.requestCrew(argo, { shipId, settings: aCrewSettings({ harness: 'claude-code' }) }));
     unwrap(await registry.assignCrew(plugin, { shipId, trierarchShipId: trierarch.shipId, settingsVersion: 1 }));
@@ -86,7 +86,7 @@ describe("reading a ship's side of the way", () => {
     const { crewToken } = unwrap(await registry.claimShip({ shipId, secret, location: { kind: 'DEVICE' }, harness: 'claude-code' }));
     await pushReceive(await crewOfToken(core, crewToken));
 
-    expect((await read(shipId)).lease?.by).toEqual({ kind: 'trierarch', trierarch: { id: trierarch.shipId, name: 'mac-mini' } });
+    expect((await read(shipId)).lease?.by).toEqual({ kind: 'trierarch', trierarch: { id: trierarch.shipId, name: 'mac-host-1' } });
   });
 
   it('gives the oldest delivery waiting for the ship, oldest sent first, and how many wait', async () => {
