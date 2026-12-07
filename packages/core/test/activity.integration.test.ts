@@ -32,7 +32,7 @@ beforeEach(async () => {
   core = await createPostgresCore();
   argo = operatorCaller(unwrap(await withOperatorLogin(core.prisma, core.useCases.initialiseFleet({ name: 'home fleet' }))));
   const { shipId: pluginId } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'trierarch-plugin', type: 'plugin', scopes: ['crew:assign'] }));
-  const { shipId: trierarchId } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] }));
+  const { shipId: trierarchId } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] }));
   const plugin: ShipCaller = { fleetId: argo.fleetId, shipId: pluginId, kind: 'agent', scopes: ['messages:send', 'messages:receive', 'crew:assign'] };
   trierarch = { fleetId: argo.fleetId, shipId: trierarchId, kind: 'agent', scopes: ['messages:send', 'messages:receive', 'crew:run'] };
   scoutId = await commissionedAndCrewed('scout', async (shipId) => {

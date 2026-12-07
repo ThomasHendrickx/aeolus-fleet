@@ -243,7 +243,7 @@ describe('the history reads on Postgres', () => {
 
   it("give a pushed delivery's way through on a session its trierarch crewed: the trierarch on its computer, the overdue clock, the crew it runs and the replies", async () => {
     const { shipId: trierarchId } = unwrap(
-      await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] }),
+      await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] }),
     );
     const { shipId: pluginId } = unwrap(
       await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'trierarch-plugin', type: 'plugin', scopes: ['crew:assign'] }),
@@ -274,11 +274,11 @@ describe('the history reads on Postgres', () => {
 
     const message = unwrap(await core.useCases.readMessage(argo, { messageId }));
 
-    const atMacMini = { kind: 'trierarch', trierarch: { id: trierarchId, name: 'mac-mini' } };
+    const atMacHost1 = { kind: 'trierarch', trierarch: { id: trierarchId, name: 'mac-host-1' } };
     expect(message.delivery.history.map((step) => [step.type, step.by, step.handOverNumber, step.isAgain, step.overdue])).toEqual([
       ['DeliveryOverdue', null, null, false, { clock: 'notConfirmed', minutes: 10 }],
-      ['DeliveryHanded', atMacMini, 1, false, null],
-      ['DeliveryReceived', atMacMini, null, false, null],
+      ['DeliveryHanded', atMacHost1, 1, false, null],
+      ['DeliveryReceived', atMacHost1, null, false, null],
       ['MessageAccepted', null, null, false, null],
     ]);
     expect(message.delivery.way).toEqual({
@@ -286,7 +286,7 @@ describe('the history reads on Postgres', () => {
       since: handedAt,
       isPulled: false,
       overdue: { clock: 'notConfirmed', minutes: 10, toldAt },
-      lease: { by: atMacMini, isEnded: false, turn: null },
+      lease: { by: atMacHost1, isEnded: false, turn: null },
       crew: { status: 'running', attempt: 1, startedAt: null },
     });
     expect(message.replies).toMatchObject([{ sender: { id: builderId, name: 'builder' }, sentAt: core.clock.now() }]);

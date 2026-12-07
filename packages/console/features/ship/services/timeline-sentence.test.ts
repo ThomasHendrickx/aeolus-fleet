@@ -436,8 +436,8 @@ describe('timelineSentence', () => {
   });
 
   it('says the crew request was given back, why, and by which trierarch (#382)', () => {
-    expect(onScoutsPage(anEntry('CrewRequestGivenBack', { actor: argo, details: { reason: 'mac-mini: claude-code 2.1.293 refused claude-opus-5-5' } }))).toEqual({
-      sentence: 'Crew request given back: mac-mini: claude-code 2.1.293 refused claude-opus-5-5 by argo',
+    expect(onScoutsPage(anEntry('CrewRequestGivenBack', { actor: argo, details: { reason: 'mac-host-1: claude-code 2.1.293 refused claude-opus-5-5' } }))).toEqual({
+      sentence: 'Crew request given back: mac-host-1: claude-code 2.1.293 refused claude-opus-5-5 by argo',
       tone: 'waiting',
       icon: 'released',
     });

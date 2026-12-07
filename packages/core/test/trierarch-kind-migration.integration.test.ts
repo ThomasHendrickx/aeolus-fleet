@@ -41,7 +41,7 @@ async function relationships() {
 it('migrates agent and app computers proven by commissioning or owned labels, preserving ids, inboxes, leases and crew requests', async () => {
   // Given old agent and app computers, an ordinary same-type ship, and the distinct plugin.
   const agent = await computer('mac-studio', { kind: 'agent' });
-  const app = await computer('mac-mini', { kind: 'app' });
+  const app = await computer('mac-host-1', { kind: 'app' });
   const labelled = await computer('labelled-computer', { kind: 'agent', type: 'computer' });
   const helper = await computer('plugin-helper', { kind: 'agent', type: 'helper' });
   const lookalike = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: 'lookalike', name: 'lookalike', type: 'trierarch' }));

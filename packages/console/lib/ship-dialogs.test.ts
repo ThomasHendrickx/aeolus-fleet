@@ -51,8 +51,8 @@ describe('newCrewLineReplaced', () => {
   const awaiting = { status: 'awaitingCrew', location: null, startingPrompt: null, inFlightDeliveries: 0 };
 
   it('says a crewed member loses its session, and what happens to its in-flight deliveries', () => {
-    expect(newCrewLineReplaced({ ...awaiting, status: 'crewed', location: { kind: 'DEVICE', description: 'mac mini' }, inFlightDeliveries: 1 })).toBe(
-      'This ends the session on mac mini. 1 in-flight delivery returns to pending. Nothing is lost.',
+    expect(newCrewLineReplaced({ ...awaiting, status: 'crewed', location: { kind: 'DEVICE', description: 'mac host 1' }, inFlightDeliveries: 1 })).toBe(
+      'This ends the session on mac host 1. 1 in-flight delivery returns to pending. Nothing is lost.',
     );
   });
 

@@ -13,7 +13,7 @@ import { wholeShips } from '../../../test/support/ships.js';
 // its assignment is not final (#382): the request is unassigned again, its
 // lease ends, and the trierarch is recorded so the plugin places it elsewhere.
 
-const REASON = 'mac-mini: claude-code 2.1.293 refused claude-opus-5-5';
+const REASON = 'mac-host-1: claude-code 2.1.293 refused claude-opus-5-5';
 
 let core: InMemoryCore;
 let registry: ReturnType<typeof registryUseCases>;
@@ -30,7 +30,7 @@ beforeEach(async () => {
   argo = operatorCaller(fleet);
   registry = registryUseCases(core);
   plugin = await shipWithScopes({ registry, argo }, { name: 'trierarch-plugin', type: 'plugin', scopes: ['crew:assign'] });
-  trierarch = await shipWithScopes({ registry, argo }, { name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] });
+  trierarch = await shipWithScopes({ registry, argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
   ({ shipId: scoutId } = unwrap(await registry.commissionShip(argo, { idempotencyKey: newKey(), name: 'scout', type: 'reviewer' })));
   unwrap(await registry.requestCrew(argo, { shipId: scoutId, settings: aCrewSettings({ harness: 'claude-code', options: { model: 'claude-opus-5-5' } }) }));
   unwrap(await registry.assignCrew(plugin, { shipId: scoutId, trierarchShipId: trierarch.shipId, settingsVersion: 1 }));
@@ -88,7 +88,7 @@ describe('a trierarch giving back a crew request', () => {
 
     const listed = wholeShips((await registry.listFleet(argo)).ships).find((ship) => ship.id === scoutId);
 
-    expect(listed?.crewRequest?.givenBack).toEqual([{ trierarch: { id: trierarch.shipId, name: 'mac-mini' }, settingsVersion: 1, reason: REASON, givenBackAt: core.clock.now() }]);
+    expect(listed?.crewRequest?.givenBack).toEqual([{ trierarch: { id: trierarch.shipId, name: 'mac-host-1' }, settingsVersion: 1, reason: REASON, givenBackAt: core.clock.now() }]);
   });
 
   it('keeps every trierarch that gave it back', async () => {

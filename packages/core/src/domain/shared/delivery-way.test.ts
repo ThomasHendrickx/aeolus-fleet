@@ -6,7 +6,7 @@ import type { DeliveryChange } from './history.js';
 
 const newId = createIdGenerator();
 const scout = { id: newId('ship'), name: 'scout' };
-const macMini = { id: newId('ship'), name: 'mac-mini' };
+const macHost1 = { id: newId('ship'), name: 'mac-host-1' };
 const STORED_AT = new Date('2026-10-14T09:00:00.000Z');
 
 function aLease(overrides: Partial<WayLease> = {}): WayLease {
@@ -59,7 +59,7 @@ function wayOf(state: DeliveryState, read: { history?: DeliveryChange[]; lease?:
 
 describe('the computer side of a lease', () => {
   it('is the trierarch whose starting prompt its crew claimed with', () => {
-    expect(computerSideOf(aLease({ trierarch: macMini }))).toEqual({ kind: 'trierarch', trierarch: macMini });
+    expect(computerSideOf(aLease({ trierarch: macHost1 }))).toEqual({ kind: 'trierarch', trierarch: macHost1 });
   });
 
   it('is the plugin watcher on a session crewed by hand', () => {
@@ -67,7 +67,7 @@ describe('the computer side of a lease', () => {
   });
 
   it('is none on a pull lease, which its agent receives on itself', () => {
-    expect(computerSideOf(aLease({ isPushed: false, trierarch: macMini }))).toBeNull();
+    expect(computerSideOf(aLease({ isPushed: false, trierarch: macHost1 }))).toBeNull();
   });
 });
 
@@ -77,7 +77,7 @@ describe('who holds a delivery', () => {
   });
 
   it('is the trierarch that received it on its computer', () => {
-    expect(wayOf('received', { lease: aLease({ trierarch: macMini }) }).holder).toEqual({ kind: 'trierarch', trierarch: macMini });
+    expect(wayOf('received', { lease: aLease({ trierarch: macHost1 }) }).holder).toEqual({ kind: 'trierarch', trierarch: macHost1 });
   });
 
   it('is the plugin watcher that received it for a session crewed by hand', () => {
@@ -137,13 +137,13 @@ describe('whether a delivery was pulled', () => {
 
 describe('the way of a delivery', () => {
   it('keeps the overdue clock that stands, the lease and the crew its trierarch runs', () => {
-    const lease = aLease({ trierarch: macMini, turn: { state: 'busy', at: minutesAfterStore(1) } });
+    const lease = aLease({ trierarch: macHost1, turn: { state: 'busy', at: minutesAfterStore(1) } });
     const overdue = { clock: 'busy' as const, minutes: 60, toldAt: minutesAfterStore(61) };
     const crew = { status: 'restarting' as const, attempt: 2, startedAt: null };
 
     expect(deliveryWayOf({ state: 'received', history: [aStep({ type: 'MessageAccepted', ship: null })], lease, overdue, crew })).toMatchObject({
       overdue,
-      lease: { by: { kind: 'trierarch', trierarch: macMini }, isEnded: false, turn: { state: 'busy', at: minutesAfterStore(1) } },
+      lease: { by: { kind: 'trierarch', trierarch: macHost1 }, isEnded: false, turn: { state: 'busy', at: minutesAfterStore(1) } },
       crew,
     });
   });

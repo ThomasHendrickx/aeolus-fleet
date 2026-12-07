@@ -108,7 +108,7 @@ describe('commissionShipInputSchema', () => {
   });
 
   it('accepts crew:run among the fleet scopes, for a trierarch', () => {
-    const input = { name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'], idempotencyKey: 'commission-mac-mini' };
+    const input = { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'], idempotencyKey: 'commission-mac-host-1' };
 
     expect(commissionShipInputSchema.parse(input)).toEqual(input);
   });

@@ -12,7 +12,7 @@ import type { ShipCaller } from '../shared/caller.js';
 let core: InMemoryCore;
 let registry: ReturnType<typeof registryUseCases>;
 let argo: ShipCaller;
-let macMini: ShipCaller;
+let macHost1: ShipCaller;
 let macStudio: ShipCaller;
 let scoutId: ShipId;
 
@@ -21,10 +21,10 @@ beforeEach(async () => {
   const fleet = await initialiseFleet(core);
   argo = operatorCaller(fleet);
   registry = registryUseCases(core);
-  macMini = await shipWithScopes({ registry, argo }, { name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] });
+  macHost1 = await shipWithScopes({ registry, argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
   macStudio = await shipWithScopes({ registry, argo }, { name: 'mac-studio', type: 'trierarch', scopes: ['crew:run'] });
   ({ shipId: scoutId } = unwrap(await registry.commissionShip(argo, { idempotencyKey: newKey(), name: 'scout', type: 'reviewer' })));
-  unwrap(await registry.requestWorktreeClear(argo, { trierarchShipId: macMini.shipId, shipId: scoutId, repository: 'aeolus-fleet' }));
+  unwrap(await registry.requestWorktreeClear(argo, { trierarchShipId: macHost1.shipId, shipId: scoutId, repository: 'aeolus-fleet' }));
   unwrap(await registry.requestWorktreeClear(argo, { trierarchShipId: macStudio.shipId, shipId: scoutId, repository: 'hemma' }));
 });
 
@@ -34,7 +34,7 @@ describe('reading the pending clear requests (decision 0032)', () => {
 
     expect(read.map(({ trierarchShipId, repository }) => [trierarchShipId, repository])).toEqual(
       [
-        [macMini.shipId, 'aeolus-fleet'],
+        [macHost1.shipId, 'aeolus-fleet'],
         [macStudio.shipId, 'hemma'],
       ].sort(([first = ''], [second = '']) => first.localeCompare(second)),
     );
@@ -42,8 +42,8 @@ describe('reading the pending clear requests (decision 0032)', () => {
   });
 
   it('answers a trierarch with crew:run only its own', async () => {
-    await expect(registry.readClearRequests(macMini)).resolves.toEqual([
-      { trierarchShipId: macMini.shipId, shipId: scoutId, repository: 'aeolus-fleet', requestedBy: argo.shipId, requestedAt: core.clock.now() },
+    await expect(registry.readClearRequests(macHost1)).resolves.toEqual([
+      { trierarchShipId: macHost1.shipId, shipId: scoutId, repository: 'aeolus-fleet', requestedBy: argo.shipId, requestedAt: core.clock.now() },
     ]);
   });
 });
@@ -52,7 +52,7 @@ describe('reading the pending clear requests within read reach (decision 0034)',
   it('answers fleet:read only the requests for the ships it reads', async () => {
     const fleet = await readReachScenario();
     await fleet.readRulesApply();
-    const trierarch = await shipWithScopes({ registry: fleet.registry, argo: fleet.argo }, { name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] });
+    const trierarch = await shipWithScopes({ registry: fleet.registry, argo: fleet.argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
     for (const ship of [fleet.near, fleet.far]) {
       unwrap(await fleet.registry.requestWorktreeClear(fleet.argo, { trierarchShipId: trierarch.shipId, shipId: ship.shipId, repository: 'aeolus-fleet' }));
     }

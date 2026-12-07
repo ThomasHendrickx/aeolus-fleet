@@ -36,7 +36,7 @@ function line(icon: WayIcon, said: { tone: WayTone; text: string }): WayLine {
   return { icon, ...said };
 }
 
-/** Who holds it, by its part: "Fleet", "Trierarch on mac-mini", "Plugin watcher", "Gateway", "Agent". */
+/** Who holds it, by its part: "Fleet", "Trierarch on mac-host-1", "Plugin watcher", "Gateway", "Agent". */
 function holderWords(holder: DeliveryHolder): { icon: WayIcon; words: string } {
   switch (holder.kind) {
     case 'fleet':
@@ -54,7 +54,7 @@ function holderWords(holder: DeliveryHolder): { icon: WayIcon; words: string } {
   }
 }
 
-/** The computer side as one line: its icon and its words, "Trierarch on mac-mini", "Plugin watcher", "Gateway". */
+/** The computer side as one line: its icon and its words, "Trierarch on mac-host-1", "Plugin watcher", "Gateway". */
 export function holderWordsOf(side: ComputerSide): { icon: WayIcon; text: string } {
   switch (side.kind) {
     case 'trierarch':

@@ -23,7 +23,7 @@ beforeAll(async () => {
   argo = operatorCaller(unwrap(await withOperatorLogin(core.prisma, core.useCases.initialiseFleet({ name: 'home fleet' }))));
   const commission = async (name: string, type: string) => unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name, type }));
   const plugin = await shipWithScopes({ registry: core.useCases, argo }, { name: 'trierarch-plugin', type: 'plugin', scopes: ['crew:assign'] });
-  const trierarch = await shipWithScopes({ registry: core.useCases, argo }, { name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] });
+  const trierarch = await shipWithScopes({ registry: core.useCases, argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
   trierarchId = trierarch.shipId;
   unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'alice', type: 'person', kind: 'person' }));
   const builder = await commission('builder', 'implementer');
@@ -115,7 +115,7 @@ describe("fleet.list's filters on Postgres (decision 4 of the performance design
   });
 
   it('selects the ships without a crew request', async () => {
-    await expect(namesSelected({ crewRequest: ['none'] })).resolves.toEqual(['argo', 'alice', 'mac-mini', 'trierarch-plugin']);
+    await expect(namesSelected({ crewRequest: ['none'] })).resolves.toEqual(['argo', 'alice', 'mac-host-1', 'trierarch-plugin']);
   });
 
   it('combines the filters with AND, a page holding only matches', async () => {

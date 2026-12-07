@@ -134,7 +134,7 @@ describe('listedCrewRequestSchema', () => {
   });
 
   it('carries each trierarch that gave it back, with the settings version, the reason and when (#382)', () => {
-    const givenBack = [{ trierarch: { id: newId('ship'), name: 'mac-mini' }, settingsVersion: 1, reason: 'mac-mini: claude-code 2.1.293 refused claude-opus-5-5', givenBackAt: '2026-10-09T08:01:00.000Z' }];
+    const givenBack = [{ trierarch: { id: newId('ship'), name: 'mac-host-1' }, settingsVersion: 1, reason: 'mac-host-1: claude-code 2.1.293 refused claude-opus-5-5', givenBackAt: '2026-10-09T08:01:00.000Z' }];
     const listed = { settingsVersion: 1, requestedAt: '2026-10-09T08:00:00.000Z', assignedTo: null, requestedBy: null, status: null, reason: null, crewedBy: null, attempt: 0, startedAt: null, guard: null, approvals: null, givenBack };
 
     expect(listedCrewRequestSchema.parse(listed)).toEqual(listed);
@@ -144,7 +144,7 @@ describe('listedCrewRequestSchema', () => {
 
 describe('giveBackCrewRequestInputSchema', () => {
   it('takes the ship, the settings version given back and the reason', () => {
-    const input = { shipId: newId('ship'), settingsVersion: 2, reason: 'mac-mini: nothing on screen within a minute' };
+    const input = { shipId: newId('ship'), settingsVersion: 2, reason: 'mac-host-1: nothing on screen within a minute' };
 
     expect(giveBackCrewRequestInputSchema.parse(input)).toEqual(input);
   });

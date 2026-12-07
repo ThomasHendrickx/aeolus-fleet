@@ -371,9 +371,9 @@ export const LABEL_DELIVERIES: MessageDelivery[] = [
   { id: deliveryId('0053'), ship: SECOND_REVIEWER, state: 'pending', progress: null, since: '2026-09-28T14:26:03Z' },
 ];
 
-/** The trierarch on mac-mini, which crews reviewer-01 in the pushed examples. */
-export const MAC_MINI: Party = { id: shipId('mm01'), name: 'mac-mini' };
-const AT_MAC_MINI = { kind: 'trierarch', trierarch: MAC_MINI } as const;
+/** The trierarch on mac-host-1, which crews reviewer-01 in the pushed examples. */
+export const MAC_HOST_1: Party = { id: shipId('mm01'), name: 'mac-host-1' };
+const AT_MAC_HOST_1 = { kind: 'trierarch', trierarch: MAC_HOST_1 } as const;
 const WATCHER = { kind: 'pluginWatcher' } as const;
 
 /** An ISO time this many seconds after another. */
@@ -390,13 +390,13 @@ export const PUSHED_HANDLED_HISTORY: DeliveryHistoryEntry[] = [
     type: 'DeliveryHanded',
     occurredAt: secondsAfter(STORED_AT, 2),
     ship: REVIEWER,
-    location: { kind: 'DEVICE', description: 'mac-mini' },
+    location: { kind: 'DEVICE', description: 'mac-host-1' },
     harness: 'claude-code',
     attempts: 1,
-    by: AT_MAC_MINI,
+    by: AT_MAC_HOST_1,
     handOverNumber: 1,
   }),
-  history(43, { type: 'DeliveryReceived', occurredAt: secondsAfter(STORED_AT, 2), ship: REVIEWER, location: null, harness: null, attempts: null, by: AT_MAC_MINI }),
+  history(43, { type: 'DeliveryReceived', occurredAt: secondsAfter(STORED_AT, 2), ship: REVIEWER, location: null, harness: null, attempts: null, by: AT_MAC_HOST_1 }),
   history(42, { type: 'MessageAccepted', occurredAt: STORED_AT, ship: null, location: null, harness: null, attempts: null }),
 ];
 
@@ -421,7 +421,7 @@ function pushed(suffix: string, delivery: Pick<MessageDetail['delivery'], 'state
   };
 }
 
-const PUSHED_LEASE = { by: AT_MAC_MINI, isEnded: false, turn: null };
+const PUSHED_LEASE = { by: AT_MAC_HOST_1, isEnded: false, turn: null };
 
 /** Handled on a session its trierarch crewed, the reply beneath it. */
 export const PUSHED_HANDLED_MESSAGE: MessageDetail = {
@@ -438,10 +438,10 @@ export const PUSHED_HANDLED_MESSAGE: MessageDetail = {
 export const RECEIVED_RESTARTING_MESSAGE: MessageDetail = pushed('0103', {
   state: 'received',
   attempts: 0,
-  way: { holder: AT_MAC_MINI, since: minutesAgo(3), isPulled: false, overdue: null, lease: PUSHED_LEASE, crew: { status: 'restarting', attempt: 2, startedAt: null } },
+  way: { holder: AT_MAC_HOST_1, since: minutesAgo(3), isPulled: false, overdue: null, lease: PUSHED_LEASE, crew: { status: 'restarting', attempt: 2, startedAt: null } },
   history: [
-    history(52, { type: 'DeliveryReceived', occurredAt: minutesAgo(1), ship: REVIEWER, location: null, harness: null, attempts: null, by: AT_MAC_MINI, isAgain: true }),
-    history(51, { type: 'DeliveryReceived', occurredAt: minutesAgo(3), ship: REVIEWER, location: null, harness: null, attempts: null, by: AT_MAC_MINI }),
+    history(52, { type: 'DeliveryReceived', occurredAt: minutesAgo(1), ship: REVIEWER, location: null, harness: null, attempts: null, by: AT_MAC_HOST_1, isAgain: true }),
+    history(51, { type: 'DeliveryReceived', occurredAt: minutesAgo(3), ship: REVIEWER, location: null, harness: null, attempts: null, by: AT_MAC_HOST_1 }),
     history(50, { type: 'MessageAccepted', occurredAt: minutesAgo(4), ship: null, location: null, harness: null, attempts: null }),
   ],
 });
@@ -492,10 +492,10 @@ export const NOT_HANDLED_MESSAGE: MessageDetail = pushed('0106', {
   way: { holder: null, since: minutesAgo(5), isPulled: false, overdue: null, lease: PUSHED_LEASE, crew: { status: 'running', attempt: 1, startedAt: minutesAgo(6) } },
   history: [
     history(85, { type: 'DeliveryNotHandled', occurredAt: minutesAgo(5), ship: REVIEWER, location: null, harness: null, attempts: null }),
-    history(84, { type: 'DeliveryHanded', occurredAt: minutesAgo(6), ship: REVIEWER, location: { kind: 'DEVICE', description: 'mac-mini' }, harness: 'claude-code', attempts: 1, by: AT_MAC_MINI, handOverNumber: 2, isOnceMore: true }),
+    history(84, { type: 'DeliveryHanded', occurredAt: minutesAgo(6), ship: REVIEWER, location: { kind: 'DEVICE', description: 'mac-host-1' }, harness: 'claude-code', attempts: 1, by: AT_MAC_HOST_1, handOverNumber: 2, isOnceMore: true }),
     history(83, { type: 'DeliveryAcknowledged', occurredAt: minutesAgo(9), ship: REVIEWER, location: null, harness: null, attempts: null }),
-    history(82, { type: 'DeliveryHanded', occurredAt: minutesAgo(9), ship: REVIEWER, location: { kind: 'DEVICE', description: 'mac-mini' }, harness: 'claude-code', attempts: 1, by: AT_MAC_MINI, handOverNumber: 1 }),
-    history(81, { type: 'DeliveryReceived', occurredAt: minutesAgo(9), ship: REVIEWER, location: null, harness: null, attempts: null, by: AT_MAC_MINI }),
+    history(82, { type: 'DeliveryHanded', occurredAt: minutesAgo(9), ship: REVIEWER, location: { kind: 'DEVICE', description: 'mac-host-1' }, harness: 'claude-code', attempts: 1, by: AT_MAC_HOST_1, handOverNumber: 1 }),
+    history(81, { type: 'DeliveryReceived', occurredAt: minutesAgo(9), ship: REVIEWER, location: null, harness: null, attempts: null, by: AT_MAC_HOST_1 }),
     history(80, { type: 'MessageAccepted', occurredAt: minutesAgo(10), ship: null, location: null, harness: null, attempts: null }),
   ],
 });
@@ -507,8 +507,8 @@ export const LEASE_ENDED_MESSAGE: MessageDetail = pushed('0107', {
   way: { holder: { kind: 'agent' }, since: minutesAgo(20), isPulled: false, overdue: null, lease: { ...PUSHED_LEASE, isEnded: true }, crew: null },
   history: [
     history(93, { type: 'DeliveryAcknowledged', occurredAt: minutesAgo(20), ship: REVIEWER, location: null, harness: null, attempts: null }),
-    history(92, { type: 'DeliveryHanded', occurredAt: minutesAgo(20), ship: REVIEWER, location: { kind: 'DEVICE', description: 'mac-mini' }, harness: 'claude-code', attempts: 1, by: AT_MAC_MINI, handOverNumber: 1 }),
-    history(91, { type: 'DeliveryReceived', occurredAt: minutesAgo(21), ship: REVIEWER, location: null, harness: null, attempts: null, by: AT_MAC_MINI }),
+    history(92, { type: 'DeliveryHanded', occurredAt: minutesAgo(20), ship: REVIEWER, location: { kind: 'DEVICE', description: 'mac-host-1' }, harness: 'claude-code', attempts: 1, by: AT_MAC_HOST_1, handOverNumber: 1 }),
+    history(91, { type: 'DeliveryReceived', occurredAt: minutesAgo(21), ship: REVIEWER, location: null, harness: null, attempts: null, by: AT_MAC_HOST_1 }),
     history(90, { type: 'MessageAccepted', occurredAt: minutesAgo(21), ship: null, location: null, harness: null, attempts: null }),
   ],
 });
@@ -528,7 +528,7 @@ export const PING_WAITING_MESSAGE: MessageDetail = {
     attempts: 1,
     way: { holder: { kind: 'agent' }, since: minutesAgo(1), isPulled: false, overdue: null, lease: PUSHED_LEASE, crew: null },
     history: [
-      history(112, { type: 'DeliveryHanded', occurredAt: minutesAgo(1), ship: REVIEWER, location: null, harness: null, attempts: 1, by: AT_MAC_MINI, handOverNumber: 1 }),
+      history(112, { type: 'DeliveryHanded', occurredAt: minutesAgo(1), ship: REVIEWER, location: null, harness: null, attempts: 1, by: AT_MAC_HOST_1, handOverNumber: 1 }),
       history(111, { type: 'MessageAccepted', occurredAt: minutesAgo(3), ship: null, location: null, harness: null, attempts: null }),
     ],
   }),
@@ -563,11 +563,11 @@ export const WATCHER_BUSY_WAY: ShipWay = shipWay({ by: WATCHER, turn: { turn: 'b
 /** Served by the plugin watcher, idle, its oldest of three handed and never confirmed: argo told at 10 min (3.8). */
 export const HANDED_OVERDUE_WAY: ShipWay = shipWay({ by: WATCHER, turn: { turn: 'idle', at: minutesAgo(13) } }, { count: 3, oldest: HANDED_NOT_CONFIRMED_MESSAGE });
 
-/** Served by the trierarch on mac-mini, idle, its oldest received while the session restarts (3.5). */
-export const TRIERARCH_WAY: ShipWay = shipWay({ by: AT_MAC_MINI, turn: { turn: 'idle', at: minutesAgo(20) } }, { count: 1, oldest: RECEIVED_RESTARTING_MESSAGE });
+/** Served by the trierarch on mac-host-1, idle, its oldest received while the session restarts (3.5). */
+export const TRIERARCH_WAY: ShipWay = shipWay({ by: AT_MAC_HOST_1, turn: { turn: 'idle', at: minutesAgo(20) } }, { count: 1, oldest: RECEIVED_RESTARTING_MESSAGE });
 
-/** Served by the trierarch on mac-mini, idle, nothing waiting. */
-export const NOTHING_WAITING_WAY: ShipWay = shipWay({ by: AT_MAC_MINI, turn: { turn: 'idle', at: minutesAgo(4) } }, { count: 0 });
+/** Served by the trierarch on mac-host-1, idle, nothing waiting. */
+export const NOTHING_WAITING_WAY: ShipWay = shipWay({ by: AT_MAC_HOST_1, turn: { turn: 'idle', at: minutesAgo(4) } }, { count: 0 });
 
 /** A pull lease, no trierarch and no plugin, its oldest handed (pulled) and not acknowledged (4.4). */
 export const PULL_WAY: ShipWay = shipWay({ by: null, turn: null }, { count: 1, oldest: TYPE_MESSAGE });

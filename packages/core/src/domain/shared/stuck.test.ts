@@ -142,9 +142,9 @@ describe('a stuck delivery', () => {
     });
 
     it('is not stuck while a computer waits for its setup line to crew its trierarch ship', () => {
-      const macMini = aShip({ name: 'mac-mini', type: 'trierarch' });
+      const macHost1 = aShip({ name: 'mac-host-1', type: 'trierarch' });
 
-      expect(stuckAt(records({ ships: [macMini], deliveries: [aDelivery(toShip(macMini))] }), NOW)).toEqual([]);
+      expect(stuckAt(records({ ships: [macHost1], deliveries: [aDelivery(toShip(macHost1))] }), NOW)).toEqual([]);
     });
 
     it('is never pending to argo, which is always crewed', () => {

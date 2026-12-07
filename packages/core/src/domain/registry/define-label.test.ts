@@ -120,7 +120,7 @@ describe('defining a label', () => {
   });
 
   it('takes digits and hyphens in keys and values', async () => {
-    await expect(registry.defineLabel(plugin, { key: 'mac-mini-2', values: ['m4-pro', '2026'] })).resolves.toMatchObject({ isOk: true });
+    await expect(registry.defineLabel(plugin, { key: 'mac-host-1-2', values: ['m4-pro', '2026'] })).resolves.toMatchObject({ isOk: true });
   });
 
   it('takes exactly 50 values', async () => {

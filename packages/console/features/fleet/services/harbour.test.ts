@@ -45,8 +45,8 @@ describe("harbourGroupsOf: Harbour's groups from the tiles fleet.harbour answers
   it('orders a state by last activity, newest first, then by name, a ship that never did anything last', () => {
     const tiles = [
       aTile('walker-3', { state: 'awaitingCrew' }),
-      aTile('aeolus-fleet-infra', { state: 'working', lastActivityAt: '2026-11-03T11:56:00.000Z' }),
-      aTile('mac-mini', { state: 'working', lastActivityAt: '2026-11-03T11:59:00.000Z' }),
+      aTile('infra-ship', { state: 'working', lastActivityAt: '2026-11-03T11:56:00.000Z' }),
+      aTile('mac-host-1', { state: 'working', lastActivityAt: '2026-11-03T11:59:00.000Z' }),
       aTile('orchestrator-1', { state: 'working', lastActivityAt: '2026-11-03T12:00:00.000Z' }),
       aTile('design-bridge-fleet', { state: 'working', lastActivityAt: '2026-11-03T12:00:00.000Z' }),
       aTile('builder-gateway', { state: 'awaitingCrew', lastActivityAt: '2026-11-03T11:35:00.000Z' }),
@@ -54,7 +54,7 @@ describe("harbourGroupsOf: Harbour's groups from the tiles fleet.harbour answers
 
     const names = harbourGroupsOf(tiles)[0]?.tiles.map((tile) => tile.name);
 
-    expect(names).toEqual(['builder-gateway', 'walker-3', 'design-bridge-fleet', 'orchestrator-1', 'mac-mini', 'aeolus-fleet-infra']);
+    expect(names).toEqual(['builder-gateway', 'walker-3', 'design-bridge-fleet', 'orchestrator-1', 'mac-host-1', 'infra-ship']);
   });
 
   it('orders a group alerts first, then awaiting crew, blocked, working and idle, each by name', () => {

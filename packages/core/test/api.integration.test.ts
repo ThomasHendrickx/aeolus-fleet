@@ -2746,7 +2746,7 @@ describe('network rules at the API', () => {
   it('answer a declared rule on a label another ship owns with FORBIDDEN, and more than 20 with BAD_REQUEST naming decision 0037', async () => {
     const owner = client({ authorization: `Bearer ${await crewedShip(['messages:send', 'messages:receive', 'labels:define'])}` });
     const other = client({ authorization: `Bearer ${await crewedShip(['messages:send', 'messages:receive', 'labels:define'])}` });
-    const { labelId } = await owner.fleet.defineLabel.mutate({ key: 'api-declared-trierarch', values: ['agent-host-1'] });
+    const { labelId } = await owner.fleet.defineLabel.mutate({ key: 'api-declared-trierarch', values: ['linux-host-1'] });
     const rule = { verb: 'send' as const, from: [{ labelId, value: ANY_LABEL_VALUE }], to: [{ labelId, value: ANY_LABEL_VALUE }] };
 
     await expect(codeOf(other.fleet.declareNetworkRules.mutate({ rules: [rule] }))).resolves.toBe('FORBIDDEN');

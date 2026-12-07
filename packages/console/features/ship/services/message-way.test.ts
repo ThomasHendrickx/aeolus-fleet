@@ -5,7 +5,7 @@ import {
   DIRECT_MESSAGE,
   HANDED_NOT_CONFIRMED_MESSAGE,
   LEASE_ENDED_MESSAGE,
-  MAC_MINI,
+  MAC_HOST_1,
   NOT_HANDLED_MESSAGE,
   NOW,
   PENDING_BUSY_MESSAGE,
@@ -49,18 +49,18 @@ describe('messageWay', () => {
   });
 
   it('names the trierarch on its computer that received it, and its session restarting', () => {
-    expect(linesOf(RECEIVED_RESTARTING_MESSAGE)).toEqual(['Trierarch on mac-mini · 3 min ago', 'Session restarting (restart 2)']);
+    expect(linesOf(RECEIVED_RESTARTING_MESSAGE)).toEqual(['Trierarch on mac-host-1 · 3 min ago', 'Session restarting (restart 2)']);
   });
 
   it('says the trierarch on its computer is silent, when its machine says so', () => {
     const silentSince = minutesAgo(7);
-    const machines = [{ shipId: MAC_MINI.id, isSilent: true, lastSeenAt: silentSince }];
+    const machines = [{ shipId: MAC_HOST_1.id, isSilent: true, lastSeenAt: silentSince }];
 
-    expect(linesOf(RECEIVED_RESTARTING_MESSAGE, machines)).toContain(`Trierarch on mac-mini silent since ${clockTime(new Date(silentSince))}`);
+    expect(linesOf(RECEIVED_RESTARTING_MESSAGE, machines)).toContain(`Trierarch on mac-host-1 silent since ${clockTime(new Date(silentSince))}`);
   });
 
   it('says nothing of a trierarch that answers', () => {
-    const machines = [{ shipId: MAC_MINI.id, isSilent: false, lastSeenAt: minutesAgo(0) }];
+    const machines = [{ shipId: MAC_HOST_1.id, isSilent: false, lastSeenAt: minutesAgo(0) }];
 
     expect(linesOf(RECEIVED_RESTARTING_MESSAGE, machines).some((text) => text.includes('silent'))).toBe(false);
   });

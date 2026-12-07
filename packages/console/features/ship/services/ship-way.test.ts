@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   HANDED_OVERDUE_WAY,
-  MAC_MINI,
+  MAC_HOST_1,
   NOT_CREWED_WAY,
   NOTHING_WAITING_WAY,
   NOW,
@@ -32,13 +32,13 @@ describe('shipWayView', () => {
   });
 
   it('names the trierarch on its computer, and says so when the trierarch plugin finds it silent (3.1)', () => {
-    const silent = { shipId: MAC_MINI.id, isSilent: true, lastSeenAt: minutesAgo(9) };
+    const silent = { shipId: MAC_HOST_1.id, isSilent: true, lastSeenAt: minutesAgo(9) };
 
-    expect(textsOf(shipWayView(TRIERARCH_WAY, { now: NOW }))[0]).toBe('Trierarch on mac-mini');
+    expect(textsOf(shipWayView(TRIERARCH_WAY, { now: NOW }))[0]).toBe('Trierarch on mac-host-1');
     expect(shipWayView(TRIERARCH_WAY, { now: NOW, machines: [silent] }).lines[1]).toEqual({
       icon: 'silent',
       tone: 'attention',
-      text: `Trierarch on mac-mini silent since ${clockTime(new Date(minutesAgo(9)))}`,
+      text: `Trierarch on mac-host-1 silent since ${clockTime(new Date(minutesAgo(9)))}`,
     });
   });
 
