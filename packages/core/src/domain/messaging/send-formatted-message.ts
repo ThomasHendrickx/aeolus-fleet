@@ -5,6 +5,7 @@ import {
   WITHDRAWAL_CONTENT_TYPE,
   type Question,
   type Step,
+  type MediaId,
   type WithdrawalTarget,
 } from '@aeolus-fleet/common';
 
@@ -26,6 +27,8 @@ export interface FormattedMessageToSend {
   /** The exact model the sender's session runs: every ship but argo states it. */
   model?: string;
   idempotencyKey: string;
+  /** The media files a question or a step names (decision 0076, R6); a withdrawal names none. */
+  media?: readonly MediaId[];
 }
 
 export type SendFormattedMessage = (caller: ShipCaller, input: FormattedMessageToSend) => Promise<Result<MessageSent, SendMessageRefusal>>;
@@ -42,8 +45,8 @@ export type SendFormattedMessage = (caller: ShipCaller, input: FormattedMessageT
  */
 export function createSendFormattedMessage(deps: Parameters<typeof createSendMessage>[0]): SendFormattedMessage {
   const sendMessage = createSendMessage(deps);
-  return (caller, { selector, message, model, idempotencyKey }) =>
-    sendMessage(caller, { selector, model, idempotencyKey, ...carried(message) });
+  return (caller, { selector, message, model, idempotencyKey, media }) =>
+    sendMessage(caller, { selector, model, idempotencyKey, ...carried(message), ...(media === undefined ? {} : { media }) });
 }
 
 /** The payload and content type a formatted message is carried as. */

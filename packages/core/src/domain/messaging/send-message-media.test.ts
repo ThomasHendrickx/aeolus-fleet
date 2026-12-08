@@ -246,7 +246,7 @@ describe('a send to a label and a meeting contribution naming a file (decision 0
 });
 
 describe('a question and a step naming media (decision 0076, R6, scenario 18)', () => {
-  const question = { id: '0b8f4c1e-3c55-4d4f-9a52-6c1f1f7f2a10', title: 'Which header?', context: 'The mockup is attached', options: [{ key: 1, label: 'Left' }] };
+  const question = { id: '0b8f4c1e-3c55-4d4f-9a52-6c1f1f7f2a10', title: 'Which header?', context: 'The mockup is attached', options: [{ key: 1, label: 'Left', detail: 'The header on the left' }] };
   const step = { id: '6a1d0e2b-58c4-4f0a-8b0f-3c2e7a9d4b11', title: 'Sign the release', why: 'The screenshot shows the form' };
 
   it('sends a question naming a mockup, its payload the question alone, with the names stored and MessageAccepted carrying them', async () => {
@@ -256,9 +256,10 @@ describe('a question and a step naming media (decision 0076, R6, scenario 18)', 
       await messaging.sendFormattedMessage(scout, { selector: { kind: 'ship', shipId: argoId }, model: SESSION_MODEL, idempotencyKey: newKey(), message: { kind: 'question', question }, media: [mockup] }),
     );
 
-    expect(JSON.parse(core.state.messages.find((held) => held.id === messageId)?.payload ?? '')).toEqual(question);
+    const payload = core.state.messages.find((held) => held.id === messageId)?.payload;
+    expect(typeof payload === 'string' ? JSON.parse(payload) : payload).toEqual(question);
     expect(namesOf(messageId)).toEqual([{ mediaId: mockup, place: 1 }]);
-    expect(core.state.events.find((event) => event.type === 'MessageAccepted' && event.details.messageId === messageId)?.details).toMatchObject({ media: mockup });
+    expect(core.state.events.find((event) => event.type === 'MessageAccepted' && event.messageId === messageId)?.details).toMatchObject({ media: mockup });
   });
 
   it('sends a step naming a screenshot', async () => {
@@ -308,7 +309,7 @@ describe('a resend of a message naming media (decision 0076, R9)', () => {
       { mediaId: board, place: 2 },
     ]);
     expect(core.state.mediaFiles).toHaveLength(2);
-    expect(core.state.events.find((event) => event.type === 'MessageAccepted' && event.details.messageId === messageId)?.details).toMatchObject({ media: `${mockup},${board}` });
+    expect(core.state.events.find((event) => event.type === 'MessageAccepted' && event.messageId === messageId)?.details).toMatchObject({ media: `${mockup},${board}` });
   });
 
   it('answers a second resend of the delivery with the first one\'s message, naming nothing again', async () => {

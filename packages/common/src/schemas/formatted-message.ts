@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { idempotencyKeySchema } from './idempotency-key.js';
-import { modelSchema, shipSelectorSchema } from './message.js';
+import { modelSchema, namedMediaSchema, shipSelectorSchema } from './message.js';
 import { questionSchema } from './question.js';
 import { stepSchema } from './step.js';
 
@@ -21,13 +21,16 @@ const formattedSendShape = {
   idempotencyKey: idempotencyKeySchema,
 };
 
+/** The media files a question or a step names, as on send (decision 0076, R6); a withdrawal names none. */
+const namingShape = { ...formattedSendShape, media: namedMediaSchema.optional() };
+
 /** Input of `ship.ask`: a question's fields, checked by common's question schema, for one ship. */
-export const askInputSchema = questionSchema.safeExtend(formattedSendShape);
+export const askInputSchema = questionSchema.safeExtend(namingShape);
 
 export type AskInput = z.infer<typeof askInputSchema>;
 
 /** Input of `ship.step`: a step's fields, checked by common's step schema, for one ship. */
-export const stepInputSchema = stepSchema.safeExtend(formattedSendShape);
+export const stepInputSchema = stepSchema.safeExtend(namingShape);
 
 export type StepInput = z.infer<typeof stepInputSchema>;
 

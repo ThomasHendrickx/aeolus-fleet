@@ -571,6 +571,8 @@ export interface MediaFileRepository {
    * nothing removes it before the names commit.
    */
   holdNameable(fleetId: FleetId, naming: { shipId: ShipId; mediaIds: readonly MediaId[] }): Promise<MediaId[]>;
+  /** The media files the message names, in their order; none when it names none. */
+  namedBy(fleetId: FleetId, messageId: MessageId): Promise<MediaId[]>;
   /** Stores the message's names of the media files, in their order, and marks each named from now when no message named it before. */
   name(message: { fleetId: FleetId; messageId: MessageId }, named: { mediaIds: readonly MediaId[]; at: Date }): Promise<void>;
 }
