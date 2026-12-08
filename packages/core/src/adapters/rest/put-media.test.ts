@@ -215,6 +215,19 @@ describe('a put at POST /api/v1/ship/putMedia (decision 0076, R18)', () => {
     expect(core.state.mediaFiles).toHaveLength(1);
   });
 
+  it('refuses a body longer than its stated length MEDIA_LENGTH_MISMATCH as a bad request, storing nothing (scenario 10)', async () => {
+    start();
+
+    const response = await put(someBytes(400), { 'content-length': '300' });
+
+    expect(refusalOf(response)).toEqual({
+      status: 400,
+      code: 'MEDIA_LENGTH_MISMATCH',
+      message: 'The body is not the 300 bytes the put stated: nothing is stored, put it again with its exact length',
+    });
+    expect(storedFiles()).toEqual([]);
+  });
+
   it('answers MEDIA_NOT_AVAILABLE on a server with no media store (scenario 5)', async () => {
     start({ useCases: useCasesOf({ putMedia: putMediaWithoutStore(core) }) });
 
