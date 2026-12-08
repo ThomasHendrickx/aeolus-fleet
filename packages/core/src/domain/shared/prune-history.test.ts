@@ -28,6 +28,7 @@ function retainFor(days: number | null): void {
     dailyMessages: { kind: 'default' },
     schedulesPerShip: { kind: 'default' },
     minimumScheduleInterval: { kind: 'default' },
+    mediaStorage: { kind: 'default' },
     retention: { kind: 'fleet', days },
   });
 }
@@ -114,6 +115,7 @@ describe('the pruning pass', () => {
       defaultDailyMessageLimit: null,
       defaultSchedulesPerShipLimit: null,
       defaultMinimumScheduleInterval: null,
+      defaultMediaStorageLimit: null,
       defaultRetentionDays: 7,
       fleetCap: null,
     });

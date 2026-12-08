@@ -11,15 +11,15 @@ export interface SetInstallationSettingsTx {
 export type SetInstallationSettings = (input: InstallationSettings) => Promise<Result<InstallationSettings, DomainError<'INVALID_LIMIT' | 'INVALID_RETENTION'>>>;
 
 /**
- * Use case: the installation sets its default ship, daily message and
- * schedule limits and its default retention for fleets and its cap on
- * fleets, each a number or none. A change to a default applies at once to every fleet that follows it. No fleet's event
+ * Use case: the installation sets its default ship, daily message, schedule
+ * and media storage limits and its default retention for fleets and its cap
+ * on fleets, each a number or none. A change to a default applies at once to every fleet that follows it. No fleet's event
  * log holds it: the installation's settings belong to no fleet.
  */
 export function createSetInstallationSettings(deps: { uow: UnitOfWork<SetInstallationSettingsTx> }): SetInstallationSettings {
   return async (input) => {
-    const { defaultShipLimit, defaultDailyMessageLimit, defaultSchedulesPerShipLimit, defaultMinimumScheduleInterval, defaultRetentionDays, fleetCap } = input;
-    for (const value of [defaultShipLimit, defaultDailyMessageLimit, defaultSchedulesPerShipLimit, defaultMinimumScheduleInterval, fleetCap]) {
+    const { defaultShipLimit, defaultDailyMessageLimit, defaultSchedulesPerShipLimit, defaultMinimumScheduleInterval, defaultMediaStorageLimit, defaultRetentionDays, fleetCap } = input;
+    for (const value of [defaultShipLimit, defaultDailyMessageLimit, defaultSchedulesPerShipLimit, defaultMinimumScheduleInterval, defaultMediaStorageLimit, fleetCap]) {
       const checked = limit(value);
       if (!checked.isOk) {
         return checked;
@@ -34,6 +34,7 @@ export function createSetInstallationSettings(deps: { uow: UnitOfWork<SetInstall
       defaultDailyMessageLimit,
       defaultSchedulesPerShipLimit,
       defaultMinimumScheduleInterval,
+      defaultMediaStorageLimit,
       defaultRetentionDays,
       fleetCap,
     };

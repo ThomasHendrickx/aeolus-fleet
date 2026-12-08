@@ -183,6 +183,7 @@ async function removedByThePass(on: InMemoryCore, inFleet: FleetId): Promise<voi
     dailyMessages: { kind: 'default' },
     schedulesPerShip: { kind: 'default' },
     minimumScheduleInterval: { kind: 'default' },
+    mediaStorage: { kind: 'default' },
     retention: { kind: 'fleet', days: 30 },
   });
   on.clock.advance(31 * DAY_MS);

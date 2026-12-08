@@ -63,7 +63,8 @@ export const installationFleetsCreateOutputSchema = z.object({
  * and its four measures (docs/architecture.md, "Installation"): ships, the
  * ones not retired, argo included; messages, every one stored in the last 7
  * days; last activity, the time of its newest event (null before any); and
- * storage, the UTF-8 bytes of every payload it ever stored.
+ * storage, the UTF-8 bytes of every payload it ever stored. Beside them its
+ * media bytes: the plain bytes of the media files it holds (decision 0076).
  */
 export const installationFleetSchema = z.object({
   journey: fleetJourneySummarySchema.optional(),
@@ -75,6 +76,8 @@ export const installationFleetSchema = z.object({
   messagesLast7Days: z.int().min(0),
   lastActivityAt: z.iso.datetime().nullable(),
   storage: z.int().min(0),
+  /** The plain bytes of its stored media files, which its media storage limit bounds (decision 0076). */
+  mediaBytes: z.int().min(0),
   /** Every message stored since 00:00 UTC today. */
   messagesToday: z.int().min(0),
   /** The messages stored on each UTC day of the last 7, today last. */
@@ -85,6 +88,7 @@ export const installationFleetSchema = z.object({
     dailyMessages: fleetLimitSchema,
     schedulesPerShip: fleetLimitSchema,
     minimumScheduleInterval: fleetLimitSchema,
+    mediaStorage: fleetLimitSchema,
     retention: fleetRetentionSchema,
   }),
   /** Whether its deliveries reach their ships (#304). */
@@ -127,10 +131,10 @@ export const installationOperatorsIssueSignInTicketInputSchema = z.strictObject(
 
 export const installationOperatorsIssueSignInTicketOutputSchema = z.object({ ticket: z.string() });
 /**
- * The installation's settings: the ship, daily message and schedule limits
- * and the retention a fleet follows unless set for it, and the cap on the
- * number of fleets. Each may be null: no limit, and for the retention kept
- * for good.
+ * The installation's settings: the ship, daily message, schedule and media
+ * storage limits and the retention a fleet follows unless set for it, and
+ * the cap on the number of fleets. Each may be null: no limit, and for the
+ * retention kept for good.
  */
 export const installationSettingsSchema = z.strictObject({
   defaultShipLimit: limitSchema,
@@ -139,6 +143,8 @@ export const installationSettingsSchema = z.strictObject({
   defaultSchedulesPerShipLimit: limitSchema,
   /** The shortest time between two send times of a repeating schedule, in seconds (decision 0062). */
   defaultMinimumScheduleInterval: limitSchema,
+  /** The bytes of media a fleet may hold; 0 is no media (decision 0076). */
+  defaultMediaStorageLimit: limitSchema,
   /** The days a fleet keeps its finished history (decision 0066). */
   defaultRetentionDays: retentionDaysSchema,
   fleetCap: limitSchema,
@@ -153,6 +159,7 @@ export const installationFleetLimitsSchema = z.object({
   dailyMessages: fleetLimitSchema,
   schedulesPerShip: fleetLimitSchema,
   minimumScheduleInterval: fleetLimitSchema,
+  mediaStorage: fleetLimitSchema,
   retention: fleetRetentionSchema,
 });
 
@@ -164,6 +171,8 @@ export const installationFleetsSetLimitsInputSchema = z.strictObject({
   schedulesPerShip: fleetLimitSettingSchema.optional(),
   /** In seconds. */
   minimumScheduleInterval: fleetLimitSettingSchema.optional(),
+  /** In bytes; 0 is no media (decision 0076). */
+  mediaStorage: fleetLimitSettingSchema.optional(),
   retention: retentionSettingSchema.optional(),
 });
 

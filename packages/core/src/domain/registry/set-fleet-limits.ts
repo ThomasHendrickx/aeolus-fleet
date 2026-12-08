@@ -22,6 +22,8 @@ export type SetFleetLimits = (input: {
   dailyMessages?: FleetLimitSetting;
   schedulesPerShip?: FleetLimitSetting;
   minimumScheduleInterval?: FleetLimitSetting;
+  /** In bytes; 0 is no media (decision 0076). */
+  mediaStorage?: FleetLimitSetting;
   retention?: RetentionSetting;
 }) => Promise<Result<FleetLimits, SetFleetLimitsRefusal>>;
 
@@ -67,6 +69,10 @@ export function createSetFleetLimits(deps: { uow: UnitOfWork<SetFleetLimitsTx>; 
     if (!minimumScheduleInterval.isOk) {
       return minimumScheduleInterval;
     }
+    const mediaStorage = validSetting(input.mediaStorage);
+    if (!mediaStorage.isOk) {
+      return mediaStorage;
+    }
     const retention = validRetention(input.retention);
     if (!retention.isOk) {
       return retention;
@@ -82,6 +88,7 @@ export function createSetFleetLimits(deps: { uow: UnitOfWork<SetFleetLimitsTx>; 
         dailyMessages: dailyMessages.value ?? current.dailyMessages,
         schedulesPerShip: schedulesPerShip.value ?? current.schedulesPerShip,
         minimumScheduleInterval: minimumScheduleInterval.value ?? current.minimumScheduleInterval,
+        mediaStorage: mediaStorage.value ?? current.mediaStorage,
         retention: retention.value ?? current.retention,
       };
       await tx.fleets.setLimitSettings(fleetId, settings);
@@ -100,6 +107,8 @@ export function createSetFleetLimits(deps: { uow: UnitOfWork<SetFleetLimitsTx>; 
           schedulesPerShipLimit: settings.schedulesPerShip.kind === 'fleet' ? settings.schedulesPerShip.limit : null,
           minimumScheduleInterval: settings.minimumScheduleInterval.kind,
           minimumScheduleIntervalLimit: settings.minimumScheduleInterval.kind === 'fleet' ? settings.minimumScheduleInterval.limit : null,
+          mediaStorage: settings.mediaStorage.kind,
+          mediaStorageLimit: settings.mediaStorage.kind === 'fleet' ? settings.mediaStorage.limit : null,
           retention: settings.retention.kind,
           retentionDays: settings.retention.kind === 'fleet' ? settings.retention.days : null,
         },

@@ -111,7 +111,7 @@ export function noticeOutputOf(notice: Notice): Notice & { links: Notice['links'
 /** The installation's fleets: what a service hosting many fleets on this server calls, never a ship. */
 export const installationRouter = router({
   settings: router({
-    /** The default ship, daily message and schedule limits and retention for fleets and the cap on fleets; null is none. */
+    /** The default ship, daily message, schedule and media storage limits and retention for fleets and the cap on fleets; null is none. */
     get: installationProcedure.output(installationSettingsSchema).query(({ ctx }) => ctx.useCases.getInstallationSettings()),
 
     /** Sets them all; a change to a default applies at once to every fleet that follows it. */
@@ -220,7 +220,7 @@ export const installationRouter = router({
         return okOrThrow(await ctx.useCases.createFleet({ ...fleet, hasViewer: viewer === true }));
       }),
 
-    /** Every fleet, oldest first, with its operator, ships, messages of the last 7 days, last activity and feature flags. */
+    /** Every fleet, oldest first, with its operator, ships, messages of the last 7 days, last activity, media bytes and feature flags. */
     list: installationProcedure
       .output(installationFleetsListOutputSchema)
       .query(async ({ ctx }) => (await ctx.useCases.listInstallationFleets()).map(described)),
