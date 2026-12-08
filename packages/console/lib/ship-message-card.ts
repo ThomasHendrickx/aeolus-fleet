@@ -10,6 +10,9 @@ import type { PayloadSealing } from './payload-sealing';
  * question, an answer, or a withdrawal. The browser imports only these types.
  */
 
+/** The key every card's read is cached under, then its message's id; a live event that concerns the message reloads it (lib/live-fleet.ts). */
+export const SHIP_MESSAGE_CARD_KEY = 'ship-message-card';
+
 export interface CardQuestion {
   /** The question's own uuid, which its answer and its withdrawal name. */
   id: string;
