@@ -274,6 +274,8 @@ describe('the OpenAPI spec at /api/v1/openapi.json', () => {
       ['/fleet/checkManage', ['post']],
       ['/fleet/limits', ['get']],
       ['/ship/putMedia', ['post']],
+      ['/ship/media', ['post']],
+      ['/fleet/media', ['post']],
       ['/ship/wakeups', ['get']],
       ['/fleet/events', ['get']],
     ]);

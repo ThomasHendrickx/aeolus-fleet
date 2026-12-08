@@ -67,8 +67,9 @@ describe('fetching named media (decision 0076)', () => {
     await scene.readRulesApply();
 
     expect((await contents(await fetchMedia(scene.reader, input, 'fleet'))).bytes).toEqual(bytes);
-    const outside = await scene.send(scene.far, { kind: 'ship', shipId: scene.far.shipId });
-    expect(refusalOf(await fetchMedia(scene.reader, { ...input, messageId: outside }, 'fleet'))).toMatchObject({ kind: 'MEDIA_NOT_FOUND' });
+    const { mediaId } = unwrap(await scene.messaging.putMedia(scene.far, { bytes: inChunks(bytes), length: bytes.length, contentType: 'image/png', idempotencyKey: newKey() }));
+    const { messageId } = unwrap(await scene.messaging.sendMessage(scene.far, { selector: { kind: 'ship', shipId: scene.argo.shipId }, payload: '', media: [mediaId], idempotencyKey: newKey(), ...modelOf(scene.far) }));
+    expect(refusalOf(await fetchMedia(scene.reader, { mediaId, messageId }, 'fleet'))).toMatchObject({ kind: 'MEDIA_NOT_FOUND' });
   });
 
   it('25: a new crew receives and fetches the same file after the first lease ends', async () => {
