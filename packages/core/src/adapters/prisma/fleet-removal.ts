@@ -39,6 +39,8 @@ const RECORDS = [
   'alerts',
   'ship_expectations',
   'release_reports',
+  'media_files',
+  'media_usage',
   'ship_labels',
   'label_values',
   'labels',

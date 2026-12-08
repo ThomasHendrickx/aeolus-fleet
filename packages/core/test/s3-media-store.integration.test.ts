@@ -8,6 +8,7 @@ import { createS3MediaStore } from '../src/adapters/s3/s3-media-store.js';
 import type { MediaObject } from '../src/domain/messaging/media-store.js';
 import { unwrap } from '../src/testing/result.js';
 import { startLocalStack, type StartedLocalStack } from './support/localstack.js';
+import { inChunks, someBytes } from './support/media-bytes.js';
 import { describeMediaStore, type MediaStoreWorld } from './support/media-store-contract.js';
 import { startOutageRelay, type OutageRelay } from './support/outage-relay.js';
 
@@ -82,22 +83,6 @@ async function aWorld(): Promise<MediaStoreWorld> {
 }
 
 describeMediaStore('the S3 media store on LocalStack', aWorld);
-
-function someBytes(length: number): Uint8Array {
-  const bytes = new Uint8Array(length);
-  for (let index = 0; index < length; index += 1) {
-    bytes[index] = (index * 31) % 251;
-  }
-  return bytes;
-}
-
-async function* inChunks(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
-  const chunkBytes = 64 * 1024;
-  for (let start = 0; start < bytes.length; start += chunkBytes) {
-    await Promise.resolve();
-    yield bytes.subarray(start, start + chunkBytes);
-  }
-}
 
 describe('the S3 media store when the store does not answer in time (decision 0076, R14)', () => {
   it('answers unavailable for a write, a read and a delete the store leaves unanswered', async () => {
