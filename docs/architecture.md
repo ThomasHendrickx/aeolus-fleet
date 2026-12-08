@@ -153,7 +153,7 @@ The stack mirrors your other projects (Next.js, tRPC, Prisma), with the few addi
 | REST for ships | Generated from the ship procedures, with an OpenAPI spec | For ships that are not TypeScript or not MCP-capable |
 | MCP | Official MCP TypeScript SDK, streamable HTTP, tools mapped onto the same procedures. Ship identity per conversation through the crew token argument, never through the connection | Mounted in the server process |
 | Server host | Fastify with the tRPC adapter and WebSocket support | Mature tRPC integration, including subscriptions over WebSocket |
-| Web app | Next.js (App Router), React, shadcn/ui on Base UI, tRPC client with TanStack Query | Same pattern as Hemma; talks only to the server's router |
+| Web app | Next.js (App Router), React, shadcn/ui on Base UI, tRPC client with TanStack Query | Talks only to the server's router |
 | Database access | Prisma with Prisma Migrate | The row-locking claim query and `LISTEN/NOTIFY` are written as typed raw SQL inside the Postgres adapter; the core never sees them |
 | Queue | Own tables with row locks | Deliveries are domain objects with their own states and history; no job library |
 | Validation | Zod schemas in `common` | One schema per message shape for tRPC, REST, MCP and web forms |

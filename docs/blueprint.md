@@ -225,7 +225,7 @@ One meaning per term in code, database, API, UI and talk (decision 0050). Other 
 | Fleet | core's tenant: one set of ships, messages and history; every record has `fleet_id` (0007). Not an organisation | core |
 | Ship | A durable, addressable actor with an inbox; outlives any session. Everything that sends or receives messages is a ship. Has a name, type, kind, scopes, owner and status | core |
 | Ship id | `shp_…`, with its fleet's `flt_…` the public reference `{ shipId, fleetId }` | core |
-| Ship name | A handle: lowercase letters, digits, hyphens, colons (a prefix groups, as in `hemma:planner`), of limited length; unique among active ships, reusable after retirement, removed or not; a rename never redirects a sent message | core |
+| Ship name | A handle: lowercase letters, digits, hyphens, colons (a prefix groups, as in `helix:planner`), of limited length; unique among active ships, reusable after retirement, removed or not; a rename never redirects a sent message | core |
 | Ship type | A handle with the ship name's rule (`reviewer`), shared by any number of ships, for addressing, never interpreted. Not a kind | core |
 | Kind | What a ship is, by lifecycle, never by power: rights come only from scopes (0044) | core |
 | operator | Kind of argo alone, crewed by the operator's sign-in | core |
