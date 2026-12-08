@@ -62,18 +62,20 @@ interface PutMediaDeps {
 /**
  * Use case: a ship puts a media file in its fleet (decision 0076; the media
  * design, R3 to R5). Checked before a byte is read: that the server has a
- * media store, what the ship states of the file, that it is at most 25 MB,
- * and that the fleet's media bytes with it stay within its media storage
- * limit. A key the ship stored a media file with before is a repeat: the
- * body is read, never stored, and the same content type, name and bytes
- * answer the original id.
+ * media store, what the ship states of the file, and that it is at most 25
+ * MB. A key the ship stored a media file with before is a repeat: the body
+ * is read, never stored, and the same content type, name and bytes answer
+ * the original id, whatever the fleet's media storage limit, since a repeat
+ * stores nothing.
  *
- * Else one unit of work writes a put in progress with a new media id; the
- * body is streamed to the media store, outside any unit of work, its check
- * value made as it passes; and one unit of work, holding the fleet's media
- * usage so the fleet's puts commit one at a time, checks the limit again,
- * marks the media file stored, adds it to the usage and writes MediaStored.
- * The id is answered only after that commit.
+ * Else the fleet's media bytes with the file must stay within its media
+ * storage limit, checked before a byte is read too. Then one unit of work
+ * writes a put in progress with a new media id; the body is streamed to the
+ * media store, outside any unit of work, its check value made as it passes;
+ * and one unit of work, holding the fleet's media usage so the fleet's puts
+ * commit one at a time, checks the limit again, marks the media file
+ * stored, adds it to the usage and writes MediaStored. The id is answered
+ * only after that commit.
  *
  * A put that fails stores no media file: a body that is not its stated
  * length and a store that does not answer leave the put in progress to the
@@ -97,8 +99,12 @@ export function createPutMedia(deps: PutMediaDeps): PutMedia {
     const content: MediaObjectContent = { bytes: input.bytes, length: request.value.bytes };
 
     const original = await deps.uow.run(async (tx): Promise<Result<MediaFile | undefined, DomainError<'MEDIA_STORAGE_LIMIT'>>> => {
+      const stored = await tx.mediaFiles.findStoredByIdempotencyKey(key);
+      if (stored !== undefined) {
+        return ok(stored);
+      }
       const fits = await withinMediaStorageLimit(tx, { fleetId, used: (await tx.mediaUsage.find(fleetId)).bytes, size: content.length });
-      return fits.isOk ? ok(await tx.mediaFiles.findStoredByIdempotencyKey(key)) : fits;
+      return fits.isOk ? ok(undefined) : fits;
     });
     if (!original.isOk) {
       return original;
