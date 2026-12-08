@@ -5,10 +5,10 @@ import { ok, type Result } from '../shared/result.js';
 
 /**
  * The installation's settings (docs/blueprint.md, "Installation"): the ship,
- * daily message and schedule limits and the retention a fleet follows unless
- * set for it, and the cap on the number of fleets. Null is no limit, and for
- * the retention kept for good. Aeolus sets none of its own: these are
- * whoever runs the installation's (decisions 0016, 0066).
+ * daily message, schedule and media storage limits and the retention a fleet
+ * follows unless set for it, and the cap on the number of fleets. Null is no
+ * limit, and for the retention kept for good. Aeolus sets none of its own:
+ * these are whoever runs the installation's (decisions 0016, 0066, 0076).
  */
 export interface InstallationSettings {
   defaultShipLimit: number | null;
@@ -17,6 +17,8 @@ export interface InstallationSettings {
   defaultSchedulesPerShipLimit: number | null;
   /** The shortest time between two send times of a repeating schedule, in seconds (decision 0062, S12). */
   defaultMinimumScheduleInterval: number | null;
+  /** The bytes of media a fleet may hold; 0 is no media (decision 0076). */
+  defaultMediaStorageLimit: number | null;
   /** The days a fleet keeps its finished history (decision 0066). */
   defaultRetentionDays: number | null;
   fleetCap: number | null;
@@ -28,6 +30,7 @@ export const NO_INSTALLATION_SETTINGS: InstallationSettings = {
   defaultDailyMessageLimit: null,
   defaultSchedulesPerShipLimit: null,
   defaultMinimumScheduleInterval: null,
+  defaultMediaStorageLimit: null,
   defaultRetentionDays: null,
   fleetCap: null,
 };
@@ -44,6 +47,8 @@ export interface FleetLimitSettings {
   dailyMessages: FleetLimitSetting;
   schedulesPerShip: FleetLimitSetting;
   minimumScheduleInterval: FleetLimitSetting;
+  /** In bytes; 0 is no media (decision 0076). */
+  mediaStorage: FleetLimitSetting;
   retention: RetentionSetting;
 }
 
@@ -53,6 +58,7 @@ export const FOLLOWING_DEFAULTS: FleetLimitSettings = {
   dailyMessages: { kind: 'default' },
   schedulesPerShip: { kind: 'default' },
   minimumScheduleInterval: { kind: 'default' },
+  mediaStorage: { kind: 'default' },
   retention: { kind: 'default' },
 };
 
@@ -74,6 +80,7 @@ export interface FleetLimits {
   dailyMessages: FleetLimit;
   schedulesPerShip: FleetLimit;
   minimumScheduleInterval: FleetLimit;
+  mediaStorage: FleetLimit;
   retention: FleetRetention;
 }
 
@@ -87,6 +94,7 @@ export function appliedLimitsOf(settings: FleetLimitSettings, installation: Inst
     dailyMessages: appliedLimit(settings.dailyMessages, installation.defaultDailyMessageLimit),
     schedulesPerShip: appliedLimit(settings.schedulesPerShip, installation.defaultSchedulesPerShipLimit),
     minimumScheduleInterval: appliedLimit(settings.minimumScheduleInterval, installation.defaultMinimumScheduleInterval),
+    mediaStorage: appliedLimit(settings.mediaStorage, installation.defaultMediaStorageLimit),
     retention: appliedRetention(settings.retention, installation.defaultRetentionDays),
   };
 }
@@ -121,6 +129,7 @@ export function fleetLimitsOf(of: { fleetId: FleetId; settings: FleetLimitSettin
     dailyMessages: { setting: settings.dailyMessages, applies: applies.dailyMessages },
     schedulesPerShip: { setting: settings.schedulesPerShip, applies: applies.schedulesPerShip },
     minimumScheduleInterval: { setting: settings.minimumScheduleInterval, applies: applies.minimumScheduleInterval },
+    mediaStorage: { setting: settings.mediaStorage, applies: applies.mediaStorage },
     retention: { setting: settings.retention, applies: applies.retention },
   };
 }

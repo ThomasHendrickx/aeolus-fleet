@@ -12,6 +12,8 @@ import { createListInstallationFleets, type ListInstallationFleets } from './lis
 import { FOLLOWING_DEFAULTS } from './limits.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const MB = 1024 ** 2;
+const GB = 1024 ** 3;
 
 let core: InMemoryCore;
 let listFleets: ListInstallationFleets;
@@ -104,7 +106,7 @@ describe('listing the fleets of the installation', () => {
   });
 
   it('gives the limits that apply to it: each following the installation default or set for the fleet', async () => {
-    withInstallationSettings(core, { defaultShipLimit: 10, defaultDailyMessageLimit: 1000, defaultRetentionDays: 30 });
+    withInstallationSettings(core, { defaultShipLimit: 10, defaultDailyMessageLimit: 1000, defaultMediaStorageLimit: 5 * GB, defaultRetentionDays: 30 });
     core.state.fleetLimitSettings.push({ ...FOLLOWING_DEFAULTS, fleetId: helix, ships: { kind: 'fleet', limit: 25 }, dailyMessages: { kind: 'default' }, retention: { kind: 'fleet', days: 7 } });
 
     const fleet = (await listFleets()).find((each) => each.fleetId === helix);
@@ -114,8 +116,23 @@ describe('listing the fleets of the installation', () => {
       dailyMessages: { setting: { kind: 'default' }, applies: 1000 },
       schedulesPerShip: { setting: { kind: 'default' }, applies: null },
       minimumScheduleInterval: { setting: { kind: 'default' }, applies: null },
+      mediaStorage: { setting: { kind: 'default' }, applies: 5 * GB },
       retention: { setting: { kind: 'fleet', days: 7 }, applies: 7 },
     });
+  });
+
+  it('gives the plain bytes of the media files it holds as its media bytes, so it can be priced (decision 0076)', async () => {
+    // Given a fleet that holds 2 media files of 3 MB together, and one that holds none.
+    core.state.mediaUsage.push({ fleetId: helix, files: 2, bytes: 3 * MB });
+
+    // When the installation lists its fleets.
+    const listed = await listFleets();
+
+    // Then each fleet answers its own bytes.
+    expect(listed.map((fleet) => [fleet.fleetId, fleet.mediaBytes])).toEqual([
+      [first, 0],
+      [helix, 3 * MB],
+    ]);
   });
 
   it("gives the time of the fleet's newest event as its last activity", async () => {

@@ -567,6 +567,8 @@ export interface MediaUsage {
  * work that store and remove a media file, never counted from history.
  */
 export interface MediaUsageRepository {
+  /** The fleet's usage as it stands, held by nothing. A fleet that stored no media file reads zero. */
+  find(fleetId: FleetId): Promise<MediaUsage>;
   /**
    * The fleet's usage, held until the unit of work ends, so the fleet's puts
    * commit one at a time. A fleet that stored no media file reads zero.

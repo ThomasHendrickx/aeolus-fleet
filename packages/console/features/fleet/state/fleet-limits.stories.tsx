@@ -16,6 +16,7 @@ const ACCOUNT_URL = 'https://account.example.com/limits';
 const LIMITS: FleetLimitsOutput = {
   ships: { count: 4, limit: 10 },
   dailyMessages: { count: 125, limit: 1000, resetsAt: '2026-11-16T00:00:00Z' },
+  mediaStorage: { limit: null, used: 0 },
   retention: { days: 30, isSetForFleet: false, keptFrom: null },
 };
 

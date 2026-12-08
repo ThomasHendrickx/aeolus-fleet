@@ -8,6 +8,8 @@ import { createGetFleetLimits } from './get-fleet-limits.js';
 import { createSetFleetLimits, type SetFleetLimits } from './set-fleet-limits.js';
 import { createSetInstallationSettings } from './set-installation-settings.js';
 
+const GB = 1024 ** 3;
+
 let core: InMemoryCore;
 let setLimits: SetFleetLimits;
 let fleetId: FleetId;
@@ -22,6 +24,7 @@ beforeEach(async () => {
       defaultDailyMessageLimit: 1000,
       defaultSchedulesPerShipLimit: 20,
       defaultMinimumScheduleInterval: 60,
+      defaultMediaStorageLimit: 5 * GB,
       defaultRetentionDays: 30,
       fleetCap: null,
     }),
@@ -39,6 +42,7 @@ describe("setting a fleet's limits", () => {
       dailyMessages: { setting: { kind: 'default' }, applies: 1000 },
       schedulesPerShip: { setting: { kind: 'default' }, applies: 20 },
       minimumScheduleInterval: { setting: { kind: 'default' }, applies: 60 },
+      mediaStorage: { setting: { kind: 'default' }, applies: 5 * GB },
       retention: { setting: { kind: 'default' }, applies: 30 },
     });
     unwrap(await setLimits({ fleetId, dailyMessages: { kind: 'fleet', limit: null } }));
@@ -55,6 +59,13 @@ describe("setting a fleet's limits", () => {
       schedulesPerShip: { setting: { kind: 'fleet', limit: 3 }, applies: 3 },
       minimumScheduleInterval: { setting: { kind: 'fleet', limit: null }, applies: null },
     });
+  });
+
+  it("sets the fleet's own media storage limit in bytes, to 0 for no media and to no limit, and back to the default (decision 0076)", async () => {
+    expect(unwrap(await setLimits({ fleetId, mediaStorage: { kind: 'fleet', limit: 20 * GB } })).mediaStorage).toEqual({ setting: { kind: 'fleet', limit: 20 * GB }, applies: 20 * GB });
+    expect(unwrap(await setLimits({ fleetId, mediaStorage: { kind: 'fleet', limit: 0 } })).mediaStorage).toEqual({ setting: { kind: 'fleet', limit: 0 }, applies: 0 });
+    expect(unwrap(await setLimits({ fleetId, mediaStorage: { kind: 'fleet', limit: null } })).mediaStorage).toEqual({ setting: { kind: 'fleet', limit: null }, applies: null });
+    expect(unwrap(await setLimits({ fleetId, mediaStorage: { kind: 'default' } })).mediaStorage).toEqual({ setting: { kind: 'default' }, applies: 5 * GB });
   });
 
   it("sets the fleet's own retention, a number of days or none, and back to the default", async () => {
@@ -92,11 +103,19 @@ describe("setting a fleet's limits", () => {
           schedulesPerShipLimit: null,
           minimumScheduleInterval: 'default',
           minimumScheduleIntervalLimit: null,
+          mediaStorage: 'default',
+          mediaStorageLimit: null,
           retention: 'default',
           retentionDays: null,
         },
       }),
     ]);
+  });
+
+  it('writes the media storage limit the fleet now has in FleetLimitsChanged', async () => {
+    unwrap(await setLimits({ fleetId, mediaStorage: { kind: 'fleet', limit: 20 * GB } }));
+
+    expect(core.state.events).toMatchObject([{ type: 'FleetLimitsChanged', details: { mediaStorage: 'fleet', mediaStorageLimit: 20 * GB } }]);
   });
 
   it('writes the retention the fleet now has in FleetLimitsChanged', async () => {
@@ -115,6 +134,7 @@ describe("setting a fleet's limits", () => {
     await expect(setLimits({ fleetId, ships: { kind: 'fleet', limit: -1 } })).resolves.toMatchObject({ isOk: false, error: { kind: 'INVALID_LIMIT' } });
     await expect(setLimits({ fleetId, schedulesPerShip: { kind: 'fleet', limit: -1 } })).resolves.toMatchObject({ isOk: false, error: { kind: 'INVALID_LIMIT' } });
     await expect(setLimits({ fleetId, minimumScheduleInterval: { kind: 'fleet', limit: 1.5 } })).resolves.toMatchObject({ isOk: false, error: { kind: 'INVALID_LIMIT' } });
+    await expect(setLimits({ fleetId, mediaStorage: { kind: 'fleet', limit: -1 } })).resolves.toMatchObject({ isOk: false, error: { kind: 'INVALID_LIMIT' } });
     await expect(setLimits({ fleetId: core.ids('fleet'), ships: { kind: 'default' } })).resolves.toMatchObject({ isOk: false, error: { kind: 'FLEET_NOT_FOUND' } });
     expect(core.state.events).toEqual([]);
   });

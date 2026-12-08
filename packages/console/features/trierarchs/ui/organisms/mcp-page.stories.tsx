@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { MINIMAL_VIEWPORTS } from 'storybook/viewport';
 import { Plus } from 'lucide-react';
 import { Badge, Button, ToastCard } from '@aeolus-fleet/ui';
 import { ConsoleFrame } from '../../../../components/organisms/console-frame';
@@ -172,6 +173,15 @@ const meta = {
   title: 'Pages/Trierarchs/MCP servers',
   component: McpPageStory,
   args: { frame: 'ready' },
+  parameters: {
+    viewport: {
+      options: {
+        ...MINIMAL_VIEWPORTS,
+        desktop1440: { name: 'Desktop 1440', styles: { width: '1440px', height: '900px' } },
+        desktop1920: { name: 'Desktop 1920', styles: { width: '1920px', height: '1080px' } },
+      },
+    },
+  },
   decorators: [
     (Story) => (
       <div className="-m-6">
@@ -313,9 +323,19 @@ export const Phone: Story = {
   },
 };
 export const Desktop1440: Story = {
-  parameters: { viewport: { defaultViewport: 'desktop1440' } },
+  globals: { viewport: { value: 'desktop1440' } },
   play: async ({ canvas }) => {
+    if ('__vitest_browser__' in window) {
+      await expect(window.innerWidth).toBe(1440);
+    }
     await expectContentBelowTabs(canvas);
   },
 };
-export const Desktop1920: Story = { parameters: { viewport: { defaultViewport: 'desktop1920' } } };
+export const Desktop1920: Story = {
+  globals: { viewport: { value: 'desktop1920' } },
+  play: async () => {
+    if ('__vitest_browser__' in window) {
+      await expect(window.innerWidth).toBe(1920);
+    }
+  },
+};

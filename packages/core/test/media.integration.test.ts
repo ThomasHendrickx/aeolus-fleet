@@ -129,6 +129,8 @@ describe('a put on Postgres and a LocalStack bucket (decision 0076, scenario 1)'
     expect(checkValue).toMatch(/^[0-9a-f]{64}$/);
     expect(await usage()).toEqual([{ files: 1, bytes: 400 * KB }]);
     expect(await mediaEvents()).toEqual([{ shipId: scout.shipId, actorShipId: scout.shipId, details: { mediaId, bytes: 400 * KB } }]);
+    // The fleet's limits answer the bytes it now holds, from the same usage.
+    expect((await core.useCases.readFleetLimits(argo)).mediaStorage).toEqual({ limit: null, used: 400 * KB });
   });
 
   it('loses no stored media file over a restart: a repeat of the key on a new server answers the original', async () => {
@@ -150,6 +152,36 @@ describe('a put refused at each check stores nothing (decision 0076, R20)', () =
     const refusal = refusalOf(await core.useCases.putMedia(scout, aPut(someBytes(10), { length: MEDIA_FILE_MAX_BYTES + 1 })));
 
     expect(refusal.kind).toBe('MEDIA_TOO_LARGE');
+    expect(await core.prisma.mediaFile.count()).toBe(0);
+    expect(await keysInBucket()).toEqual([]);
+  });
+
+  it('stores no row and no object for a put of 2 MB in a fleet 1 MB under its storage limit, refused MEDIA_STORAGE_LIMIT, and a send without media works (scenario 3)', async () => {
+    // Given a fleet 1 MB under its storage limit of 5 MB.
+    unwrap(await core.useCases.setFleetLimits({ fleetId: scout.fleetId, mediaStorage: { kind: 'fleet', limit: 5 * MB } }));
+    const held = unwrap(await core.useCases.putMedia(scout, aPut(someBytes(4 * MB))));
+
+    // When its ship puts 2 MB.
+    const refusal = refusalOf(await core.useCases.putMedia(scout, aPut(someBytes(2 * MB, 2))));
+
+    // Then it is refused naming used, limit and size, and the fleet holds what it held.
+    expect(refusal).toEqual({
+      kind: 'MEDIA_STORAGE_LIMIT',
+      message: 'The fleet holds 4194304 bytes of media and its media storage limit is 5242880 bytes, so a file of 2097152 bytes does not fit: nothing is stored',
+    });
+    expect((await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).map((file) => [file.id, file.state])).toEqual([[held.mediaId, 'stored']]);
+    expect(await keysInBucket()).toEqual([`${scout.fleetId}/${held.mediaId}/1`]);
+    expect(await usage()).toEqual([{ files: 1, bytes: 4 * MB }]);
+    const sent = await core.useCases.sendMessage(scout, { selector: { kind: 'ship', name: 'argo' }, payload: 'no media here', model: MODEL, idempotencyKey: newKey() });
+    expect(sent.isOk).toBe(true);
+  });
+
+  it('refuses every put in a fleet whose storage limit is 0, storing nothing (scenario 4)', async () => {
+    unwrap(await core.useCases.setFleetLimits({ fleetId: scout.fleetId, mediaStorage: { kind: 'fleet', limit: 0 } }));
+
+    const refusal = refusalOf(await core.useCases.putMedia(scout, aPut(someBytes(10))));
+
+    expect(refusal.kind).toBe('MEDIA_STORAGE_LIMIT');
     expect(await core.prisma.mediaFile.count()).toBe(0);
     expect(await keysInBucket()).toEqual([]);
   });
@@ -202,25 +234,53 @@ describe('a repeat of a put on Postgres (decision 0076, scenario 7)', () => {
   });
 });
 
-describe('two puts with one key at once (decision 0076, R5 and R20)', () => {
-  /** The store, with every write held once the bucket took its bytes until `writes` of them have. */
-  function writingTogether(writes: number): MediaStore {
-    let arrived = 0;
-    const together = Promise.withResolvers<undefined>();
-    return {
-      ...store,
-      write: async (object, content) => {
-        const written = await store.write(object, content);
-        arrived += 1;
-        if (arrived === writes) {
-          together.resolve(undefined);
-        }
-        await together.promise;
-        return written;
-      },
-    };
-  }
+/** The store, with every write held once the bucket took its bytes until `writes` of them have. */
+function writingTogether(writes: number): MediaStore {
+  let arrived = 0;
+  const together = Promise.withResolvers<undefined>();
+  return {
+    ...store,
+    write: async (object, content) => {
+      const written = await store.write(object, content);
+      arrived += 1;
+      if (arrived === writes) {
+        together.resolve(undefined);
+      }
+      await together.promise;
+      return written;
+    },
+  };
+}
 
+describe('two puts that together pass the storage limit, at once (decision 0076, scenario 9)', () => {
+  it('store one and refuse the other MEDIA_STORAGE_LIMIT: the usage equals the stored one, and the refused put leaves no row and no object', async () => {
+    // Given a storage limit of 3 MB, and two ships whose puts of 2 MB each fit alone.
+    unwrap(await core.useCases.setFleetLimits({ fleetId: scout.fleetId, mediaStorage: { kind: 'fleet', limit: 3 * MB } }));
+    const { shipId } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'second-scout', type: 'reviewer' }));
+    const secondScout = agentCaller({ fleetId: argo.fleetId, shipId });
+    const racing = createUseCases({ prisma: core.prisma, clock: core.clock, mediaStore: writingTogether(2) });
+
+    // When both run at once: each passes the first check, and the bucket takes both bodies before either commits.
+    const answers = await Promise.all([racing.putMedia(scout, aPut(someBytes(2 * MB, 1))), racing.putMedia(secondScout, aPut(someBytes(2 * MB, 2)))]);
+
+    // Then one is stored and one is refused, and the fleet holds the stored one alone.
+    const stored = answers.flatMap((answer) => (answer.isOk ? [answer.value.mediaId] : []));
+    const refused = answers.flatMap((answer) => (answer.isOk ? [] : [answer.error]));
+    expect(stored).toHaveLength(1);
+    expect(refused).toEqual([
+      {
+        kind: 'MEDIA_STORAGE_LIMIT',
+        message: 'The fleet holds 2097152 bytes of media and its media storage limit is 3145728 bytes, so a file of 2097152 bytes does not fit: nothing is stored',
+      },
+    ]);
+    expect(await usage()).toEqual([{ files: 1, bytes: 2 * MB }]);
+    expect((await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).map((file) => [file.id, file.state])).toEqual([[stored[0], 'stored']]);
+    expect(await keysInBucket()).toEqual([`${scout.fleetId}/${String(stored[0])}/1`]);
+    expect(await mediaEvents()).toHaveLength(1);
+  });
+});
+
+describe('two puts with one key at once (decision 0076, R5 and R20)', () => {
   it('store one media file, both answering it, with one object in the bucket', async () => {
     const png = someBytes(400 * KB);
     const idempotencyKey = newKey();
@@ -307,9 +367,10 @@ describe('the media tables (decision 0076)', () => {
     return plans;
   }
 
-  it('are read and written by a put, its repeat and the removal of a put in progress through their indexes, each statement within its fleet', async () => {
+  it('are read and written by a put under a storage limit, its repeat and the removal of a put in progress through their indexes, each statement within its fleet', async () => {
     const png = someBytes(10);
     const idempotencyKey = newKey();
+    unwrap(await core.useCases.setFleetLimits({ fleetId: scout.fleetId, mediaStorage: { kind: 'fleet', limit: 5 * MB } }));
 
     const statements = await mediaStatements(async (client) => {
       const useCases = createUseCases({ prisma: client, clock: core.clock, mediaStore: store });

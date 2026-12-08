@@ -49,6 +49,10 @@ const usageRow = z.object({ files: z.number().int(), bytes: z.bigint() });
 /** Each fleet's media usage on Postgres (decision 0076): one row per fleet, there from its first put on. */
 export function createPrismaMediaUsageRepository(db: Db): MediaUsageRepository {
   return {
+    find: async (fleetId) => {
+      const row = await db.mediaUsage.findUnique({ where: { fleetId }, select: { files: true, bytes: true } });
+      return { files: row?.files ?? 0, bytes: Number(row?.bytes ?? 0n) };
+    },
     findForUpdate: async (fleetId): Promise<MediaUsage> => {
       // Written when absent and locked, in one statement: an insert that meets
       // another transaction's waits for it and then holds its row, so a

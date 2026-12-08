@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, screen, userEvent } from 'storybook/test';
+import { MINIMAL_VIEWPORTS } from 'storybook/viewport';
 import type { GuardConfiguration } from '../../../../lib/trierarch-plugin-guard-schemas';
 import type { RepositoryUpdate } from '../../services/guard-configuration';
 import { AddRuleSetRepositoryDialog } from './add-rule-set-repository-dialog';
@@ -28,6 +29,15 @@ const meta = {
   title: 'Trierarchs/Rule sets',
   component: RuleSetsPanel,
   args: { configuration: catalogue, management, isReading: false, onReadAgain: noop },
+  parameters: {
+    viewport: {
+      options: {
+        ...MINIMAL_VIEWPORTS,
+        desktop1440: { name: 'Desktop 1440', styles: { width: '1440px', height: '900px' } },
+        desktop1920: { name: 'Desktop 1920', styles: { width: '1920px', height: '1080px' } },
+      },
+    },
+  },
 } satisfies Meta<typeof RuleSetsPanel>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -216,5 +226,19 @@ export const RemovedRepository: Story = {
 };
 
 export const Phone: Story = { globals: { viewport: { value: 'mobile1' } } };
-export const Desktop1440: Story = { parameters: { viewport: { defaultViewport: 'desktop1440' } } };
-export const Desktop1920: Story = { parameters: { viewport: { defaultViewport: 'desktop1920' } } };
+export const Desktop1440: Story = {
+  globals: { viewport: { value: 'desktop1440' } },
+  play: async () => {
+    if ('__vitest_browser__' in window) {
+      await expect(window.innerWidth).toBe(1440);
+    }
+  },
+};
+export const Desktop1920: Story = {
+  globals: { viewport: { value: 'desktop1920' } },
+  play: async () => {
+    if ('__vitest_browser__' in window) {
+      await expect(window.innerWidth).toBe(1920);
+    }
+  },
+};

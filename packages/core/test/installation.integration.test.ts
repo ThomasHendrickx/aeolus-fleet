@@ -218,6 +218,7 @@ describe('the installation procedures on a hosting server', () => {
       lastActivityAt: clock.now().toISOString(),
       // The UTF-8 bytes of its one payload: "Review the pull request".
       storage: 23,
+      mediaBytes: 0,
       messagesToday: 1,
       messagesPerDay: ['2026-09-28', '2026-09-29', '2026-09-30', '2026-10-01', '2026-10-02', '2026-10-03', '2026-10-04'].map((date) => ({ date, count: date === '2026-10-04' ? 1 : 0 })),
       limits: {
@@ -225,6 +226,7 @@ describe('the installation procedures on a hosting server', () => {
         dailyMessages: { setting: { kind: 'default' }, applies: null },
         schedulesPerShip: { setting: { kind: 'default' }, applies: null },
         minimumScheduleInterval: { setting: { kind: 'default' }, applies: null },
+        mediaStorage: { setting: { kind: 'default' }, applies: null },
         retention: { setting: { kind: 'default' }, applies: null },
       },
       featureFlags: [{ flag: 'sealing', isOn: false, canTurnOff: true }],
@@ -241,6 +243,22 @@ describe('the installation procedures on a hosting server', () => {
     const { journey: listedJourney, ...listed } = described;
     expect(listedJourney).toBeDefined();
     await expect(installation().list.query()).resolves.toContainEqual(listed);
+  });
+
+  it("answer each fleet's media bytes, the plain bytes of the media files it holds, when one is read and when all are listed (decision 0076)", async () => {
+    // Given a fleet that holds 2 media files of 3 MB together, and one that holds none.
+    const holding = await installation().create.mutate({ requestId: newKey(), name: 'holds-media', operatorEmail: 'holds-media@example.com' });
+    const empty = await installation().create.mutate({ requestId: newKey(), name: 'holds-no-media', operatorEmail: 'holds-no-media@example.com' });
+    await database.$executeRaw`INSERT INTO media_usage (fleet_id, files, bytes) VALUES (${holding.fleetId}, 2, ${3 * 1024 ** 2})`;
+
+    // When the installation reads the one and lists them all.
+    const described = await installation().get.query({ fleetId: holding.fleetId });
+    const listed = await installation().list.query();
+
+    // Then each fleet answers its own bytes.
+    expect(described.mediaBytes).toBe(3 * 1024 ** 2);
+    expect(listed.find((fleet) => fleet.fleetId === holding.fleetId)?.mediaBytes).toBe(3 * 1024 ** 2);
+    expect(listed.find((fleet) => fleet.fleetId === empty.fleetId)?.mediaBytes).toBe(0);
   });
 
   it('answer storage and messages per UTC day from the days counted, not from the stored messages', async () => {

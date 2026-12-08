@@ -70,6 +70,7 @@ const factsRow = z.object({
   messagesSince: z.bigint(),
   lastActivityAt: z.date().nullable(),
   storage: z.bigint(),
+  mediaBytes: z.bigint(),
   messagesPerUtcDay: z.array(z.object({ date: z.iso.date(), count: z.number().int() })),
   shipLimitSet: z.boolean(),
   shipLimit: z.number().int().nullable(),
@@ -79,6 +80,8 @@ const factsRow = z.object({
   schedulesPerShipLimit: z.number().int().nullable(),
   minimumScheduleIntervalSet: z.boolean(),
   minimumScheduleInterval: z.number().int().nullable(),
+  mediaStorageLimitSet: z.boolean(),
+  mediaStorageLimit: z.bigint().nullable(),
   retentionSet: z.boolean(),
   retentionDays: z.number().int().nullable(),
   oldestPendingAt: z.date().nullable(),
@@ -100,6 +103,8 @@ function toFacts(row: unknown): InstallationFleetFacts {
     schedulesPerShipLimit,
     minimumScheduleIntervalSet,
     minimumScheduleInterval,
+    mediaStorageLimitSet,
+    mediaStorageLimit,
     retentionSet,
     retentionDays,
     oldestPendingAt,
@@ -118,6 +123,7 @@ function toFacts(row: unknown): InstallationFleetFacts {
     shipCount: Number(facts.shipCount),
     messagesSince: Number(facts.messagesSince),
     storage: Number(facts.storage),
+    mediaBytes: Number(facts.mediaBytes),
     // A flag a later release no longer names is left out, as no row would be.
     featureFlagsOn: featureFlagsOn.flatMap((flag) => {
       const parsed = featureFlagSchema.safeParse(flag);
@@ -133,6 +139,8 @@ function toFacts(row: unknown): InstallationFleetFacts {
       schedulesPerShipLimit,
       minimumScheduleIntervalSet,
       minimumScheduleInterval,
+      mediaStorageLimitSet,
+      mediaStorageLimit,
       retentionSet,
       retentionDays,
     }),
@@ -151,6 +159,8 @@ export function installationFleetsStatement(fleetId: FleetId | null, window: Ins
           (SELECT max(e.occurred_at) FROM events e WHERE e.fleet_id = f.id) AS "lastActivityAt",
           -- Storage and the messages per UTC day from the days each send counted on (messaging.ts), not from the messages.
           (SELECT coalesce(sum(md.payload_bytes), 0)::bigint FROM message_days md WHERE md.fleet_id = f.id) AS "storage",
+          -- The plain bytes of the media files it holds, from its usage rollup (decision 0076); no row before its first put.
+          coalesce((SELECT mu.bytes FROM media_usage mu WHERE mu.fleet_id = f.id), 0)::bigint AS "mediaBytes",
           -- Each UTC day's messages from the window's first day on; a day without any is left out.
           (SELECT coalesce(json_agg(json_build_object('date', to_char(md.day, 'YYYY-MM-DD'), 'count', md.messages) ORDER BY md.day), '[]'::json)
            FROM message_days md WHERE md.fleet_id = f.id AND md.day >= (${window.firstDay} AT TIME ZONE 'UTC')::date) AS "messagesPerUtcDay",
@@ -182,6 +192,7 @@ export function installationFleetsStatement(fleetId: FleetId | null, window: Ins
           f.daily_message_limit_set AS "dailyMessageLimitSet", f.daily_message_limit AS "dailyMessageLimit",
           f.schedules_per_ship_limit_set AS "schedulesPerShipLimitSet", f.schedules_per_ship_limit AS "schedulesPerShipLimit",
           f.minimum_schedule_interval_set AS "minimumScheduleIntervalSet", f.minimum_schedule_interval AS "minimumScheduleInterval",
+          f.media_storage_limit_set AS "mediaStorageLimitSet", f.media_storage_limit AS "mediaStorageLimit",
           f.retention_set AS "retentionSet", f.retention_days AS "retentionDays",
           -- Its feature flags that are on, and what it uses of their features (decision 0069).
           (SELECT coalesce(array_agg(ff.flag ORDER BY ff.flag), '{}') FROM fleet_feature_flags ff WHERE ff.fleet_id = f.id) AS "featureFlagsOn",
@@ -222,8 +233,17 @@ export function createPrismaInstallationSettings(db: Db): InstallationSettingsRe
       if (!row) {
         return { ...NO_INSTALLATION_SETTINGS };
       }
-      const { defaultShipLimit, defaultDailyMessageLimit, defaultSchedulesPerShipLimit, defaultMinimumScheduleInterval, defaultRetentionDays, fleetCap } = row;
-      return { defaultShipLimit, defaultDailyMessageLimit, defaultSchedulesPerShipLimit, defaultMinimumScheduleInterval, defaultRetentionDays, fleetCap };
+      const { defaultShipLimit, defaultDailyMessageLimit, defaultSchedulesPerShipLimit, defaultMinimumScheduleInterval, defaultMediaStorageLimit, defaultRetentionDays, fleetCap } = row;
+      return {
+        defaultShipLimit,
+        defaultDailyMessageLimit,
+        defaultSchedulesPerShipLimit,
+        defaultMinimumScheduleInterval,
+        // Bytes are a 64 bit column; a limit is a whole number a double holds exactly.
+        defaultMediaStorageLimit: defaultMediaStorageLimit === null ? null : Number(defaultMediaStorageLimit),
+        defaultRetentionDays,
+        fleetCap,
+      };
     },
     write: async (settings) => {
       await db.installationSettings.upsert({ where: { id: SETTINGS_ROW }, create: { id: SETTINGS_ROW, ...settings }, update: settings });
@@ -280,6 +300,7 @@ export function createPrismaFleetLimitReads(prisma: PrismaClient): FleetLimitRea
       const row = await prisma.messageDay.findUnique({ where: { fleetId_day: { fleetId, day } }, select: { messages: true } });
       return row?.messages ?? 0;
     },
+    mediaBytes: async (fleetId) => Number((await prisma.mediaUsage.findUnique({ where: { fleetId }, select: { bytes: true } }))?.bytes ?? 0n),
     keptFrom: async (fleetId) => (await prisma.fleet.findUnique({ where: { id: fleetId }, select: { keptFrom: true } }))?.keptFrom ?? null,
   };
 }

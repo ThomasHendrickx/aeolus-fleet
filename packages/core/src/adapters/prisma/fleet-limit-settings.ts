@@ -12,6 +12,8 @@ export type FleetLimitColumns = Pick<
   | 'schedulesPerShipLimit'
   | 'minimumScheduleIntervalSet'
   | 'minimumScheduleInterval'
+  | 'mediaStorageLimitSet'
+  | 'mediaStorageLimit'
   | 'retentionSet'
   | 'retentionDays'
 >;
@@ -31,6 +33,8 @@ export function limitSettingsOf(row: FleetLimitColumns): FleetLimitSettings {
     dailyMessages: settingOf(row.dailyMessageLimitSet, row.dailyMessageLimit),
     schedulesPerShip: settingOf(row.schedulesPerShipLimitSet, row.schedulesPerShipLimit),
     minimumScheduleInterval: settingOf(row.minimumScheduleIntervalSet, row.minimumScheduleInterval),
+    // Bytes are a 64 bit column; a limit is a whole number a double holds exactly.
+    mediaStorage: settingOf(row.mediaStorageLimitSet, row.mediaStorageLimit === null ? null : Number(row.mediaStorageLimit)),
     retention: retentionOf(row.retentionSet, row.retentionDays),
   };
 }

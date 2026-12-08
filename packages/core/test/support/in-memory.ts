@@ -576,6 +576,10 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
       },
     },
     mediaUsage: {
+      find: (fleetId) => {
+        const usage = state.mediaUsage.find((held) => held.fleetId === fleetId);
+        return Promise.resolve({ files: usage?.files ?? 0, bytes: usage?.bytes ?? 0 });
+      },
       findForUpdate: (fleetId) => {
         const usage = state.mediaUsage.find((held) => held.fleetId === fleetId);
         return Promise.resolve({ files: usage?.files ?? 0, bytes: usage?.bytes ?? 0 });
@@ -747,7 +751,7 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
         const set = state.fleetLimitSettings.find((held) => held.fleetId === fleetId);
         return Promise.resolve(
           set
-            ? { ships: set.ships, dailyMessages: set.dailyMessages, schedulesPerShip: set.schedulesPerShip, minimumScheduleInterval: set.minimumScheduleInterval, retention: set.retention }
+            ? { ships: set.ships, dailyMessages: set.dailyMessages, schedulesPerShip: set.schedulesPerShip, minimumScheduleInterval: set.minimumScheduleInterval, mediaStorage: set.mediaStorage, retention: set.retention }
             : FOLLOWING_DEFAULTS,
         );
       },
@@ -2231,6 +2235,7 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
       messagesSince: state.messages.filter((message) => message.fleetId === fleet.id && message.createdAt >= window.since).length,
       lastActivityAt: times.length === 0 ? null : new Date(Math.max(...times)),
       storage: state.messages.filter((message) => message.fleetId === fleet.id).reduce((bytes, message) => bytes + plainBytesOf(message.payload), 0),
+      mediaBytes: state.mediaUsage.find((usage) => usage.fleetId === fleet.id)?.bytes ?? 0,
       messagesPerUtcDay: Object.entries(
         Object.groupBy(
           state.messages.filter((message) => message.fleetId === fleet.id && message.createdAt >= window.firstDay),
@@ -2258,6 +2263,7 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
     configured: (fleetId) => configuredLimits(tx, fleetId),
     activeShips: (fleetId) => Promise.resolve(state.ships.filter((ship) => ship.fleetId === fleetId && ship.retiredAt === null && ship.kind !== 'viewer').length),
     messagesOn: (fleetId, day) => Promise.resolve(state.messages.filter((message) => message.fleetId === fleetId && utcDayStart(message.createdAt).getTime() === day.getTime()).length),
+    mediaBytes: (fleetId) => Promise.resolve(state.mediaUsage.find((usage) => usage.fleetId === fleetId)?.bytes ?? 0),
     keptFrom: (fleetId) => Promise.resolve(state.fleetPrunes.find((row) => row.fleetId === fleetId)?.keptFrom ?? null),
   };
 

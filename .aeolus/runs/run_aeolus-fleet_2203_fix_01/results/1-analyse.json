@@ -1,0 +1,59 @@
+{
+  "task": "run-aeolus-fleet-2203-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2203",
+  "status": "done",
+  "decision": "ready",
+  "size": "small",
+  "runId": "run_aeolus-fleet_2203_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "summary": "Two existing desktop story modules use undefined defaultViewport names; fix using the proven globals/options pattern and width assertions.",
+  "cause": "Both files set legacy parameters.viewport.defaultViewport to desktop1440 or desktop1920, but the local preview defines neither desktop option and the stories never assert the actual browser width.",
+  "plan": "Test first: add exact width assertions to the four desktop play callbacks, observe failure under original metadata, then declare both options and select each using globals.viewport.value; preserve MCP's existing tab-spacing checks and rerun both complete story modules.",
+  "criteria": [
+    {
+      "criterion": "The Rule sets Desktop1440 and Desktop1920 stories declare the desktop viewport options, select the matching viewport via globals, and assert actual browser widths of 1440 and 1920 px respectively.",
+      "met": false,
+      "evidence": "rule-sets-panel.stories.tsx:219-220 currently uses defaultViewport and has no width assertion.",
+      "id": "AC1"
+    },
+    {
+      "criterion": "The MCP page Desktop1440 and Desktop1920 stories declare the desktop viewport options, select the matching viewport via globals, and assert actual browser widths of 1440 and 1920 px respectively.",
+      "met": false,
+      "evidence": "mcp-page.stories.tsx:315-321 currently uses defaultViewport and has no width assertion.",
+      "id": "AC2"
+    },
+    {
+      "criterion": "The MCP Desktop1440 and Phone stories retain the existing 16 px relationship between the tabs and content; the existing story behaviour remains green.",
+      "met": false,
+      "evidence": "mcp-page.stories.tsx:304-319 contains expectContentBelowTabs; its 1440 check has not yet run at the requested width.",
+      "id": "AC3"
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version.\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\nLoaded Prisma config from prisma.config.ts.\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 589ms\n\nadded 899 packages in 18s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2203_fix_01/requirements.md"
+  ]
+}

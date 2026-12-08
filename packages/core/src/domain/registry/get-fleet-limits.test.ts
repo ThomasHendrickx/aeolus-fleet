@@ -8,6 +8,8 @@ import { createGetFleetLimits, type GetFleetLimits } from './get-fleet-limits.js
 import { createSetInstallationSettings } from './set-installation-settings.js';
 import { NO_INSTALLATION_SETTINGS } from './limits.js';
 
+const GB = 1024 ** 3;
+
 let core: InMemoryCore;
 let getLimits: GetFleetLimits;
 let fleetId: FleetId;
@@ -28,17 +30,18 @@ describe("reading a fleet's limits", () => {
         dailyMessages: { setting: { kind: 'default' }, applies: null },
         schedulesPerShip: { setting: { kind: 'default' }, applies: null },
         minimumScheduleInterval: { setting: { kind: 'default' }, applies: null },
+        mediaStorage: { setting: { kind: 'default' }, applies: null },
         retention: { setting: { kind: 'default' }, applies: null },
       },
     });
   });
 
   it('follows a default as it changes', async () => {
-    unwrap(await createSetInstallationSettings({ uow: core.uow })({ ...NO_INSTALLATION_SETTINGS, defaultShipLimit: 10, defaultDailyMessageLimit: 1000, defaultRetentionDays: 30, fleetCap: null }));
+    unwrap(await createSetInstallationSettings({ uow: core.uow })({ ...NO_INSTALLATION_SETTINGS, defaultShipLimit: 10, defaultDailyMessageLimit: 1000, defaultMediaStorageLimit: 5 * GB, defaultRetentionDays: 30, fleetCap: null }));
 
     await expect(getLimits({ fleetId })).resolves.toMatchObject({
       isOk: true,
-      value: { ships: { applies: 10 }, dailyMessages: { applies: 1000 }, retention: { applies: 30 } },
+      value: { ships: { applies: 10 }, dailyMessages: { applies: 1000 }, mediaStorage: { applies: 5 * GB }, retention: { applies: 30 } },
     });
   });
 

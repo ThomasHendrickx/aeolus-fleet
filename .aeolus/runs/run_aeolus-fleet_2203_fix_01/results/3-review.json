@@ -1,0 +1,72 @@
+{
+  "task": "run-aeolus-fleet-2203-fix-01-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2203",
+  "status": "done",
+  "decision": "changes",
+  "runId": "run_aeolus-fleet_2203_fix_01",
+  "step": 3,
+  "stage": "review",
+  "summary": "Request changes: the four desktop stories now prove 1440 and 1920 px, but the new meta viewport options drop mobile1 in the Storybook viewer, so both Phone stories open at 1440 (B1).",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "The Rule sets Desktop1440 and Desktop1920 stories declare the desktop viewport options, select the matching viewport via globals, and assert actual browser widths of 1440 and 1920 px respectively.",
+      "met": true,
+      "evidence": "rule-sets-panel.stories.tsx:31-38 options, :228/:236 globals, width asserts in play; console:stories 55/55 at fb35b1868, red in a1670fa25."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The MCP page Desktop1440 and Desktop1920 stories declare the desktop viewport options, select the matching viewport via globals, and assert actual browser widths of 1440 and 1920 px respectively.",
+      "met": true,
+      "evidence": "mcp-page.stories.tsx:175-182 options, :324-338 globals and width asserts; console:stories 55/55 at fb35b1868."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The MCP Desktop1440 and Phone stories retain the existing 16 px relationship between the tabs and content; the existing story behaviour remains green.",
+      "met": true,
+      "evidence": "expectContentBelowTabs still runs in Phone and Desktop1440; both modules 55/55 in console:stories (addon-vitest merges MINIMAL_VIEWPORTS). Viewer-side Phone regression is B1."
+    }
+  ],
+  "findings": [],
+  "commit": "fb35b186886a6cf8808e3c5b0ff088fb1da686d4",
+  "blocking": [
+    {
+      "id": "B1",
+      "file": "packages/console/features/trierarchs/ui/organisms/rule-sets-panel.stories.tsx",
+      "finding": "Meta-level parameters.viewport.options in rule-sets-panel.stories.tsx:31 and mcp-page.stories.tsx:175 replace Storybook's default viewport list in the viewer (manager useViewport defaults to MINIMAL_VIEWPORTS only when options is absent; resolveViewport falls back to the first option), so each module's Phone story (mobile1) opens at Desktop 1440 and the viewer loses phone/tablet sizes. Fix: spread MINIMAL_VIEWPORTS from 'storybook/viewport' into both metas' options."
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "tail": "ges have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.",
+      "attempts": 1
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "lessons": [
+    {
+      "text": "In Storybook 10, a meta-level parameters.viewport.options replaces the default viewports in the viewer (not in addon-vitest, which merges MINIMAL_VIEWPORTS), so stories using mobile1 silently fall back to the first option; spread MINIMAL_VIEWPORTS when adding custom viewport options.",
+      "paths": [
+        "packages/console/**/*.stories.tsx"
+      ]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2203_fix_01/review-1.md"
+  ]
+}

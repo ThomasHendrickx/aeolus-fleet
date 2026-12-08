@@ -371,6 +371,7 @@ describe("the fleet's schedules per ship limit", () => {
       dailyMessages: { kind: 'default' },
       schedulesPerShip: { kind: 'fleet', limit: null },
       minimumScheduleInterval: { kind: 'default' },
+      mediaStorage: { kind: 'default' },
       retention: { kind: 'default' },
     });
 
