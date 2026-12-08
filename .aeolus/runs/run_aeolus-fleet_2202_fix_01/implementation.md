@@ -36,3 +36,36 @@ The runner rejected the initial component relocation under its size and red-firs
 ```yaml
 decision: done
 ```
+
+## Fix, step 5
+
+**Summary**
+
+- B1: moved the Not handled regression tests beside the shared component and included shared component tests in console:unit.
+- B2: fall back to the trimmed original Markdown first line if its parsed summary is empty. An empty original line stays empty.
+
+**Acceptance criteria**
+
+- [x] AC1: Health retains readable Markdown words and a non-empty first line for wordless markup, including fences, rules and definitions.
+- [x] AC2: both Not handled layouts preserve the readable previews and controls; the test sits beside the component.
+- [x] AC3: Kept message previews and links are unchanged by the fix.
+- [x] AC4: literal text and JSON, truncation, metadata and actions retain their previous behavior.
+- [x] AC5: all three surfaces still share the same parser and fallback.
+
+**How to verify**
+
+- Four new fallback examples failed before the fix and all passed after it; 50 focused unit tests passed.
+- Full check:push passed: 539 unit files, 7614 tests passed and one skipped; 324 gate integration tests passed, typecheck, lint and query plans passed.
+- All three PR description checks passed.
+
+**End-to-end scenarios affected**
+
+None. No end-to-end specs were run.
+
+**Notes for reviewer**
+
+Both blocking findings are fixed. The fallback is restricted to empty Markdown summaries; plain text and JSON remain literal.
+
+```yaml
+decision: done
+```
