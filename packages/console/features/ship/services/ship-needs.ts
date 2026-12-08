@@ -44,18 +44,25 @@ function openQuestions(questions: readonly OpenQuestion[], now: Date): ShipNeed[
   ];
 }
 
-function openApprovals(open: number, requests: readonly OpenQuestion[]): ShipNeed[] {
+/**
+ * The trierarch of a ship counts its open approvals with its crew request. A
+ * ship crewed by hand has no crew request to count them: its open approvals
+ * are the approval requests it asked that wait. The chip jumps to the oldest
+ * request, or to the crew request on the Setup tab when none of them is read.
+ */
+function openApprovals(countedByTrierarch: number, requests: readonly OpenQuestion[]): ShipNeed[] {
+  const open = Math.max(countedByTrierarch, requests.length);
   if (open === 0) {
     return [];
   }
   const [oldest] = requests;
-  // Its trierarch counts them; the request itself shows in the Timeline once its page is loaded, and on the crew request until then.
   return [{ kind: 'openApprovals', text: `${counted(open, { one: 'approval', many: 'approvals' })} open`, target: oldest === undefined ? { kind: 'setup' } : { kind: 'message', messageId: oldest.messageId } }];
 }
 
 /**
  * The chips of a ship's header. An approval request is a question too
  * (docs/design/approval-path): it counts as an approval, never as both.
+ * `openApprovals` is what its crew request counts; 0 for a ship without one.
  */
 export function shipNeedsOf(needs: { way: ShipWay | undefined; openQuestions: readonly OpenQuestion[]; openApprovals: number; now: Date }): ShipNeed[] {
   const { way, now } = needs;

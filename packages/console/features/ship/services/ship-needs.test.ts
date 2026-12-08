@@ -44,6 +44,16 @@ describe('the chips of a ship’s header', () => {
     expect(needs).toEqual([{ kind: 'openApprovals', text: '1 approval open', target: { kind: 'message', messageId: messageId('ap01') } }]);
   });
 
+  it('counts the approval requests that wait for a ship crewed by hand, which has no crew request to count them', () => {
+    // Given two approval requests the ship asked its owner, and no count from a trierarch
+    const requests = [aQuestion({ messageId: messageId('ap01'), isApproval: true }), aQuestion({ messageId: messageId('ap02'), isApproval: true, askedAt: minutesAgo(4) })];
+
+    const needs = shipNeedsOf({ way: undefined, openQuestions: requests, openApprovals: 0, now: NOW });
+
+    // Then they show as approvals, and jump to the oldest
+    expect(needs).toEqual([{ kind: 'openApprovals', text: '2 approvals open', target: { kind: 'message', messageId: messageId('ap01') } }]);
+  });
+
   it('jumps to the Setup tab for approvals whose request the Timeline has not loaded', () => {
     expect(shipNeedsOf({ way: undefined, openQuestions: [], openApprovals: 2, now: NOW })).toEqual([{ kind: 'openApprovals', text: '2 approvals open', target: { kind: 'setup' } }]);
   });
