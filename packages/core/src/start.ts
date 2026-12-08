@@ -27,6 +27,7 @@ export async function start(): Promise<void> {
     accountTokenIssuer: config.accountTokenIssuer,
     ...(config.kms === undefined ? {} : { keyVault: createAwsKmsKeyVault(config.kms) }),
     ...(config.mediaStore === undefined ? {} : { mediaStore: createS3MediaStore(config.mediaStore) }),
+    mediaTransfersAtOnce: config.mediaTransfersAtOnce,
   });
   for (const warning of startupWarnings(config)) {
     server.log.warn(warning);

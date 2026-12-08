@@ -54,6 +54,8 @@ export interface AppOptions {
   keyVault?: KeyVault;
   /** The server's media store (decision 0076); unset, the server takes no media. */
   mediaStore?: MediaStore;
+  /** How many media transfers the server carries at once (decision 0076, R15); 8 unless set. */
+  mediaTransfersAtOnce?: number;
 }
 
 /** How often core runs the 10 and 60 minute clocks: argo hears of an overdue delivery within this of its clock running out. */
@@ -109,6 +111,7 @@ export function createApp(options: AppOptions): FastifyInstance {
     accountTokenSignatures: accountTokenSignaturesOf(options.accountTokenIssuer, clock),
     ...(options.keyVault === undefined ? {} : { keyVault: options.keyVault }),
     ...(options.mediaStore === undefined ? {} : { mediaStore: options.mediaStore }),
+    ...(options.mediaTransfersAtOnce === undefined ? {} : { mediaTransfersAtOnce: options.mediaTransfersAtOnce }),
     hasInstallation: options.installationToken !== undefined,
   });
   const server = buildHttpServer({

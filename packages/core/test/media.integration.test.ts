@@ -11,6 +11,7 @@ import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
 import { createS3MediaStore } from '../src/adapters/s3/s3-media-store.js';
 import { createApp } from '../src/app.js';
 import type { MediaStore } from '../src/domain/messaging/media-store.js';
+import { DEFAULT_MEDIA_TRANSFERS_AT_ONCE, mediaTransfers } from '../src/domain/messaging/media-transfers.js';
 import { createPutMedia, type MediaToPut } from '../src/domain/messaging/put-media.js';
 import type { ShipCaller } from '../src/domain/shared/caller.js';
 import { newKey } from '../src/testing/keys.js';
@@ -423,6 +424,7 @@ describe('a put whose last transaction fails (the guarantee: a forced failure st
       ids: createIdGenerator(),
       store,
       checkValues: sha256MediaCheckValues,
+      transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE),
     });
 
     await expect(failing(scout, aPut(someBytes(400 * KB)))).rejects.toThrow('forced failure');

@@ -129,6 +129,7 @@ const ERROR_CODES: Record<DomainErrorKind, TRPCError['code']> = {
   // The media store refused or did not answer: nothing was stored, and the same call again may pass (decision 0076).
   MEDIA_STORE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   MEDIA_LENGTH_MISMATCH: 'BAD_REQUEST',
+  MEDIA_TRANSFERS_BUSY: 'SERVICE_UNAVAILABLE',
   INVALID_MEDIA_NAME: 'BAD_REQUEST',
   INVALID_MEDIA_LENGTH: 'BAD_REQUEST',
   INVALID_MEETING_GOAL: 'BAD_REQUEST',

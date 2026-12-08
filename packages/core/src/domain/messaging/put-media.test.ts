@@ -8,7 +8,7 @@ import { newKey } from '../../testing/keys.js';
 import { refusalOf, unwrap } from '../../testing/result.js';
 import type { ShipCaller } from '../shared/caller.js';
 import type { MediaStore } from './media-store.js';
-import { createMediaTransfers, DEFAULT_MEDIA_TRANSFERS_AT_ONCE } from './media-transfers.js';
+import { mediaTransfers, DEFAULT_MEDIA_TRANSFERS_AT_ONCE } from './media-transfers.js';
 import { createPutMedia, type MediaToPut, type PutMedia } from './put-media.js';
 
 const NOW = '2026-12-08T12:00:00.000Z';
@@ -44,7 +44,7 @@ async function put(caller: ShipCaller, input: MediaToPut): Promise<MediaId> {
 
 /** A put with the store the use case is given, or none. */
 function putMediaWith(store: MediaStore | undefined, transfersAtOnce = DEFAULT_MEDIA_TRANSFERS_AT_ONCE): PutMedia {
-  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues, transfers: createMediaTransfers(transfersAtOnce) });
+  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues, transfers: mediaTransfers(transfersAtOnce) });
 }
 
 /**
@@ -292,7 +292,7 @@ describe('a sealed fleet, until media in a sealed fleet comes (decision 0076, S1
     let isRead = false;
     async function* watched(): AsyncGenerator<Uint8Array> {
       isRead = true;
-      yield someBytes(10);
+      yield await Promise.resolve(someBytes(10));
     }
 
     const refusal = refusalOf(await putMedia(scout, aPut(someBytes(10), { bytes: watched() })));
@@ -347,7 +347,7 @@ describe('more transfers at once than the server carries (decision 0076, R15, A6
     let isRead = false;
     async function* watched(): AsyncGenerator<Uint8Array> {
       isRead = true;
-      yield someBytes(10, 3);
+      yield await Promise.resolve(someBytes(10, 3));
     }
 
     // When a third put comes.
