@@ -4,14 +4,14 @@ import type { DeliveryId, MessageRecipient, Party, NeedsAttentionDelivery } from
 import { ChevronRight, CircleCheck, RotateCw } from 'lucide-react';
 
 import { LoadingSkeleton, Button, classNames, EmptyState, InlineError, StatusBadge } from '@aeolus-fleet/ui';
-import { messagePreviewOf } from '../../../../lib/message-text';
-import { attentionReason, canResend } from '../../../../lib/needs-attention';
-import { isJson } from '../../../../lib/payload';
-import { clockTime, duration, fullDateTime, shortDateTime } from '../../../../lib/relative-time';
-import { OPERATOR_NAME } from '../../../../lib/sentence';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../../../components/atoms/table';
-import { ShipName } from '../../../../components/molecules/ship-name';
-import { recipientGroupWords } from '../../../../lib/recipient';
+import { messagePreviewOf } from '../../lib/message-text';
+import { attentionReason, canResend } from '../../lib/needs-attention';
+import { isJson } from '../../lib/payload';
+import { clockTime, duration, fullDateTime, shortDateTime } from '../../lib/relative-time';
+import { OPERATOR_NAME } from '../../lib/sentence';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../atoms/table';
+import { ShipName } from '../molecules/ship-name';
+import { recipientGroupWords } from '../../lib/recipient';
 
 interface NeedsAttentionListProps {
   /** Oldest first, as the server lists them. */
