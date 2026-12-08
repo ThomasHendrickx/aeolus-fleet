@@ -29,3 +29,16 @@ export type PutMediaInput = z.infer<typeof putMediaInputSchema>;
 export const putMediaOutputSchema = z.object({ mediaId: idSchema('media') });
 
 export type PutMediaOutput = z.infer<typeof putMediaOutputSchema>;
+
+/** Metadata of a file named by a message, never its content (R7). */
+export const mediaMetadataSchema = z.object({
+  id: idSchema('media'),
+  name: mediaNameSchema.nullable(),
+  contentType: contentTypeSchema,
+  bytes: z.number().int().nonnegative(),
+});
+
+export type MediaMetadata = z.infer<typeof mediaMetadataSchema>;
+
+/** Omitted for messages naming no files. */
+export const messageMediaSchema = z.array(mediaMetadataSchema).optional();

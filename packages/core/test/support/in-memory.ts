@@ -1,6 +1,6 @@
 import { meetingListCursor, type ListedMeeting } from '../../src/domain/messaging/meeting-list.js';
 import type { CommissionApproval, CommissionApprovalRepository } from '../../src/domain/registry/commission-approval.js';
-import { createIdGenerator, readMeetingsCursor, isConventionContentType, idSchema, LEASE_END_REASONS, PING_CONTENT_TYPE, type DeliveryId, type FeatureFlag, type FleetId, type IdGenerator, type LabelValueId, type LeaseWaker, type MediaId, type MessageId, type ShipId } from '@aeolus-fleet/common';
+import { createIdGenerator, readMeetingsCursor, isConventionContentType, idSchema, LEASE_END_REASONS, PING_CONTENT_TYPE, type DeliveryId, type FeatureFlag, type FleetId, type IdGenerator, type LabelValueId, type LeaseWaker, type MediaId, type MediaMetadata, type MessageId, type ShipId } from '@aeolus-fleet/common';
 
 import type { ConsoleSession } from '../../src/domain/identity/console-session.js';
 import type { Credential } from '../../src/domain/identity/credential.js';
@@ -618,6 +618,17 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
             .filter((file) => file.fleetId === fleetId && mediaIds.includes(file.id) && file.state === 'stored' && (file.shipId === shipId || isNamedTo(file.id)))
             .map((file) => file.id),
         );
+      },
+      namesOf: (fleetId, messageIds) => {
+        const result = new Map<MessageId, MediaMetadata[]>();
+        for (const named of state.messageMedia.filter((name) => name.fleetId === fleetId && messageIds.includes(name.messageId)).sort((a, b) => a.place - b.place)) {
+          const file = state.mediaFiles.find((held) => held.fleetId === fleetId && held.id === named.mediaId);
+          if (file === undefined) continue;
+          const names = result.get(named.messageId) ?? [];
+          names.push({ id: file.id, name: file.name, contentType: file.contentType, bytes: file.bytes });
+          result.set(named.messageId, names);
+        }
+        return Promise.resolve(result);
       },
       namedBy: (fleetId, messageId) =>
         Promise.resolve(

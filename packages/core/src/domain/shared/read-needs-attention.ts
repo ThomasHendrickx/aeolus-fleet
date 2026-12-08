@@ -6,7 +6,7 @@ import { partiesOf, withPing, type NeedsAttentionState, type ShipHistory, type S
 import type { Page } from './page.js';
 import { listedNeedsAttention } from './plain-history.js';
 import { ok, type Result } from './result.js';
-import type { ListedPayload, PayloadSealing } from '../messaging/public.js';
+import type { MediaReadTx, ListedPayload, PayloadSealing } from '../messaging/public.js';
 
 export type ReadNeedsAttention = (
   caller: Caller,
@@ -23,11 +23,11 @@ export type ReadNeedsAttention = (
  * checked before this runs. In a sealed fleet each payload is unsealed, or
  * marked unreadable when its key cannot be had (decision 0068, B9).
  */
-export function createReadNeedsAttention(deps: { history: ShipHistory; readReach: ReadReachOf; sealing: PayloadSealing }): ReadNeedsAttention {
+export function createReadNeedsAttention(deps: MediaReadTx & { history: ShipHistory; readReach: ReadReachOf; sealing: PayloadSealing }): ReadNeedsAttention {
   return async (caller, { shipId, state, cursor, limit = PAGE_SIZE_DEFAULT }) => {
     const [page, reach] = await Promise.all([deps.history.needsAttention(caller.fleetId, { shipId, state, cursor, limit }), deps.readReach(caller)]);
     const entries = page.items.filter((entry) => readsMessage(reach, partiesOf(entry.message, entry.ship)));
-    const listed = await listedNeedsAttention({ sealing: deps.sealing, fleetId: caller.fleetId }, entries);
+    const listed = await listedNeedsAttention({ mediaFiles: deps.mediaFiles, sealing: deps.sealing, fleetId: caller.fleetId }, entries);
     return ok({ items: listed.map((entry) => ({ ...entry, message: withPing(entry.message) })), nextCursor: page.nextCursor });
   };
 }

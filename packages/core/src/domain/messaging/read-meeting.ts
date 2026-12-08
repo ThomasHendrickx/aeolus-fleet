@@ -13,8 +13,9 @@ import { readCall, type CallRead } from './call-round.js';
 import type { MessageRepository } from './ports.js';
 import type { Participant } from './meeting.js';
 import type { MeetingRepository } from './ports.js';
+import { mediaOf, type MediaReadTx, type MessageMediaRead } from './media-read.js';
 
-export interface ReadMeetingTx extends Omit<CheckReachTx, 'reachRefusals'> {
+export interface ReadMeetingTx extends MediaReadTx, Omit<CheckReachTx, 'reachRefusals'> {
   meetings: Pick<MeetingRepository, 'find' | 'contributions' | 'latestCall' | 'findCall' | 'progressPage' | 'closedCallCount' | 'callNumber'>;
   messages: Pick<MessageRepository, 'findMany'>;
   ships: Pick<ShipRepository, 'find' | 'findMany' | 'listActiveOfType'>;
@@ -43,7 +44,7 @@ function participantState(participant: Participant): ParticipantState {
 }
 
 /** One contribution as the read shows it. */
-export interface ContributionRead {
+export interface ContributionRead extends MessageMediaRead {
   callId: MessageId | null;
   isLate: boolean;
   messageId: MessageId;
@@ -121,13 +122,14 @@ export function createReadMeeting(deps: { uow: UnitOfWork<ReadMeetingTx>; sealin
       const names = new Map(participants.map((participant) => [participant.id, participant.name]));
       const party = async (shipId: ShipId): Promise<MeetingParty> => ({ id: shipId, name: names.get(shipId) ?? (await tx.ships.find(fleetId, shipId))?.name ?? shipId });
       const page = await tx.meetings.contributions(fleetId, { meetingId, cursor: input.cursor, limit: input.limit });
+      const media = await tx.mediaFiles.namesOf(fleetId, page.items.map(({ id }) => id));
       const items: ContributionRead[] = [];
       for (const message of page.items) {
         const payload = listedUnsealed(keys, { row: { fleetId, rowId: message.id }, payload: message.payload });
         if (!payload.isOk) {
           return payload;
         }
-        items.push({ isLate: message.isLate ?? false, callId: message.callId ?? null, messageId: message.id, sender: await party(message.senderShipId), senderLeaseId: message.senderLeaseId, payload: payload.value, contentType: message.contentType, model: message.model, sentAt: message.createdAt });
+        items.push({ ...mediaOf(media, message.id), isLate: message.isLate ?? false, callId: message.callId ?? null, messageId: message.id, sender: await party(message.senderShipId), senderLeaseId: message.senderLeaseId, payload: payload.value, contentType: message.contentType, model: message.model, sentAt: message.createdAt });
       }
       const requests: MicRead['requests'] = [];
       for (const request of meeting.micRequests) {

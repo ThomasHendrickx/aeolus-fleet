@@ -9,8 +9,9 @@ import { withDataKeys, type DataKeysNeeded, type PayloadSealing } from './data-k
 import { rereadDelivery, type RereadRefusal } from './delivery.js';
 import type { DeliveryRepository, MessageRepository } from './ports.js';
 import { receivedDeliveryOf, type ReceivedDelivery } from './receive-deliveries.js';
+import { mediaOf, type MediaReadTx } from './media-read.js';
 
-export interface ReadDeliveryTx extends HoldLeaseTx, FindSenderTx {
+export interface ReadDeliveryTx extends MediaReadTx, HoldLeaseTx, FindSenderTx {
   leases: Pick<LeaseRepository, 'findOpenByIdForShare' | 'findCrewed'>;
   ships: Pick<ShipRepository, 'find'>;
   deliveries: Pick<DeliveryRepository, 'find'>;
@@ -58,6 +59,7 @@ export function createReadDelivery(deps: { uow: UnitOfWork<ReadDeliveryTx>; seal
       if (!received.isOk) {
         return received;
       }
-      return ok({ ...received.value, state: delivery.state });
+      const media = await tx.mediaFiles.namesOf(crew.fleetId, [message.id]);
+      return ok({ ...received.value, ...mediaOf(media, message.id), state: delivery.state });
     }));
 }

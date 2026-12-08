@@ -23,3 +23,5 @@ export {
 } from './data-keys.js';
 export { isSealedPayload, type StoredPayload } from './sealed-payload.js';
 export { qualifyJourneyMessage } from './journey-message.js';
+
+export { mediaOf, type MediaReadTx, type MessageMediaRead } from './media-read.js';

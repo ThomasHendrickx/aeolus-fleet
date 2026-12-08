@@ -5,7 +5,7 @@ import { isShipCaller, type Caller } from './caller.js';
 import type { HistoryParty, ShipHistory } from './history.js';
 import { listedInboxEntries, type ListedInboxEntry } from './plain-history.js';
 import { ok, type Result } from './result.js';
-import type { PayloadSealing } from '../messaging/public.js';
+import type { MediaReadTx, PayloadSealing } from '../messaging/public.js';
 import type { Page } from './page.js';
 
 export type ReadInbox = (caller: Caller, input: { filter: InboxFilter; cursor?: DeliveryId; limit?: number }) => Promise<Result<Page<ListedInboxEntry, DeliveryId>, never>>;
@@ -44,13 +44,13 @@ export async function inboxReadOf(
  * sealed fleet each payload is unsealed, or marked unreadable when its key
  * cannot be had (decision 0068, B9).
  */
-export function createReadInbox(deps: { history: ShipHistory; ships: Pick<ShipRepository, 'findOperatorShip'>; readReach: ReadReachOf; sealing: PayloadSealing }): ReadInbox {
+export function createReadInbox(deps: MediaReadTx & { history: ShipHistory; ships: Pick<ShipRepository, 'findOperatorShip'>; readReach: ReadReachOf; sealing: PayloadSealing }): ReadInbox {
   return async (caller, { filter, cursor, limit = PAGE_SIZE_DEFAULT }) => {
     const inbox = await inboxReadOf(deps, caller);
     if (!inbox) {
       return ok({ items: [], nextCursor: null });
     }
     const page = await deps.history.inbox(caller.fleetId, { shipId: inbox.shipId, filter, cursor, limit });
-    return ok({ items: await listedInboxEntries({ sealing: deps.sealing, fleetId: caller.fleetId }, page.items.filter(inbox.reads)), nextCursor: page.nextCursor });
+    return ok({ items: await listedInboxEntries({ mediaFiles: deps.mediaFiles, sealing: deps.sealing, fleetId: caller.fleetId }, page.items.filter(inbox.reads)), nextCursor: page.nextCursor });
   };
 }

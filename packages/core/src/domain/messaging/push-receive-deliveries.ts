@@ -11,8 +11,9 @@ import { pushReceiveDelivery } from './delivery.js';
 import type { DeliveryRepository } from './ports.js';
 import { receivedDeliveryOf, type ReceivedDelivery, type ReceiveRefusal } from './receive-deliveries.js';
 import { receiveMax } from './receive-max.js';
+import { mediaOf, type MediaReadTx } from './media-read.js';
 
-export interface PushReceiveDeliveriesTx extends HoldLeaseTx, FindSenderTx {
+export interface PushReceiveDeliveriesTx extends MediaReadTx, HoldLeaseTx, FindSenderTx {
   leases: Pick<LeaseRepository, 'findOpenByIdForShare' | 'markPushed' | 'findCrewed'>;
   ships: Pick<ShipRepository, 'find'>;
   deliveries: DeliveryRepository;
@@ -90,7 +91,8 @@ async function pushReceiptForCrew(
       handOverNumber: receipt.delivery.handOverNumber,
     });
   }
-  return ok({ ship: ship.value, deliveries: received });
+  const media = await tx.mediaFiles.namesOf(crew.fleetId, received.map(({ messageId }) => messageId));
+  return ok({ ship: ship.value, deliveries: received.map((entry) => ({ ...entry, ...mediaOf(media, entry.messageId) })) });
 }
 
 /**

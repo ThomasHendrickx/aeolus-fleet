@@ -1,7 +1,7 @@
 import type { FleetId, MediaId, MessageId, ShipId } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { agentCaller, crewAboard, hostedFleet, initialiseFleet, messagingUseCases, operatorCaller, registryUseCases, SESSION_MODEL } from '../../../test/support/core-fixtures.js';
+import { agentCaller, crewAboard, hostedFleet, historyUseCases, initialiseFleet, messagingUseCases, operatorCaller, registryUseCases, SESSION_MODEL } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { valueIdOf } from '../../../test/support/label-fixtures.js';
 import { inChunks, someBytes } from '../../../test/support/media-bytes.js';
@@ -221,6 +221,30 @@ describe('passing a media file on (decision 0076, M5, scenario 16)', () => {
   });
 });
 
+describe('a whole message read (decision 0076, R7, scenario 20)', () => {
+  it('answers only metadata, including unnamed files and their place order, on every delivery and exchange read', async () => {
+    const board = await aFilePutBy(scout);
+    const unnamed = unwrap(await messaging.putMedia(scout, { bytes: inChunks(someBytes(4)), contentType: 'image/jpeg', length: 4, idempotencyKey: newKey() })).mediaId;
+    const { messageId } = unwrap(await messaging.sendMessage(scout, aSend({ selector: { kind: 'type', type: 'lookout' }, media: [unnamed, board] })));
+    const expected = [{ id: unnamed, name: null, contentType: 'image/jpeg', bytes: 4 }, { id: board, name: 'board.png', contentType: 'image/png', bytes: 10 }];
+
+    const received = unwrap(await messaging.receiveDeliveries(lookout, {}));
+    const deliveryId = received.deliveries[0]?.deliveryId ?? core.ids('delivery');
+    unwrap(await messaging.acknowledgeDelivery(lookout, { deliveryId }));
+    const reread = unwrap(await messaging.readDelivery(lookout, { deliveryId }));
+    const record = unwrap(await messaging.readRecord(lookout, {}));
+    const exchange = unwrap(await messaging.readExchange(lookout, { otherShipId: scout.shipId }));
+    const pushedMessage = unwrap(await messaging.sendMessage(scout, aSend({ selector: { kind: 'ship', shipId: lookout.shipId }, media: [unnamed, board] })));
+    const pushed = unwrap(await messaging.pushReceiveDeliveries(lookout, {}));
+
+    expect(received.deliveries).toMatchObject([{ messageId, media: expected }]);
+    expect(reread).toMatchObject({ messageId, media: expected });
+    expect(record.items).toMatchObject([{ messageId, media: expected }]);
+    expect(exchange.items).toMatchObject([{ messageId, media: expected }]);
+    expect(pushed.deliveries).toMatchObject([{ messageId: pushedMessage.messageId, media: expected }]);
+  });
+});
+
 describe('a send to a label and a meeting contribution naming a file (decision 0076, R6, scenario 17)', () => {
   it('stores the names of a send to a label, as of a send to one ship', async () => {
     unwrap(await registryUseCases(core).defineLabel(argo, { key: 'team', values: ['bridge'] }));
@@ -231,6 +255,7 @@ describe('a send to a label and a meeting contribution naming a file (decision 0
     const { messageId } = unwrap(await messaging.sendMessage(scout, aSend({ selector: { kind: 'label', valueIds: [valueId] }, media: [board] })));
 
     expect(namesOf(messageId)).toEqual([{ mediaId: board, place: 1 }]);
+    expect(unwrap(await messaging.receiveDeliveries(lookout, {})).deliveries).toMatchObject([{ messageId, media: [{ id: board, name: 'board.png', contentType: 'image/png', bytes: 10 }] }]);
   });
 
   it('stores the names of a meeting contribution, and lets each participant that received it pass the file on', async () => {
@@ -238,7 +263,12 @@ describe('a send to a label and a meeting contribution naming a file (decision 0
     const board = await aFilePutBy(scout);
 
     const { messageId } = unwrap(await messaging.sendMessage(scout, aSend({ selector: { kind: 'meeting', meetingId }, media: [board] })));
-    unwrap(await messaging.receiveDeliveries(lookout, {}));
+    const received = unwrap(await messaging.receiveDeliveries(lookout, { max: 10 }));
+    const expected = [{ id: board, name: 'board.png', contentType: 'image/png', bytes: 10 }];
+    expect(received.deliveries.find((delivery) => delivery.messageId === messageId)).toMatchObject({ media: expected });
+    for (const participant of [scout, lookout]) {
+      expect(unwrap(await messaging.readMeeting(participant, { meetingId, limit: 20 })).contributions.items).toMatchObject([{ messageId, media: expected }]);
+    }
 
     expect(namesOf(messageId)).toEqual([{ mediaId: board, place: 1 }]);
     expect(unwrap(await messaging.sendMessage(lookout, aSend({ media: [board] }))).messageId).toMatch(/^msg_/);
@@ -259,6 +289,7 @@ describe('a question and a step naming media (decision 0076, R6, scenario 18)', 
     const payload = core.state.messages.find((held) => held.id === messageId)?.payload;
     expect(typeof payload === 'string' ? JSON.parse(payload) : payload).toEqual(question);
     expect(namesOf(messageId)).toEqual([{ mediaId: mockup, place: 1 }]);
+    expect(unwrap(await historyUseCases(core).readMessage(argo, { messageId }))).toMatchObject({ media: [{ id: mockup, name: 'board.png', contentType: 'image/png', bytes: 10 }] });
     expect(core.state.events.find((event) => event.type === 'MessageAccepted' && event.messageId === messageId)?.details).toMatchObject({ media: mockup });
   });
 

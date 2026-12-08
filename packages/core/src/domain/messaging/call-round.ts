@@ -13,6 +13,7 @@ import type { AcceptRefusal } from './message.js';
 import type { MeetingRepository, MessageRepository, RequestHasher } from './ports.js';
 import type { ShipRepository } from '../registry/public.js';
 import type { ContributionRead } from './read-meeting.js';
+import { mediaOf, type MediaReadTx } from './media-read.js';
 
 export interface CallReadTx {
   messages: Pick<MessageRepository, 'findMany'>;
@@ -30,9 +31,10 @@ export interface CallRead {
   answers: ContributionRead[];
 }
 /** Read every answer of one call, bounded by its opening participant snapshot. */
-export async function readCall(deps: { tx: CallReadTx; held: HeldDataKeys }, call: MeetingCall): Promise<Result<CallRead, DataKeysNeeded>> {
+export async function readCall(deps: { tx: CallReadTx & MediaReadTx; held: HeldDataKeys }, call: MeetingCall): Promise<Result<CallRead, DataKeysNeeded>> {
   const { tx, held } = deps;
   const rows = await answerRows(tx, call);
+  const media = await tx.mediaFiles.namesOf(call.fleetId, call.answers.map(({ messageId }) => messageId));
   const answers: ContributionRead[] = [];
   for (const answer of call.answers) {
     const message = rows.messages.get(answer.messageId);
@@ -40,7 +42,7 @@ export async function readCall(deps: { tx: CallReadTx; held: HeldDataKeys }, cal
     const payload = listedUnsealed(held, { row: { fleetId: call.fleetId, rowId: message.id }, payload: message.payload });
     if (!payload.isOk) return payload;
     const ship = rows.ships.get(answer.shipId);
-    answers.push({ isLate: answer.isLate ?? false, callId: call.id, messageId: message.id, sender: { id: answer.shipId, name: ship?.name ?? answer.shipId }, senderLeaseId: message.senderLeaseId, payload: payload.value, contentType: message.contentType, model: message.model, sentAt: message.createdAt });
+    answers.push({ ...mediaOf(media, message.id), isLate: answer.isLate ?? false, callId: call.id, messageId: message.id, sender: { id: answer.shipId, name: ship?.name ?? answer.shipId }, senderLeaseId: message.senderLeaseId, payload: payload.value, contentType: message.contentType, model: message.model, sentAt: message.createdAt });
   }
   return ok({ callId: call.id, expectedShipIds: call.expectedShipIds, silentShipIds: call.silentShipIds, notAskedShipIds: call.notAskedShipIds, lateAnswers: answers.filter((answer) => answer.isLate), deadline: call.deadline, openedAt: call.openedAt, closedAt: call.closedAt, answers: answers.filter((answer) => !answer.isLate) });
 }
