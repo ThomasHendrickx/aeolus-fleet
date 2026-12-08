@@ -466,6 +466,10 @@ export function createLiveFleetHandler(input: {
         reload(trpc.fleet.shipTimeline.infiniteQueryKey({ shipId: concerned }));
         // A turn report, a push receive or a lease end changes its side of the way.
         reload(trpc.fleet.shipWay.queryKey({ shipId: concerned }));
+        if (event.type === 'MessageAccepted') {
+          // A question it asked, its answer or its withdrawal changes which of its questions wait.
+          reload(trpc.fleet.shipOpenQuestions.queryKey({ shipId: concerned }));
+        }
       }
     }
     if (event.messageId !== null) {

@@ -203,7 +203,7 @@ describe('a ship’s Timeline as one stream', () => {
     expect(stream.messages.get(Q5)?.answer?.isSealed).toBe(true);
   });
 
-  it('says a question without an answer waits for one, and counts it open', () => {
+  it('says a question without an answer waits for one', () => {
     // Given the question before alex-person answered it
     const cards = exampleCards();
     cards.delete(A5);
@@ -211,15 +211,10 @@ describe('a ship’s Timeline as one stream', () => {
 
     const stream = timelineStream(entries, { shipId: SHIP.id, cards, isWorking: false });
 
-    expect(stream.messages.get(Q5)?.answer).toBeNull();
-    expect(stream.openQuestions).toEqual([{ messageId: Q5, to: ALEX, askedAt: at('00:28:26'), isApproval: false }]);
+    expect(stream.messages.get(Q5)).toMatchObject({ answer: null, stale: null });
   });
 
-  it('counts an answered question as no longer open', () => {
-    expect(timelineStream(exampleEntries(), { shipId: SHIP.id, cards: exampleCards(), isWorking: false }).openQuestions).toEqual([]);
-  });
-
-  it('counts a question its asker withdrew as no longer open, and marks it withdrawn', () => {
+  it('marks a question its asker withdrew as withdrawn: it waits no longer', () => {
     const cards = exampleCards();
     cards.delete(A5);
     const withdrawal = messageId('0wdr');
@@ -229,7 +224,6 @@ describe('a ship’s Timeline as one stream', () => {
     const stream = timelineStream(entries, { shipId: SHIP.id, cards, isWorking: false });
 
     expect(stream.messages.get(Q5)?.stale).toEqual({ kind: 'withdrawn', at: at('00:36:00') });
-    expect(stream.openQuestions).toEqual([]);
   });
 
   it('folds two or more events between messages into one line and shows a single event as its own row', () => {

@@ -1,4 +1,4 @@
-import type { ShipId } from '@aeolus-fleet/common';
+import { ANSWER_CONTENT_TYPE, QUESTION_CONTENT_TYPE, type ShipId } from '@aeolus-fleet/common';
 import type { FastifyInstance } from 'fastify';
 import type { Browser, BrowserContext, BrowserContextOptions, Locator, Page } from 'playwright';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -252,6 +252,48 @@ describe('the ship page', () => {
     const row = page.getByTestId('fleet-row-scout');
     await expect(row.getByTestId('fleet-runs-on').getByTestId('fleet-model-hint').textContent()).resolves.toMatch(/^claude-opus-5-5, Model, stated /);
     await row.getByText('Claude Code').first().waitFor();
+  });
+
+  it('keeps a question a ship asked in its header however many events came since, until it is answered', async () => {
+    // Given asker asked answerer a question, then sent more messages than the first page of its Timeline holds
+    const answerer = await crewedOverRest({ name: 'answerer', type: 'planner' });
+    const asker = await crewedOverRest({ name: 'asker', type: 'reviewer' });
+    const question = { id: '0b9f6f0e-3a54-4c9e-9a53-2f5f0f0d7a42', title: 'Table or cards for the overview?', context: '', options: [{ key: 1, label: 'A table', detail: '' }, { key: 2, label: 'Cards', detail: '' }] };
+    const asked = sentSchema.parse(
+      await asker.call('send', { selector: { kind: 'ship', name: 'answerer' }, contentType: QUESTION_CONTENT_TYPE, payload: JSON.stringify(question), idempotencyKey: 'ask-answerer' }),
+    ).messageId;
+    for (let sent = 0; sent < 21; sent += 1) {
+      await asker.call('send', { selector: { kind: 'ship', name: 'answerer' }, payload: `Note ${String(sent)} for the overview`, idempotencyKey: `note-${String(sent)}` });
+    }
+
+    // When argo opens asker's page
+    const page = await signedInPage();
+    await page.goto(`/ships/${asker.shipId}`);
+
+    // Then its header counts the question, though the Timeline's loaded events hold no card of it
+    const chip = page.getByTestId('ship-header').getByTestId('ship-need-openQuestions');
+    await chip.getByText(/^1 question waiting for answerer/).waitFor({ timeout: LIVE_TIMEOUT_MS });
+    await messageCardSaying(page.getByTestId('ship-timeline'), 'Note 20 for the overview').waitFor();
+    await expect(messageCardSaying(page.getByTestId('ship-timeline'), question.title).count()).resolves.toBe(0);
+
+    // When the chip is pressed
+    await chip.click();
+
+    // Then the question opens in its sheet, since no card of it is loaded
+    await page.waitForURL(`${web.url}/ships/${asker.shipId}?message=${asked}`);
+    await page.getByTestId('message-sheet').getByText(question.title).first().waitFor();
+
+    // When answerer answers it
+    await answerer.call('send', {
+      selector: { kind: 'ship', name: 'asker' },
+      contentType: ANSWER_CONTENT_TYPE,
+      payload: JSON.stringify({ questionId: question.id, option: 1 }),
+      inReplyTo: asked,
+      idempotencyKey: 'answer-asker',
+    });
+
+    // Then the question leaves the header, live
+    await chip.waitFor({ state: 'detached', timeout: LIVE_TIMEOUT_MS });
   });
 
   it("replies as argo from a message's sheet: the reply reaches its sender, naming the message", async () => {

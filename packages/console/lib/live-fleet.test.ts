@@ -391,6 +391,33 @@ describe('the live fleet (performance design, decision 3)', () => {
     live.close();
   });
 
+  it("reads a ship's open questions again when a message of the ship is accepted: a question it asked, its answer or its withdrawal", async () => {
+    const asker = aShip({});
+    const live = aLiveFleet({ 'fleet.shipOpenQuestions': () => ({ items: [], nextCursor: null }) });
+    live.show(new QueryObserver(live.queryClient, live.trpc.fleet.shipOpenQuestions.queryOptions({ shipId: asker.id, limit: 20 })));
+    await expect.poll(() => live.askedOf('fleet.shipOpenQuestions')).toBe(1);
+
+    live.onItem({ kind: 'event', event: anEvent('MessageAccepted', { shipId: asker.id, hasMessage: true }) });
+
+    await expect.poll(() => live.askedOf('fleet.shipOpenQuestions')).toBe(2);
+    live.close();
+  });
+
+  it("leaves a ship's open questions as read for an event that accepts no message, and for a message of another ship", async () => {
+    const asker = aShip({});
+    const live = aLiveFleet({ 'fleet.shipOpenQuestions': () => ({ items: [], nextCursor: null }) });
+    live.show(new QueryObserver(live.queryClient, live.trpc.fleet.shipOpenQuestions.queryOptions({ shipId: asker.id, limit: 20 })));
+    await expect.poll(() => live.askedOf('fleet.shipOpenQuestions')).toBe(1);
+
+    live.onItem({ kind: 'event', event: anEvent('TurnReported', { shipId: asker.id, hasMessage: false }) });
+    live.onItem({ kind: 'event', event: anEvent('DeliveryAcknowledged', { shipId: asker.id, hasMessage: true }) });
+    live.onItem({ kind: 'event', event: anEvent('MessageAccepted', { shipId: newId('ship'), hasMessage: true }) });
+    await settled();
+
+    expect(live.askedOf('fleet.shipOpenQuestions')).toBe(1);
+    live.close();
+  });
+
   it('reloads neither fleet.list nor the full health for any event', async () => {
     const builder = aShip({});
     const live = aLiveFleet({ 'fleet.list': () => [builder], 'fleet.health': () => ({}), 'fleet.listedShip': () => builder, 'fleet.stuckCount': () => ({ count: 0, oldestSince: null }) });

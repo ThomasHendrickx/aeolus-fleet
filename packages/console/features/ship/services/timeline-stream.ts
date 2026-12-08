@@ -95,15 +95,6 @@ export interface StreamFilter {
 
 export const NO_FILTER: StreamFilter = { categories: new Set(), withShipId: null };
 
-/** A question the page's ship asked that waits for its answer. */
-export interface OpenQuestion {
-  messageId: MessageId;
-  /** The ship it asked; null for a question to a type, a label or a meeting. */
-  to: Party | null;
-  askedAt: string;
-  isApproval: boolean;
-}
-
 export interface TimelineStream {
   items: StreamItem[];
   /** How many rows of each kind the events loaded so far hold; of messages, the cards. */
@@ -115,8 +106,6 @@ export interface TimelineStream {
   messages: ReadonlyMap<MessageId, StreamMessage>;
   /** The message that shows as a card for each message: itself, or the message it sits in. */
   cardOf: ReadonlyMap<MessageId, MessageId>;
-  /** The questions the ship asked that wait for an answer, oldest first. */
-  openQuestions: OpenQuestion[];
 }
 
 const MINUTE_MS = 60_000;
@@ -450,16 +439,6 @@ export function timelineStream(
   const isFiltering = filter.categories.size > 0 || filter.withShipId !== null;
   const items = isFiltering ? filtered(units, { filter, shipId }).map(itemOf) : folded(units, isWorking);
 
-  const openQuestions = [...messages.values()]
-    .flatMap((message): OpenQuestion[] => {
-      const card = message.card;
-      if (card?.content.kind !== 'question' || card.sender.id !== shipId || message.answer !== null || message.stale !== null) {
-        return [];
-      }
-      return [{ messageId: message.messageId, to: card.recipient.kind === 'ship' ? card.recipient.ship : null, askedAt: card.sentAt, isApproval: card.content.question.isApproval }];
-    })
-    .toSorted((one, other) => one.askedAt.localeCompare(other.askedAt));
-
   return {
     items,
     counts,
@@ -467,6 +446,5 @@ export function timelineStream(
     isFiltering,
     messages,
     cardOf: new Map([...messages.keys()].map((messageId) => [messageId, topOf(messageId, parentOf)])),
-    openQuestions,
   };
 }

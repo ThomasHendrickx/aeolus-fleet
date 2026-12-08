@@ -1,4 +1,4 @@
-import type { MessageId, ShipDetail, ShipWay, TimelineEntry } from '@aeolus-fleet/common';
+import type { MessageId, ShipDetail, ShipOpenQuestion, ShipWay, TimelineEntry } from '@aeolus-fleet/common';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
@@ -13,10 +13,14 @@ import {
   CRASHED_SHIP,
   PROBLEM_CARDS,
   PROBLEM_NOW,
+  PROBLEM_OPEN_QUESTIONS,
   PROBLEM_TIMELINE,
   PROBLEM_WAY,
   QUESTION_10,
   QUESTION_5,
+  THREAD_CARDS,
+  THREAD_NOW,
+  THREAD_TIMELINE,
   TRIERARCH_1,
   WORKING_CARDS,
   WORKING_NOW,
@@ -26,7 +30,7 @@ import {
 } from '../../../../lib/fixtures/ship-timeline.fixtures';
 import type { ShipMessageCard } from '../../../../lib/ship-message-card';
 import { crewRequestStage } from '../../../../lib/crew-request';
-import { shipNeedsOf } from '../../services/ship-needs';
+import { openQuestionsOf, shipNeedsOf } from '../../services/ship-needs';
 import { shipProblemsOf } from '../../services/ship-problem';
 import { SHIP_TABS, shipTabOf, type ShipTab } from '../../services/ship-tab';
 import { deliveryWayLines } from '../../services/ship-way';
@@ -51,6 +55,8 @@ interface ShipPageExampleProps {
   /** The questions and folds open as the page shows. */
   open?: readonly string[];
   filter?: StreamFilter;
+  /** The questions the ship asked that wait, as the fleet's read of its own answers them. */
+  asked?: readonly ShipOpenQuestion[];
 }
 
 const SETTINGS_ROWS = [
@@ -77,14 +83,14 @@ const LABELS = [
  * actions stand in for the ship-actions feature's buttons, which have their
  * own stories.
  */
-function ShipPageExample({ ship, way, entries, cards, now, tab: firstTab = SHIP_TABS.timeline, open = [], filter: firstFilter = NO_FILTER }: ShipPageExampleProps) {
+function ShipPageExample({ ship, way, entries, cards, now, tab: firstTab = SHIP_TABS.timeline, open = [], filter: firstFilter = NO_FILTER, asked = [] }: ShipPageExampleProps) {
   const [tab, setTab] = useState<ShipTab>(firstTab);
   const [filter, setFilter] = useState(firstFilter);
   const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(new Set(open));
   const [highlightedId, setHighlightedId] = useState<MessageId>();
   const stream = timelineStream(entries, { shipId: ship.id, cards, isWorking: way.lease?.turn?.turn === 'busy', filter });
   const problems = shipProblemsOf(ship, { way, crewStatusChangedAt: statusChangedAt(entries), now });
-  const needs = shipNeedsOf({ way, openQuestions: stream.openQuestions, openApprovals: ship.crewRequest?.approvals?.open ?? 0, now });
+  const needs = shipNeedsOf({ way, openQuestions: openQuestionsOf(asked, cards), openApprovals: ship.crewRequest?.approvals?.open ?? 0, now });
   const jumpToMessage = (messageId: MessageId) => {
     const cardId = stream.cardOf.get(messageId) ?? messageId;
     setTab(SHIP_TABS.timeline);
@@ -305,7 +311,7 @@ export const FilteredPhone: Story = { ...Filtered, globals: { viewport: { value:
 
 /** View 3: its crew request crashed. The problem leads, the report moves under Last report, Re-crew is the primary button, and each chip jumps to its item. */
 export const Problem: Story = {
-  args: { ship: CRASHED_SHIP, way: PROBLEM_WAY, entries: PROBLEM_TIMELINE, cards: PROBLEM_CARDS, now: PROBLEM_NOW, open: [] },
+  args: { ship: CRASHED_SHIP, way: PROBLEM_WAY, entries: PROBLEM_TIMELINE, cards: PROBLEM_CARDS, now: PROBLEM_NOW, open: [], asked: PROBLEM_OPEN_QUESTIONS },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByTestId('ship-problem')[0]).toHaveTextContent('Crew request crashed on trierarch-1');
@@ -316,6 +322,17 @@ export const Problem: Story = {
     const question = canvasElement.querySelector(`#message-${QUESTION_10}`);
     await expect(question).not.toBeNull();
     await waitFor(() => expect(within(question instanceof HTMLElement ? question : canvasElement).getByTestId('ship-message-question-detail')).toBeVisible());
+    await expectNoSidewaysScroll();
+  },
+};
+/** A question asked before the events the Timeline has loaded still counts in the header: the chip comes from the fleet's read of the ship's open questions, not from the loaded events. */
+export const OldQuestionStillWaits: Story = {
+  args: { ship: CRASHED_SHIP, way: WORKING_WAY, entries: THREAD_TIMELINE, cards: new Map([...THREAD_CARDS, ...PROBLEM_CARDS]), now: THREAD_NOW, asked: PROBLEM_OPEN_QUESTIONS },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The Timeline's loaded events hold no card of the question.
+    await expect(canvasElement.querySelector(`#message-${QUESTION_10}`)).toBeNull();
+    await expect(canvas.getByTestId('ship-need-openQuestions')).toHaveTextContent(/^1 question waiting for alex-person · /);
     await expectNoSidewaysScroll();
   },
 };

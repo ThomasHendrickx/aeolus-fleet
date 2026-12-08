@@ -1,4 +1,4 @@
-import { ANSWER_CONTENT_TYPE, idSchema, QUESTION_CONTENT_TYPE, type EventType, type MessageId, type Party, type ShipDetail, type ShipWay, type TimelineEntry } from '@aeolus-fleet/common';
+import { ANSWER_CONTENT_TYPE, idSchema, QUESTION_CONTENT_TYPE, type EventType, type MessageId, type Party, type ShipDetail, type ShipOpenQuestion, type ShipWay, type TimelineEntry } from '@aeolus-fleet/common';
 
 import { messageTextOf } from '../message-text';
 import type { CardQuestion, MessageCardContent, ShipMessageCard } from '../ship-message-card';
@@ -286,6 +286,9 @@ export const QUESTION_5 = messageId(104);
 export const QUESTION_10 = messageId(109);
 export const PR_LINK_MESSAGE = messageId(404);
 export const CHECK_MESSAGE = messageId(402);
+
+/** What the fleet answers for design-dashboard's open questions at 01:36 and after: its tenth question waits for alex-person since 01:05. */
+export const PROBLEM_OPEN_QUESTIONS: readonly ShipOpenQuestion[] = [{ messageId: QUESTION_10, questionId: questionUuid(9), asked: ALEX, askedAt: at('01:05:00') }];
 
 const MOCKUPS_ISSUE = { kind: 'url' as const, url: 'https://github.com/acme/acme-app/issues/42' };
 
