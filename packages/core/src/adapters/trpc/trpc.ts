@@ -120,6 +120,14 @@ const ERROR_CODES: Record<DomainErrorKind, TRPCError['code']> = {
   SERVER_STOPPING: 'SERVICE_UNAVAILABLE',
   IN_REPLY_TO_NOT_FOUND: 'NOT_FOUND',
   MESSAGE_LIMIT_REACHED: 'FORBIDDEN',
+  // The server has no media store: it takes no media, and nothing else changes (decision 0076).
+  MEDIA_NOT_AVAILABLE: 'NOT_IMPLEMENTED',
+  MEDIA_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
+  // The media store refused or did not answer: nothing was stored, and the same call again may pass (decision 0076).
+  MEDIA_STORE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+  MEDIA_LENGTH_MISMATCH: 'BAD_REQUEST',
+  INVALID_MEDIA_NAME: 'BAD_REQUEST',
+  INVALID_MEDIA_LENGTH: 'BAD_REQUEST',
   INVALID_MEETING_GOAL: 'BAD_REQUEST',
   INVALID_MEETING_END_TIME: 'BAD_REQUEST',
   MEETING_WITHOUT_INVITEES: 'BAD_REQUEST',
@@ -265,7 +273,9 @@ const ERROR_CODES: Record<DomainErrorKind, TRPCError['code']> = {
  * delivery reads its delivery code, not CONFLICT or FORBIDDEN, so a crew can
  * tell what became of that delivery, and that its crew token still holds (#832);
  * KEY_UNAVAILABLE, not SERVICE_UNAVAILABLE, so a crew can tell its fleet's
- * key is cut off from a server that is down, and wait (decision 0068).
+ * key is cut off from a server that is down, and wait (decision 0068); a
+ * put's own codes, so a crew can tell a server that takes no media, a file
+ * too large and a store to put the file to again (decision 0076).
  */
 const SHIP_REFUSAL_CODES = [
   'LEASE_ENDED',
@@ -281,6 +291,9 @@ const SHIP_REFUSAL_CODES = [
   'KEY_UNAVAILABLE',
   'IDEMPOTENCY_KEY_REUSED',
   'PLUGIN_NOT_FOUND',
+  'MEDIA_NOT_AVAILABLE',
+  'MEDIA_TOO_LARGE',
+  'MEDIA_STORE_UNAVAILABLE',
 ] as const satisfies readonly DomainErrorKind[];
 
 type ShipRefusalCodeKind = (typeof SHIP_REFUSAL_CODES)[number] | 'SCHEDULE_NOT_FOUND';

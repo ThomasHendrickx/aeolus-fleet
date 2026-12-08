@@ -1,10 +1,11 @@
 import type { MeetingCall } from './meeting-call.js';
-import type { DataKeyId, EventId, DeliveryId, FleetId, LeaseId, MeetingId, MessageId, ScheduleId, ScheduleState, ShipId, ShipKind } from '@aeolus-fleet/common';
+import type { DataKeyId, EventId, DeliveryId, FleetId, LeaseId, MediaId, MeetingId, MessageId, ScheduleId, ScheduleState, ShipId, ShipKind } from '@aeolus-fleet/common';
 
 import type { Page, PageQuery } from '../shared/page.js';
 import type { DataKeyAge, FleetSealing, KeyAvailability, StoredDataKey } from './fleet-sealing.js';
 import type { CompanyKeyReference, WrappedDataKey } from './key-vault.js';
 import type { RecoveryKey } from './recovery-key.js';
+import type { MediaFile } from './media-file.js';
 import type { Meeting } from './meeting.js';
 import type { ListedMeeting } from './meeting-list.js';
 import type { Delivery, Message } from './message.js';
@@ -534,4 +535,42 @@ export interface MessageMetadataFill {
 export interface MetadataFillIndexes {
   /** Builds each one that is not there or not valid; false means a build stopped or another core holds it. */
   build(): Promise<boolean>;
+}
+
+/** A ship's put, by the key the ship gave it. */
+export interface PutKey {
+  fleetId: FleetId;
+  shipId: ShipId;
+  idempotencyKey: string;
+}
+
+/** Outbound port: stores and finds media files (decision 0076), always within one fleet. */
+export interface MediaFileRepository {
+  /** Stores a new put in progress. */
+  create(file: MediaFile): Promise<void>;
+  /** The stored media file the ship put with this key, when there is one. */
+  findStoredByIdempotencyKey(key: PutKey): Promise<MediaFile | undefined>;
+  /** Stores the media file's new state. */
+  save(file: MediaFile): Promise<void>;
+  /** Removes a put in progress, once the media store holds nothing of it. */
+  removeInProgress(fleetId: FleetId, mediaId: MediaId): Promise<void>;
+}
+
+/** A fleet's media usage: its stored media files and their plain bytes (decision 0076, R16). */
+export interface MediaUsage {
+  files: number;
+  bytes: number;
+}
+
+/**
+ * Outbound port: each fleet's media usage, a rollup written in the units of
+ * work that store and remove a media file, never counted from history.
+ */
+export interface MediaUsageRepository {
+  /**
+   * The fleet's usage, held until the unit of work ends, so the fleet's puts
+   * commit one at a time. A fleet that stored no media file reads zero.
+   */
+  findForUpdate(fleetId: FleetId): Promise<MediaUsage>;
+  save(fleetId: FleetId, usage: MediaUsage): Promise<void>;
 }

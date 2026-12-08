@@ -21,6 +21,7 @@ import { repeatPass, type RepeatingPass } from './repeating-pass.js';
 import { startScheduleTimer } from './schedule-timer.js';
 import { createUseCases, systemClock } from './wiring.js';
 import type { KeyVault } from './domain/messaging/key-vault.js';
+import type { MediaStore } from './domain/messaging/media-store.js';
 
 export interface AppOptions {
   databaseUrl: string;
@@ -51,6 +52,8 @@ export interface AppOptions {
   accountTokenIssuer?: string;
   /** The installation's KMS for sealed fleets (decision 0068); unset, no fleet can be sealed. */
   keyVault?: KeyVault;
+  /** The server's media store (decision 0076); unset, the server takes no media. */
+  mediaStore?: MediaStore;
 }
 
 /** How often core runs the 10 and 60 minute clocks: argo hears of an overdue delivery within this of its clock running out. */
@@ -105,6 +108,7 @@ export function createApp(options: AppOptions): FastifyInstance {
     wakeStreams,
     accountTokenSignatures: accountTokenSignaturesOf(options.accountTokenIssuer, clock),
     ...(options.keyVault === undefined ? {} : { keyVault: options.keyVault }),
+    ...(options.mediaStore === undefined ? {} : { mediaStore: options.mediaStore }),
     hasInstallation: options.installationToken !== undefined,
   });
   const server = buildHttpServer({

@@ -1,4 +1,5 @@
 import { createAwsKmsKeyVault } from './adapters/kms/aws-kms-key-vault.js';
+import { createS3MediaStore } from './adapters/s3/s3-media-store.js';
 import { migrateDatabase } from './adapters/prisma/migrate.js';
 import { startTelemetry } from './adapters/telemetry/telemetry.js';
 import { createApp } from './app.js';
@@ -25,6 +26,7 @@ export async function start(): Promise<void> {
     installationToken: config.installationToken,
     accountTokenIssuer: config.accountTokenIssuer,
     ...(config.kms === undefined ? {} : { keyVault: createAwsKmsKeyVault(config.kms) }),
+    ...(config.mediaStore === undefined ? {} : { mediaStore: createS3MediaStore(config.mediaStore) }),
   });
   for (const warning of startupWarnings(config)) {
     server.log.warn(warning);
