@@ -1,0 +1,71 @@
+{
+  "task": "run-aeolus-fleet-2149-fix-02-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2149",
+  "runId": "run_aeolus-fleet_2149_fix_02",
+  "step": 1,
+  "stage": "analyse",
+  "status": "done",
+  "decision": "ready",
+  "size": "standard",
+  "summary": "Console-side latency isolated; trace the shared read/session gate and navigation before narrowing the fix.",
+  "cause": "The ticket isolates excess latency to console-side request handling, but the exact local cost is not established by the issue or static source. The shared console read handler awaits a fresh console.session remote check before dispatching each named read, and the navigation proxy also checks it. A fan-out of requests repeats that serial preflight and may expose transport/runtime contention. The actual fleet ship queries are direct, independent browser tRPC calls, not these wrappers, so the preflight alone does not prove the first-ship delay. Measure navigation gate, internal fetch and request queue phases before choosing the change.",
+  "plan": "First reproduce the reported navigation and paired console/downstream timings and add an isolated failing regression that exercises the measured bottleneck. Keep existing read/authorization boundaries. Use the existing telemetry and independent-read pattern and remove only the demonstrated console-side overhead; validate signed-in and refused sessions, slow independent reads, cards/list and shared callers, then measure the production-like before/after.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "For signed-in overview requests with healthy downstreams, console-owned API reads on the opening path answer close to the downstream reads; measure matching before/after spans and achieve p95 <100 ms, p99 <500 ms and errors <1% at the repository's target scale.",
+      "met": false,
+      "evidence": "Issue #2149 measurements and docs/design/performance/performance.md decisions 5 and 7; baseline reproduction and after measurement pending."
+    },
+    {
+      "id": "AC2",
+      "criterion": "With an already signed-in browser and a nonempty fleet, the first non-argo ship is visible within 2 seconds of overview navigation under the measured normal conditions, and within the 5-second page budget under comparable peak conditions.",
+      "met": false,
+      "evidence": "Issue #2149 browser measurements; e2e/harbour.e2e.test.ts and e2e/overview-list.e2e.test.ts supply functional setup; timing regression pending."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Independent reads and mutations do not hold up first ship rendering; cards and list, loading/error/retry, filters, live updates, navigation and account/plugin header data continue to work.",
+      "met": false,
+      "evidence": "Added must; e2e/console-reads-apart.e2e.test.ts, e2e/console-reads-beside-mutations.e2e.test.ts, e2e/overview-pages.e2e.test.ts, e2e/live-fleet.e2e.test.ts."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Live session checks, refusal status and words (including signed-in-elsewhere), unknown-read handling, fleet/account separation and authorization remain intact; no stale credential result or response reuse across requests.",
+      "met": false,
+      "evidence": "Added check; packages/console/lib/console-read.test.ts, console-gate.test.ts, e2e/console-reads-session-ended.e2e.test.ts, e2e/console-account-sign-in.e2e.test.ts."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The fix identifies the expensive console-side phase from comparable measurements, including navigation gate, per-read session verification, downstream call, response parsing and any shared runtime/queue overhead; retain request telemetry without reporting credentials.",
+      "met": false,
+      "evidence": "Added check; packages/console/lib/call-telemetry.ts and telemetry.test.ts, scripts/measure-reads.ts."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: [contact detail omitted]\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 611ms\n\nadded 902 packages in 19s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2149_fix_02/requirements.md"
+  ]
+}
