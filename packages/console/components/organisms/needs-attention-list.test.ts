@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 
-import { NeedsAttentionList } from '../../../../components/organisms/needs-attention-list';
+import { NeedsAttentionList } from './needs-attention-list';
 
 const NOW = new Date('2026-09-28T14:32:00Z');
 const ship = { id: idSchema('ship').parse('shp_01m3tbfspe96yf1rnr4ankq8zr'), name: 'tester' };

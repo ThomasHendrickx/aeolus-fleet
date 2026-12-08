@@ -199,7 +199,7 @@ function lineCountOf(body: string): number {
 /** A one-line row shows Markdown's words, but keeps other payloads literal. */
 export function messagePreviewOf({ contentType, payload }: { contentType: string; payload: string }): string {
   const firstLine = payload.split('\n', 1)[0] ?? '';
-  return essenceOf(contentType) === 'text/markdown' ? summaryOf(firstLine, true) : firstLine;
+  return essenceOf(contentType) === 'text/markdown' ? summaryOf(firstLine, true) || firstLine.trim() : firstLine;
 }
 
 export function messageTextOf({ contentType, payload }: { contentType: string; payload: string }): MessageText {
