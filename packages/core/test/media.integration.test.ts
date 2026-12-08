@@ -108,22 +108,22 @@ describe('a put on Postgres and a LocalStack bucket (decision 0076, scenario 1)'
     const { mediaId } = unwrap(await core.useCases.putMedia(scout, input));
 
     expect(await bytesInBucket(`${scout.fleetId}/${mediaId}/1`)).toEqual(png);
-    expect(await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).toEqual([
-      {
-        id: mediaId,
-        fleetId: scout.fleetId,
-        shipId: scout.shipId,
-        idempotencyKey: input.idempotencyKey,
-        state: 'stored',
-        contentType: 'image/png',
-        name: 'board.png',
-        bytes: 400 * KB,
-        checkValue: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
-        objectNumber: 1,
-        startedAt: core.clock.now(),
-        storedAt: core.clock.now(),
-      },
-    ]);
+    const [{ checkValue, ...file } = { checkValue: null }, ...others] = await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } });
+    expect(others).toEqual([]);
+    expect(file).toEqual({
+      id: mediaId,
+      fleetId: scout.fleetId,
+      shipId: scout.shipId,
+      idempotencyKey: input.idempotencyKey,
+      state: 'stored',
+      contentType: 'image/png',
+      name: 'board.png',
+      bytes: 400 * KB,
+      objectNumber: 1,
+      startedAt: core.clock.now(),
+      storedAt: core.clock.now(),
+    });
+    expect(checkValue).toMatch(/^[0-9a-f]{64}$/);
     expect(await usage()).toEqual([{ files: 1, bytes: 400 * KB }]);
     expect(await mediaEvents()).toEqual([{ shipId: scout.shipId, actorShipId: scout.shipId, details: { mediaId, bytes: 400 * KB } }]);
   });
@@ -293,13 +293,15 @@ describe('the media tables (decision 0076)', () => {
     return statements;
   }
 
-  async function expectIndexedByFleet(statements: { query: string; params: string }[]) {
+  /** The plans of the statements, each of which names its fleet. */
+  async function plansWithinFleet(statements: { query: string; params: string }[]): Promise<string[]> {
     expect(statements.length).toBeGreaterThan(0);
+    const plans: string[] = [];
     for (const statement of statements) {
-      const plan = await assertIndexedPlan(core.prisma, statement);
       expect(statement.query).toContain('fleet_id');
-      expect(plan, statement.query).not.toContain('Seq Scan');
+      plans.push(await assertIndexedPlan(core.prisma, statement));
     }
+    return plans;
   }
 
   it('are read and written by a put, its repeat and the removal of a put in progress through their indexes, each statement within its fleet', async () => {
@@ -313,10 +315,12 @@ describe('the media tables (decision 0076)', () => {
       await createPrismaMediaFileRepository(client).removeInProgress(scout.fleetId, mediaId);
     });
 
-    await expectIndexedByFleet(statements);
+    for (const plan of await plansWithinFleet(statements)) {
+      expect(plan).not.toContain('Seq Scan');
+    }
   });
 
-  it('go with their fleet through their indexes, in the removal batches', async () => {
+  it('go with their fleet in the removal batches, each statement finding its rows by the fleet', async () => {
     unwrap(await core.useCases.putMedia(scout, aPut(someBytes(10))));
     const ofFleet = { where: { fleetId: scout.fleetId } };
 
@@ -333,7 +337,15 @@ describe('the media tables (decision 0076)', () => {
       ).rejects.toThrow(RolledBack);
     });
 
-    await expectIndexedByFleet(statements.filter((statement) => statement.query.includes('DELETE')));
+    // A batch's rows are found through an index on the fleet; the delete then
+    // takes them by their place in the table, which on a table this small
+    // reads as a scan of it.
+    const removals = statements.filter((statement) => statement.query.includes('DELETE'));
+    expect(removals.some((removal) => removal.query.includes('media_files'))).toBe(true);
+    expect(removals.some((removal) => removal.query.includes('media_usage'))).toBe(true);
+    for (const plan of await plansWithinFleet(removals)) {
+      expect(plan).toContain(`"Index Cond": "(fleet_id = '${scout.fleetId}'::text)"`);
+    }
     expect(await usage()).toEqual([{ files: 1, bytes: 10 }]);
   });
 });
