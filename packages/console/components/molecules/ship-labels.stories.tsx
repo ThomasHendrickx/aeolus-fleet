@@ -18,7 +18,7 @@ const chip = (text: `${string}=${string}`, mark: LabelChip['mark'] = 'none'): La
 const meta = {
   title: 'Molecules/ShipLabels',
   component: ShipLabels,
-  args: { chips: [chip('project=hemma'), chip('area=backend'), chip('blueprint=hemma-feature', 'squadrons')] },
+  args: { chips: [chip('project=helix'), chip('area=backend'), chip('blueprint=helix-feature', 'squadrons')] },
 } satisfies Meta<typeof ShipLabels>;
 
 export default meta;
@@ -27,6 +27,6 @@ type Story = StoryObj<typeof meta>;
 /** A few: two shown, then "+1", which shows them all (canvas LbShipFew). */
 export const Few: Story = {};
 /** Two: both shown, nothing folded. */
-export const Two: Story = { args: { chips: [chip('project=hemma'), chip('area=backend')] } };
+export const Two: Story = { args: { chips: [chip('project=helix'), chip('area=backend')] } };
 /** No labels (canvas LbShipNone). */
 export const None: Story = { args: { chips: [] } };

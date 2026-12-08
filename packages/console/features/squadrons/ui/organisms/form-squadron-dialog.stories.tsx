@@ -100,7 +100,7 @@ export const MembersSubRepositories: Story = {
       ...CREW,
       members: DRAFTS.map((draft) => ({
         ...draft,
-        crew: { ...draft.crew, workspace: { kind: 'repositories' as const, main: { repository: 'aeolus-fleet', ...(draft.slot === 'implementer-1' ? { ref: 'next' } : {}) }, subRepositories: draft.slot === 'implementer-1' ? [{ repository: 'hemma' }] : [] }, machineLabels: [{ key: 'os', value: 'macos' }] },
+        crew: { ...draft.crew, workspace: { kind: 'repositories' as const, main: { repository: 'aeolus-fleet', ...(draft.slot === 'implementer-1' ? { ref: 'next' } : {}) }, subRepositories: draft.slot === 'implementer-1' ? [{ repository: 'helix' }] : [] }, machineLabels: [{ key: 'os', value: 'macos' }] },
         parameters: draft.parameters.map((parameter) => ({ ...parameter, value: 'tide tables' })),
       })),
     },

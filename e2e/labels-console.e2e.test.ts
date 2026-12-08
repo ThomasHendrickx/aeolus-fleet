@@ -69,10 +69,10 @@ beforeAll(async () => {
   database = createPrismaClient(databaseUrl);
   useCases = createUseCases({ prisma: database, clock });
   argo = operatorCaller(unwrap(await withOperatorLogin(database, useCases.initialiseFleet({ name: 'home fleet' }))));
-  await define('project', ['aeolus', 'hemma']);
+  await define('project', ['aeolus', 'helix']);
   await define('area', ['backend', 'frontend']);
-  await commission('hemma-api', ['project=hemma', 'area=backend']);
-  await commission('hemma-web', ['project=hemma']);
+  await commission('helix-api', ['project=helix', 'area=backend']);
+  await commission('helix-web', ['project=helix']);
   await commission('aeolus-core', ['project=aeolus', 'area=backend']);
   await commission('scout-2', []);
 
@@ -132,38 +132,38 @@ async function pick(page: Page, label: { key: string; value: string }): Promise<
 describe('Labels in the console', () => {
   it('shows each ship’s labels on its row, filters by every value picked, and keeps the filter in the URL', async () => {
     const page = await signedIn();
-    // Yours by key: area first; project=hemma folds into "+1", whose title names it.
-    await expect.poll(() => page.getByTestId('fleet-row-hemma-api').getByTestId('fleet-labels').textContent(), WITHIN).toContain('area: backend');
-    const overflow = page.getByTestId('fleet-row-hemma-api').getByRole('link', { name: 'View 1 more labels' });
-    await expect(overflow.getAttribute('title')).resolves.toBe('project: hemma, by you');
-    await expect(overflow.getAttribute('href')).resolves.toBe(`/ships/${shipIdOf('hemma-api')}`);
+    // Yours by key: area first; project=helix folds into "+1", whose title names it.
+    await expect.poll(() => page.getByTestId('fleet-row-helix-api').getByTestId('fleet-labels').textContent(), WITHIN).toContain('area: backend');
+    const overflow = page.getByTestId('fleet-row-helix-api').getByRole('link', { name: 'View 1 more labels' });
+    await expect(overflow.getAttribute('title')).resolves.toBe('project: helix, by you');
+    await expect(overflow.getAttribute('href')).resolves.toBe(`/ships/${shipIdOf('helix-api')}`);
 
     await page.getByTestId('fleet-filter-labels').click();
-    await pick(page, { key: 'project', value: 'hemma' });
-    await expect.poll(() => listed(page), WITHIN).toEqual(['hemma-api', 'hemma-web']);
+    await pick(page, { key: 'project', value: 'helix' });
+    await expect.poll(() => listed(page), WITHIN).toEqual(['helix-api', 'helix-web']);
 
     await page.getByTestId('fleet-picked-labels').getByRole('button', { name: 'Add' }).click();
     await pick(page, { key: 'area', value: 'backend' });
-    await expect.poll(() => listed(page), WITHIN).toEqual(['hemma-api']);
-    expect(new URL(page.url()).searchParams.getAll('label')).toEqual([idOf('project=hemma'), idOf('area=backend')]);
+    await expect.poll(() => listed(page), WITHIN).toEqual(['helix-api']);
+    expect(new URL(page.url()).searchParams.getAll('label')).toEqual([idOf('project=helix'), idOf('area=backend')]);
 
     await page.reload();
-    await expect.poll(() => listed(page), WITHIN).toEqual(['hemma-api']);
+    await expect.poll(() => listed(page), WITHIN).toEqual(['helix-api']);
     await page.getByRole('button', { name: 'Remove area: backend' }).click();
-    await expect.poll(() => listed(page), WITHIN).toEqual(['hemma-api', 'hemma-web']);
+    await expect.poll(() => listed(page), WITHIN).toEqual(['helix-api', 'helix-web']);
   });
 
   it('shows a label assigned meanwhile without a reload, and a ship’s labels on its page’s Setup tab', async () => {
     const page = await signedIn();
-    await page.getByTestId('fleet-row-hemma-web').waitFor();
+    await page.getByTestId('fleet-row-helix-web').waitFor();
 
-    unwrap(await useCases.assignLabel(argo, { shipId: shipIdOf('hemma-web'), valueId: idOf('area=frontend') }));
-    await expect.poll(() => page.getByTestId('fleet-row-hemma-web').getByTestId('fleet-labels').textContent(), WITHIN).toContain('area: frontend');
+    unwrap(await useCases.assignLabel(argo, { shipId: shipIdOf('helix-web'), valueId: idOf('area=frontend') }));
+    await expect.poll(() => page.getByTestId('fleet-row-helix-web').getByTestId('fleet-labels').textContent(), WITHIN).toContain('area: frontend');
 
-    await page.goto(`/ships/${shipIdOf('hemma-api')}`);
+    await page.goto(`/ships/${shipIdOf('helix-api')}`);
     await page.getByTestId('ship-tab-setup').click();
     await expect.poll(() => page.getByTestId('ship-labels').textContent(), WITHIN).toContain('area: backend');
-    await expect(page.getByTestId('ship-labels').textContent()).resolves.toContain('project: hemma');
+    await expect(page.getByTestId('ship-labels').textContent()).resolves.toContain('project: helix');
   });
 
   it('defines a label on the Labels page, changes its values at once, refuses removing a value ships carry, and deletes a label no ship carries', async () => {
@@ -195,9 +195,9 @@ describe('Labels in the console', () => {
 
     await page.getByTestId('labels-row-project').getByTestId('labels-row-menu').click();
     await page.getByTestId('labels-change-values').click();
-    await values.getByRole('button', { name: 'Remove value hemma' }).click();
-    await expect.poll(() => values.textContent(), WITHIN).toContain('Couldn’t remove hemma');
-    await expect(values.textContent()).resolves.toContain('hemma-api');
+    await values.getByRole('button', { name: 'Remove value helix' }).click();
+    await expect.poll(() => values.textContent(), WITHIN).toContain('Couldn’t remove helix');
+    await expect(values.textContent()).resolves.toContain('helix-api');
     await values.getByRole('button', { name: 'Close' }).click();
 
     await page.getByTestId('labels-row-site').getByTestId('labels-row-menu').click();
@@ -228,13 +228,13 @@ describe('Labels in the console', () => {
     await labels.getByTestId('ship-labels-add').click();
     const add = page.getByTestId('ship-labels-add-popover');
     await add.getByTestId('label-picker-key').filter({ hasText: 'project' }).click();
-    await add.getByTestId('label-picker-value').filter({ hasText: 'hemma' }).click();
-    await expect.poll(() => labels.textContent(), WITHIN).toContain('project: hemma');
+    await add.getByTestId('label-picker-value').filter({ hasText: 'helix' }).click();
+    await expect.poll(() => labels.textContent(), WITHIN).toContain('project: helix');
 
     await labels.getByTestId('ship-label-yours').click();
     await page.getByTestId('ship-label-menu').getByTestId('ship-label-value').filter({ hasText: 'aeolus' }).click();
     await expect.poll(() => labels.textContent(), WITHIN).toContain('project: aeolus');
-    await expect(labels.textContent()).resolves.not.toContain('project: hemma');
+    await expect(labels.textContent()).resolves.not.toContain('project: helix');
 
     await page.getByTestId('fleet-ship-retire').click();
     const retire = page.getByTestId('retire-dialog');

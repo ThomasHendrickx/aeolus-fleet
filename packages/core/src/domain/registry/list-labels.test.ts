@@ -26,7 +26,7 @@ beforeEach(async () => {
 
 describe("listing the fleet's labels", () => {
   it('lists every label by key, with its id, its values with theirs, and its owner by id and name', async () => {
-    const project = unwrap(await registry.defineLabel(plugin, { key: 'project', values: ['hemma', 'aeolus'] }));
+    const project = unwrap(await registry.defineLabel(plugin, { key: 'project', values: ['helix', 'aeolus'] }));
     const os = unwrap(await registry.defineLabel(argo, { key: 'os', values: ['macos', 'linux'] }));
 
     await expect(registry.listLabels(argo)).resolves.toEqual([

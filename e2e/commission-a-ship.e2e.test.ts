@@ -228,25 +228,25 @@ describe('commissioning a ship in the console', () => {
   it('commissions a ship whose name and type hold a colon, and lists them as typed', async () => {
     const page = await signedInPage();
 
-    await commission(page, { name: 'hemma-a1b2:planner', type: 'hemma:planner' });
+    await commission(page, { name: 'helix-a1b2:planner', type: 'helix:planner' });
 
-    await promptBlock(page, 'hemma-a1b2:planner').getByRole('button', { name: 'Done' }).click();
-    const row = shipRow(page, 'hemma-a1b2:planner');
+    await promptBlock(page, 'helix-a1b2:planner').getByRole('button', { name: 'Done' }).click();
+    const row = shipRow(page, 'helix-a1b2:planner');
     await row.getByText('Awaiting crew').waitFor();
     // The type is no longer a column: the ship page shows it.
-    await row.getByRole('link', { name: 'hemma-a1b2:planner' }).click();
-    await page.getByTestId('ship-header').getByText('hemma:planner', { exact: true }).waitFor();
+    await row.getByRole('link', { name: 'helix-a1b2:planner' }).click();
+    await page.getByTestId('ship-header').getByText('helix:planner', { exact: true }).waitFor();
   });
 
   it('turns uppercase typed into the name and type into lowercase', async () => {
     const page = await signedInPage();
     const dialog = page.getByTestId('commission-dialog');
 
-    await fillCommission(page, { name: 'HemmaFeature:Planner', type: 'Hemma:Planner' });
+    await fillCommission(page, { name: 'HelixFeature:Planner', type: 'Helix:Planner' });
 
-    await expect(dialog.getByTestId('commission-name').inputValue()).resolves.toBe('hemmafeature:planner');
-    await expect(dialog.getByTestId('commission-type').inputValue()).resolves.toBe('hemma:planner');
-    await dialog.getByText('hemmafeature:planner is available.').waitFor();
+    await expect(dialog.getByTestId('commission-name').inputValue()).resolves.toBe('helixfeature:planner');
+    await expect(dialog.getByTestId('commission-type').inputValue()).resolves.toBe('helix:planner');
+    await dialog.getByText('helixfeature:planner is available.').waitFor();
   });
 
   it('commissions a ship with fleet access, shown as its scopes on its page', async () => {

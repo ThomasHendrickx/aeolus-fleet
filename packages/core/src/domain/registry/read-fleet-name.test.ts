@@ -16,7 +16,7 @@ describe("reading a fleet's name, for the header's title (header design H8)", ()
   it('is the name the fleet was created with', async () => {
     const { fleetId } = await hostedFleet(core);
 
-    await expect(readFleetName({ fleetId })).resolves.toEqual({ isOk: true, value: 'hemma' });
+    await expect(readFleetName({ fleetId })).resolves.toEqual({ isOk: true, value: 'helix' });
   });
 
   it('refuses a fleet the installation does not host', async () => {
