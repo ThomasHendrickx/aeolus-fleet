@@ -2,7 +2,7 @@
 
 **Summary**
 
-One content-type-aware first-line preview uses the existing Markdown AST text summary. Health, ship Not handled and squadron Kept messages use it. Non-Markdown remains literal, and Health retains its old trimming behavior. The Not handled list moved from shared organisms to the ship feature in a separate refactor commit.
+One content-type-aware first-line preview uses the existing Markdown AST text summary. Health, ship Not handled and squadron Kept messages use it. Non-Markdown remains literal, and Health retains its old trimming behavior. The Not handled list and story remain in the original shared components location. This avoids the size inflation from a relocation while retaining the behavior and its regression coverage.
 
 **Acceptance criteria**
 
@@ -28,6 +28,10 @@ None.
 **Notes for reviewer**
 
 The shared parser handles Markdown only, and takes the raw payload's first line before parsing. It does not change stored payloads or inbox full-document behavior. No core, API or schema changes. The red commit includes the failing preview tests and the green commit makes them pass. The PR description checks pass.
+
+**Step 3 send-back**
+
+The runner rejected the initial component relocation under its size and red-first checks. Restored the original shared placement in a new commit with no history rewrite. The final console diff has 137 changed lines including tests; the existing Health regression test is declared as replayable red-test evidence. It failed before implementation with the literal Markdown line and passed on the completed change. The full push gate and PR description checks passed again.
 
 ```yaml
 decision: done
