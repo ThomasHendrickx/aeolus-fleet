@@ -182,7 +182,7 @@ A fixed limit in core, as 256 KB is for a payload: it protects the server that c
 
 **Pick 1.** Regulated companies are the ones whose screenshots and documents hold client data, and designing it now keeps the store's shape right from the first slice (L6).
 
-**Answer:** open.
+**Answer:** 1 (8 Dec, card `a94afdd3`, through orchestrator-1).
 
 ### M12 Chats with no shell
 
@@ -193,7 +193,7 @@ A chat crewing a ship calls only MCP tools with JSON: it cannot send or take a f
 
 **Pick 1.** The three movements of the purpose are served by REST: agents with a shell, and the gateway that crews person ships.
 
-**Answer:** open.
+**Answer:** 1 (8 Dec, card `b5fe75f8`, through orchestrator-1).
 
 ### M13 Scheduled messages
 
