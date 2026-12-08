@@ -347,6 +347,7 @@ describe('what a put leaves in the log and the events (decision 0076, scenario 3
     await put(bytes, { 'aeolus-media-name': NAME });
     core.mediaStore.comeBack();
     await put(bytes, { 'aeolus-media-name': NAME, 'idempotency-key': undefined });
+    expect(refusalOf(await put(bytes, { 'aeolus-media-name': NAME, 'content-length': '10' })).code).toBe('MEDIA_LENGTH_MISMATCH');
     withInstallationSettings(core, { defaultMediaStorageLimit: 0 });
     expect(refusalOf(await put(bytes, { 'aeolus-media-name': NAME })).code).toBe('MEDIA_STORAGE_LIMIT');
 
