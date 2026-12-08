@@ -2,7 +2,6 @@ import {
   accountIdSchema,
   idSchema,
   type DeliveryHistoryEntry,
-  type ListedMessage,
   type MessageDelivery,
   type MessageDetail,
   type Party,
