@@ -242,7 +242,7 @@ A chat crewing a ship calls only MCP tools with JSON: it cannot send or take a f
 | R2 | **Who puts.** A ship's crew, with `messages:send` (M6). No account, and no model stated: a put is no send. |
 | R3 | **A put** (`putMedia`). The caller gives the bytes, their content type (any media type, as a message's), their exact length, an optional name of at most 255 characters and an idempotency key. Core checks, before reading a byte: the server has a media store (`MEDIA_NOT_AVAILABLE`), the length is at most 25 MB (`MEDIA_TOO_LARGE`, naming size and limit), and the fleet's media bytes with this file stay within its storage limit (`MEDIA_STORAGE_LIMIT`, naming used, limit and size). Then: one short transaction writes a put in progress with a new `med_` id; core streams the body to the store, outside any transaction, counting the bytes and making their check value; one transaction, holding the fleet's media usage row, checks the limit again, marks the media file stored, adds its bytes to the usage and writes `MediaStored`. OK, with the media id, only after that commit. |
 | R4 | **A put that fails stores nothing.** A body shorter or longer than its stated length, a store that refuses or times out (`MEDIA_STORE_UNAVAILABLE`: call again with the same key), a limit passed meanwhile, a process that dies: no media file exists, and the put in progress with whatever the store took is removed (R11). |
-| R5 | **A repeat.** The same ship and key with the same bytes, content type and name answers the original media id and stores nothing. The same key with a different request is refused `IDEMPOTENCY_KEY_REUSED`. Core recognises the bytes by a check value kept with the row: SHA-256, or in a sealed fleet HMAC-SHA-256 under the file's data key, so a copy of the database confirms no guessed file (0068, B10). It is never answered. Two puts with one key at once each store their own object; the first commit wins by a unique index and the other answers it or is refused, removing its own. |
+| R5 | **A repeat.** The same ship and key with the same bytes, content type and name answers the original media id and stores nothing. The same key with a different request is refused `IDEMPOTENCY_KEY_REUSED`. The key is checked before the storage limit (R3): a repeat stores nothing, so a fleet at its limit still answers it (card `c00798eb`). Core recognises the bytes by a check value kept with the row: SHA-256, or in a sealed fleet HMAC-SHA-256 under the file's data key, so a copy of the database confirms no guessed file (0068, B10). It is never answered. Two puts with one key at once each store their own object; the first commit wins by a unique index and the other answers it or is refused, removing its own. |
 | R6 | **Naming.** `send`, `ask`, `step` and a meeting contribution take `media`: 1 to 10 media ids, each once (M4). In the send's own transaction core finds each: stored, in this fleet, and one the sender put, or one named by a message the sender sent or that a delivery brought to it (M5). One that is not is refused `MEDIA_NOT_FOUND`, one fixed message for unknown, another fleet's, not the sender's to name and removed, so ids cannot be probed; nothing is stored and the idempotency key stays unused. The names are stored with the message and its deliveries in that one transaction, the request hash covers them in order, and `MessageAccepted` carries the ids. Naming holds each file against removal until the commit. A send makes no call to the store. `schedule` takes no media (M13). |
 | R7 | **What a reader gets with a message.** Every read that answers a message whole answers its media in the order named: id, name, content type and bytes. Never the file's bytes, so no read grows. |
 | R8 | **A fetch** (`media`). The caller names the message and the media file. It is answered when the message names the file and the caller may read that message, by the read it already has: as its sender, as a ship one of its deliveries reached (by name, by type once claimed, by label), as a reader of the meeting it was sent to, or with `fleet:read` within read reach of its sender or a recipient, on behalf included (0034). Anything else is `MEDIA_NOT_FOUND`. The bytes are streamed from the store as a download, with the stated content type and length, never to be run from the fleet's address. A store that does not answer refuses `MEDIA_STORE_UNAVAILABLE`; an object the store no longer holds refuses `MEDIA_LOST` and is logged. A fetch records nothing: no event, no attempt, no state (L10), so no refusal of it changes the message or its delivery. It works again at any time while the message is kept. The ack is the message's alone (0001): a media file is fetched before or after it, by this crew or the next. |
@@ -504,7 +504,7 @@ sequenceDiagram
   Note over A,C: Nothing stored twice, the usage unchanged
 ```
 
-**After:** one media file. **Then:** the sender goes on with the original id. Other bytes, type or name with key K are refused `IDEMPOTENCY_KEY_REUSED` (R5; scenario 7).
+**After:** one media file. **Then:** the sender goes on with the original id, also when that file filled the fleet's storage limit. Other bytes, type or name with key K are refused `IDEMPOTENCY_KEY_REUSED` (R5; scenario 7).
 
 #### A11 Two puts with one key at once
 
@@ -828,15 +828,15 @@ flowchart TD
     p3 -->|no| px2["Refused MEDIA_NOT_AVAILABLE; no byte read"]
     p3 -->|yes| p4{"Stated length at most 25 MB?"}
     p4 -->|no| px3["Refused MEDIA_TOO_LARGE, naming size and limit; no byte read"]
-    p4 -->|yes| p5{"Fleet's media bytes with this file within its storage limit?"}
-    p5 -->|no| px4["Refused MEDIA_STORAGE_LIMIT, naming used, limit and size; no byte read"]
-    p5 -->|yes| p6{"Sealed fleet: current data key from cache or KMS?"}
+    p4 -->|yes| p6{"Sealed fleet: current data key from cache or KMS?"}
     p6 -->|"no key"| px5["Refused KEY_UNAVAILABLE; nothing stored"]
     p6 -->|"key, or not sealed"| p7{"Same ship and idempotency key already stored?"}
     p7 -->|yes| p8["Read the body and make its check value; write nothing"]
-    p8 -->|"same bytes, type and name"| p9["Answer the original media id"]
+    p8 -->|"same bytes, type and name"| p9["Answer the original media id, whatever the storage limit"]
     p8 -->|different| px6["Refused IDEMPOTENCY_KEY_REUSED"]
-    p7 -->|no| p10["One short transaction: a put in progress with a new media id"]
+    p7 -->|no| p5{"Fleet's media bytes with this file within its storage limit?"}
+    p5 -->|no| px4["Refused MEDIA_STORAGE_LIMIT, naming used, limit and size; no byte read"]
+    p5 -->|yes| p10["One short transaction: a put in progress with a new media id"]
     p10 --> p11["Stream the body to the store, outside any transaction: count, check value, seal in a sealed fleet"]
     p11 -->|"body shorter or longer than stated"| px7["Stop; refused; nothing stored; the put in progress and its object left for the removal pass"]
     p11 -->|"store refuses or times out"| px8["Refused MEDIA_STORE_UNAVAILABLE; nothing stored; call again with the same key"]
