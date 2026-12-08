@@ -164,6 +164,7 @@ describe('migrations', () => {
       'meeting_participants',
       'meetings',
       'message_days',
+      'message_media',
       'message_metadata_backfills',
       'messages',
       'network_rules_drafts',
