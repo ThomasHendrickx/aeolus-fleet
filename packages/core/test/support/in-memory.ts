@@ -137,8 +137,7 @@ import type { RecoveryKeys } from '../../src/domain/messaging/recovery-key.js';
 import { inMemoryRecoveryKeys } from './in-memory-recovery-keys.js';
 import { createFleetDataKeys, type FleetDataKeyMaker, type FleetDataKeys, type PayloadSealing } from '../../src/domain/messaging/data-keys.js';
 import { plainBytesOf, type StoredPayload } from '../../src/domain/messaging/sealed-payload.js';
-import { createInMemoryKeyVault } from './in-memory-key-vault.js';import { createInMemoryMediaStore } from './in-memory-media-store.js';
-import type { MediaStoreWorld } from './media-store-contract.js';
+import { createInMemoryKeyVault } from './in-memory-key-vault.js';import { createInMemoryMediaStore, type InMemoryMediaStoreWorld } from './in-memory-media-store.js';
 import type { KeyVaultWorld } from './key-vault-contract.js';
 import { inMemoryPayloadSealer } from './in-memory-payload-sealer.js';
 import type { ExchangeList, FleetSealingRepository, PrunedExchanges } from '../../src/domain/messaging/ports.js';
@@ -399,7 +398,7 @@ export interface InMemoryCore {
   random: RandomTokens;
   wakeStreams: InMemoryWakeStreams;
   /** The media store, as a test drives it: what it holds, and whether it answers (decision 0076). */
-  mediaStore: MediaStoreWorld;
+  mediaStore: InMemoryMediaStoreWorld;
   mediaCheckValues: MediaCheckValues;
 }
 

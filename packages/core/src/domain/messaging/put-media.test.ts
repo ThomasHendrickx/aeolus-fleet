@@ -1,5 +1,5 @@
 import { MEDIA_FILE_MAX_BYTES, type FleetId, type MediaId, type ShipId } from '@aeolus-fleet/common';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { agentCaller, initialiseFleet, messagingUseCases, operatorCaller, registryUseCases, sealFleet, withInstallationSettings } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
@@ -8,6 +8,7 @@ import { newKey } from '../../testing/keys.js';
 import { refusalOf, unwrap } from '../../testing/result.js';
 import type { ShipCaller } from '../shared/caller.js';
 import type { MediaStore } from './media-store.js';
+import { createMediaTransfers, DEFAULT_MEDIA_TRANSFERS_AT_ONCE } from './media-transfers.js';
 import { createPutMedia, type MediaToPut, type PutMedia } from './put-media.js';
 
 const NOW = '2026-12-08T12:00:00.000Z';
@@ -42,8 +43,8 @@ async function put(caller: ShipCaller, input: MediaToPut): Promise<MediaId> {
 }
 
 /** A put with the store the use case is given, or none. */
-function putMediaWith(store: MediaStore | undefined): PutMedia {
-  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues });
+function putMediaWith(store: MediaStore | undefined, transfersAtOnce = DEFAULT_MEDIA_TRANSFERS_AT_ONCE): PutMedia {
+  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues, transfers: createMediaTransfers(transfersAtOnce) });
 }
 
 /**
@@ -330,6 +331,49 @@ describe('a sealed fleet, until media in a sealed fleet comes (decision 0076, S1
     expect(await core.mediaStore.keys()).toEqual([]);
     expect(core.state.mediaUsage).toEqual([]);
     expect(core.state.events.filter((event) => event.type === 'MediaStored')).toEqual([]);
+  });
+});
+
+describe('more transfers at once than the server carries (decision 0076, R15, A6; card 78bd9657)', () => {
+  it('refuses a put past the number at once SERVICE_UNAVAILABLE, reading and storing no byte, and takes the same call again once a transfer ends', async () => {
+    // Given a server that carries 2 transfers at once, and 2 puts under way.
+    core.mediaStore.holdWrites();
+    const putMediaCarryingTwo = putMediaWith(core.mediaStore.store, 2);
+    const underWay = [putMediaCarryingTwo(scout, aPut(someBytes(10, 1))), putMediaCarryingTwo(scout, aPut(someBytes(10, 2)))];
+    await vi.waitFor(() => {
+      expect(core.mediaStore.heldWrites()).toBe(2);
+    });
+    const third = aPut(someBytes(10, 3));
+    let isRead = false;
+    async function* watched(): AsyncGenerator<Uint8Array> {
+      isRead = true;
+      yield someBytes(10, 3);
+    }
+
+    // When a third put comes.
+    const refusal = refusalOf(await putMediaCarryingTwo(scout, { ...third, bytes: watched() }));
+
+    // Then it is refused, reading and storing no byte.
+    expect(refusal).toEqual({ kind: 'MEDIA_TRANSFERS_BUSY', message: 'The server carries as many media transfers as it takes at once; nothing was stored. Put it again with the same idempotency key.' });
+    expect(isRead).toBe(false);
+    expect(core.state.mediaFiles).toHaveLength(2);
+
+    // And once the transfers under way end, the same call again is stored.
+    core.mediaStore.letGo();
+    for (const put of underWay) {
+      unwrap(await put);
+    }
+    unwrap(await putMediaCarryingTwo(scout, third));
+    expect(core.state.mediaFiles.filter((file) => file.state === 'stored')).toHaveLength(3);
+  });
+
+  it('frees its transfer when a put is refused, so a refusal holds none', async () => {
+    const putMediaCarryingOne = putMediaWith(core.mediaStore.store, 1);
+    core.mediaStore.goDown();
+    refusalOf(await putMediaCarryingOne(scout, aPut(someBytes(10))));
+    core.mediaStore.comeBack();
+
+    expect(unwrap(await putMediaCarryingOne(scout, aPut(someBytes(10)))).mediaId).toMatch(/^med_/);
   });
 });
 
