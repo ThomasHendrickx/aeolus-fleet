@@ -33,7 +33,7 @@ beforeAll(async () => {
   hostingAddress = await hosting.listen({ host: '127.0.0.1', port: 0 });
   selfHosted = createApp({ databaseUrl, publicUrl: FLEET_URL, clock, logger: false });
   selfHostedAddress = await selfHosted.listen({ host: '127.0.0.1', port: 0 });
-  ({ fleetId } = await installation().fleets.create.mutate({ requestId: newKey(), name: 'hemma', operatorEmail: 'lena@example.com' }));
+  ({ fleetId } = await installation().fleets.create.mutate({ requestId: newKey(), name: 'helix', operatorEmail: 'lena@example.com' }));
 });
 
 afterAll(async () => {

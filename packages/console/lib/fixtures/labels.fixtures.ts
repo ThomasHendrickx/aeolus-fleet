@@ -28,11 +28,11 @@ function aLabel(key: string, definition: { suffix: string; values: string[]; own
   };
 }
 
-export const PROJECT = aLabel('project', { suffix: 'pr', values: ['aeolus', 'hemma', 'website', 'personal'], owner: OWNERS.argo });
+export const PROJECT = aLabel('project', { suffix: 'pr', values: ['aeolus', 'helix', 'website', 'personal'], owner: OWNERS.argo });
 export const AREA = aLabel('area', { suffix: 'ar', values: ['backend', 'infra', 'review', 'docs', 'frontend'], owner: OWNERS.argo });
 export const COST = aLabel('cost', { suffix: 'cs', values: ['low', 'high'], owner: OWNERS.argo });
 export const OS = aLabel('os', { suffix: 'x5', values: ['macos', 'linux'], owner: OWNERS.trierarchPlugin });
-export const BLUEPRINT = aLabel('blueprint', { suffix: 'bp', values: ['hemma-feature', 'aeolus-review'], owner: OWNERS.squadrons });
+export const BLUEPRINT = aLabel('blueprint', { suffix: 'bp', values: ['helix-feature', 'aeolus-review'], owner: OWNERS.squadrons });
 /** The labels as `fleet.labels` answers them, counted on the Labels page's fleet. */
 export const LABELS: CountedLabel[] = countedIn([PROJECT, AREA, COST, OS, BLUEPRINT], labelledFleet());
 /** The trierarch plugin's arch, for the machine label stories; not in LABELS, so the Labels page stories keep their rows. */
@@ -86,8 +86,8 @@ export function labelledFleet(): ListedShip[] {
     argo,
     ...ownerShips(argo),
     labelledShip('m0a1', { name: 'aeolus-fleet', labels: [carried(PROJECT, 'aeolus'), carried(AREA, 'backend'), carried(OS, 'macos')] }),
-    labelledShip('m0a2', { name: 'hemma-api', labels: [carried(PROJECT, 'hemma'), carried(AREA, 'backend'), carried(BLUEPRINT, 'hemma-feature')] }),
-    labelledShip('m0a3', { name: 'hemma-web', labels: [carried(PROJECT, 'hemma'), carried(AREA, 'frontend')] }),
+    labelledShip('m0a2', { name: 'helix-api', labels: [carried(PROJECT, 'helix'), carried(AREA, 'backend'), carried(BLUEPRINT, 'helix-feature')] }),
+    labelledShip('m0a3', { name: 'helix-web', labels: [carried(PROJECT, 'helix'), carried(AREA, 'frontend')] }),
     labelledShip('m0a4', { name: 'website-editor', labels: [carried(PROJECT, 'website'), carried(OS, 'linux')] }),
     labelledShip('m0a5', { name: 'scout-1', labels: [] }),
   ];

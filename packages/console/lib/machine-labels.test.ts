@@ -24,7 +24,7 @@ function aLabel(definition: { key: string; values: string[] }, owner: ListedShip
 
 const OS = aLabel({ key: 'os', values: ['macos', 'linux', 'windows'] }, PLUGIN);
 const ARCH = aLabel({ key: 'arch', values: ['arm64', 'amd64'] }, PLUGIN);
-const PROJECT = aLabel({ key: 'project', values: ['aeolus', 'hemma'] }, ARGO);
+const PROJECT = aLabel({ key: 'project', values: ['aeolus', 'helix'] }, ARGO);
 
 function value(label: ListedLabel, text: string) {
   const found = label.values.find((each) => each.value === text);
@@ -42,7 +42,7 @@ function carried(label: ListedLabel, text: string): ListedShip['labels'][number]
 const MAC = aShip('trierarch-mac', { labels: [carried(OS, 'macos'), carried(ARCH, 'arm64')] });
 const MACBOOK = aShip('trierarch-macbook', { labels: [carried(OS, 'macos'), carried(ARCH, 'arm64')] });
 const HETZNER = aShip('trierarch-hetzner', { labels: [carried(OS, 'linux'), carried(ARCH, 'amd64')] });
-const BUILDER = aShip('builder', { type: 'implementer', labels: [carried(PROJECT, 'hemma'), carried(OS, 'linux')] });
+const BUILDER = aShip('builder', { type: 'implementer', labels: [carried(PROJECT, 'helix'), carried(OS, 'linux')] });
 const CONTEXT = labelContextOf(countedIn([OS, ARCH, PROJECT], []), { ships: [ARGO, PLUGIN, MAC, MACBOOK, HETZNER, BUILDER], isOperator: true });
 const MACHINES = [MAC, MACBOOK, HETZNER].map((ship) => ({ shipId: ship.id, name: ship.name }));
 
@@ -63,7 +63,7 @@ describe('machineMatchOf', () => {
   });
 
   it('reads a ship’s labels on other ships than machines not at all: a label only a ship carries matches no machine', () => {
-    expect(machineMatchOf(CONTEXT, { machines: MACHINES, valueIds: [value(PROJECT, 'hemma').id] }).matching).toEqual([]);
+    expect(machineMatchOf(CONTEXT, { machines: MACHINES, valueIds: [value(PROJECT, 'helix').id] }).matching).toEqual([]);
   });
 });
 

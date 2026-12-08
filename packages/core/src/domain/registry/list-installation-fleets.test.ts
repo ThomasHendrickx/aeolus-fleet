@@ -16,16 +16,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 let core: InMemoryCore;
 let listFleets: ListInstallationFleets;
 let first: FleetId;
-let hemma: FleetId;
-let hemmaArgo: ShipId;
+let helix: FleetId;
+let helixArgo: ShipId;
 
 beforeEach(async () => {
   core = createInMemoryCore('2026-10-01T12:00:00.000Z');
   listFleets = createListInstallationFleets({ fleets: core.installationFleets, settings: core.installationSettings, health: core.health, snapshots: core.healthSnapshots, clock: core.clock });
   ({ fleetId: first } = await initialiseFleet(core));
   core.clock.advance(DAY_MS);
-  ({ fleetId: hemma, operatorShipId: hemmaArgo } = unwrap(
-    await createCreateFleet({ uow: core.uow, clock: core.clock, ids: core.ids, hasher: core.hasher })({ requestId: 'signup-1', name: 'hemma', operatorEmail: 'lena@example.com' }),
+  ({ fleetId: helix, operatorShipId: helixArgo } = unwrap(
+    await createCreateFleet({ uow: core.uow, clock: core.clock, ids: core.ids, hasher: core.hasher })({ requestId: 'signup-1', name: 'helix', operatorEmail: 'lena@example.com' }),
   ));
 });
 
@@ -43,37 +43,37 @@ describe('listing the fleets of the installation', () => {
   it('describes every fleet, oldest first: its id, name, operator email and when it was created', async () => {
     await expect(listFleets()).resolves.toMatchObject([
       { fleetId: first, name: 'test fleet', operatorEmail: OPERATOR.email, createdAt: new Date('2026-10-01T12:00:00.000Z') },
-      { fleetId: hemma, name: 'hemma', operatorEmail: 'lena@example.com', createdAt: new Date('2026-10-02T12:00:00.000Z') },
+      { fleetId: helix, name: 'helix', operatorEmail: 'lena@example.com', createdAt: new Date('2026-10-02T12:00:00.000Z') },
     ]);
   });
 
   it('counts the ships that are not retired, argo included', async () => {
-    addAgentShip(core, { fleetId: hemma });
-    addAgentShip(core, { fleetId: hemma, retiredAt: core.clock.now() });
+    addAgentShip(core, { fleetId: helix });
+    addAgentShip(core, { fleetId: helix, retiredAt: core.clock.now() });
 
     const listed = await listFleets();
 
-    expect(listed.find((fleet) => fleet.fleetId === hemma)?.shipCount).toBe(2);
+    expect(listed.find((fleet) => fleet.fleetId === helix)?.shipCount).toBe(2);
   });
 
   it('counts every message stored in the last 7 days, from 7 days ago on, and none older', async () => {
     const now = core.clock.now().getTime();
-    messageAt(hemma, new Date(now - 7 * DAY_MS));
-    messageAt(hemma, new Date(now - 60_000));
-    messageAt(hemma, new Date(now - 7 * DAY_MS - 1));
+    messageAt(helix, new Date(now - 7 * DAY_MS));
+    messageAt(helix, new Date(now - 60_000));
+    messageAt(helix, new Date(now - 7 * DAY_MS - 1));
     messageAt(first, new Date(now - 60_000));
 
     const listed = await listFleets();
 
-    expect(listed.find((fleet) => fleet.fleetId === hemma)?.messagesLast7Days).toBe(2);
+    expect(listed.find((fleet) => fleet.fleetId === helix)?.messagesLast7Days).toBe(2);
   });
 
   it('gives its storage: the UTF-8 bytes of every payload it ever stored, however old', async () => {
-    messageAt(hemma, new Date(core.clock.now().getTime() - 30 * DAY_MS));
+    messageAt(helix, new Date(core.clock.now().getTime() - 30 * DAY_MS));
     messageAt(first, core.clock.now());
     for (const message of core.state.messages) {
       // Two bytes each for ü and ß, four for the ship: 12 bytes in 8 characters.
-      message.payload = message.fleetId === hemma ? 'Grüße 🚢' : 'elsewhere';
+      message.payload = message.fleetId === helix ? 'Grüße 🚢' : 'elsewhere';
     }
 
     const listed = await listFleets();
@@ -83,13 +83,13 @@ describe('listing the fleets of the installation', () => {
 
   it('gives its messages today, and per UTC day of the last 7 days, today last and none where it stored none', async () => {
     // Now is 2026-10-02T12:00Z: today began at 00:00Z, and the first of the 7 days is 2026-09-26.
-    messageAt(hemma, new Date('2026-10-02T00:00:00.000Z'));
-    messageAt(hemma, new Date('2026-10-02T11:00:00.000Z'));
-    messageAt(hemma, new Date('2026-09-30T23:59:59.999Z'));
-    messageAt(hemma, new Date('2026-09-26T00:00:00.000Z'));
-    messageAt(hemma, new Date('2026-09-25T23:59:59.999Z'));
+    messageAt(helix, new Date('2026-10-02T00:00:00.000Z'));
+    messageAt(helix, new Date('2026-10-02T11:00:00.000Z'));
+    messageAt(helix, new Date('2026-09-30T23:59:59.999Z'));
+    messageAt(helix, new Date('2026-09-26T00:00:00.000Z'));
+    messageAt(helix, new Date('2026-09-25T23:59:59.999Z'));
 
-    const fleet = (await listFleets()).find((each) => each.fleetId === hemma);
+    const fleet = (await listFleets()).find((each) => each.fleetId === helix);
 
     expect(fleet?.messagesToday).toBe(2);
     expect(fleet?.messagesPerDay).toEqual([
@@ -105,9 +105,9 @@ describe('listing the fleets of the installation', () => {
 
   it('gives the limits that apply to it: each following the installation default or set for the fleet', async () => {
     withInstallationSettings(core, { defaultShipLimit: 10, defaultDailyMessageLimit: 1000, defaultRetentionDays: 30 });
-    core.state.fleetLimitSettings.push({ ...FOLLOWING_DEFAULTS, fleetId: hemma, ships: { kind: 'fleet', limit: 25 }, dailyMessages: { kind: 'default' }, retention: { kind: 'fleet', days: 7 } });
+    core.state.fleetLimitSettings.push({ ...FOLLOWING_DEFAULTS, fleetId: helix, ships: { kind: 'fleet', limit: 25 }, dailyMessages: { kind: 'default' }, retention: { kind: 'fleet', days: 7 } });
 
-    const fleet = (await listFleets()).find((each) => each.fleetId === hemma);
+    const fleet = (await listFleets()).find((each) => each.fleetId === helix);
 
     expect(fleet?.limits).toEqual({
       ships: { setting: { kind: 'fleet', limit: 25 }, applies: 25 },
@@ -120,7 +120,7 @@ describe('listing the fleets of the installation', () => {
 
   it("gives the time of the fleet's newest event as its last activity", async () => {
     core.clock.advance(DAY_MS);
-    const argo: ShipCaller = { fleetId: hemma, shipId: hemmaArgo, kind: 'operator', scopes: [...SCOPES] };
+    const argo: ShipCaller = { fleetId: helix, shipId: helixArgo, kind: 'operator', scopes: [...SCOPES] };
     unwrap(await registryUseCases(core).commissionShip(argo, { idempotencyKey: newKey(), name: 'scout', type: 'reviewer' }));
 
     const listed = await listFleets();
@@ -155,7 +155,7 @@ async function healthOf(fleetId: FleetId): Promise<unknown> {
 
 describe('the health of each fleet of the installation', () => {
   it('gives a fleet with nothing waiting nothing pending, nothing in flight and nothing to count', async () => {
-    await expect(healthOf(hemma)).resolves.toMatchObject({
+    await expect(healthOf(helix)).resolves.toMatchObject({
       oldestPendingAt: null,
       oldestInFlightAt: null,
       noShipCanTake: 0,
@@ -168,54 +168,54 @@ describe('the health of each fleet of the installation', () => {
 
   it('gives when its oldest pending delivery was sent', async () => {
     const oldest = core.clock.now();
-    deliveryIn(hemma, { state: 'pending' });
+    deliveryIn(helix, { state: 'pending' });
     core.clock.advance(60_000);
-    deliveryIn(hemma, { state: 'pending' });
+    deliveryIn(helix, { state: 'pending' });
 
-    await expect(healthOf(hemma)).resolves.toMatchObject({ oldestPendingAt: oldest });
+    await expect(healthOf(helix)).resolves.toMatchObject({ oldestPendingAt: oldest });
   });
 
   it('gives since when its oldest delivery in flight, received or handed, is in its state', async () => {
     const oldest = core.clock.now();
-    deliveryIn(hemma, { state: 'received' });
+    deliveryIn(helix, { state: 'received' });
     core.clock.advance(60_000);
-    deliveryIn(hemma, { state: 'handed' });
-    deliveryIn(hemma, { state: 'acknowledged' });
+    deliveryIn(helix, { state: 'handed' });
+    deliveryIn(helix, { state: 'acknowledged' });
 
-    await expect(healthOf(hemma)).resolves.toMatchObject({ oldestInFlightAt: oldest });
+    await expect(healthOf(helix)).resolves.toMatchObject({ oldestInFlightAt: oldest });
   });
 
   it('counts the pending deliveries to a type no active ship has as ones no ship can take', async () => {
-    addAgentShip(core, { fleetId: hemma, type: 'gone', retiredAt: core.clock.now() });
-    deliveryIn(hemma, { state: 'pending', recipient: { kind: 'type', type: 'gone' } });
-    deliveryIn(hemma, { state: 'pending', recipient: { kind: 'type', type: 'reviewer' } });
+    addAgentShip(core, { fleetId: helix, type: 'gone', retiredAt: core.clock.now() });
+    deliveryIn(helix, { state: 'pending', recipient: { kind: 'type', type: 'gone' } });
+    deliveryIn(helix, { state: 'pending', recipient: { kind: 'type', type: 'reviewer' } });
 
-    await expect(healthOf(hemma)).resolves.toMatchObject({ noShipCanTake: 1 });
+    await expect(healthOf(helix)).resolves.toMatchObject({ noShipCanTake: 1 });
   });
 
   it('counts a pending type delivery whose reachable ships are all retired as one no ship can take', async () => {
-    const reachable = addAgentShip(core, { fleetId: hemma, type: 'reviewer', retiredAt: core.clock.now() });
-    deliveryIn(hemma, { state: 'pending', recipient: { kind: 'type', type: 'reviewer' }, reachableShipIds: [reachable.shipId] });
+    const reachable = addAgentShip(core, { fleetId: helix, type: 'reviewer', retiredAt: core.clock.now() });
+    deliveryIn(helix, { state: 'pending', recipient: { kind: 'type', type: 'reviewer' }, reachableShipIds: [reachable.shipId] });
 
-    await expect(healthOf(hemma)).resolves.toMatchObject({ noShipCanTake: 1 });
+    await expect(healthOf(helix)).resolves.toMatchObject({ noShipCanTake: 1 });
   });
 
   it('counts the undeliverable deliveries as needing attention, and no not handled or dismissed one: not handled is execution', async () => {
-    deliveryIn(hemma, { state: 'undeliverable' });
-    deliveryIn(hemma, { state: 'notHandled' });
-    deliveryIn(hemma, { state: 'dismissed' });
+    deliveryIn(helix, { state: 'undeliverable' });
+    deliveryIn(helix, { state: 'notHandled' });
+    deliveryIn(helix, { state: 'dismissed' });
 
-    await expect(healthOf(hemma)).resolves.toMatchObject({ needsAttention: 1 });
+    await expect(healthOf(helix)).resolves.toMatchObject({ needsAttention: 1 });
   });
 
   it('describes where its deliveries are stuck, by cause and place, and how many were stuck at each hour', async () => {
-    addAgentShip(core, { fleetId: hemma, type: 'gone', retiredAt: core.clock.now() });
+    addAgentShip(core, { fleetId: helix, type: 'gone', retiredAt: core.clock.now() });
     const sentAt = core.clock.now();
-    deliveryIn(hemma, { state: 'pending', recipient: { kind: 'type', type: 'gone' } });
+    deliveryIn(helix, { state: 'pending', recipient: { kind: 'type', type: 'gone' } });
     // Stored without its events, so read as a fleet before its first snapshot is: replayed from its records.
     core.state.healthSnapshots.length = 0;
 
-    const health = (await listFleets()).find((fleet) => fleet.fleetId === hemma)?.health;
+    const health = (await listFleets()).find((fleet) => fleet.fleetId === helix)?.health;
 
     expect(health?.stuck).toMatchObject([{ cause: 'noShipCanTake', place: { kind: 'type', type: 'gone' }, count: 1, oldestSince: sentAt }]);
     expect(health?.stuckPerHour).toHaveLength(168);
@@ -226,22 +226,22 @@ describe('the health of each fleet of the installation', () => {
     addAgentShip(core, { fleetId: first, type: 'gone', retiredAt: core.clock.now() });
     deliveryIn(first, { state: 'pending', recipient: { kind: 'type', type: 'gone' } });
 
-    await expect(healthOf(hemma)).resolves.toMatchObject({ stuck: [] });
+    await expect(healthOf(helix)).resolves.toMatchObject({ stuck: [] });
   });
 
   it('counts the overdue deliveries argo was told of that still stand, and none that left the state it was told in', async () => {
-    const standing = deliveryIn(hemma, { state: 'handed' });
-    const moved = deliveryIn(hemma, { state: 'acknowledged' });
+    const standing = deliveryIn(helix, { state: 'handed' });
+    const moved = deliveryIn(helix, { state: 'acknowledged' });
     for (const told of [standing, moved]) {
-      core.state.overdueDeliveries.push({ fleetId: hemma, shipId: told.shipId, leaseId: told.leaseId, deliveryId: told.deliveryId, state: 'handed', clock: 'notConfirmed', minutes: 10, at: core.clock.now() });
+      core.state.overdueDeliveries.push({ fleetId: helix, shipId: told.shipId, leaseId: told.leaseId, deliveryId: told.deliveryId, state: 'handed', clock: 'notConfirmed', minutes: 10, at: core.clock.now() });
     }
 
-    await expect(healthOf(hemma)).resolves.toMatchObject({ overdue: 1 });
+    await expect(healthOf(helix)).resolves.toMatchObject({ overdue: 1 });
   });
 
   it('reads each fleet from its own deliveries only', async () => {
     deliveryIn(first, { state: 'undeliverable' });
 
-    await expect(healthOf(hemma)).resolves.toMatchObject({ needsAttention: 0 });
+    await expect(healthOf(helix)).resolves.toMatchObject({ needsAttention: 0 });
   });
 });

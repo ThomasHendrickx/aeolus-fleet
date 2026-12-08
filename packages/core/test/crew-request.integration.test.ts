@@ -425,14 +425,14 @@ describe('the repositories workspace migration on Postgres (#1760)', () => {
     unwrap(await core.useCases.requestCrew(argo, { shipId: plannerId, settings: aCrewSettings() }));
     // The settings as a request made before the migration holds them: raw, since the fleet now refuses a worktree workspace.
     await core.prisma.crewRequest.update({ where: { shipId: scoutId }, data: { settings: { harness: 'codex', workspace: { kind: 'worktree', repository: 'aeolus-fleet', ref: 'next' }, options: { model: 'gpt-6' } } } });
-    await core.prisma.crewRequest.update({ where: { shipId: plannerId }, data: { settings: { workspace: { kind: 'worktree', repository: 'hemma' }, options: {} } } });
+    await core.prisma.crewRequest.update({ where: { shipId: plannerId }, data: { settings: { workspace: { kind: 'worktree', repository: 'helix' }, options: {} } } });
     const migration = await readFile(new URL('../src/adapters/prisma/migrations/20261112100000_crew_request_repositories/migration.sql', import.meta.url), 'utf8');
 
     await core.prisma.$executeRawUnsafe(migration);
 
     const settingsOf = async (shipId: ShipCaller['shipId']) => (await core.prisma.crewRequest.findUnique({ where: { shipId } }))?.settings;
     await expect(settingsOf(scoutId)).resolves.toEqual({ harness: 'codex', workspace: { kind: 'repositories', main: { repository: 'aeolus-fleet', ref: 'next' }, subRepositories: [] }, options: { model: 'gpt-6' } });
-    await expect(settingsOf(plannerId)).resolves.toEqual({ workspace: { kind: 'repositories', main: { repository: 'hemma' }, subRepositories: [] }, options: {} });
+    await expect(settingsOf(plannerId)).resolves.toEqual({ workspace: { kind: 'repositories', main: { repository: 'helix' }, subRepositories: [] }, options: {} });
   });
 
   it('leaves a folder workspace as it is', async () => {

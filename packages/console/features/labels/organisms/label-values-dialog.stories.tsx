@@ -6,7 +6,7 @@ import { LabelValuesDialog } from './label-values-dialog';
 import { labelContext, labelledFleet } from '../../../lib/fixtures/labels.fixtures';
 
 const PROJECT_ROW = labelRowsOf(labelContext(labelledFleet())).find((row) => row.key === 'project');
-const HEMMA = PROJECT_ROW?.values.find((value) => value.value === 'hemma');
+const HELIX = PROJECT_ROW?.values.find((value) => value.value === 'helix');
 
 const meta = {
   title: 'Organisms/LabelValuesDialog',
@@ -20,10 +20,10 @@ type Story = StoryObj<typeof meta>;
 /** Each value with the ships that carry it and ×; Add a value (canvas LbValues). Changes apply at once. */
 export const Default: Story = {};
 /** A value being removed. */
-export const Removing: Story = { args: { busy: HEMMA === undefined ? undefined : { action: 'remove', valueId: HEMMA.valueId } } };
+export const Removing: Story = { args: { busy: HELIX === undefined ? undefined : { action: 'remove', valueId: HELIX.valueId } } };
 /** Removing a value ships carry (canvas LbValuesRefused): the server names them, under that value. */
 export const RemoveRefused: Story = {
-  args: { error: { valueId: HEMMA?.valueId, value: 'hemma', message: 'Ships carry project=hemma: hemma-api, hemma-web' } },
+  args: { error: { valueId: HELIX?.valueId, value: 'helix', message: 'Ships carry project=helix: helix-api, helix-web' } },
 };
 /** A value the server refused to add, under the field. */
 export const AddRefused: Story = { args: { error: { value: 'research', message: 'A label has 1 to 50 values (decision 0031)' } } };

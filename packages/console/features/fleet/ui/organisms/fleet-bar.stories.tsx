@@ -107,8 +107,8 @@ export const LabelsOpen: Story = {
     await userEvent.type(popover.getByRole('textbox', { name: 'Find a label' }), 'hem');
     await expect(popover.getByRole('group', { name: 'project' })).toBeVisible();
     await expect(popover.queryByRole('group', { name: 'area' })).toBeNull();
-    await userEvent.click(popover.getByRole('button', { name: /^hemma\s*\d+$/ }));
-    await expect(popover.getByRole('button', { name: /^hemma\s*\d+$/ })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(popover.getByRole('button', { name: /^helix\s*\d+$/ }));
+    await expect(popover.getByRole('button', { name: /^helix\s*\d+$/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(canvas.getByTestId('fleet-filter-labels')).toHaveTextContent('Labels1 picked');
     await expect(canvas.getByTestId('fleet-picked-labels')).toHaveTextContent('Ships with');
   },
@@ -116,9 +116,9 @@ export const LabelsOpen: Story = {
 
 export const LabelsOpenDark: Story = { ...LabelsOpen, globals: { theme: 'dark' } };
 
-/** A label value picked: "Ships with project=hemma" under the bar. */
+/** A label value picked: "Ships with project=helix" under the bar. */
 export const LabelPicked: Story = {
-  args: { view: { ...DEFAULT_FLEET_VIEW, filters: { state: [], type: [], labelValueIds: [carried(PROJECT, 'hemma').valueId] } }, shown: 3 },
+  args: { view: { ...DEFAULT_FLEET_VIEW, filters: { state: [], type: [], labelValueIds: [carried(PROJECT, 'helix').valueId] } }, shown: 3 },
 };
 
 /** The list picked: the switch moves to List. */

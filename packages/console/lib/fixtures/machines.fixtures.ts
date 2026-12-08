@@ -34,10 +34,10 @@ const DETAILS: NonNullable<Machine['details']> = {
     },
     { harness: 'codex', options: { type: 'object', properties: { model: { enum: ['gpt-6-sol', 'gpt-6'], default: 'gpt-6-sol' } }, additionalProperties: false }, flags: ['--search'], version: '0.160.1', modelsConfirmedAt: null },
   ],
-  workspaces: { repositories: ['aeolus-fleet', 'hemma'], folders: ['website', 'notes'] },
+  workspaces: { repositories: ['aeolus-fleet', 'helix'], folders: ['website', 'notes'] },
   caps: { ships: 6, running: 4 },
   kept: [{ shipId: KEPT_SHIP_ID, repository: 'aeolus-fleet' }],
-  orphans: [{ repository: 'hemma', name: 'spike-auth' }],
+  orphans: [{ repository: 'helix', name: 'spike-auth' }],
   version: '0.19.0',
 };
 
@@ -79,10 +79,10 @@ export const SPOTS: Spot[] = [
 
 /** Ships whose crew requests name a main repository and its sub-repositories, or a folder (docs/design/ship-repositories, trierarch board 1). */
 export const REPOSITORY_SPOTS: Spot[] = [
-  { shipId: shipId('sr01'), name: 'aeolus-fleet', status: 'running', attempt: 0, startedAt: minutesAgo(172), workspace: { kind: 'repositories', main: 'aeolus-fleet', subRepositories: ['aeolus-fleet-trierarch', 'skills', 'hemma'] } },
+  { shipId: shipId('sr01'), name: 'aeolus-fleet', status: 'running', attempt: 0, startedAt: minutesAgo(172), workspace: { kind: 'repositories', main: 'aeolus-fleet', subRepositories: ['aeolus-fleet-trierarch', 'skills', 'helix'] } },
   { shipId: shipId('sr02'), name: 'website-editor', status: 'running', attempt: 1, startedAt: minutesAgo(41), workspace: { kind: 'folder', name: 'website' } },
   { shipId: shipId('sr03'), name: 'triage-bot', status: 'crashed', attempt: 5, startedAt: null, workspace: { kind: 'repositories', main: 'aeolus-fleet', subRepositories: ['skills'] } },
-  { shipId: shipId('sr04'), name: 'docs-writer', status: 'running', attempt: 0, startedAt: minutesAgo(35), workspace: { kind: 'repositories', main: 'hemma', subRepositories: [] } },
+  { shipId: shipId('sr04'), name: 'docs-writer', status: 'running', attempt: 0, startedAt: minutesAgo(35), workspace: { kind: 'repositories', main: 'helix', subRepositories: [] } },
 ];
 
 /** A ship whose main repository comes with more sub-repositories than one line holds at desktop width. */
@@ -95,7 +95,7 @@ export const MANY_REPOSITORIES_SPOT: Spot = {
   workspace: {
     kind: 'repositories',
     main: 'aeolus-fleet',
-    subRepositories: ['aeolus-fleet-trierarch', 'aeolus-fleet-squadrons', 'aeolus-fleet-gateway', 'aeolus-fleet-plugin', 'skills', 'hemma', 'website', 'design-system', 'infrastructure', 'release-notes'],
+    subRepositories: ['aeolus-fleet-trierarch', 'aeolus-fleet-squadrons', 'aeolus-fleet-gateway', 'aeolus-fleet-plugin', 'skills', 'helix', 'website', 'design-system', 'infrastructure', 'release-notes'],
   },
 };
 
