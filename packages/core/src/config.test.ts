@@ -4,7 +4,13 @@ import { ConfigError, loadConfig, startupWarnings } from './config.js';
 
 const databaseUrl = 'postgresql://aeolus:s3cret@localhost:5432/aeolus';
 const publicUrl = 'https://fleet.example.com';
-const required = { DATABASE_URL: databaseUrl, PUBLIC_URL: publicUrl };
+const required = { DATABASE_URL: databaseUrl, PUBLIC_URL: publicUrl };const mediaSecret = 'media-store-config-test-secret-1234';
+const mediaStore = {
+  MEDIA_STORE_BUCKET: 'fleet-media',
+  MEDIA_STORE_REGION: 'eu-central-1',
+  MEDIA_STORE_ACCESS_KEY_ID: 'media-key-id',
+  MEDIA_STORE_SECRET_ACCESS_KEY: mediaSecret,
+};
 
 describe('loadConfig', () => {  it('refuses plaintext plugin context dispatch outside the internal network without echoing the shared secret', () => {
     // Given a deployment target carrying a shared secret on a public HTTP endpoint.
@@ -40,6 +46,7 @@ describe('loadConfig', () => {  it('refuses plaintext plugin context dispatch ou
       installationToken: undefined,
       accountTokenIssuer: undefined,
       kms: undefined,
+      mediaStore: undefined,
     });
   });
 
@@ -57,6 +64,31 @@ describe('loadConfig', () => {  it('refuses plaintext plugin context dispatch ou
   it('refuses a KMS endpoint that is no http URL, and one without a region', () => {
     expect(() => loadConfig({ ...required, KMS_REGION: 'eu-west-1', KMS_ENDPOINT: 'localstack' })).toThrow(/KMS_ENDPOINT/);
     expect(() => loadConfig({ ...required, KMS_ENDPOINT: 'http://localhost:4566' })).toThrow(/KMS_REGION/);
+  });
+  it("reads the media store's bucket, region and keys; without them the server has no media (decision 0076)", () => {
+    expect(loadConfig({ ...required, ...mediaStore }).mediaStore).toEqual({
+      bucket: 'fleet-media',
+      region: 'eu-central-1',
+      endpoint: undefined,
+      credentials: { accessKeyId: 'media-key-id', secretAccessKey: mediaSecret },
+    });
+  });
+
+  it("reads another endpoint than AWS S3's own, such as an S3-compatible store's", () => {
+    expect(loadConfig({ ...required, ...mediaStore, MEDIA_STORE_ENDPOINT: 'https://objects.example.com' }).mediaStore?.endpoint).toBe('https://objects.example.com');
+  });
+
+  it('refuses a media store set in part, naming each variable it misses and never the secret', () => {
+    const load = () => loadConfig({ ...required, MEDIA_STORE_BUCKET: 'fleet-media', MEDIA_STORE_SECRET_ACCESS_KEY: mediaSecret });
+
+    expect(load).toThrow(/MEDIA_STORE_REGION: must be set with the other MEDIA_STORE variables/);
+    expect(load).toThrow(/MEDIA_STORE_ACCESS_KEY_ID: must be set with the other MEDIA_STORE variables/);
+    expect(load).not.toThrow(mediaSecret);
+  });
+
+  it('refuses a media store endpoint that is no http URL, and one without a bucket', () => {
+    expect(() => loadConfig({ ...required, ...mediaStore, MEDIA_STORE_ENDPOINT: 'objects' })).toThrow(/MEDIA_STORE_ENDPOINT/);
+    expect(() => loadConfig({ ...required, MEDIA_STORE_ENDPOINT: 'https://objects.example.com' })).toThrow(/MEDIA_STORE_BUCKET/);
   });
 
   it("reads the account app's URL, the issuer whose account tokens core trusts; without one it trusts none", () => {

@@ -175,6 +175,7 @@ describe('ID_KINDS', () => {
       'dataKey',
       'alert',
       'commissionApproval',
+      'media',
     ]);
   });
 
@@ -196,6 +197,10 @@ describe('ID_KINDS', () => {
 
   it('gives an alert the alt_ prefix (decision 0071)', () => {
     expect(ID_PREFIXES.alert).toBe('alt');
+  });
+
+  it('gives a media file the med_ prefix (decision 0076)', () => {
+    expect(ID_PREFIXES.media).toBe('med');
   });
 
   it('gives a reach refusal the rfs_ prefix', () => {
