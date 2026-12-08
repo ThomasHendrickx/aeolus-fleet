@@ -19,8 +19,10 @@ import { createApp } from '../src/app.js';
 import type { MediaStore } from '../src/domain/messaging/media-store.js';
 import { DEFAULT_MEDIA_TRANSFERS_AT_ONCE, mediaTransfers } from '../src/domain/messaging/media-transfers.js';
 import { createPutMedia, type MediaToPut } from '../src/domain/messaging/put-media.js';
+import { createSendMessage } from '../src/domain/messaging/send-message.js';
 import { createTurnOnSealing } from '../src/domain/messaging/turn-on-sealing.js';
 import { aesGcmPayloadSealer } from '../src/adapters/crypto/payload-sealer.js';
+import { sha256Hasher } from '../src/adapters/crypto/secrets.js';
 import { ageRecoveryKeys } from '../src/adapters/crypto/age-recovery-keys.js';
 import { createPrismaFleetSealingRepository } from '../src/adapters/prisma/sealings.js';
 import { createPrismaFeatureFlagRepository } from '../src/adapters/prisma/feature-flags.js';
@@ -36,6 +38,7 @@ import { inChunks, someBytes } from './support/media-bytes.js';
 import { withOperatorLogin } from './support/operator-login.js';
 import { startOutageRelay, type OutageRelay } from './support/outage-relay.js';
 import { createPostgresCore, type PostgresCore } from './support/postgres-core.js';
+import { unsealedFleetsOnly } from './support/sealing.js';
 
 // A put on a real Postgres and a LocalStack bucket (decision 0076; the media
 // design, R3 to R5 and R20): the media file, the fleet's usage and
@@ -622,8 +625,8 @@ describe('a send that names media on Postgres (decision 0076, R6, scenarios 11 a
       }
     });
     try {
-      const useCases = createUseCases({ prisma: client, clock: core.clock, mediaStore: store });
-      unwrap(await useCases.sendMessage(author, { selector: { kind: 'ship', name: 'argo' }, payload: 'again', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
+      const sendMessage = createSendMessage({ sealing: unsealedFleetsOnly, uow: createPrismaUnitOfWork(client), clock: core.clock, ids: createIdGenerator(), hasher: sha256Hasher });
+      unwrap(await sendMessage(author, { selector: { kind: 'ship', name: 'argo' }, payload: 'again', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
     } finally {
       await client.$disconnect();
     }
