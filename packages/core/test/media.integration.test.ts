@@ -23,7 +23,7 @@ import { aesGcmPayloadSealer } from '../src/adapters/crypto/payload-sealer.js';
 import { ageRecoveryKeys } from '../src/adapters/crypto/age-recovery-keys.js';
 import { createPrismaFleetSealingRepository } from '../src/adapters/prisma/sealings.js';
 import { createPrismaFeatureFlagRepository } from '../src/adapters/prisma/feature-flags.js';
-import type { ShipCaller } from '../src/domain/shared/caller.js';
+import type { Crew, ShipCaller } from '../src/domain/shared/caller.js';
 import { newKey } from '../src/testing/keys.js';
 import { refusalOf, unwrap } from '../src/testing/result.js';
 import { createUseCases } from '../src/wiring.js';
@@ -569,6 +569,63 @@ describe('a put whose process is killed after the bucket took its bytes (decisio
     expect(await core.prisma.event.findMany({ where: { fleetId: scout.fleetId, type: 'MediaRemoved' }, select: { actorKind: true, details: true } })).toEqual([
       { actorKind: 'system', details: { files: 1, bytes: 400 * KB } },
     ]);
+  });
+});
+
+describe('a send that names media on Postgres (decision 0076, R6, scenarios 11 and 16)', () => {
+  async function crewed(name: string, type: string): Promise<Crew> {
+    const { shipId, secret } = unwrap(await core.useCases.commissionShip(argo, { name, type, idempotencyKey: newKey() }));
+    const { crewToken } = unwrap(await core.useCases.claimShip({ shipId, secret: secretOf(secret), location: { kind: 'CLOUD' }, harness: 'claude-code' }));
+    return unwrap(await core.useCases.authenticate.byCrewToken(crewToken));
+  }
+
+  async function names() {
+    return core.prisma.messageMedia.findMany({ where: { fleetId: scout.fleetId }, orderBy: [{ messageId: 'asc' }, { place: 'asc' }], select: { messageId: true, mediaId: true, place: true } });
+  }
+
+  it('stores the names with the message, marks each file named, and lets a ship that received it by its type pass it on', async () => {
+    const author = await crewed('author', 'reviewer');
+    const lookout = await crewed('lookout', 'lookout');
+    const { mediaId } = unwrap(await core.useCases.putMedia(author, aPut(someBytes(10))));
+
+    const { messageId: first } = unwrap(await core.useCases.sendMessage(author, { selector: { kind: 'type', type: 'lookout' }, payload: '', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
+    expect(refusalOf(await core.useCases.sendMessage(lookout, { selector: { kind: 'ship', name: 'argo' }, payload: 'see', model: MODEL, idempotencyKey: newKey(), media: [mediaId] })).kind).toBe('MEDIA_NOT_FOUND');
+    unwrap(await core.useCases.receiveDeliveries(lookout, {}));
+    const { messageId: second } = unwrap(await core.useCases.sendMessage(lookout, { selector: { kind: 'ship', name: 'argo' }, payload: 'see', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
+
+    expect(await names()).toEqual(
+      [
+        { messageId: first, mediaId, place: 1 },
+        { messageId: second, mediaId, place: 1 },
+      ].sort((a, b) => a.messageId.localeCompare(b.messageId)),
+    );
+    expect(await core.prisma.mediaFile.findMany({ where: { id: mediaId }, select: { firstNamedAt: true } })).toEqual([{ firstNamedAt: core.clock.now() }]);
+    expect(await usage()).toEqual([{ files: 1, bytes: 10 }]);
+  });
+
+  it('finds the files a send names and writes their names through their indexes, each statement within its fleet', async () => {
+    const author = await crewed('author', 'reviewer');
+    const { mediaId } = unwrap(await core.useCases.putMedia(author, aPut(someBytes(10))));
+    unwrap(await core.useCases.sendMessage(author, { selector: { kind: 'ship', name: 'argo' }, payload: '', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
+
+    const statements: { query: string; params: string }[] = [];
+    const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
+      if (query.includes('media_files') || query.includes('message_media')) {
+        statements.push({ query, params });
+      }
+    });
+    try {
+      const useCases = createUseCases({ prisma: client, clock: core.clock, mediaStore: store });
+      unwrap(await useCases.sendMessage(author, { selector: { kind: 'ship', name: 'argo' }, payload: 'again', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
+    } finally {
+      await client.$disconnect();
+    }
+
+    expect(statements.length).toBeGreaterThan(0);
+    for (const statement of statements) {
+      expect(statement.query).toContain('fleet_id');
+      expect(await assertIndexedPlan(core.prisma, statement)).not.toContain('Seq Scan');
+    }
   });
 });
 

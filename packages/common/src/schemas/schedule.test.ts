@@ -28,6 +28,13 @@ describe('scheduleInputSchema', () => {
     expect(scheduleInputSchema.parse(input)).toEqual(input);
   });
 
+  it('refuses media, naming the field: a schedule names no media (decision 0076, M13, scenario 19)', () => {
+    const parsed = scheduleInputSchema.safeParse({ ...input, media: [newId('media')] });
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues).toMatchObject([{ path: ['media'], message: 'A schedule names no media: send the message itself to name media files' }]);
+  });
+
   it('accepts a whole send input: a type, a content type, a reply, forced, with its refusal strategy and retry window', () => {
     const whole = {
       ...input,
