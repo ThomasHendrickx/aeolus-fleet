@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { MEDIA_FILE_MAX_BYTES, MEDIA_NAME_MAX_LENGTH, putMediaInputSchema, putMediaOutputSchema } from './media.js';
 
-/** What a ship states of a screenshot it puts, its bytes aside. */
-const aScreenshot = { contentType: 'image/png', length: 400 * 1024, name: 'board.png', idempotencyKey: 'put-board-1' };
+/** What a ship states of a screenshot it puts without a name, its bytes aside. */
+const unnamed = { contentType: 'image/png', length: 400 * 1024, idempotencyKey: 'put-board-1' };
+const aScreenshot = { ...unnamed, name: 'board.png' };
 
 describe('a put of a media file (decision 0076)', () => {
   it('takes at most 25 MB a file, and a name of at most 255 characters', () => {
@@ -16,15 +17,11 @@ describe('a put of a media file (decision 0076)', () => {
   });
 
   it('takes a put without a name', () => {
-    const { name: _name, ...unnamed } = aScreenshot;
-
     expect(putMediaInputSchema.parse(unnamed)).toEqual(unnamed);
   });
 
   it('refuses a put that states no content type, or one that is no media type', () => {
-    const { contentType: _contentType, ...untyped } = aScreenshot;
-
-    expect(putMediaInputSchema.safeParse(untyped).success).toBe(false);
+    expect(putMediaInputSchema.safeParse({ length: 400 * 1024, idempotencyKey: 'put-board-1' }).success).toBe(false);
     expect(putMediaInputSchema.safeParse({ ...aScreenshot, contentType: 'a picture' }).success).toBe(false);
   });
 
