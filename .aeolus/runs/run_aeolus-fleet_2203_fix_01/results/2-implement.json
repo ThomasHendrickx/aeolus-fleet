@@ -1,0 +1,67 @@
+{
+  "task": "run-aeolus-fleet-2203-fix-01-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2203",
+  "status": "done",
+  "decision": "done",
+  "runId": "run_aeolus-fleet_2203_fix_01",
+  "step": 2,
+  "stage": "implement",
+  "summary": "Both desktop story pairs now run at their declared 1440 and 1920 px widths; all 55 stories pass.",
+  "criteria": [
+    {
+      "criterion": "The Rule sets Desktop1440 and Desktop1920 stories declare the desktop viewport options, select the matching viewport via globals, and assert actual browser widths of 1440 and 1920 px respectively.",
+      "met": true,
+      "evidence": "rule-sets-panel.stories.tsx: Desktop 1440 and Desktop 1920 passed with exact window width assertions under console:stories.",
+      "id": "AC1"
+    },
+    {
+      "criterion": "The MCP page Desktop1440 and Desktop1920 stories declare the desktop viewport options, select the matching viewport via globals, and assert actual browser widths of 1440 and 1920 px respectively.",
+      "met": true,
+      "evidence": "mcp-page.stories.tsx: Desktop 1440 and Desktop 1920 passed with exact window width assertions under console:stories.",
+      "id": "AC2"
+    },
+    {
+      "criterion": "The MCP Desktop1440 and Phone stories retain the existing 16 px relationship between the tabs and content; the existing story behaviour remains green.",
+      "met": true,
+      "evidence": "mcp-page.stories.tsx: Phone and Desktop 1440 passed the 16 px tab-to-content spacing assertion; both complete modules passed 55/55.",
+      "id": "AC3"
+    }
+  ],
+  "findings": [],
+  "commit": "198725d58cb7373bf4158c6cbc0c8075f02b50d7",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7599/7600",
+      "skipped": 1
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1) in 819ms; added 899 packages in 1m. npm ci exited 0. Deprecation and install-scripts warnings only."
+    }
+  ],
+  "description": "## Summary\n\nThe desktop Rule sets and MCP stories select defined viewport options and assert the actual browser width.\n\n```diff\n- defaultViewport: undefined desktop name\n+ options: desktop1440 (1440 × 900), desktop1920 (1920 × 1080)\n+ globals.viewport.value: matching desktop option\n+ play: assert window.innerWidth equals the expected width\n```\n\n## Evidence\n\n- Red: all four desktop stories ran at 1200 px and failed their exact width assertions (51/55 passed).\n- Green: both complete story modules passed 55/55 in headless Chromium, including the MCP Phone and Desktop 1440 spacing checks.\n- `npm run check:push` passed: conflict check, 324 integration checks, typecheck, lint, 7,599 unit tests (one skipped), and query plans.\n\n## Plans\n\nNone: only Storybook configuration and assertions changed; no database query changed.\n\n## Merge danger\n\n- Door: two-way; the story-only change is reversible.\n- Blast radius: test-only. The two story modules now verify their declared widths; product behavior is unchanged.\n\nCloses #2203",
+  "notes": [
+    "Red commit recorded four failures at the default 1200 px browser viewport. The green commit changes only the metadata; no production UI, shared preview or end-to-end code changed.",
+    "The four width assertions are active in Vitest's browser runner, matching the existing ship page approach."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
