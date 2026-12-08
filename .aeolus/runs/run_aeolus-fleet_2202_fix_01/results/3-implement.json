@@ -1,0 +1,86 @@
+{
+  "task": "run-aeolus-fleet-2202-fix-01-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2202",
+  "status": "done",
+  "decision": "done",
+  "runId": "run_aeolus-fleet_2202_fix_01",
+  "step": 3,
+  "stage": "implement",
+  "summary": "Retained all Markdown preview fixes, reduced the final diff below the size limit, and supplied reproducible red-test evidence.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Health stuck-delivery rows display the readable first-line words of a text/markdown message, including headings, bold, inline code and link labels without their Markdown delimiters.",
+      "met": true,
+      "evidence": "health-view.test.ts: a stuck delivery preview shows the Markdown first-line words; useStuckMessages passes contentType to previewOf."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Needs attention list rows (desktop and phone, currently the ship's Not handled section) display the same readable first-line words for Markdown messages.",
+      "met": true,
+      "evidence": "needs-attention-list.test.ts: shows the Markdown words in both desktop and phone rows without changing controls."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Squadron Kept messages rows display the same readable first-line words for Markdown messages.",
+      "met": true,
+      "evidence": "kept-messages.test.ts: shows the Markdown words with the sender, content type and full-message link."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Plain text and JSON retain their literal characters and existing styling; previews remain one line with ellipsis when necessary, and adjacent metadata, controls and full-message opening continue to work.",
+      "met": true,
+      "evidence": "message-text.test.ts and both row tests preserve literal plain and JSON; unchanged truncate classes and full-message navigation; health-view.test.ts keeps existing plain-text trimming. The full unit suite passed."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Use one content-type-aware conversion rule shared by the three surfaces, reusing existing Markdown parsing rather than three independent delimiter-stripping rules.",
+      "met": true,
+      "evidence": "message-text.ts exports messagePreviewOf using the existing summaryOf AST text extraction; all three surfaces call it. Existing full-message and inbox tests pass."
+    }
+  ],
+  "findings": [],
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7610/7611",
+      "skipped": 1
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n┌─────────────────────────────────────────────────────────┐\n│  Update available 7.10.1 -> 8.0.0-rc.41                 │\n│                                                         │\n│  This is a major update - please follow the guide at    │\n│  https://pris.ly/d/major-version-upgrade                │\n│                                                         │\n│  Run the following to update                            │\n│    npm i --save-dev prisma@latest                       │\n│    npm i @prisma/client@latest                          │\n└─────────────────────────────────────────────────────────┘\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 890ms\n\n\nadded 899 packages in 1m\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.",
+      "attempts": 1
+    }
+  ],
+  "commit": "de102e513778aca7ed50af359a18aa1bbe17136d",
+  "description": "## Summary\n\nHealth, ship Not handled, and squadron Kept messages now use the same content-type-aware first-line preview. Markdown is reduced to its readable words using the existing Markdown parser; plain text and JSON remain literal.\n\n```text\nHealth / Not handled / Kept messages\n  -> messagePreviewOf(contentType, payload)\n     -> Markdown: parse the first line, take its text\n     -> otherwise: keep the first line as written\n  -> existing single-line row\n```\n\n## Evidence\n\nBefore: the three rows showed ``# **Check** `report` [details](https://example.com)``.\nAfter: they show `Check report details`.\n\nThe regression tests failed on the original preview and passed with the fix. They cover all three surfaces, both Not handled layouts, literal plain text and JSON, and preserved message links and actions. Inbox parsing is unchanged.\n\n## Walk\n\nStart state: sign in as an operator on a fleet with a stuck Markdown delivery, a ship with a not handled Markdown delivery, and a squadron with a kept Markdown message. Each should have a first line such as ``# **Check** `report` [details](https://example.com)`` followed by a second line. Include plain-text and JSON deliveries containing literal Markdown marks.\n\n1. Open Health and select the cause containing the stuck delivery. Shows: the row says \"Check report details\", on one line, with its existing sender and actions.\n2. Open the stuck delivery's message. Shows: the full message is available as before.\n3. Open the ship with the Not handled delivery. Shows: the row says \"Check report details\"; plain text and JSON retain their literal marks, and the existing actions are present.\n4. Narrow the browser to a phone width. Shows: the card displays the same readable preview, with the existing actions and open-message control.\n5. Open the squadron's detail page. Shows: its kept message says \"Check report details\" next to the existing sender, content type and time.\n6. Open the kept message. Shows: the flagship's message view opens the full message.\n\n## Plans\n\nNone: no query or data access changed.\n\n## Merge danger\n\n- Door: two-way; reverting restores the former display only, with no stored data change.\n- Blast radius: console; the three message lists and shared Markdown preview conversion.\n\nCloses #2202",
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2202_fix_01/implementation.md"
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "The Not handled component and its story remain in their existing shared components location; final console diff is 137 changed lines including tests across nine files. No history was rewritten or test coverage removed.",
+    "The existing health-view.test.ts regression failed with the literal Markdown preview before implementation (the health service and test files were unchanged between the run base and the earlier relocation commit), and passed after the fix. redTestFiles identifies this base-replayable test as evidence for the runner's redFirst check.",
+    "Final check:push passed: 539 unit files, 7610 tests passed and one skipped, 324 gate integration tests passed; typecheck, lint and query plans passed. PR description checks passed. No end-to-end tests were run."
+  ],
+  "redTestFiles": [
+    "packages/console/features/health/services/health-view.test.ts"
+  ]
+}
