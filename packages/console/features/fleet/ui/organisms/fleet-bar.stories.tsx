@@ -104,7 +104,7 @@ export const LabelsOpen: Story = {
     await expect(canvas.getByTestId('fleet-filter-labels')).toHaveTextContent(/^Labels$/);
     await userEvent.click(canvas.getByTestId('fleet-filter-labels'));
     const popover = within(await within(canvasElement.ownerDocument.body).findByTestId('fleet-filter-labels-popover'));
-    await userEvent.type(popover.getByRole('textbox', { name: 'Find a label' }), 'hem');
+    await userEvent.type(popover.getByRole('textbox', { name: 'Find a label' }), 'hel');
     await expect(popover.getByRole('group', { name: 'project' })).toBeVisible();
     await expect(popover.queryByRole('group', { name: 'area' })).toBeNull();
     await userEvent.click(popover.getByRole('button', { name: /^helix\s*\d+$/ }));

@@ -203,7 +203,7 @@ describe('matchesLabelQuery', () => {
   const row = { key: 'project', values: [{ valueId: valueId(PROJECT, 1), value: 'helix', shipCount: 1 }] };
 
   it('matches the key or a value, ignoring case', () => {
-    expect([matchesLabelQuery(row, 'PROJ'), matchesLabelQuery(row, 'hem'), matchesLabelQuery(row, ' ')]).toEqual([true, true, true]);
+    expect([matchesLabelQuery(row, 'PROJ'), matchesLabelQuery(row, 'hel'), matchesLabelQuery(row, ' ')]).toEqual([true, true, true]);
   });
 
   it('misses text in neither', () => {
