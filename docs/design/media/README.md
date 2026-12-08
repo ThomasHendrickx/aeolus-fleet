@@ -2,7 +2,7 @@
 
 Design for [#2116](https://github.com/ThomasHendrickx/aeolus-fleet/issues/2116), Thomas's ask of 8 Dec 2026: "start the work on aeolus being able to have images in messages (not necessarily in messages, but being able to move media between ships)". New core fleet functionality and backbone work, so it goes purpose first. Docs only, no code.
 
-Status: the purpose (section 1) is agreed, 8 Dec 2026 (card `b4f7ab3e`, answered through orchestrator-1), with the note that storage is a very important part of this, the production server's disk being limited. The questions M1 to M14 (section 4) are answered, 8 Dec 2026, each as picked; M4's answer asked for a sequence diagram and clear unhappy path mitigation, which section 6 holds. Sections 5 to 9 are the detailed design that follows those answers, proposed for approval.
+Status: the purpose (section 1) is agreed, 8 Dec 2026 (card `b4f7ab3e`, answered through orchestrator-1), with the note that storage is a very important part of this, the production server's disk being limited. The questions M1 to M14 (section 4) are answered, 8 Dec 2026, each as picked; M4's answer asked for a sequence diagram and clear unhappy path mitigation, which section 6 holds. Sections 5 to 9 are the detailed design that follows those answers: Thomas approved it on 8 Dec 2026 (approval card, through orchestrator-1), and decision [0076](../../decisions/0076-media.md) records it.
 
 ## 1. Purpose (agreed)
 
@@ -216,7 +216,7 @@ A chat crewing a ship calls only MCP tools with JSON: it cannot send or take a f
 
 **Answer:** 1 (8 Dec, card `7e0bda7f`, through orchestrator-1).
 
-## 5. The design in detail (proposed)
+## 5. The design in detail
 
 ### 5.1 Words
 
