@@ -6,12 +6,18 @@ import {
   CHECK_MESSAGE,
   DESIGN_DASHBOARD,
   LEAD,
+  PHONE_MESSAGE,
+  PHONE_QUESTION,
   PROBLEM_CARDS,
   PROBLEM_NOW,
   PROBLEM_TIMELINE,
   PR_LINK_MESSAGE,
   QUESTION_10,
   QUESTION_5,
+  TAKEN_MESSAGE,
+  THREAD_CARDS,
+  THREAD_NOW,
+  THREAD_TIMELINE,
   WORKING_CARDS,
   WORKING_NOW,
   WORKING_TIMELINE,
@@ -23,6 +29,8 @@ import { MessageCard, type CardState } from './message-card';
 /** The approved mockup's example as its Timeline builds it: design-dashboard working, and an hour later with a message and a question waiting. */
 const WORKING = timelineStream(WORKING_TIMELINE, { shipId: DESIGN_DASHBOARD.id, cards: WORKING_CARDS, isWorking: false });
 const PROBLEM = timelineStream(PROBLEM_TIMELINE, { shipId: DESIGN_DASHBOARD.id, cards: PROBLEM_CARDS, isWorking: false });
+/** The same ship in one thread with lead-1 and alex-person, after it took a message to its type. */
+const THREAD = timelineStream(THREAD_TIMELINE, { shipId: DESIGN_DASHBOARD.id, cards: THREAD_CARDS, isWorking: false });
 
 function messageOf(stream: TimelineStream, messageId: MessageId): StreamMessage {
   const message = stream.messages.get(messageId);
@@ -53,11 +61,16 @@ const CHECK = messageOf(WORKING, CHECK_MESSAGE);
 const Q5 = messageOf(WORKING, QUESTION_5);
 const Q10 = messageOf(PROBLEM, QUESTION_10);
 const PR_LINK = messageOf(PROBLEM, PR_LINK_MESSAGE);
+const PHONE = messageOf(THREAD, PHONE_MESSAGE);
+const PHONE_ASKED = messageOf(THREAD, PHONE_QUESTION);
+const TAKEN = messageOf(THREAD, TAKEN_MESSAGE);
 const Q5_UUID = Q5.card?.content.kind === 'question' ? Q5.card.content.question.id : '';
 const Q5_TITLES = new Map([[Q5_UUID, 'Dashboard Q5: how runners show on Runs']]);
 
 /** Every card read, as once the Timeline's page of cards answered. */
 const EVERY_CARD_READY: (messageId: MessageId) => CardState = () => 'ready';
+/** No question opened, as the Timeline first shows. */
+const NO_QUESTION_OPEN: (messageId: MessageId) => boolean = () => false;
 
 const meta = {
   title: 'Molecules/MessageCard',
@@ -69,7 +82,7 @@ const meta = {
     stateOf: EVERY_CARD_READY,
     onRetry: fn(),
     onOpenMessage: fn(),
-    isOpen: false,
+    isOpenOf: NO_QUESTION_OPEN,
     onToggle: fn(),
     questionTitles: new Map(),
   },
@@ -105,6 +118,8 @@ export const TextWithBody: Story = {
     // The body reads at the reading size, as the mockup draws it.
     await expect(getComputedStyle(card.getByTestId('ship-message-body')).fontSize).toBe('14px');
     await expect(card.queryByTestId('ship-message-delivery')).toBeNull();
+    // Its payload is stored plain: no lock.
+    await expect(card.queryByTestId('ship-message-sealed')).toBeNull();
     await userEvent.click(card.getByTestId('ship-message-open'));
     await expect(args.onOpenMessage).toHaveBeenLastCalledWith(ANSWERED_ALL.messageId);
   },
@@ -173,7 +188,7 @@ export const QuestionAnsweredPhone: Story = { ...QuestionAnswered, globals: { vi
 
 /** Opened: its context, every option with the chosen one marked, the ship's pick and why. The toggle asks its page to close it. */
 export const QuestionOpened: Story = {
-  args: { message: Q5, isOpen: true },
+  args: { message: Q5, isOpenOf: () => true },
   play: async ({ canvasElement, args }) => {
     const card = within(canvasElement);
     const toggle = card.getByTestId('ship-message-question-toggle');
@@ -188,6 +203,7 @@ export const QuestionOpened: Story = {
     await expect(detail).toHaveTextContent('Why the ship picked 1: Matches how the single-runner page works today.');
     await userEvent.click(toggle);
     await expect(args.onToggle).toHaveBeenCalledOnce();
+    await expect(args.onToggle).toHaveBeenLastCalledWith(Q5.messageId);
   },
 };
 export const QuestionOpenedPhone: Story = { ...QuestionOpened, globals: { viewport: { value: 'mobile1' } } };
@@ -201,6 +217,69 @@ export const QuestionClosed: Story = {
     await expect(toggle).toHaveTextContent('Show question and options');
     await userEvent.click(toggle);
     await expect(args.onToggle).toHaveBeenCalledOnce();
+    await expect(args.onToggle).toHaveBeenLastCalledWith(Q5.messageId);
+  },
+};
+
+/** What was said on a question's answer sits under the answer, a step in from the replies to the question. */
+export const AnswerWithItsReply: Story = {
+  args: { message: PHONE_ASKED, now: THREAD_NOW },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement);
+    await expect(card.getByTestId('ship-message-answer')).toHaveTextContent('2. Cards, one per runner');
+    await expect(card.getByTestId('ship-message-answer')).toHaveTextContent('Note: Nothing scrolls sideways on a phone.');
+    const onAnswer = within(card.getByTestId('ship-message-answer-replies')).getByTestId('ship-message-reply');
+    await expect(onAnswer).toHaveTextContent('design-dashboard');
+    await expect(onAnswer).toHaveTextContent('Cards on a phone, the table from a tablet up: drawing both.');
+    await expect(card.getAllByTestId('ship-message-reply')).toHaveLength(1);
+  },
+};
+export const AnswerWithItsReplyDark: Story = { ...AnswerWithItsReply, globals: { theme: 'dark' } };
+export const AnswerWithItsReplyPhone: Story = { ...AnswerWithItsReply, globals: { viewport: { value: 'mobile1' } } };
+
+/** A question among a message's replies reads as any question, inside the reply: its title, its answer and what was said on it. Its toggle asks the page to open that question, not its sheet. */
+export const QuestionInsideAReply: Story = {
+  args: { message: PHONE, now: THREAD_NOW },
+  play: async ({ canvasElement, args }) => {
+    const card = within(canvasElement);
+    await expect(card.getByTestId('ship-message')).toHaveAttribute('data-kind', 'text');
+    const [toLead, asked] = card.getAllByTestId('ship-message-reply');
+    await expect(toLead).toHaveTextContent('Asking Alex now; you have the answer within the hour.');
+    const question = within(asked ?? canvasElement);
+    await expect(question.getByTestId('ship-message-question-title')).toHaveTextContent('Dashboard Q11: the overview on a phone');
+    await expect(question.getByTestId('ship-message-answer')).toHaveTextContent('2. Cards, one per runner');
+    await expect(question.getByTestId('ship-message-answer-replies')).toHaveTextContent('Cards on a phone, the table from a tablet up: drawing both.');
+    await expect(question.queryByTestId('ship-message-question-detail')).toBeNull();
+    const toggle = question.getByTestId('ship-message-question-toggle');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(toggle);
+    await expect(args.onToggle).toHaveBeenCalledOnce();
+    await expect(args.onToggle).toHaveBeenLastCalledWith(PHONE_QUESTION);
+    await expect(args.onOpenMessage).not.toHaveBeenCalled();
+  },
+};
+/** Opened, it shows its context, every option and the ship's pick with why, in place. */
+export const QuestionInsideAReplyOpened: Story = {
+  args: { message: PHONE, now: THREAD_NOW, isOpenOf: (messageId: MessageId) => messageId === PHONE_QUESTION },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement);
+    const detail = card.getByTestId('ship-message-question-detail');
+    await expect(detail).toHaveTextContent('The overview is a table on a desktop. A phone has no room for its columns.');
+    const options = within(within(detail).getByRole('list', { name: 'Options' })).getAllByRole('listitem');
+    await expect(options.map((option) => option.textContent)).toEqual(['1.The same table, scrolling sidewaysship’s pick', 'Cards, one per runner', '3.None of these · Answer with a note']);
+    await expect(options.map((option) => option.hasAttribute('data-chosen'))).toEqual([false, true, false]);
+    await expect(detail).toHaveTextContent('Why the ship picked 1: One layout to build and to test.');
+    await expect(card.getByTestId('ship-message-question-toggle')).toHaveAttribute('aria-expanded', 'true');
+  },
+};
+export const QuestionInsideAReplyOpenedPhone: Story = {
+  ...QuestionInsideAReplyOpened,
+  globals: { viewport: { value: 'mobile1' } },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement).getByTestId('ship-message');
+    await expect(within(card).getByTestId('ship-message-question-detail')).toBeVisible();
+    await expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
   },
 };
 
@@ -343,6 +422,39 @@ export const ReplyLoading: Story = {
     const reply = within(within(canvasElement).getByTestId('ship-message-reply'));
     await expect(reply.getByTestId('ship-message-loading')).toBeVisible();
     await expect(within(canvasElement).getByTestId('ship-message-answer')).toBeVisible();
+  },
+};
+
+/** A payload the fleet stores sealed shows as any other, marked with a lock that says Sealed (decision 0068, N1). */
+export const Sealed: Story = {
+  args: { message: TAKEN, now: THREAD_NOW },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement).getByTestId('ship-message');
+    const mark = within(card).getByTestId('ship-message-sealed');
+    await expect(mark).toHaveAccessibleName('Sealed');
+    await expect(mark).toHaveAttribute('title', 'Sealed');
+    await expect(within(card).getByRole('img', { name: 'Sealed' })).toBeVisible();
+    await expect(within(card).getByTestId('ship-message-headline')).toHaveTextContent('Any designer: the #42 overview needs a second look before morning.');
+    await expect(card).toHaveTextContent('From lead-1');
+  },
+};
+export const SealedDark: Story = { ...Sealed, globals: { theme: 'dark' } };
+export const SealedPhone: Story = { ...Sealed, globals: { viewport: { value: 'mobile1' } } };
+
+/** Inside a card, a sealed reply and a sealed answer each carry their own lock; the question, stored plain, has none in its head. */
+export const SealedReplyAndAnswer: Story = {
+  args: {
+    message: {
+      ...Q5,
+      answer: Q5.answer === null ? null : { ...Q5.answer, isSealed: true },
+      replies: Q5.replies.map((reply) => ({ ...reply, card: reply.card === undefined ? undefined : { ...reply.card, sealing: 'sealed' } })),
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const card = within(canvasElement);
+    await expect(within(card.getByTestId('ship-message-answer')).getByRole('img', { name: 'Sealed' })).toBeVisible();
+    await expect(within(card.getByTestId('ship-message-reply')).getByRole('img', { name: 'Sealed' })).toBeVisible();
+    await expect(card.getAllByTestId('ship-message-sealed')).toHaveLength(2);
   },
 };
 

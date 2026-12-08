@@ -49,6 +49,11 @@ function handled(clock: string, card: ShipMessageCard): Draft {
   return { ...event('DeliveryHandled', clock), message: envelopeOf(card, 'text/markdown') };
 }
 
+/** design-dashboard takes a message: of one sent to its type, the only event of its timeline that names it. */
+function handed(clock: string, card: ShipMessageCard): Draft {
+  return { ...event('DeliveryHanded', clock), message: envelopeOf(card, 'text/markdown') };
+}
+
 interface CardFields {
   number: number;
   clock: string;
@@ -191,6 +196,58 @@ function problemExample(): Example {
   return { drafts, cards };
 }
 
+/**
+ * design-dashboard at 02:20, in one thread with two ships: lead-1 asked how
+ * the overview shows on a phone; design-dashboard told lead-1 it would ask,
+ * asked alex-person in the same thread, got the answer and replied on it.
+ * Before that it took a message lead-1 sent to any designer, stored sealed.
+ */
+function threadExample(): Example {
+  const taken: ShipMessageCard = {
+    ...card({ number: 500, clock: '02:00:00', from: LEAD, to: DESIGN_DASHBOARD, model: null }, text('Any designer: the #42 overview needs a second look before morning.\n\n- The pull request is up\n- Alex reads it at nine')),
+    recipient: { kind: 'type', type: 'designer' },
+    sealing: 'sealed',
+  };
+  const asked = card({ number: 501, clock: '02:05:00', from: LEAD, to: DESIGN_DASHBOARD, model: null }, text('How does the #42 overview show on a phone? Alex has not said.'));
+  const asking = card({ number: 502, clock: '02:06:00', from: DESIGN_DASHBOARD, to: LEAD, inReplyTo: asked.id }, text('Asking Alex now; you have the answer within the hour.'));
+  const question = card(
+    { number: 503, clock: '02:07:00', from: DESIGN_DASHBOARD, to: ALEX, inReplyTo: asked.id },
+    {
+      kind: 'question',
+      question: questionOf(10, {
+        title: 'Dashboard Q11: the overview on a phone',
+        context: 'The overview is a table on a desktop. A phone has no room for its columns.',
+        options: ['The same table, scrolling sideways', 'Cards, one per runner'],
+        why: 'One layout to build and to test.',
+      }),
+    },
+  );
+  const answer = card(
+    { number: 504, clock: '02:12:00', from: ALEX, to: DESIGN_DASHBOARD, inReplyTo: question.id, model: null },
+    { kind: 'answer', answer: { questionId: questionUuid(10), option: 2, note: 'Nothing scrolls sideways on a phone.' } },
+  );
+  const taking = card({ number: 505, clock: '02:13:00', from: DESIGN_DASHBOARD, to: ALEX, inReplyTo: answer.id }, text('Cards on a phone, the table from a tablet up: drawing both.'));
+  const drafts: Draft[] = [
+    handed('02:00:30', taken),
+    turn('02:00:32', 'busy'),
+    toolCall('02:01:10', 'Read'),
+    turn('02:03:00', 'idle'),
+    accepted(asked),
+    handled(soonAfter('02:05:00'), asked),
+    turn('02:05:10', 'busy'),
+    accepted(asking),
+    accepted(question, QUESTION_CONTENT_TYPE),
+    turn('02:07:20', 'idle'),
+    accepted(answer, ANSWER_CONTENT_TYPE),
+    handled(soonAfter('02:12:00'), answer),
+    turn('02:12:10', 'busy'),
+    accepted(taking),
+    toolCall('02:14:00', 'Write'),
+    toolCall('02:15:30', 'Bash'),
+  ];
+  return { drafts, cards: [taken, asked, asking, question, answer, taking] };
+}
+
 /** The events numbered as the fleet numbers them, oldest first, then listed newest first as `fleet.shipTimeline` answers them. */
 function timelineOf(drafts: readonly Draft[]): TimelineEntry[] {
   return drafts
@@ -211,6 +268,18 @@ export const WORKING_CARDS: ReadonlyMap<MessageId, ShipMessageCard> = cardsOf(WO
 /** design-dashboard at 01:36: its crew request crashed again after restarting, a message pending and a question waiting. */
 export const PROBLEM_TIMELINE: TimelineEntry[] = timelineOf(PROBLEM.drafts);
 export const PROBLEM_CARDS: ReadonlyMap<MessageId, ShipMessageCard> = cardsOf(PROBLEM.cards);
+
+const THREAD = threadExample();
+
+/** design-dashboard at 02:20: a thread with lead-1 and alex-person, and a message to its type it took. */
+export const THREAD_NOW = new Date('2026-12-03T02:20:00Z');
+export const THREAD_TIMELINE: TimelineEntry[] = timelineOf(THREAD.drafts);
+export const THREAD_CARDS: ReadonlyMap<MessageId, ShipMessageCard> = cardsOf(THREAD.cards);
+/** The message to any designer it took, lead-1's message that starts the thread, the question it asked alex-person in it, and the answer. */
+export const TAKEN_MESSAGE = messageId(500);
+export const PHONE_MESSAGE = messageId(501);
+export const PHONE_QUESTION = messageId(503);
+export const PHONE_ANSWER = messageId(504);
 
 /** The messages the examples jump to and open. */
 export const QUESTION_5 = messageId(104);

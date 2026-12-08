@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Badge, Button, classNames, Skeleton, StatusBadge } from '@aeolus-fleet/ui';
 import { MessageBody } from '../../../../components/molecules/message-body';
 import { PayloadNotReachable } from '../../../../components/molecules/payload-not-reachable';
+import { SealedMark } from '../../../../components/molecules/sealed-mark';
 import { ShipName } from '../../../../components/molecules/ship-name';
 import { recipientGroupWords } from '../../../../lib/recipient';
 import { duration, fullDateTime, sinceTime } from '../../../../lib/relative-time';
@@ -24,9 +25,9 @@ export interface MessageCardProps {
   onRetry: (messageId: MessageId) => void;
   /** Opens the message's sheet: the message, its deliveries and its thread. */
   onOpenMessage: (messageId: MessageId) => void;
-  /** Whether a question shows its context and options. */
-  isOpen: boolean;
-  onToggle: () => void;
+  /** Whether a question shows its context and options: the card's own, or one among its replies. */
+  isOpenOf: (messageId: MessageId) => boolean;
+  onToggle: (messageId: MessageId) => void;
   /** The titles of the questions the Timeline has loaded, by their uuid: an answer or a withdrawal on its own names its question by it. */
   questionTitles: ReadonlyMap<string, string>;
   /** Just jumped to: it shows the highlight, which fades. */
@@ -111,8 +112,13 @@ function QuestionDetail({ question, chosen }: { question: CardQuestion; chosen: 
   );
 }
 
+/** What the parts inside a card share: the time, the questions opened, the titles, and how each card stands. */
+type Shared = Pick<MessageCardProps, 'now' | 'isOpenOf' | 'onToggle' | 'questionTitles' | 'onOpenMessage' | 'stateOf' | 'onRetry'>;
+
 /** What a message says, by what it is. */
-function Content({ message, now, isOpen, onToggle, questionTitles, onOpenMessage, stateOf, onRetry, isReply = false }: Pick<MessageCardProps, 'message' | 'now' | 'isOpen' | 'onToggle' | 'questionTitles' | 'onOpenMessage' | 'stateOf' | 'onRetry'> & { isReply?: boolean }): ReactNode {
+function Content({ message, isReply = false, ...shared }: Shared & { message: StreamMessage; isReply?: boolean }): ReactNode {
+  const { now, isOpenOf, onToggle, questionTitles, onOpenMessage } = shared;
+  const isOpen = isOpenOf(message.messageId);
   const content = message.card?.content;
   if (content === undefined) {
     return null;
@@ -151,25 +157,34 @@ function Content({ message, now, isOpen, onToggle, questionTitles, onOpenMessage
             {question.title}
           </p>
           {answer !== null ? (
-            <div data-testid="ship-message-answer" className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-md bg-muted px-2.5 py-1.75">
-              <span className="min-w-0 text-prose wrap-anywhere">
-                {answer.option === null ? (
-                  'Answered with a note'
-                ) : (
-                  <>
-                    <span className="font-semibold tabular-nums">{answer.option}.</span> {answer.optionLabel ?? 'An option the question does not have'}
-                  </>
+            <>
+              <div data-testid="ship-message-answer" className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-md bg-muted px-2.5 py-1.75">
+                <span className="min-w-0 text-prose wrap-anywhere">
+                  {answer.option === null ? (
+                    'Answered with a note'
+                  ) : (
+                    <>
+                      <span className="font-semibold tabular-nums">{answer.option}.</span> {answer.optionLabel ?? 'An option the question does not have'}
+                    </>
+                  )}
+                </span>
+                <span className="inline-flex items-center gap-1 text-meta text-muted-foreground">
+                  {answer.by.name} · <Time at={answer.at} now={now} />
+                  {answer.isSealed ? <SealedMark variant="icon" testId="ship-message-sealed" /> : null}
+                </span>
+                {answer.note === null ? null : (
+                  <p className="basis-full text-body text-foreground wrap-anywhere">
+                    <span className="text-muted-foreground">Note:</span> {answer.note}
+                  </p>
                 )}
-              </span>
-              <span className="inline-flex items-baseline gap-1 text-meta text-muted-foreground">
-                {answer.by.name} · <Time at={answer.at} now={now} />
-              </span>
-              {answer.note === null ? null : (
-                <p className="basis-full text-body text-foreground wrap-anywhere">
-                  <span className="text-muted-foreground">Note:</span> {answer.note}
-                </p>
+              </div>
+              {answer.replies.length === 0 ? null : (
+                // What was said on the answer itself sits under it, a step in from the replies to the question.
+                <div data-testid="ship-message-answer-replies" className="ml-2.5 flex flex-col">
+                  <Replies replies={answer.replies} {...shared} />
+                </div>
               )}
-            </div>
+            </>
           ) : stale !== null ? (
             <p data-testid="ship-message-stale" className="mt-2 flex flex-wrap items-center gap-x-2 text-meta text-muted-foreground">
               {stale.kind === 'withdrawn' ? 'Withdrawn' : 'Replaced by a new question'} at <Time at={stale.at} now={now} />
@@ -185,13 +200,13 @@ function Content({ message, now, isOpen, onToggle, questionTitles, onOpenMessage
               </span>
             </p>
           )}
-          <Replies message={message} now={now} questionTitles={questionTitles} onOpenMessage={onOpenMessage} stateOf={stateOf} onRetry={onRetry} />
+          <Replies replies={message.replies} {...shared} />
           <button
             type="button"
             aria-expanded={isOpen}
             data-testid="ship-message-question-toggle"
             className="mt-2 inline-flex items-center gap-1 self-start rounded-xs py-0.5 text-meta font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_svg]:size-(--size-icon-sm)"
-            onClick={onToggle}
+            onClick={() => { onToggle(message.messageId); }}
           >
             {isOpen ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
             {isOpen ? 'Hide question and options' : 'Show question and options'}
@@ -244,36 +259,46 @@ function Body({ message, state, onRetry, children }: { message: StreamMessage; s
   return children;
 }
 
-/** The replies inside a message, oldest first, each with who sent it and when; a reply's own replies sit inside it. */
-function Replies({ message, now, questionTitles, onOpenMessage, stateOf, onRetry }: Pick<MessageCardProps, 'message' | 'now' | 'questionTitles' | 'onOpenMessage' | 'stateOf' | 'onRetry'>) {
-  return message.replies.map((reply) => (
+/**
+ * Replies inside a message, oldest first, each with who sent it and when, and
+ * a lock when its payload is stored sealed; a reply's own replies sit inside
+ * it. A question among them reads as any question: its answer, and its
+ * context and options once opened.
+ */
+function Replies({ replies, ...shared }: Shared & { replies: readonly StreamMessage[] }) {
+  const { now, stateOf, onRetry } = shared;
+  return replies.map((reply) => (
     <div key={reply.messageId} data-testid="ship-message-reply" className="mt-2 flex flex-col border-l-2 border-border py-2 pr-2.5 pl-3">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-meta text-muted-foreground [&_svg]:size-(--size-icon-sm) [&_svg]:shrink-0">
         <CornerDownRight aria-hidden />
         <span className="font-medium text-foreground">{reply.entry.message.sender.name}</span>
         <span aria-hidden>·</span>
         <Time at={reply.entry.occurredAt} now={now} />
+        {reply.card?.sealing === 'sealed' ? <SealedMark variant="icon" testId="ship-message-sealed" /> : null}
       </div>
       <Body message={reply} state={stateOf(reply.messageId)} onRetry={onRetry}>
-        {/* A question inside a reply shows its title and answer; its options open in its sheet. */}
-        <Content message={reply} now={now} isOpen={false} onToggle={() => { onOpenMessage(reply.messageId); }} questionTitles={questionTitles} onOpenMessage={onOpenMessage} stateOf={stateOf} onRetry={onRetry} isReply />
+        <Content message={reply} isReply {...shared} />
       </Body>
-      {reply.card?.content.kind === 'question' ? null : <Replies message={reply} now={now} questionTitles={questionTitles} onOpenMessage={onOpenMessage} stateOf={stateOf} onRetry={onRetry} />}
+      {/* A question shows its replies itself, under its answer. */}
+      {reply.card?.content.kind === 'question' ? null : <Replies replies={reply.replies} {...shared} />}
     </div>
   ));
 }
 
 /**
  * One message of a ship's Timeline as a card (docs/design/ship-page, view 1):
- * who it is to or from, its delivery only when that is not acknowledged, the
- * model its sender stated, when, and the way to its sheet. A text shows its
- * headline and its body laid out for reading. A question shows its title and
- * its answer (the chosen option's text, the note, who answered and when) or
- * that it waits for one; opened, its context, every option and the ship's
- * pick with why. Every reply sits inside the message it answers.
+ * who it is to or from, its delivery only when that is not acknowledged, a
+ * lock when its payload is stored sealed (decision 0068, N1), the model its
+ * sender stated, when, and the way to its sheet. A text shows its headline
+ * and its body laid out for reading. A question shows its title and its
+ * answer (the chosen option's text, the note, who answered and when, and what
+ * was said on the answer) or that it waits for one; opened, its context,
+ * every option and the ship's pick with why. Every reply sits inside the
+ * message it answers, a question among them as any question.
  */
-export function MessageCard({ message, shipId, now, stateOf, onRetry, onOpenMessage, isOpen, onToggle, questionTitles, isHighlighted = false, onHighlightEnd }: MessageCardProps) {
+export function MessageCard({ message, shipId, now, stateOf, onRetry, onOpenMessage, isOpenOf, onToggle, questionTitles, isHighlighted = false, onHighlightEnd }: MessageCardProps) {
   const { card } = message;
+  const shared: Shared = { now, isOpenOf, onToggle, questionTitles, onOpenMessage, stateOf, onRetry };
   const state = stateOf(message.messageId);
   const { model } = message.entry.message;
   return (
@@ -302,6 +327,7 @@ export function MessageCard({ message, shipId, now, stateOf, onRetry, onOpenMess
         {card?.content.kind === 'question' ? <Badge variant="outline">{card.content.question.isApproval ? 'approval request' : 'question'}</Badge> : null}
         <span className="flex-1" />
         {card?.delivery != null && card.delivery.state !== 'acknowledged' ? <DeliveryChip delivery={card.delivery} now={now} /> : null}
+        {card?.sealing === 'sealed' ? <SealedMark variant="icon" testId="ship-message-sealed" /> : null}
         {model === null ? null : (
           <span title={`Model stated: ${model}`} className="inline-flex min-w-0 items-center gap-1.25 font-mono text-id text-muted-foreground max-sm:hidden [&_svg]:size-(--size-icon-sm) [&_svg]:shrink-0">
             <Sparkles aria-hidden />
@@ -312,8 +338,8 @@ export function MessageCard({ message, shipId, now, stateOf, onRetry, onOpenMess
         <Button size="xs" variant="ghost" isIconOnly aria-label="Open message" title="Open message" icon={<PanelRightOpen />} data-testid="ship-message-open" onClick={() => { onOpenMessage(message.messageId); }} />
       </div>
       <Body message={message} state={state} onRetry={onRetry}>
-        <Content message={message} now={now} isOpen={isOpen} onToggle={onToggle} questionTitles={questionTitles} onOpenMessage={onOpenMessage} stateOf={stateOf} onRetry={onRetry} />
-        {card?.content.kind === 'question' ? null : <Replies message={message} now={now} questionTitles={questionTitles} onOpenMessage={onOpenMessage} stateOf={stateOf} onRetry={onRetry} />}
+        <Content message={message} {...shared} />
+        {card?.content.kind === 'question' ? null : <Replies replies={message.replies} {...shared} />}
       </Body>
     </article>
   );

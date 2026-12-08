@@ -87,7 +87,7 @@ interface ShipTimelineProps {
   /** How the card of each message stands. */
   cardStateOf: (messageId: MessageId) => CardState;
   onRetryCard: (messageId: MessageId) => void;
-  /** The folds and questions opened, by their key. */
+  /** The folds opened, by their key, and the questions opened, by their message's id. */
   openKeys: ReadonlySet<string>;
   onToggle: (key: string) => void;
   /** The card just jumped to. */
@@ -353,10 +353,8 @@ export function ShipTimeline({ shipId, stream, state, onRetry, more, now, onOpen
                   stateOf={cardStateOf}
                   onRetry={onRetryCard}
                   onOpenMessage={onOpenMessage}
-                  isOpen={openKeys.has(item.key)}
-                  onToggle={() => {
-                    onToggle(item.key);
-                  }}
+                  isOpenOf={(messageId) => openKeys.has(messageId)}
+                  onToggle={onToggle}
                   questionTitles={questionTitles}
                   isHighlighted={highlightedId === item.message.messageId}
                   onHighlightEnd={onHighlightEnd}

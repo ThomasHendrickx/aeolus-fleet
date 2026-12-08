@@ -9,12 +9,18 @@ import {
   CHECK_MESSAGE,
   DESIGN_DASHBOARD,
   LEAD,
+  PHONE_MESSAGE,
+  PHONE_QUESTION,
   PROBLEM_CARDS,
   PROBLEM_NOW,
   PROBLEM_TIMELINE,
   PR_LINK_MESSAGE,
   QUESTION_10,
   QUESTION_5,
+  TAKEN_MESSAGE,
+  THREAD_CARDS,
+  THREAD_NOW,
+  THREAD_TIMELINE,
   WORKING_CARDS,
   WORKING_NOW,
   WORKING_TIMELINE,
@@ -232,6 +238,76 @@ export const WithOneShip: Story = {
     await waitFor(() => expect(canvas.getAllByTestId('ship-message')).toHaveLength(3));
     await expect(canvas.getAllByTestId('ship-timeline-entry')).toHaveLength(1);
     await expect(canvas.getByTestId('ship-timeline-with')).toHaveTextContent('Withlead-1');
+  },
+};
+
+const THREAD_ARGS = { entries: THREAD_TIMELINE, cards: THREAD_CARDS, now: THREAD_NOW, isWorking: false } as const;
+
+/** A message to its type that the ship took shows as a card with what it says, at the hand, the only event of its timeline that names it; the hand stays a row over it. Stored sealed, it carries the lock. */
+export const TakenForItsType: Story = {
+  args: { ...THREAD_ARGS, filter: { categories: new Set(['messages', 'deliveries']), withShipId: null } },
+  play: async ({ canvasElement }) => {
+    const taken = cardOf(canvasElement, TAKEN_MESSAGE);
+    await expect(taken.getByTestId('ship-message-headline')).toHaveTextContent('Any designer: the #42 overview needs a second look before morning.');
+    await expect(taken.getByTestId('ship-message-body')).toHaveTextContent('Alex reads it at nine');
+    await expect(taken.getByRole('img', { name: 'Sealed' })).toBeVisible();
+    const rows = within(canvasElement).getAllByTestId('ship-timeline-entry');
+    const hand = rows.find((row) => row.getAttribute('data-type') === 'DeliveryHanded');
+    await expect(hand).toHaveTextContent('Took a message from lead-1');
+    // Newest first: the card is the last item, its hand right over it.
+    const items = [...canvasElement.querySelectorAll('ol[aria-label="Timeline"] > li')];
+    await expect(items.at(-1)?.getAttribute('data-kind')).toBe('message');
+    await expect(items.at(-2)?.contains(hand ?? null)).toBe(true);
+  },
+};
+
+/** A question among a message's replies opens in place: its context and options show inside the reply, and no sheet opens. */
+export const QuestionInsideAReplyOpens: Story = {
+  args: THREAD_ARGS,
+  play: async ({ canvasElement, args }) => {
+    const thread = cardOf(canvasElement, PHONE_MESSAGE);
+    await expect(within(canvasElement).queryByTestId('ship-message-question-detail')).toBeNull();
+    await userEvent.click(thread.getByTestId('ship-message-question-toggle'));
+    const detail = thread.getByTestId('ship-message-question-detail');
+    await expect(detail).toHaveTextContent('The overview is a table on a desktop. A phone has no room for its columns.');
+    await expect(within(detail).getAllByRole('listitem')).toHaveLength(3);
+    await expect(args.onOpenMessage).not.toHaveBeenCalled();
+    await userEvent.click(thread.getByTestId('ship-message-question-toggle'));
+    await expect(thread.queryByTestId('ship-message-question-detail')).toBeNull();
+  },
+};
+
+/** With keeps each message with the chosen ship, a reply as much as the message it answers: with lead-1, the thread keeps its reply to lead-1 and leaves out what it took up with alex-person. */
+export const WithOneShipInAThread: Story = {
+  args: { ...THREAD_ARGS, filter: { categories: new Set(['messages']), withShipId: LEAD.id } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByTestId('ship-message')).toHaveLength(2);
+    const thread = cardOf(canvasElement, PHONE_MESSAGE);
+    const replies = thread.getAllByTestId('ship-message-reply');
+    await expect(replies).toHaveLength(1);
+    await expect(replies[0]).toHaveTextContent('Asking Alex now; you have the answer within the hour.');
+    await expect(thread.queryByTestId('ship-message-question-title')).toBeNull();
+    // Its one row is the reply to lead-1.
+    await expect(canvas.getAllByTestId('ship-timeline-entry')).toHaveLength(1);
+    await expect(canvas.getByTestId('ship-timeline-entry')).toHaveTextContent(/^design-dashboard/);
+    await expect(canvas.getByTestId('ship-timeline-jump')).toHaveTextContent('replied on “How does the #42 overview show on a phone? Alex has not said.”');
+  },
+};
+
+/** With alex-person, whom the message that starts the thread does not name: the question it asked alex-person shows as a card of its own, its answer and what was said on it inside, and no row points at a card that is not shown. */
+export const WithAShipDeepInAThread: Story = {
+  args: { ...THREAD_ARGS, filter: { categories: new Set(['messages']), withShipId: ALEX.id } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getAllByTestId('ship-message')).toHaveLength(1);
+    await expect(canvasElement.querySelector(`#message-${PHONE_MESSAGE}`)).toBeNull();
+    const question = cardOf(canvasElement, PHONE_QUESTION);
+    await expect(question.getByTestId('ship-message-question-title')).toHaveTextContent('Dashboard Q11: the overview on a phone');
+    await expect(question.getByTestId('ship-message-answer')).toHaveTextContent('2. Cards, one per runner');
+    await expect(question.getByTestId('ship-message-answer-replies')).toHaveTextContent('Cards on a phone, the table from a tablet up: drawing both.');
+    await expect(canvas.getAllByTestId('ship-timeline-entry')).toHaveLength(2);
+    await expect(canvas.getAllByTestId('ship-timeline-jump').map((jump) => jump.textContent)).toEqual(['replied on an answer', 'answered “Dashboard Q11: the overview on a phone” with 2']);
   },
 };
 
