@@ -22,6 +22,7 @@ import type { ShipReport, Location, MessageParties } from '../registry/public.js
 import type { DeliveryStateStep, StandingOverdue, WayCrew, WayLease } from './delivery-way.js';
 import type { EventDetails } from './events.js';
 import type { Page, PageQuery } from './page.js';
+import type { MessageMediaRead } from '../messaging/public.js';
 
 /**
  * What the console reads: a ship's timeline from the event log, its
@@ -105,7 +106,7 @@ export function withPing<T extends { contentType: string }>(message: T): WithPin
 export type ShownTimelineEntry = Omit<TimelineEntry, 'message'> & { message: WithPing<NonNullable<TimelineEntry['message']>> | null };
 
 /** A delivery in Needs attention as it is answered, its message telling whether it is a ping. */
-export type ShownNeedsAttentionEntry<Payload = string> = Omit<NeedsAttentionEntry<Payload>, 'message'> & { message: WithPing<NeedsAttentionEntry<Payload>['message']> };
+export type ShownNeedsAttentionEntry<Payload = string> = Omit<NeedsAttentionEntry<Payload>, 'message'> & { message: WithPing<NeedsAttentionEntry<Payload>['message'] & MessageMediaRead> };
 
 /** One message with its delivery as it stands; its payload plain, or as stored when the port reads it (decision 0068). */
 export interface HistoryMessage<Payload = string> {

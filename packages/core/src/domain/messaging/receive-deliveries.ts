@@ -13,8 +13,9 @@ import { handDelivery } from './delivery.js';
 import type { Delivery, Message } from './message.js';
 import type { DeliveryRepository } from './ports.js';
 import { receiveMax } from './receive-max.js';
+import { mediaOf, type MediaReadTx, type MessageMediaRead } from './media-read.js';
 
-export interface ReceiveDeliveriesTx extends HoldLeaseTx, FindSenderTx {
+export interface ReceiveDeliveriesTx extends MediaReadTx, HoldLeaseTx, FindSenderTx {
   leases: Pick<LeaseRepository, 'findOpenByIdForShare' | 'isPushed' | 'findCrewed'>;
   ships: Pick<ShipRepository, 'find'>;
   deliveries: DeliveryRepository;
@@ -22,7 +23,7 @@ export interface ReceiveDeliveriesTx extends HoldLeaseTx, FindSenderTx {
 }
 
 /** One delivery handed to the crew, with its message. */
-export interface ReceivedDelivery {
+export interface ReceivedDelivery extends MessageMediaRead {
   deliveryId: DeliveryId;
   messageId: MessageId;
   senderShipId: ShipId;
@@ -167,7 +168,8 @@ export async function claimForCrew(
       }
     }
   }
-  return ok({ ship: ship.value, deliveries: handedOut });
+  const media = await tx.mediaFiles.namesOf(crew.fleetId, handedOut.map(({ messageId }) => messageId));
+  return ok({ ship: ship.value, deliveries: handedOut.map((entry) => ({ ...entry, ...mediaOf(media, entry.messageId) })) });
 }
 
 /**

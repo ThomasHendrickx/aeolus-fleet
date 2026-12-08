@@ -1,5 +1,5 @@
 import type { MeetingCall } from './meeting-call.js';
-import type { DataKeyId, EventId, DeliveryId, FleetId, LeaseId, MediaId, MeetingId, MessageId, ScheduleId, ScheduleState, ShipId, ShipKind } from '@aeolus-fleet/common';
+import type { DataKeyId, EventId, DeliveryId, FleetId, LeaseId, MediaId, MediaMetadata, MeetingId, MessageId, ScheduleId, ScheduleState, ShipId, ShipKind } from '@aeolus-fleet/common';
 
 import type { Page, PageQuery } from '../shared/page.js';
 import type { DataKeyAge, FleetSealing, KeyAvailability, StoredDataKey } from './fleet-sealing.js';
@@ -571,7 +571,9 @@ export interface MediaFileRepository {
    * nothing removes it before the names commit.
    */
   holdNameable(fleetId: FleetId, naming: { shipId: ShipId; mediaIds: readonly MediaId[] }): Promise<MediaId[]>;
-  /** The media files the message names, in their order; none when it names none. */
+  /** By message id, only named media metadata, in each message's order; one batch for a page (R7). */
+  namesOf(fleetId: FleetId, messageIds: readonly MessageId[]): Promise<Map<MessageId, MediaMetadata[]>>;
+  /** The ids of the media files a message names, in their order. */
   namedBy(fleetId: FleetId, messageId: MessageId): Promise<MediaId[]>;
   /** Stores the message's names of the media files, in their order, and marks each named from now when no message named it before. */
   name(message: { fleetId: FleetId; messageId: MessageId }, named: { mediaIds: readonly MediaId[]; at: Date }): Promise<void>;

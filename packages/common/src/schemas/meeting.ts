@@ -10,6 +10,7 @@ import { idempotencyKeySchema } from './idempotency-key.js';
 import { payloadBytes } from '../rules/payload.js';
 import { contentTypeSchema, modelSchema } from './message.js';
 import { pageInputOf, pageOutputOf } from './page.js';
+import { messageMediaSchema } from './media.js';
 
 /**
  * Inputs and outputs of meetings (decision 0061): opening one
@@ -146,6 +147,7 @@ export const meetingParticipantSchema = partySchema.extend({ kind: shipKindSchem
 
 /** One contribution as the meeting read shows it. */
 export const contributionSchema = z.object({
+  media: messageMediaSchema,
   callId: idSchema('message').nullable(),
   isLate: z.boolean(),
   senderLeaseId: idSchema('lease').nullable(),

@@ -7,9 +7,9 @@ import { isSameTask, readsShip, readsMessage, type ShipReport, type ReadReachOf 
 import { partiesOf, type DeliveryChange, type HistoryMessage, type HistoryReply, type ShipHistory } from './history.js';
 import { listedMessage } from './plain-history.js';
 import { ok, type Result } from './result.js';
-import type { ListedPayload, PayloadSealing } from '../messaging/public.js';
+import { mediaOf, type MediaReadTx, type MessageMediaRead, type ListedPayload, type PayloadSealing } from '../messaging/public.js';
 
-export type MessageDetail = Omit<HistoryMessage, 'payload'> & {
+export type MessageDetail = Omit<HistoryMessage, 'payload'> & MessageMediaRead & {
   /** Plain, or marked unreadable when its data key cannot be had (decision 0068, B9). */
   payload: ListedPayload;
   /** Its payload is stored sealed, for the console to mark it (N1). */
@@ -38,7 +38,7 @@ export type ReadMessage = (
  * rest still answered, so the console shows the envelope and the delivery
  * (decision 0068, B9, scenario 25).
  */
-export function createReadMessage(deps: { history: ShipHistory; readReach: ReadReachOf; sealing: PayloadSealing }): ReadMessage {
+export function createReadMessage(deps: MediaReadTx & { history: ShipHistory; readReach: ReadReachOf; sealing: PayloadSealing }): ReadMessage {
   return async (caller, { messageId }) => {
     const found = await deps.history.message(caller.fleetId, messageId);
     const reach = await deps.readReach(caller);
@@ -49,6 +49,7 @@ export function createReadMessage(deps: { history: ShipHistory; readReach: ReadR
     const way = deliveryWayOf({ state: message.delivery.state, history, lease, overdue, crew });
     const first = (message.recipient.kind === 'label' || message.recipient.kind === 'meeting') ? null : (await deps.history.messageDeliveries(caller.fleetId, { messageId, limit: 1 })).items[0];
     const progress = first?.ship && readsShip(reach, first.ship.id) && first.report && isSameTask(first.report.task, { kind: 'message', fleetId: caller.fleetId, messageId }) ? { state: first.report.state, note: first.report.note, step: first.report.step, reportChangedAt: first.report.reportChangedAt } : null;
-    return ok({ ...message, progress, replies, delivery: { ...message.delivery, way, history } });
+    const media = await deps.mediaFiles.namesOf(caller.fleetId, [messageId]);
+    return ok({ ...message, ...mediaOf(media, messageId), progress, replies, delivery: { ...message.delivery, way, history } });
   };
 }

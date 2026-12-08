@@ -5,6 +5,7 @@ import { idSchema } from '../ids/index.js';
 import { partySchema } from './history.js';
 import { contentTypeSchema, sendInputSchema } from './message.js';
 import { pageInputOf, pageOutputOf } from './page.js';
+import { messageMediaSchema } from './media.js';
 
 /**
  * Inputs and outputs of the operator inbox (docs/blueprint.md, "Inbox"): the
@@ -34,7 +35,7 @@ export const inboxMessageSchema = z.object({
   /** The reply that acknowledged it, when a reply did. */
   repliedWith: idSchema('message').nullable(),
   /** Every reply argo sent to it, oldest first: what a console reads an answer from (decision 0038). */
-  replies: z.array(z.object({ senderLeaseId: idSchema('lease').nullable(), id: idSchema('message'), contentType: z.string(), payload: z.string(), isPayloadUnreadable: z.boolean(), sentAt: isoTime })),
+  replies: z.array(z.object({ senderLeaseId: idSchema('lease').nullable(), id: idSchema('message'), contentType: z.string(), payload: z.string(), media: messageMediaSchema, isPayloadUnreadable: z.boolean(), sentAt: isoTime })),
   message: z.object({
     senderLeaseId: idSchema('lease').nullable(),
     id: idSchema('message'),
@@ -45,6 +46,7 @@ export const inboxMessageSchema = z.object({
     /** The model the sender's session stated it runs. */
     model: z.string().nullable(),
     payload: z.string(),
+    media: messageMediaSchema,
     /** Its payload is sealed under a data key that cannot be had now, or does not open: the payload is empty (decision 0068, B9). */
     isPayloadUnreadable: z.boolean(),
     /** Its payload is stored sealed: the console marks it (decision 0068, N1). */

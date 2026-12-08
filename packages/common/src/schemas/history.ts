@@ -12,6 +12,7 @@ import { reportSchema } from './report.js';
 import { pageInputOf, pageOutputOf } from './page.js';
 import { discoveredStatementSchema } from './statement.js';
 import { turnStateSchema } from './turn.js';
+import { messageMediaSchema } from './media.js';
 
 /**
  * Inputs and outputs of the history procedures, for the ship page: one ship,
@@ -317,6 +318,7 @@ export type MessageDelivery = z.infer<typeof messageDeliverySchema>;
  * id is that delivery. `fleet.messageDeliveries` lists them a page at a time.
  */
 export const messageOutputSchema = listedMessageSchema.omit({ preview: true, delivery: true }).extend({
+  media: messageMediaSchema,
   /** Immutable sending provenance, retained even after the lease is pruned. */
   senderLeaseId: idSchema('lease').nullable(),
   /** Empty when unreadable: the envelope and the delivery are answered still (decision 0068, B9). */

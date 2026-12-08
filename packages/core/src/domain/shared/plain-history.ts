@@ -10,7 +10,7 @@
  */
 import type { FleetId, MessageId } from '@aeolus-fleet/common';
 
-import { heldForList, isSealedPayload, listedUnsealed, UNREADABLE_PAYLOAD, type HeldDataKeys, type ListedPayload, type PayloadSealing, type StoredPayload } from '../messaging/public.js';
+import { mediaOf, type MediaReadTx, type MessageMediaRead, heldForList, isSealedPayload, listedUnsealed, UNREADABLE_PAYLOAD, type HeldDataKeys, type ListedPayload, type PayloadSealing, type StoredPayload } from '../messaging/public.js';
 import type { InboxEntry, NeedsAttentionEntry } from './history.js';
 
 /** The fleet whose payloads a read unseals, and what it unseals them with. */
@@ -23,7 +23,7 @@ export interface PlainHistoryOf {
 export type WithListedPayload<T extends { payload: StoredPayload }> = Omit<T, 'payload'> & { payload: ListedPayload; isPayloadSealed: boolean };
 
 /** An inbox entry as the inbox reads answer it: its message's payload and its replies' plain or marked unreadable, the message saying whether it is sealed. */
-export type ListedInboxEntry = Omit<InboxEntry<ListedPayload>, 'message'> & { message: InboxEntry<ListedPayload>['message'] & { isPayloadSealed: boolean } };
+export type ListedInboxEntry = Omit<InboxEntry<ListedPayload>, 'message' | 'replies'> & { message: InboxEntry<ListedPayload>['message'] & MessageMediaRead & { isPayloadSealed: boolean }; replies: (InboxEntry<ListedPayload>['replies'][number] & MessageMediaRead)[] };
 
 /** The message with its payload plain or marked unreadable. */
 export async function listedMessage<T extends { id: MessageId; payload: StoredPayload }>(of: PlainHistoryOf, message: T): Promise<WithListedPayload<T>> {
@@ -38,19 +38,21 @@ export async function listedMessages<T extends { id: MessageId; payload: StoredP
 }
 
 /** Each Needs attention entry with its message's payload plain or marked unreadable, in the same order. */
-export async function listedNeedsAttention(of: PlainHistoryOf, entries: readonly NeedsAttentionEntry<StoredPayload>[]): Promise<NeedsAttentionEntry<ListedPayload>[]> {
+export async function listedNeedsAttention(of: PlainHistoryOf & MediaReadTx, entries: readonly NeedsAttentionEntry<StoredPayload>[]): Promise<(Omit<NeedsAttentionEntry<ListedPayload>, 'message'> & { message: NeedsAttentionEntry<ListedPayload>['message'] & MessageMediaRead })[]> {
   const held = await heldForList(of, entries.map(({ message }) => message.payload));
-  return entries.map((entry) => ({ ...entry, message: { ...entry.message, payload: listedOf(held, { fleetId: of.fleetId, stored: entry.message }) } }));
+  const names = await of.mediaFiles.namesOf(of.fleetId, entries.map(({ message }) => message.id));
+  return entries.map((entry) => ({ ...entry, message: { ...entry.message, ...mediaOf(names, entry.message.id), payload: listedOf(held, { fleetId: of.fleetId, stored: entry.message }) } }));
 }
 
 /** Each inbox entry with its message's payload and its replies' plain or marked unreadable, in the same order. */
-export async function listedInboxEntries(of: PlainHistoryOf, entries: readonly InboxEntry<StoredPayload>[]): Promise<ListedInboxEntry[]> {
+export async function listedInboxEntries(of: PlainHistoryOf & MediaReadTx, entries: readonly InboxEntry<StoredPayload>[]): Promise<ListedInboxEntry[]> {
   const held = await heldForList(of, entries.flatMap(({ message, replies }) => [message.payload, ...replies.map(({ payload }) => payload)]));
+  const names = await of.mediaFiles.namesOf(of.fleetId, entries.flatMap(({ message, replies }) => [message.id, ...replies.map(({ id }) => id)]));
   const listed = (stored: { id: MessageId; payload: StoredPayload }) => listedOf(held, { fleetId: of.fleetId, stored });
   return entries.map((entry) => ({
     ...entry,
-    replies: entry.replies.map((reply) => ({ ...reply, payload: listed(reply) })),
-    message: { ...entry.message, payload: listed(entry.message), isPayloadSealed: isSealedPayload(entry.message.payload) },
+    replies: entry.replies.map((reply) => ({ ...reply, ...mediaOf(names, reply.id), payload: listed(reply) })),
+    message: { ...entry.message, ...mediaOf(names, entry.message.id), payload: listed(entry.message), isPayloadSealed: isSealedPayload(entry.message.payload) },
   }));
 }
 

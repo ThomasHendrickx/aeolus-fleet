@@ -9,8 +9,9 @@ import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { listedUnsealed, withDataKeysForList, type DataKeysNeeded, type ListedPayload, type PayloadSealing } from './data-keys.js';
 import type { DeliveryRepository } from './ports.js';
 import type { ReceivedDelivery } from './receive-deliveries.js';
+import { mediaOf, type MediaReadTx } from './media-read.js';
 
-export interface ReadRecordTx extends HoldLeaseTx, FindSendersTx {
+export interface ReadRecordTx extends MediaReadTx, HoldLeaseTx, FindSendersTx {
   ships: Pick<ShipRepository, 'find' | 'findMany'>;
   leases: Pick<LeaseRepository, 'findOpenByIdForShare' | 'findCrewed'>;
   deliveries: Pick<DeliveryRepository, 'findRecordPage'>;
@@ -47,6 +48,7 @@ export function createReadRecord(deps: { uow: UnitOfWork<ReadRecordTx>; sealing:
         }
         const page = await tx.deliveries.findRecordPage({ fleetId: crew.fleetId, shipId: crew.shipId, cursor, limit });
         const senders = await findSenders(tx, { fleetId: crew.fleetId, shipIds: page.items.map(({ message }) => message.senderShipId) });
+        const media = await tx.mediaFiles.namesOf(crew.fleetId, page.items.map(({ message }) => message.id));
         const items: RecordEntry[] = [];
         for (const { delivery, message } of page.items) {
           const payload = listedUnsealed(keys, { row: { fleetId: message.fleetId, rowId: message.id }, payload: message.payload });
@@ -61,6 +63,7 @@ export function createReadRecord(deps: { uow: UnitOfWork<ReadRecordTx>; sealing:
           items.push({
             deliveryId: delivery.id,
             messageId: message.id,
+            ...mediaOf(media, message.id),
             senderShipId: message.senderShipId,
             senderLeaseId: message.senderLeaseId,
             senderName: sender.ship.name,

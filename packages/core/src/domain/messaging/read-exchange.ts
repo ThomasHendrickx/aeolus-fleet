@@ -8,8 +8,9 @@ import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { listedUnsealed, withDataKeysForList, type DataKeysNeeded, type ListedPayload, type PayloadSealing } from './data-keys.js';
 import { isInExchange } from './exchange.js';
 import type { DeliveryRepository, ExchangedDelivery, MessageRepository, PrunedExchanges } from './ports.js';
+import { mediaOf, type MediaReadTx, type MessageMediaRead } from './media-read.js';
 
-export interface ReadExchangeTx extends HoldLeaseTx {
+export interface ReadExchangeTx extends MediaReadTx, HoldLeaseTx {
   ships: Pick<ShipRepository, 'find'>;
   messages: Pick<MessageRepository, 'find'>;
   deliveries: Pick<DeliveryRepository, 'findExchangePage' | 'findOfMessageReaching'>;
@@ -26,7 +27,7 @@ export interface ReceivedDelivery {
  * One message of an exchange, whole; on the caller's own, where the other
  * ship's delivery of it stands; on one it received, the caller's own delivery.
  */
-export interface ExchangeEntry {
+export interface ExchangeEntry extends MessageMediaRead {
   messageId: MessageId;
   senderShipId: ShipId;
   /** Immutable authenticated sending lease, never the receiver or current crew. */
@@ -93,6 +94,7 @@ export function createReadExchange(deps: { uow: UnitOfWork<ReadExchangeTx>; seal
         if (!page.isOk) {
           return page;
         }
+        const media = await tx.mediaFiles.namesOf(crew.fleetId, page.value.rows.map(({ message }) => message.id));
         const items: ExchangeEntry[] = [];
         for (const { delivery, message } of page.value.rows) {
           const payload = listedUnsealed(keys, { row: { fleetId: message.fleetId, rowId: message.id }, payload: message.payload });
@@ -101,6 +103,7 @@ export function createReadExchange(deps: { uow: UnitOfWork<ReadExchangeTx>; seal
           }
           items.push({
             messageId: message.id,
+            ...mediaOf(media, message.id),
             senderShipId: message.senderShipId, senderLeaseId: message.senderLeaseId,
             payload: payload.value,
             contentType: message.contentType,

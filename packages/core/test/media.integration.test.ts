@@ -641,6 +641,40 @@ describe('a send that names media on Postgres (decision 0076, R6, scenarios 11 a
     }
   });
 
+  it('reads the names and metadata of a page of messages in their place order, through the fleet indexes (R7, scenario 20)', async () => {
+    const author = await crewed('author', 'reviewer');
+    const lookout = await crewed('lookout', 'lookout');
+    const { mediaId: board } = unwrap(await core.useCases.putMedia(author, aPut(someBytes(10))));
+    const { mediaId: mockup } = unwrap(await core.useCases.putMedia(author, aPut(someBytes(15), { name: 'mockup.png' })));
+    const send = (media: typeof board[]) => core.useCases.sendMessage(author, { selector: { kind: 'ship', shipId: lookout.shipId }, payload: '', idempotencyKey: newKey(), model: MODEL, media });
+    const { messageId: first } = unwrap(await send([mockup, board]));
+    const { messageId: second } = unwrap(await send([board]));
+    const metadata = [
+      { id: mockup, name: 'mockup.png', contentType: 'image/png', bytes: 15 },
+      { id: board, name: 'board.png', contentType: 'image/png', bytes: 10 },
+    ];
+
+    const statements: { query: string; params: string }[] = [];
+    const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
+      if (query.includes('message_media')) statements.push({ query, params });
+    });
+    try {
+      const names = await createPrismaMediaFileRepository(client).namesOf(author.fleetId, [second, first]);
+      expect(names.get(first)).toEqual(metadata);
+      expect(names.get(second)).toEqual(metadata.slice(1));
+      expect(statements).toHaveLength(1);
+      const [statement] = statements;
+      if (statement === undefined) return;
+      expect(statement.query).toContain('fleet_id');
+      expect(await assertIndexedPlan(core.prisma, statement)).not.toContain('Seq Scan');
+    } finally {
+      await client.$disconnect();
+    }
+    const received = unwrap(await core.useCases.receiveDeliveries(lookout, { max: 2 }));
+    expect(received.deliveries.find((delivery) => delivery.messageId === first)?.media).toEqual(metadata);
+    expect(received.deliveries.find((delivery) => delivery.messageId === second)?.media).toEqual(metadata.slice(1));
+  });
+
   it('resends an undeliverable delivery naming what the original named, reading and writing the names through their indexes (R9)', async () => {
     // Given a message naming two files, which lookout received five times without acknowledging it.
     const author = await crewed('author', 'reviewer');

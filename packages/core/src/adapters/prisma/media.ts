@@ -1,4 +1,4 @@
-import { idSchema, type FleetId } from '@aeolus-fleet/common';
+import { idSchema, mediaMetadataSchema, type FleetId, type MediaMetadata, type MessageId } from '@aeolus-fleet/common';
 import { z } from 'zod';
 
 import type { MediaFile } from '../../domain/messaging/media-file.js';
@@ -101,6 +101,22 @@ export function createPrismaMediaFileRepository(db: Db): MediaFileRepository {
           WHERE n.fleet_id = ${fleetId} AND n.media_id = ANY(${ids}::text[]) AND d.reached_ship_id = ${shipId})
         FOR SHARE OF f`;
       return z.array(z.object({ id: idSchema('media') })).parse(rows).map((row) => row.id);
+    },
+    namesOf: async (fleetId, messageIds) => {
+      const result = new Map<MessageId, MediaMetadata[]>();
+      if (messageIds.length === 0) return result;
+      const rows = await db.$queryRaw`
+        SELECT n.message_id AS "messageId", f.id, f.name, f.content_type AS "contentType", f.bytes
+        FROM message_media n
+        JOIN media_files f ON f.fleet_id = n.fleet_id AND f.id = n.media_id
+        WHERE n.fleet_id = ${fleetId} AND n.message_id = ANY(${[...messageIds]}::text[])
+        ORDER BY n.message_id, n.place`;
+      for (const { messageId, ...media } of z.array(mediaMetadataSchema.extend({ messageId: idSchema('message') })).parse(rows)) {
+        const names = result.get(messageId) ?? [];
+        names.push(media);
+        result.set(messageId, names);
+      }
+      return result;
     },
     namedBy: async (fleetId, messageId) => {
       const names = await db.messageMedia.findMany({ where: { fleetId, messageId }, orderBy: { place: 'asc' }, select: { mediaId: true } });

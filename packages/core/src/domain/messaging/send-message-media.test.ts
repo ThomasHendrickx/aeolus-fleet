@@ -267,7 +267,7 @@ describe('a send to a label and a meeting contribution naming a file (decision 0
     const expected = [{ id: board, name: 'board.png', contentType: 'image/png', bytes: 10 }];
     expect(received.deliveries.find((delivery) => delivery.messageId === messageId)).toMatchObject({ media: expected });
     for (const participant of [scout, lookout]) {
-      expect(unwrap(await messaging.readMeeting(participant, { meetingId })).contributions.items).toMatchObject([{ messageId, media: expected }]);
+      expect(unwrap(await messaging.readMeeting(participant, { meetingId, limit: 20 })).contributions.items).toMatchObject([{ messageId, media: expected }]);
     }
 
     expect(namesOf(messageId)).toEqual([{ mediaId: board, place: 1 }]);

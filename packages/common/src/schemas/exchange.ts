@@ -4,6 +4,7 @@ import { deliveryStateSchema, shipKindSchema } from '../fleet/index.js';
 import { idSchema } from '../ids/index.js';
 import { RECORD_PAGE_SIZE_MAX } from '../rules/page-size.js';
 import { pageOutputOf } from './page.js';
+import { messageMediaSchema } from './media.js';
 
 /**
  * The exchange read (docs/design/exchange-read): what the calling ship and
@@ -40,6 +41,7 @@ export const exchangeEntrySchema = z.object({
   /** Authenticated sending lease at acceptance; null when no evidence was recorded. */
   senderLeaseId: idSchema('lease').nullable(),
   payload: z.string(),
+  media: messageMediaSchema,
   isPayloadUnreadable: z.boolean(),
   contentType: z.string(),
   inReplyTo: idSchema('message').nullable(),
@@ -99,6 +101,7 @@ export const exchangesEntrySchema = z.object({
     /** Authenticated sending lease at acceptance; null when no evidence was recorded. */
     senderLeaseId: idSchema('lease').nullable(),
     payload: z.string(),
+    media: messageMediaSchema,
     isPayloadUnreadable: z.boolean(),
     contentType: z.string(),
     /** When the message was sent. ISO 8601 in UTC. */

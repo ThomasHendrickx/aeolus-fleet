@@ -6,6 +6,7 @@ import { leaseWakerSchema, partySchema } from './history.js';
 import { pageInputOf, pageOutputOf } from './page.js';
 import { RECORD_PAGE_SIZE_MAX } from '../rules/page-size.js';
 import { isOneLine } from './report.js';
+import { messageMediaSchema } from './media.js';
 
 /**
  * Inputs and outputs of receiving and acknowledging deliveries (`ship.receive`
@@ -60,6 +61,7 @@ export const receivedDeliverySchema = z.object({
   senderStatus: shipStatusSchema,
   recipient: recipientSchema,
   payload: z.string(),
+  media: messageMediaSchema,
   contentType: z.string(),
   /** The model the sender's session stated it runs; null from argo. */
   model: z.string().nullable(),

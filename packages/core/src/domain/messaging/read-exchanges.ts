@@ -8,8 +8,9 @@ import { ok, type Result } from '../shared/result.js';
 import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { listedUnsealed, withDataKeysForList, type DataKeysNeeded, type ListedPayload, type PayloadSealing } from './data-keys.js';
 import type { ExchangeList } from './ports.js';
+import { mediaOf, type MediaReadTx, type MessageMediaRead } from './media-read.js';
 
-export interface ReadExchangesTx extends HoldLeaseTx {
+export interface ReadExchangesTx extends MediaReadTx, HoldLeaseTx {
   exchanges: ExchangeList;
 }
 
@@ -21,7 +22,7 @@ export interface ExchangesEntry {
   otherShipKind: ShipKind;
   unacknowledged: number;
   unseenPlainMessages: number;
-  newestMessage: { messageId: MessageId; senderShipId: ShipId; senderLeaseId: LeaseId | null; payload: ListedPayload; contentType: string; sentAt: Date };
+  newestMessage: MessageMediaRead & { messageId: MessageId; senderShipId: ShipId; senderLeaseId: LeaseId | null; payload: ListedPayload; contentType: string; sentAt: Date };
 }
 
 export type ReadExchangesRefusal = DomainError<'KEY_UNAVAILABLE'> | LeaseEnded;
@@ -47,6 +48,7 @@ export function createReadExchanges(deps: { uow: UnitOfWork<ReadExchangesTx>; se
           return held;
         }
         const page = await tx.exchanges.page({ fleetId: crew.fleetId, shipId: crew.shipId, cursor, limit });
+        const media = await tx.mediaFiles.namesOf(crew.fleetId, page.items.map(({ newestMessage }) => newestMessage.id));
         const items: ExchangesEntry[] = [];
         for (const { otherShip, newestMessage: message, unacknowledged, unseenPlainMessages } of page.items) {
           const payload = listedUnsealed(keys, { row: { fleetId: message.fleetId, rowId: message.id }, payload: message.payload });
@@ -60,7 +62,7 @@ export function createReadExchanges(deps: { uow: UnitOfWork<ReadExchangesTx>; se
             otherShipKind: otherShip.kind,
             unacknowledged,
             unseenPlainMessages,
-            newestMessage: { messageId: message.id, senderShipId: message.senderShipId, senderLeaseId: message.senderLeaseId, payload: payload.value, contentType: message.contentType, sentAt: message.createdAt },
+            newestMessage: { ...mediaOf(media, message.id), messageId: message.id, senderShipId: message.senderShipId, senderLeaseId: message.senderLeaseId, payload: payload.value, contentType: message.contentType, sentAt: message.createdAt },
           });
         }
         return ok({ items, nextCursor: page.nextCursor });
