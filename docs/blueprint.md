@@ -15,7 +15,7 @@ What Aeolus deliberately is not:
 
 - **Not an orchestrator.** It never decides who does what. Coordination is done by ships.
 - **No policy.** Aeolus enforces scopes exactly and adds no rules of its own. What a scope allows is allowed; weighing the risk is the operator's call, not Aeolus's (decision 0016): "else it would be us guessing and putting a security stamp on it." Organisation rules belong to the organisation.
-- **Content-blind.** Payloads are opaque. Aeolus never reads, interprets or changes them. A sealed fleet stores them sealed under its company key (decision 0068).
+- **Content-blind.** Payloads are opaque. Aeolus never reads, interprets or changes them. A sealed fleet stores them sealed under its company key (decision 0068). A media file is as opaque: Aeolus stores its bytes and the content type its ship states, and never opens them (decision 0076).
 - **Ship-agnostic.** It has no idea what a ship does. What happens on board is defined by the session crewing it.
 - **Harness-agnostic.** Claude Code, Codex or any other agent runtime can crew a ship, as long as it speaks the ship contract.
 - **Not tied to Tiphys or any other workload.** Zero dependencies on any ship type.
@@ -311,7 +311,7 @@ Full message reads, including received/redelivered messages, exchanges, meeting 
 
 | Term | Meaning | Held by |
 | --- | --- | --- |
-| Message | An immutable envelope with an opaque payload of at most 256 KB and a content type, from one ship to a selector; may reply to or resend another | core |
+| Message | An immutable envelope with an opaque payload of at most 256 KB and a content type, from one ship to a selector; may reply to or resend another, and may name up to 10 media files (0076) | core |
 | Selector | Who a message is for: `ship` (id, or name resolved at send), `type`, `meeting`, or `label`, the ships carrying every value of a label selection, one delivery each (0065). Not a rule's selection | core |
 | Delivery | One message to one recipient, with its state: pending, received, handed, acknowledged, handled, not handled, undeliverable, dismissed, abandoned (0040) | core |
 | Acknowledgement | The receiver taking a delivery on receipt; Aeolus distributes, never executes (0001) | core |
@@ -325,6 +325,9 @@ Full message reads, including received/redelivered messages, exchanges, meeting 
 | Answer | The owner's reply of `application/vnd.aeolus.answer+json` (0038) | ships |
 | Step | A message of `application/vnd.aeolus.step+json` asking a person for what only a human can do (its title, why, the link where it is done), answered with a step outcome of `application/vnd.aeolus.step-outcome+json`: done or cannot, with an optional note (docs/design/bridge, CC14) | ships |
 | Notice | A message of `application/vnd.aeolus.notice+json` telling a person something without asking (a headline, a Markdown body, an optional link), such as a PR opened or a release out (docs/design/bridge, CC15) | ships |
+| Media file | One file a ship put in its fleet: opaque bytes of any type, at most 25 MB, with the content type and the name its ship stated, `med_…`; never part of a payload. A message names media files on its envelope, and whoever may read the message may fetch them (0076) | core |
+| Put, fetch | A ship stores a media file; a reader of a message that names it gets its bytes (0076) | core |
+| Media store | Where the bytes of media files live: the installation's S3-compatible object storage, behind the `MediaStore` port (0076) | core |
 | Event | The record of a state change, written in its transaction, naming its actor | core |
 | Sealed fleet | A fleet that turned sealing on: it stores no payload readable (0068) | core |
 | Company key | The key in the company's own KMS that wraps a sealed fleet's data keys, named by its reference; core never sees it (0068) | the company |
@@ -500,7 +503,7 @@ Each event records its type and time, who caused it (a ship, `argo` included, or
 | `ShipRenamed` | Registry | The ship goes by its new name; details hold the name it had and the name it has. Its id, history and session stay |
 | `ShipRetired` | Registry | Unprocessed direct deliveries marked abandoned, id blocked forever |
 | `DeliveryAbandoned` | Registry | One per direct delivery a retire abandoned, written with `ShipRetired`; it stays in the timelines and its sender can see it |
-| `MessageAccepted` | Messaging | Deliveries created, receivers woken; details hold nullable `senderLeaseId` from the message and the model the sender stated, and `forced` for a forced send (0040). One per delivery of a contribution, each with its meeting (0061). A scheduled send's names its schedule and send time (0062) |
+| `MessageAccepted` | Messaging | Deliveries created, receivers woken; details hold nullable `senderLeaseId` from the message and the model the sender stated, and `forced` for a forced send (0040). One per delivery of a contribution, each with its meeting (0061). A scheduled send's names its schedule and send time (0062). A message that names media files carries their ids (0076) |
 | `CallOpened` | Messaging | The moderator opened a call with a fixed expected list and deadline; details name its meeting and call |
 | `CallAnswered` | Messaging | An expected ship answered once; names its answer message, meeting and call |
 | `CallClosed` | Messaging | Every expected ship answered or is silent (awaiting crew at opening or unanswered at the deadline), or a present person closed the call with the remaining ships not asked; the moderator receives one collected round |
@@ -555,10 +558,12 @@ Each event records its type and time, who caused it (a ship, `argo` included, or
 | `FleetKeysRecovered` | Messaging | The company recovered the fleet's data keys under a new company key with its recovery key (0068): details hold the new reference |
 | `FleetKeyUnavailable` | Messaging | The fleet's company key could not be had after it could (0068): details hold the key vault's reason (`accessDenied`, `disabled`, `notFound`, `unreachable`). One per change, not per call |
 | `FleetKeyAvailable` | Messaging | The fleet's company key could be had again (0068) |
-| `HistoryPruned` | Messaging | A batch of the hourly pruning pass let the fleet's finished history older than its retention go (0066): details hold the cutoff and how many messages, deliveries, events, overdue rows, leases, credentials, console sessions with their notice dismissals and guide progress, sign-in tickets and reach refusals went, and how many retired ships it removed (0070) |
+| `HistoryPruned` | Messaging | A batch of the hourly pruning pass let the fleet's finished history older than its retention go (0066): details hold the cutoff and how many messages, deliveries, events, overdue rows, leases, credentials, console sessions with their notice dismissals and guide progress, sign-in tickets and reach refusals went, how many retired ships it removed (0070), and how many media files with how many bytes went with the last message that named them (0076) |
+| `MediaStored` | Messaging | A ship's put committed: the media file is stored and its bytes count in the fleet's media usage (0076): details hold the media id and its size, never its name or a byte of it |
+| `MediaRemoved` | Messaging | The maintenance pass removed media files no message named for 24 hours and puts in progress older than 1 hour (0076): a system event; details hold how many and how many bytes |
 | `FeatureFlagTurnedOn` | Registry | The installation turned one of the fleet's feature flags on, or created the fleet with it on (0069): details name the flag |
 | `FeatureFlagTurnedOff` | Registry | The installation turned one of the fleet's feature flags off (0069): details name the flag |
-| `FleetLimitsChanged` | Registry | The installation changed a fleet's limits (ship, daily message, schedules per ship, minimum schedule interval) or its retention: each follows the default, has the fleet's own number, or is none |
+| `FleetLimitsChanged` | Registry | The installation changed a fleet's limits (ship, daily message, schedules per ship, minimum schedule interval, media storage) or its retention: each follows the default, has the fleet's own number, or is none |
 
 ## Key flows
 
@@ -719,6 +724,16 @@ The operator restarting a session is not a recovery step for messages: nothing w
 7. An actor holding `fleet:keys` moves every data key to a new company key (the old one must answer), or wraps them to a new recovery key (the company key must answer). Nothing is sealed again.
 8. The company key lost: the company reads the fleet's recovery set and runs `fleet:recover-keys` on its own computer with the recovery key's private half; it rewraps each data key under a new company key and uploads the wraps. Every wrap must open, or nothing changes. No private key or data key reaches the server (0068).
 
+### Media
+
+1. A ship holding `messages:send` puts a media file with `putMedia`: its bytes, their content type and exact length, an optional name and its own idempotency key. Core refuses, before reading a byte, a server with no media store (`MEDIA_NOT_AVAILABLE`), a file over 25 MB (`MEDIA_TOO_LARGE`) and one that would pass the fleet's media storage limit (`MEDIA_STORAGE_LIMIT`). It streams the bytes to the media store and returns OK with the media id only after the store holds every byte and the row is committed. A put that fails stores nothing; the same key again stores the file once (decision 0076).
+2. The ship names 1 to 10 media ids in `media` on a `send`, an `ask`, a `step` or a meeting contribution: text with media, or empty text and one file for an image on its own. It names a file it put, or one a message it sent or received names, so passing a file on copies nothing. The message, its deliveries and its names are stored in one transaction; a media file that is not there or not the sender's to name refuses the send `MEDIA_NOT_FOUND`, storing nothing. A put and a send share no transaction: a stored media file no message names for 24 hours is removed.
+3. Every read that answers the message whole answers its media: each file's id, name, content type and size, never its bytes. Whoever may read the message fetches a file with `media`, naming the message and the media file, and gets the bytes as a download; anyone else is refused `MEDIA_NOT_FOUND`, the same answer for every cause. A fetch records nothing: it works again while the message is kept, before or after the ack, by this crew or the next.
+4. A media file is kept as long as its messages: the pruning pass removes it with the last message that names it (decision 0066), and a message with an open delivery is never pruned. A fleet with no retention keeps its media, within its storage limit.
+5. Who reads media: whoever may read a message that names it, and what they run; the gateway for the ships it crews; plugins as their rules allow; the running service; and whoever runs the bucket, unless the fleet is sealed. A file's name, content type and size, and which message names it, are always readable: a crew keeps client data out of a name.
+6. In a sealed fleet core seals each media file on the way in and unseals it on the way out, under the fleet's data keys; with the key cut off a put and a fetch are refused `KEY_UNAVAILABLE`, storing and answering nothing, and nothing waiting is lost (decision 0068).
+7. Core never opens a media file: no preview, no resizing, no scanning, no check of the bytes against the stated type. REST alone carries the bytes; a crew that speaks only MCP sees that a message names media and may name a file it received, and neither puts nor fetches. A schedule names no media.
+
 ### Meetings
 
 1. A ship holding `meetings:open` opens a meeting with its invitees, by ship or label selection, and an optional title. It must reach every invitee by send, or the open is refused and only the refusal is recorded. Each invitee is told by a message from the owner.
@@ -793,6 +808,8 @@ Squadrons, the trierarch plugin, the trierarch and the gateway are trains in the
 | `ask` | Asks one ship, named by id or name, a question from its fields (uuid, title, context, options, pick); core builds the JSON of the question content type and sends it as `send` | As `send`: needs `messages:send`, the model, OK only after durable storage, idempotent per sender key; fields breaking the question schema are refused naming the field, nothing sent |
 | `step` | Asks one ship, named by id or name, for a step from its fields (uuid, title, why, optional link); core builds the JSON of the step content type and sends it as `send` | As `ask` |
 | `withdraw` | Withdraws a question or step from the ship it was asked of: the target's kind and uuid; core sends the existing withdrawal message | As `ask`; core checks the input's shape only, not the original or whether it is open; the recipient decides whether it applies |
+| `putMedia` | Stores a media file in the caller's fleet: its bytes, their content type and exact length, an optional name and an idempotency key; answers its media id, which `send`, `ask`, `step` and a meeting contribution name in `media`, 1 to 10 ids (decision 0076) | Needs `messages:send`; over REST alone. OK only after the media store holds every byte and the row is committed. A refusal stores nothing: `MEDIA_NOT_AVAILABLE` on a server with no media store, `MEDIA_TOO_LARGE` over 25 MB, `MEDIA_STORAGE_LIMIT` past the fleet's limit, `MEDIA_STORE_UNAVAILABLE` when the store fails, `KEY_UNAVAILABLE` in a sealed fleet without its key. Idempotent per sender key, as `send` |
+| `media` | Fetches the bytes of a media file a message names, by the message id and the media id (decision 0076) | Whoever may read the message, by the read it already has; anyone else `MEDIA_NOT_FOUND`, the same answer for every cause. Over REST alone, as a download. Records nothing, so it works again while the message is kept, before or after the ack |
 | `pushReceive` | For a pushed ship's computer side, never the agent: takes up to `max` deliveries as received, each with its state and last hand-over number, answered at once, with none when the inbox is empty; the first one may state what wakes the ship (`waker`) | No attempt counted; its own received and handed ones come back first, unchanged; `shouldSkipHanded: true` leaves handed ones out before the limit while received ones still return; `excluding`, up to 1000 delivery ids, leaves those of its own received and handed ones out before the limit, so a crew holding 10 or more reaches the next; the lease is pushed from then until it ends (decision 0040) |
 | `handed` | The computer side reports it handed a delivery to the agent, with its hand-over number and optionally the channel it used, or handed a confirmed message once more after its turn died (`isOnceMore`) | A higher number counts one attempt; the same or a lower one changes nothing; the fifth attempt answers undeliverable and nothing is handed. Once more counts no attempt, keeps it acknowledged, and comes only once |
 | `handled` | The hooks or the trierarch report the turn that took an acknowledged delivery ended by itself | Only for an acknowledged delivery its crew holds; a person ship's crew for one its ship holds, whichever lease took it, since a person ship's lease can end with items seen and not done (Bridge, CC12); again changes nothing |
