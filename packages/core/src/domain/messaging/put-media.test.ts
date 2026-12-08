@@ -243,6 +243,38 @@ describe('a repeat of a put (decision 0076, scenario 7)', () => {
   });
 });
 
+describe('a body that is not its stated length (decision 0076, scenario 10)', () => {
+  it.each([
+    { what: 'longer', given: 400 * KB + 1 },
+    { what: 'shorter', given: 400 * KB - 1 },
+  ])('refuses a body $what than its stated length, and nothing is stored', async ({ given }) => {
+    // Given a put that states 400 KB.
+    const input = aPut(someBytes(given), { length: 400 * KB });
+
+    // When its body gives another number of bytes.
+    const answer = await putMedia(scout, input);
+
+    // Then the put is refused and nothing is stored.
+    expect(answer.isOk).toBe(false);
+    expect(core.state.mediaFiles.filter((file) => file.state === 'stored')).toEqual([]);
+    expect(await core.mediaStore.keys()).toEqual([]);
+    expect(core.state.mediaUsage).toEqual([]);
+    expect(core.state.events).toEqual([]);
+  });
+
+  it('refuses a repeat whose body is not its stated length, and the stored media file stays as it was', async () => {
+    const png = someBytes(400 * KB);
+    const idempotencyKey = newKey();
+    const mediaId = await put(scout, aPut(png, { idempotencyKey }));
+
+    const answer = await putMedia(scout, aPut(someBytes(400 * KB - 1), { idempotencyKey, length: 400 * KB }));
+
+    expect(answer.isOk).toBe(false);
+    expect(await core.mediaStore.stored({ fleetId, mediaId, number: 1 })).toEqual(png);
+    expect(core.state.mediaUsage).toEqual([{ fleetId, files: 1, bytes: 400 * KB }]);
+  });
+});
+
 describe('two puts with one key at once (decision 0076, R5)', () => {
   /**
    * A put that is slow to commit: once the store took its bytes, another put
