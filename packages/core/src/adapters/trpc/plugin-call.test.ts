@@ -165,8 +165,9 @@ describe('plugin actor contract slice 1: fleet.callPlugin doors', () => {
     // Given a thin socket adapter that holds the owning ship's credential on the server.
     const fixture = await scenario();
     fixture.grant(['sample:change']);
-    const directory = await mkdtemp(join(tmpdir(), 'plugin-socket-'));
-    const socketPath = join(directory, 'ship.sock');
+    // Short names: a Unix socket path holds at most 103 bytes on macOS, and the temp folder's own path may be long.
+    const directory = await mkdtemp(join(tmpdir(), 's-'));
+    const socketPath = join(directory, 's');
     const proxy = createServer((request, response) => {
       const chunks: Buffer[] = [];
       request.on('data', (data: unknown) => { if (Buffer.isBuffer(data)) chunks.push(data); });
