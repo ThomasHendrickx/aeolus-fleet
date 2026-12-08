@@ -6,7 +6,6 @@ import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-
 import { inChunks, someBytes } from '../../../test/support/media-bytes.js';
 import { newKey } from '../../testing/keys.js';
 import { refusalOf, unwrap } from '../../testing/result.js';
-import { FOLLOWING_DEFAULTS } from '../registry/limits.js';
 import type { ShipCaller } from '../shared/caller.js';
 import type { MediaStore } from './media-store.js';
 import { createPutMedia, type MediaToPut, type PutMedia } from './put-media.js';
@@ -202,7 +201,7 @@ describe("a put at the fleet's storage limit (decision 0076, scenarios 3 and 4)"
 
   it('refuses any file in a fleet whose storage limit is 0, a file of 0 bytes too (scenario 4)', async () => {
     // Given a fleet whose own storage limit is 0, in an installation that sets none.
-    await core.fleets.setLimitSettings(fleetId, { ...FOLLOWING_DEFAULTS, mediaStorage: { kind: 'fleet', limit: 0 } });
+    unwrap(await registryUseCases(core).setFleetLimits({ fleetId, mediaStorage: { kind: 'fleet', limit: 0 } }));
 
     // When a ship puts a file of 1 byte, and one of 0 bytes.
     const oneByte = refusalOf(await putMedia(scout, aPut(someBytes(1))));
@@ -220,7 +219,7 @@ describe("a put at the fleet's storage limit (decision 0076, scenarios 3 and 4)"
 
   it("applies the fleet's own storage limit over the installation's: no limit takes a put the default would refuse", async () => {
     withInstallationSettings(core, { defaultMediaStorageLimit: 0 });
-    await core.fleets.setLimitSettings(fleetId, { ...FOLLOWING_DEFAULTS, mediaStorage: { kind: 'fleet', limit: null } });
+    unwrap(await registryUseCases(core).setFleetLimits({ fleetId, mediaStorage: { kind: 'fleet', limit: null } }));
 
     await put(scout, aPut(someBytes(400 * KB)));
 
