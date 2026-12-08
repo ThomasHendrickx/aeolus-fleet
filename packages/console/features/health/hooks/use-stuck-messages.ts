@@ -16,7 +16,7 @@ export function useStuckMessages(messageIds: readonly MessageId[]): { messages: 
   const messages = new Map<string, DrilldownMessage>();
   for (const read of reads) {
     if (read.data) {
-      messages.set(read.data.id, { preview: previewOf(read.data.payload), sender: read.data.sender, isPing: isPingContentType(read.data.contentType) });
+      messages.set(read.data.id, { preview: previewOf(read.data.payload, read.data.contentType), sender: read.data.sender, isPing: isPingContentType(read.data.contentType) });
     }
   }
   return { messages, isLoading: reads.some((read) => read.isPending) };

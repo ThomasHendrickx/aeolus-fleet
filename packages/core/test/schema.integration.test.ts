@@ -157,6 +157,8 @@ describe('migrations', () => {
       'label_values',
       'labels',
       'leases',
+      'media_files',
+      'media_usage',
       'meeting_calls',
       'meeting_mic_requests',
       'meeting_participants',

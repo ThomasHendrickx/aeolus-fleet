@@ -1,0 +1,61 @@
+{
+  "task": "run-aeolus-fleet-2199-fix-01-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2199",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Identify the setup failure and make the direct-child integration test reliably pass, or remove the setup race that causes this failure.",
+      "met": true,
+      "evidence": "The cause is 40P01 from the fixture's database-wide ANALYZE, which ran alongside the maintenance pass and the CREATE INDEX CONCURRENTLY passes that createApp starts. The test now creates the app only after seeding and ANALYZE (is-direct-child.integration.test.ts:55-65), and nothing else runs during ANALYZE. Targeted run at 107a491: 4/4 passed."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Keep all four direct-child scenarios and the 3,000-ship indexed point-read proof intact and passing without skips or retries.",
+      "met": true,
+      "evidence": "The four scenarios and their assertions are unchanged (lines 78, 96, 103, 124). The background index builds target messages and events, not ships. Targeted run: 4/4 passed, 0 skipped."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2199_fix_01",
+  "step": 3,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve: fixture seeding and ANALYZE now finish before createApp starts its background work, and all four scenarios pass unchanged.",
+  "commit": "107a49111d814c7f76d070ecd3502028823b3e41",
+  "blocking": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 1.42s\n\n\nadded 899 packages in 51s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.",
+      "attempts": 1
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "lessons": [
+    {
+      "text": "A fixture that runs database-wide ANALYZE must finish it before createApp: the app's maintenance pass and its on-listen CREATE INDEX CONCURRENTLY passes take locks that conflict with ANALYZE and can deadlock it.",
+      "paths": [
+        "packages/core/src/app.ts",
+        "packages/core/test/"
+      ]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2199_fix_01/review-1.md"
+  ]
+}

@@ -8,6 +8,7 @@ import {
   medianText,
   nextStepOf,
   placeNote,
+  previewOf,
   stuckByMachine,
   trendSentence,
   verdictOf,
@@ -17,6 +18,16 @@ import {
   visibleStuckPlaces,
   hiddenAfterBatch,
 } from './health-view';
+
+describe('a stuck delivery preview', () => {
+  it('shows the Markdown first-line words', () => {
+    expect(previewOf('# **Check** `report` [details](https://example.com)\nNext', 'text/markdown')).toBe('Check report details');
+  });
+
+  it('keeps the previous plain-text trimming', () => {
+    expect(previewOf('  **Check**  \nNext', 'text/plain')).toBe('**Check**');
+  });
+});
 
 describe('optimistic delivery actions', () => {
   it('hides only selected deliveries, dropping empty places', () => {

@@ -2,6 +2,7 @@ import { ChevronRight, Inbox } from 'lucide-react';
 import Link from 'next/link';
 
 import { LoadingSkeleton, EmptyState, InlineError } from '@aeolus-fleet/ui';
+import { messagePreviewOf } from '../../../../lib/message-text';
 import { relativeTime } from '../../../../lib/relative-time';
 import type { KeptMessage } from '../../../../lib/squadrons-schemas';
 
@@ -13,11 +14,6 @@ interface KeptMessagesProps {
   /** The flagship's id: a kept message opens on its ship page, whole. */
   flagshipId: string;
   now: Date;
-}
-
-/** The payload's first line, for the row; the message page shows it whole. */
-function preview(payload: string): string {
-  return payload.split('\n')[0] ?? '';
 }
 
 /**
@@ -58,7 +54,7 @@ export function KeptMessages({ messages, state, error, onRetry, flagshipId, now 
                       {relativeTime(new Date(message.receivedAt), now)}
                     </time>
                   </span>
-                  <span className="truncate text-body">{preview(message.payload)}</span>
+                  <span className="truncate text-body">{messagePreviewOf(message)}</span>
                 </span>
                 <ChevronRight aria-hidden className="size-(--size-icon) shrink-0 text-muted-foreground" />
                 <span className="sr-only">Open the message</span>

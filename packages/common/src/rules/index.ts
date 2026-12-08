@@ -11,7 +11,7 @@ export * from './alert.js';
 export * from './app-switcher.js';
 export * from './duration.js';
 export * from './harbour.js';
-export * from './label-handle.js';
+export * from './label-handle.js';export * from './media.js';
 export * from './page-size.js';
 export * from './palette-across-apps.js';
 export * from './payload.js';

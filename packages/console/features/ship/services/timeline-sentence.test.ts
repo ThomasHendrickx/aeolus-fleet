@@ -149,6 +149,9 @@ describe('timelineSentence', () => {
   it('says a new data key of the fleet is current', () => {
     expect(onScoutsPage(anEntry('FleetDataKeyCreated'))).toEqual({ sentence: 'New data key made', tone: 'ended', icon: 'fleet' });
   });
+  it('says the ship put a media file (decision 0076)', () => {
+    expect(onScoutsPage(anEntry('MediaStored', { actor: scout }))).toEqual({ sentence: 'Media file put', tone: 'ended', icon: 'sent' });
+  });
 
   it('says the fleet moved its data keys to a new company key', () => {
     expect(onScoutsPage(anEntry('FleetCompanyKeyChanged'))).toEqual({ sentence: 'Company key changed', tone: 'ended', icon: 'fleet' });

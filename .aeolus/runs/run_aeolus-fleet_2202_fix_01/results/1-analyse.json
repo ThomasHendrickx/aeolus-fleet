@@ -1,0 +1,71 @@
+{
+  "task": "run-aeolus-fleet-2202-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2202",
+  "status": "done",
+  "decision": "ready",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Health stuck-delivery rows display the readable first-line words of a text/markdown message, including headings, bold, inline code and link labels without their Markdown delimiters.",
+      "met": false,
+      "evidence": "The existing health-view preview splits on the newline; use-stuck-messages has content type but does not pass it to previewOf."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Needs attention list rows (desktop and phone, currently the ship's Not handled section) display the same readable first-line words for Markdown messages.",
+      "met": false,
+      "evidence": "Preview in needs-attention-list.tsx renders payload.split directly in both layouts."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Squadron Kept messages rows display the same readable first-line words for Markdown messages.",
+      "met": false,
+      "evidence": "KeptMessages renders its local payload-only preview despite having contentType."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Plain text and JSON retain their literal characters and existing styling; previews remain one line with ellipsis when necessary, and adjacent metadata, controls and full-message opening continue to work.",
+      "met": false,
+      "evidence": "Existing truncate styling and links/actions must remain; no change to stored payload or full-message rendering."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Use one content-type-aware conversion rule shared by the three surfaces, reusing existing Markdown parsing rather than three independent delimiter-stripping rules.",
+      "met": false,
+      "evidence": "message-text.ts already has Markdown AST parsing and summaryOf; its headline handling alone is insufficient for emphasis, code and links."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2202_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "summary": "Three console rows bypass Markdown text conversion; define a shared, content-type-aware first-line preview and regression coverage.",
+  "cause": "Health, NeedsAttentionList and KeptMessages each split the raw payload at the first newline. They do not interpret Markdown, even though the content type is already available.",
+  "plan": "Standard: first add failing unit coverage for reusable Markdown first-line conversion, preserving literal text/JSON and checking link labels, inline code, heading and emphasis. Reuse the existing console Markdown AST parsing rather than the full document builder or duplicate regex stripping. Wire all three consumers and add tests for each surface, including both Needs Attention layouts; retain CSS truncation, metadata, accessible names and navigation. Regress the inbox parser and existing Health interactions. No core/API/schema change; follow the console feature placement rule.",
+  "size": "standard",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 497ms\n\nadded 899 packages in 17s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.6.6 (postinstall: node postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2202_fix_01/requirements.md"
+  ]
+}

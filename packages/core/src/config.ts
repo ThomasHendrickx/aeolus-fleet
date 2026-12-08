@@ -22,6 +22,8 @@ function isOrigin(value: string): boolean {
 
 /** The shortest installation token the server takes: long enough that guessing it is hopeless. */
 const INSTALLATION_TOKEN_MIN_LENGTH = 32;
+/** What a media store needs, all or none: its bucket, the bucket's region and the bucket's own keys. */
+const MEDIA_STORE_VARIABLES = ['MEDIA_STORE_BUCKET', 'MEDIA_STORE_REGION', 'MEDIA_STORE_ACCESS_KEY_ID', 'MEDIA_STORE_SECRET_ACCESS_KEY'] as const;
 
 const environmentSchema = z.object({
   PLUGIN_TARGETS: z.string().default('[]').transform((value, context): unknown => {
@@ -43,13 +45,43 @@ const environmentSchema = z.object({
   ACCOUNT_TOKEN_ISSUER: z.url({ protocol: /^https$/, error: 'must be an https:// URL' }).optional(),
   KMS_REGION: z.string().min(1).optional(),
   KMS_ENDPOINT: z.url({ protocol: /^https?$/, error: 'must be an http:// or https:// URL' }).optional(),
+  MEDIA_STORE_BUCKET: z.string().min(1).optional(),
+  MEDIA_STORE_REGION: z.string().min(1).optional(),
+  MEDIA_STORE_ENDPOINT: z.url({ protocol: /^https?$/, error: 'must be an http:// or https:// URL' }).optional(),
+  MEDIA_STORE_ACCESS_KEY_ID: z.string().min(1).optional(),
+  MEDIA_STORE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
 }).refine((environment) => environment.KMS_ENDPOINT === undefined || environment.KMS_REGION !== undefined, {
   path: ['KMS_REGION'],
   message: 'must be set with KMS_ENDPOINT',
+}).superRefine((environment, context) => {
+  const isAnySet = MEDIA_STORE_VARIABLES.some((name) => environment[name] !== undefined) || environment.MEDIA_STORE_ENDPOINT !== undefined;
+  for (const name of MEDIA_STORE_VARIABLES) {
+    if (isAnySet && environment[name] === undefined) {
+      context.addIssue({ code: 'custom', path: [name], message: 'must be set with the other MEDIA_STORE variables' });
+    }
+  }
 });
 
 /** What `aeolus-core migrate` reads: the database alone. */
 const databaseEnvironmentSchema = z.object({ DATABASE_URL: environmentSchema.shape.DATABASE_URL });
+/** The media store the environment names, when it names one: the schema found its variables set together. */
+function mediaStoreOf(environment: z.infer<typeof environmentSchema>): MediaStoreConfig | undefined {
+  const { MEDIA_STORE_BUCKET, MEDIA_STORE_REGION, MEDIA_STORE_ENDPOINT, MEDIA_STORE_ACCESS_KEY_ID, MEDIA_STORE_SECRET_ACCESS_KEY } = environment;
+  if (
+    MEDIA_STORE_BUCKET === undefined ||
+    MEDIA_STORE_REGION === undefined ||
+    MEDIA_STORE_ACCESS_KEY_ID === undefined ||
+    MEDIA_STORE_SECRET_ACCESS_KEY === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    bucket: MEDIA_STORE_BUCKET,
+    region: MEDIA_STORE_REGION,
+    endpoint: MEDIA_STORE_ENDPOINT,
+    credentials: { accessKeyId: MEDIA_STORE_ACCESS_KEY_ID, secretAccessKey: MEDIA_STORE_SECRET_ACCESS_KEY },
+  };
+}
 
 export interface Config {
   databaseUrl: string;
@@ -87,6 +119,20 @@ export interface Config {
    * fleet can be sealed.
    */
   kms: KmsConfig | undefined;
+  /**
+   * The media store: the installation's one bucket in S3-compatible object
+   * storage, with the bucket's own keys, and another endpoint than AWS S3's
+   * own when set (decision 0076). Unset: the server has no media, and
+   * nothing else changes.
+   */
+  mediaStore: MediaStoreConfig | undefined;
+}
+
+export interface MediaStoreConfig {
+  bucket: string;
+  region: string;
+  endpoint: string | undefined;
+  credentials: { accessKeyId: string; secretAccessKey: string };
 }
 
 export interface KmsConfig {
@@ -138,6 +184,7 @@ export function loadConfig(environment: Record<string, string | undefined>): Con
     installationToken: INSTALLATION_TOKEN,
     accountTokenIssuer: ACCOUNT_TOKEN_ISSUER,
     kms: KMS_REGION === undefined ? undefined : { region: KMS_REGION, endpoint: KMS_ENDPOINT },
+    mediaStore: mediaStoreOf(result.data),
   };
 }
 

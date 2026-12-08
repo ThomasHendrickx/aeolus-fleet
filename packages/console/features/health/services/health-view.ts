@@ -1,5 +1,7 @@
 import type { DeliveryBatchOutcome, DeliveryId, Health, StuckCause, StuckSummary } from '@aeolus-fleet/common';
 
+import { messagePreviewOf } from '../../../lib/message-text';
+
 /**
  * What the Health page reads from the fleet's health (decision 0042): the
  * verdict, the causes in their order with one next step per place, the marks
@@ -222,6 +224,6 @@ export function messagePathOn(shipId: string, messageId: string): string {
 }
 
 /** The first line of a payload, as a row shows it. */
-export function previewOf(payload: string): string {
-  return payload.split('\n', 1)[0]?.trim() ?? '';
+export function previewOf(payload: string, contentType: string): string {
+  return messagePreviewOf({ payload, contentType }).trim();
 }

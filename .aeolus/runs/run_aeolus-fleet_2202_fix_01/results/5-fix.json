@@ -1,0 +1,95 @@
+{
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2202",
+  "runId": "run_aeolus-fleet_2202_fix_01",
+  "findings": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "redTestFiles": [
+    "packages/console/features/health/services/health-view.test.ts"
+  ],
+  "task": "run-aeolus-fleet-2202-fix-01-78ae56-5-fix",
+  "step": 5,
+  "stage": "fix",
+  "status": "done",
+  "decision": "done",
+  "summary": "Fixed both review findings: non-blank wordless Markdown previews retain their first line and shared tests sit beside their component.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Health stuck-delivery rows display the readable first-line words of a text/markdown message, including headings, bold, inline code and link labels without their Markdown delimiters.",
+      "met": true,
+      "evidence": "health-view.test.ts: a stuck delivery preview shows the Markdown first-line words; useStuckMessages passes contentType to previewOf. The code-fence, thematic-break and link-definition cases in message-text.test.ts prove that a non-blank wordless first line retains its trimmed raw preview."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Needs attention list rows (desktop and phone, currently the ship's Not handled section) display the same readable first-line words for Markdown messages.",
+      "met": true,
+      "evidence": "components/organisms/needs-attention-list.test.ts: both desktop and phone rows retain readable words and existing controls; explicitly included by console:unit."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Squadron Kept messages rows display the same readable first-line words for Markdown messages.",
+      "met": true,
+      "evidence": "kept-messages.test.ts: shows the Markdown words with the sender, content type and full-message link."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Plain text and JSON retain their literal characters and existing styling; previews remain one line with ellipsis when necessary, and adjacent metadata, controls and full-message opening continue to work.",
+      "met": true,
+      "evidence": "message-text.test.ts and both row tests preserve literal plain and JSON; unchanged truncate classes and full-message navigation; health-view.test.ts keeps existing plain-text trimming. The full unit suite passed."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Use one content-type-aware conversion rule shared by the three surfaces, reusing existing Markdown parsing rather than three independent delimiter-stripping rules.",
+      "met": true,
+      "evidence": "message-text.ts exports messagePreviewOf using the existing summaryOf AST text extraction; all three surfaces call it. Existing full-message and inbox tests pass. The shared preview falls back to the trimmed raw first line only when Markdown has no readable summary."
+    }
+  ],
+  "description": "## Summary\n\nHealth, ship Not handled, and squadron Kept messages now use the same content-type-aware first-line preview. Markdown is reduced to its readable words using the existing Markdown parser; plain text and JSON remain literal. When a non-blank Markdown first line contains only markup, the trimmed original line remains visible so the Health message link retains its accessible name.\n\n```text\nHealth / Not handled / Kept messages\n  -> messagePreviewOf(contentType, payload)\n     -> Markdown: parse the first line, take its text\n     -> otherwise: keep the first line as written\n     -> Markdown without readable text: use trimmed first line\n  -> existing single-line row\n```\n\n## Evidence\n\nBefore: the three rows showed ``# **Check** `report` [details](https://example.com)``.\nAfter: they show `Check report details`.\n\nThe regression tests failed on the original preview and passed with the fix. They cover all three surfaces, both Not handled layouts, literal plain text and JSON, and preserved message links and actions. The fallback regression covers fenced code, thematic breaks and link definitions: all four cases failed before the fix and now pass. The shared Not handled list tests run in console:unit alongside the component. Inbox parsing is unchanged.\n\n## Walk\n\nStart state: sign in as an operator on a fleet with a stuck Markdown delivery, a ship with a not handled Markdown delivery, and a squadron with a kept Markdown message. Each should have a first line such as ``# **Check** `report` [details](https://example.com)`` followed by a second line. Include plain-text and JSON deliveries containing literal Markdown marks and a stuck Markdown delivery starting with a fenced code block.\n\n1. Open Health and select the cause containing the stuck delivery. Shows: the row says \"Check report details\", on one line, with its existing sender and actions.\n2. Open the stuck delivery beginning with a fenced code block. Shows: the first line is visible as the link label and the full message is available as before.\n3. Open the ship with the Not handled delivery. Shows: the row says \"Check report details\"; plain text and JSON retain their literal marks, and the existing actions are present.\n4. Narrow the browser to a phone width. Shows: the card displays the same readable preview, with the existing actions and open-message control.\n5. Open the squadron's detail page. Shows: its kept message says \"Check report details\" next to the existing sender, content type and time.\n6. Open the kept message. Shows: the flagship's message view opens the full message.\n\n## Plans\n\nNone: no query or data access changed.\n\n## Merge danger\n\n- Door: two-way; reverting restores the former display only, with no stored data change.\n- Blast radius: console; the three message lists and shared Markdown preview conversion.\n\nCloses #2202",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 1.01s\n\n\nadded 899 packages in 49s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.6.6 (postinstall: node postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow."
+    }
+  ],
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7614/7615",
+      "skipped": 1
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2202_fix_01/implementation.md"
+  ],
+  "notes": [
+    "All four wordless Markdown cases failed before the fix and passed after it; the moved test is discovered in console:unit. No end-to-end tests were run.",
+    "Full check:push exited 0: 539 unit files, 7614 unit tests passed with one skipped; 324 gate integration tests passed, typecheck, lint and query plans green. All three PR description checks passed."
+  ],
+  "commit": "9d9223b3d032b9798e7799c2c841154745e8b075",
+  "answers": [
+    {
+      "id": "B1",
+      "fixed": "9d9223b3d032b9798e7799c2c841154745e8b075"
+    },
+    {
+      "id": "B2",
+      "fixed": "9d9223b3d032b9798e7799c2c841154745e8b075"
+    }
+  ]
+}
