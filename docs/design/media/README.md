@@ -163,7 +163,7 @@ A fixed limit in core, as 256 KB is for a payload: it protects the server that c
 
 **Pick 1.** It can be priced per fleet as retention is (0066), Aeolus sets no number of its own (L4), and one mechanism does the work of two.
 
-**Answer:** open.
+**Answer:** 1 (8 Dec, card `2aa7ef64`, through orchestrator-1).
 
 ### M10 How long media is kept
 
@@ -173,7 +173,7 @@ A fixed limit in core, as 256 KB is for a payload: it protects the server that c
 
 **Pick 1.** One rule to explain, and a delivery that still waits never loses its media (L1). Option 3 can be added once real use shows what storage costs.
 
-**Answer:** open.
+**Answer:** 1 (8 Dec, card `252cf02c`, through orchestrator-1).
 
 ### M11 Sealed fleets
 
