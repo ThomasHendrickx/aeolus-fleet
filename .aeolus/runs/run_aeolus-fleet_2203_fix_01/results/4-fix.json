@@ -1,0 +1,72 @@
+{
+  "task": "run-aeolus-fleet-2203-fix-01-78ae56-4-fix",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2203",
+  "status": "done",
+  "decision": "done",
+  "runId": "run_aeolus-fleet_2203_fix_01",
+  "step": 4,
+  "stage": "fix",
+  "summary": "Preserved Storybook's phone and tablet viewport options alongside both explicit desktop viewports, resolving B1.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "The Rule sets Desktop1440 and Desktop1920 stories declare the desktop viewport options, select the matching viewport via globals, and assert actual browser widths of 1440 and 1920 px respectively.",
+      "met": true,
+      "evidence": "Rule sets Desktop 1440 and 1920 exact-width stories passed; meta options also include MINIMAL_VIEWPORTS."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The MCP page Desktop1440 and Desktop1920 stories declare the desktop viewport options, select the matching viewport via globals, and assert actual browser widths of 1440 and 1920 px respectively.",
+      "met": true,
+      "evidence": "MCP Desktop 1440 and 1920 exact-width stories passed; meta options also include MINIMAL_VIEWPORTS."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The MCP Desktop1440 and Phone stories retain the existing 16 px relationship between the tabs and content; the existing story behaviour remains green.",
+      "met": true,
+      "evidence": "MCP Phone and Desktop 1440 spacing checks retained; both story modules passed 55/55. mobile1 is restored in both viewer option lists."
+    }
+  ],
+  "findings": [],
+  "commit": "053fe24ba4d3deb0c6dbdf41e8dcb784ca4b5790",
+  "answers": [
+    {
+      "id": "B1",
+      "fixed": "053fe24ba4d3deb0c6dbdf41e8dcb784ca4b5790"
+    }
+  ],
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7599/7600",
+      "skipped": 1
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1) in 1.02s; added 899 packages in 51s. npm ci exited 0; deprecation and install-scripts warnings only."
+    }
+  ],
+  "description": "## Summary\n\nRule sets and MCP desktop stories run at their named widths while retaining the standard phone and tablet options in Storybook.\n\n```diff\n- defaultViewport: undefined desktop name\n+ options: { ...MINIMAL_VIEWPORTS, desktop1440, desktop1920 }\n+ globals.viewport.value: matching desktop option\n+ play: assert window.innerWidth equals the expected width\n```\n\n## Evidence\n\n- Red: four desktop width assertions failed at the default 1200 px in the implementation stage.\n- Green after review fix: both complete story modules passed 55/55, including the MCP Phone and Desktop 1440 spacing checks.\n- `npm run check:push` passed: conflict check, 324 integration checks, typecheck, lint, 7,599 unit tests (one skipped), and query plans.\n- Review B1: both story metas now explicitly preserve Storybook's default viewport options.\n\n## Plans\n\nNone: story configuration and assertions only; no database query changed.\n\n## Merge danger\n\n- Door: two-way; the story-only change is reversible.\n- Blast radius: test-only. Existing phone and tablet choices are retained, and the desktop stories verify their widths.\n\nCloses #2203",
+  "notes": [
+    "B1 changes only the Storybook story annotations. No product UI or end-to-end scenario changed. Browser story-runner tests passed; the interactive Storybook viewer was not manually exercised."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
