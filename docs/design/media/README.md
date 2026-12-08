@@ -66,7 +66,7 @@ Today a message is at most 256 KB of text (0006), so media travels only when bot
 
 ## 4. Questions
 
-One decision each, asked as cards M1 to M14. Each has its options, the pick and Thomas's answer.
+One decision each, asked as cards M1 to M14. Each has its options, the pick and the answer that came back through orchestrator-1.
 
 ### M1 Where the bytes live
 
@@ -79,7 +79,7 @@ In every option core's database keeps one row per media file with `fleet_id`; th
 
 **Pick 1.** It takes the bytes off the server's disk and out of the database's backups (Thomas's note, L8, L9), and it is one mechanism for hosted and self-hosted, as sealing is. The tests already run LocalStack for KMS, which emulates S3. A folder adapter can follow when a self-hoster asks.
 
-**Thomas:** open.
+**Answer:** 1 (8 Dec, card `983ece95`, through orchestrator-1).
 
 ### M2 Hosted Aeolus's bucket
 
@@ -89,7 +89,7 @@ In every option core's database keeps one row per media file with `fleet_id`; th
 
 **Pick 1.** One provider and one invoice, in the EU; 1 TB is about a million screenshots of 1 MB. Creating the bucket and its keys is a step for Thomas when the build reaches it.
 
-**Thomas:** open.
+**Answer:** open.
 
 ### M3 The path of the bytes
 
@@ -98,7 +98,7 @@ In every option core's database keeps one row per media file with `fleet_id`; th
 
 **Pick 1.** It keeps L3 and L6 whole, and every ship keeps one address. The cost, bytes through the small server, is bounded by M7.
 
-**Thomas:** open.
+**Answer:** open.
 
 ### M4 How a message names media
 
@@ -110,7 +110,7 @@ Thomas, 7 Nov: an image can be a message on its own, and can also be included in
 
 **Pick 1.** One delivery machinery; the message stays the ticket (L2). A question naming a mockup image is an `ask` with media: the review flow of 7 Nov.
 
-**Thomas:** open.
+**Answer:** open.
 
 ### M5 Passing media on
 
@@ -121,7 +121,7 @@ An intake ship gets a screenshot from a person and hands the work to a builder.
 
 **Pick 1.** Ships pass work on all the time, and a ship that can read content can send it on anyway, so no right is created (L3). Storage is not multiplied per hop.
 
-**Thomas:** open.
+**Answer:** open.
 
 ### M6 A scope for media
 
@@ -132,7 +132,7 @@ Fetching follows the message (purpose, truth 2). This is about putting.
 
 **Pick 1.** No extra rule on top of the scopes there are (0016); bounding cost is a limit's work.
 
-**Thomas:** open.
+**Answer:** open.
 
 ### M7 The largest media file
 
@@ -144,7 +144,7 @@ A fixed limit in core, as 256 KB is for a payload: it protects the server that c
 
 **Pick 2.** It covers every image and document without the machinery large video needs (L13, L14).
 
-**Thomas:** open.
+**Answer:** open.
 
 ### M8 Which types
 
@@ -153,7 +153,7 @@ A fixed limit in core, as 256 KB is for a payload: it protects the server that c
 
 **Pick 1.** Core stays content-blind, as for payloads (L5); images first is what the clients build.
 
-**Thomas:** open.
+**Answer:** open.
 
 ### M9 A fleet's storage limit
 
@@ -163,7 +163,7 @@ A fixed limit in core, as 256 KB is for a payload: it protects the server that c
 
 **Pick 1.** It can be priced per fleet as retention is (0066), Aeolus sets no number of its own (L4), and one mechanism does the work of two.
 
-**Thomas:** open.
+**Answer:** open.
 
 ### M10 How long media is kept
 
@@ -173,7 +173,7 @@ A fixed limit in core, as 256 KB is for a payload: it protects the server that c
 
 **Pick 1.** One rule to explain, and a delivery that still waits never loses its media (L1). Option 3 can be added once real use shows what storage costs.
 
-**Thomas:** open.
+**Answer:** open.
 
 ### M11 Sealed fleets
 
@@ -182,7 +182,7 @@ A fixed limit in core, as 256 KB is for a payload: it protects the server that c
 
 **Pick 1.** Regulated companies are the ones whose screenshots and documents hold client data, and designing it now keeps the store's shape right from the first slice (L6).
 
-**Thomas:** open.
+**Answer:** open.
 
 ### M12 Chats with no shell
 
@@ -193,7 +193,7 @@ A chat crewing a ship calls only MCP tools with JSON: it cannot send or take a f
 
 **Pick 1.** The three movements of the purpose are served by REST: agents with a shell, and the gateway that crews person ships.
 
-**Thomas:** open.
+**Answer:** open.
 
 ### M13 Scheduled messages
 
@@ -202,7 +202,7 @@ A chat crewing a ship calls only MCP tools with JSON: it cannot send or take a f
 
 **Pick 1.** Nobody asked for it and it adds a retention rule (L14).
 
-**Thomas:** open.
+**Answer:** open.
 
 ### M14 The word
 
@@ -214,7 +214,7 @@ A chat crewing a ship calls only MCP tools with JSON: it cannot send or take a f
 
 **Pick 1.** Thomas's own word; it covers images, audio, video and documents without saying where the thing sits.
 
-**Thomas:** open.
+**Answer:** open.
 
 ## 5. The design in detail (proposed)
 
