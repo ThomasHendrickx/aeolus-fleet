@@ -10,6 +10,7 @@ import type { ShipCaller } from '../shared/caller.js';
 import type { MediaStore } from './media-store.js';
 import { mediaTransfers, DEFAULT_MEDIA_TRANSFERS_AT_ONCE } from './media-transfers.js';
 import { createPutMedia, type MediaToPut, type PutMedia } from './put-media.js';
+import { createRemoveUnusedMedia } from './remove-unused-media.js';
 
 const NOW = '2026-12-08T12:00:00.000Z';
 const KB = 1024;
@@ -407,6 +408,32 @@ describe('a media store that does not answer (decision 0076, scenario 6)', () =>
     refusalOf(await putMedia(scout, aPut(someBytes(10))));
 
     expect(core.state.mediaFiles).toMatchObject([{ state: 'inProgress', checkValue: null, storedAt: null }]);
+  });
+});
+
+describe('a put slower than 1 hour (decision 0076, R4 and R11)', () => {
+  it('stores nothing once the pass removed its put in progress while the store took its bytes: it is refused, to put again with the same key, and leaves no object', async () => {
+    // Given a put whose store takes its bytes for more than 1 hour, while the pass runs.
+    const store: MediaStore = {
+      ...core.mediaStore.store,
+      write: async (object, content) => {
+        const written = await core.mediaStore.store.write(object, content);
+        core.clock.advance(60 * 60 * 1000 + 1);
+        await createRemoveUnusedMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: core.mediaStore.store, mediaFiles: core.mediaFiles })();
+        return written;
+      },
+    };
+    const idempotencyKey = newKey();
+
+    // When its bytes are taken at last.
+    const refusal = refusalOf(await putMediaWith(store)(scout, aPut(someBytes(10), { idempotencyKey })));
+
+    // Then it is refused, nothing is stored, no object is left, and the same key puts the file again.
+    expect(refusal).toEqual({ kind: 'MEDIA_STORE_UNAVAILABLE', message: 'The put took longer than 1 hour, so what it sent was removed: nothing is stored, put it again with the same idempotency key' });
+    expect(core.state.mediaFiles).toEqual([]);
+    expect(await core.mediaStore.keys()).toEqual([]);
+    expect(core.state.mediaUsage).toEqual([]);
+    expect(await put(scout, aPut(someBytes(10), { idempotencyKey }))).toMatch(/^med_/);
   });
 });
 

@@ -109,6 +109,22 @@ function mediaEvents() {
   return core.prisma.event.findMany({ where: { fleetId: scout.fleetId, type: 'MediaStored' }, select: { shipId: true, actorShipId: true, details: true } });
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+
+/** A put whose process dies once the bucket took every byte, before its last transaction commits: its put in progress and its object stay. */
+async function aPutWhoseProcessDied(bytes: Uint8Array): Promise<void> {
+  const uow = createPrismaUnitOfWork(core.prisma);
+  const dying = createPutMedia({
+    uow: { run: (work) => uow.run((tx) => work({ ...tx, events: { ...tx.events, append: () => Promise.reject(new Error('the process died')) } })) },
+    clock: core.clock,
+    ids: createIdGenerator(),
+    store,
+    checkValues: sha256MediaCheckValues,
+    transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE),
+  });
+  await expect(dying(scout, aPut(bytes))).rejects.toThrow('the process died');
+}
+
 describe('a put on Postgres and a LocalStack bucket (decision 0076, scenario 1)', () => {
   it('stores the media file, counts it and writes MediaStored, with every byte in the bucket under its fleet', async () => {
     const png = someBytes(400 * KB);
@@ -390,6 +406,23 @@ describe('the media tables (decision 0076)', () => {
     }
   });
 
+  it('are read and written by the removal of puts in progress through their indexes', async () => {
+    await aPutWhoseProcessDied(someBytes(10));
+    unwrap(await core.useCases.putMedia(scout, aPut(someBytes(10))));
+    core.clock.advance(HOUR_MS + 1);
+
+    const statements = await mediaStatements(async (client) => {
+      const useCases = createUseCases({ prisma: client, clock: core.clock, mediaStore: store });
+      await useCases.removeUnusedMedia();
+    });
+
+    expect(statements.some((statement) => statement.query.includes('SKIP LOCKED'))).toBe(true);
+    for (const plan of await plansWithinFleet(statements)) {
+      expect(plan).not.toContain('Seq Scan');
+    }
+    expect(await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId }, select: { state: true } })).toEqual([{ state: 'stored' }]);
+  });
+
   it('go with their fleet in the removal batches, each statement finding its rows by the fleet', async () => {
     unwrap(await core.useCases.putMedia(scout, aPut(someBytes(10))));
     const ofFleet = { where: { fleetId: scout.fleetId } };
@@ -437,6 +470,32 @@ describe('a put whose last transaction fails (the guarantee: a forced failure st
     expect((await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).map((file) => file.state)).toEqual(['inProgress']);
     expect(await usage()).toEqual([]);
     expect(await mediaEvents()).toEqual([]);
+  });
+});
+
+describe('a put whose process is killed after the bucket took its bytes (decision 0076, R11, R12, scenario 8)', () => {
+  it('stores no media file once core starts again, and after 1 hour the pass has removed its object and its row, with MediaRemoved', async () => {
+    // Given a put whose process was killed after the bucket took its bytes.
+    await aPutWhoseProcessDied(someBytes(400 * KB));
+    const [object] = await keysInBucket();
+
+    // When core starts again, and the pass runs before and after 1 hour.
+    const restarted = createUseCases({ prisma: core.prisma, clock: core.clock, mediaStore: createS3MediaStore({ bucket, region: REGION, endpoint: relay.endpoint, credentials: CREDENTIALS }) });
+    expect(await storedFiles()).toEqual([]);
+    core.clock.advance(HOUR_MS);
+    await restarted.removeUnusedMedia();
+    const keptForAnHour = await keysInBucket();
+    core.clock.advance(1);
+    await restarted.removeUnusedMedia();
+
+    // Then the object stayed its hour, and is gone with its row after it, counted by MediaRemoved; the usage never moved.
+    expect(keptForAnHour).toEqual([object]);
+    expect(await keysInBucket()).toEqual([]);
+    expect(await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).toEqual([]);
+    expect(await usage()).toEqual([]);
+    expect(await core.prisma.event.findMany({ where: { fleetId: scout.fleetId, type: 'MediaRemoved' }, select: { actorKind: true, details: true } })).toEqual([
+      { actorKind: 'system', details: { files: 1, bytes: 400 * KB } },
+    ]);
   });
 });
 
