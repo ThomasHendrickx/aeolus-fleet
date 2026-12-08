@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { addAgentShip, crewShip, FLEET_URL, historyUseCases, identityUseCases, initialiseFleet, messagingUseCases, putMediaWithoutStore, registryUseCases } from '../../../test/support/core-fixtures.js';
+import { addAgentShip, crewShip, FLEET_URL, historyUseCases, identityUseCases, initialiseFleet, messagingUseCases, putMediaWithoutStore, registryUseCases, withInstallationSettings } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { someBytes } from '../../../test/support/media-bytes.js';
 import { buildHttpServer } from '../http/server.js';
@@ -196,6 +196,25 @@ describe('a put at POST /api/v1/ship/putMedia (decision 0076, R18)', () => {
     expect(await core.mediaStore.keys()).toEqual([]);
   });
 
+  it('refuses a put past the storage limit of its fleet MEDIA_STORAGE_LIMIT as forbidden, naming used, limit and size, storing nothing (scenario 3)', async () => {
+    // Given a fleet 100 KB under its storage limit of 500 KB.
+    withInstallationSettings(core, { defaultMediaStorageLimit: 500 * KB });
+    start();
+    mediaIdOf(await put(someBytes(400 * KB)));
+
+    // When its ship puts 200 KB.
+    const response = await put(someBytes(200 * KB, 2));
+
+    // Then the door answers the refusal with the three numbers, and one media file is stored as before.
+    expect(refusalOf(response)).toEqual({
+      status: 403,
+      code: 'MEDIA_STORAGE_LIMIT',
+      message: 'The fleet holds 409600 bytes of media and its media storage limit is 512000 bytes, so a file of 204800 bytes does not fit: nothing is stored',
+    });
+    expect(storedFiles()).toHaveLength(1);
+    expect(core.state.mediaFiles).toHaveLength(1);
+  });
+
   it('answers MEDIA_NOT_AVAILABLE on a server with no media store (scenario 5)', async () => {
     start({ useCases: useCasesOf({ putMedia: putMediaWithoutStore(core) }) });
 
@@ -295,6 +314,8 @@ describe('what a put leaves in the log and the events (decision 0076, scenario 3
     await put(bytes, { 'aeolus-media-name': NAME });
     core.mediaStore.comeBack();
     await put(bytes, { 'aeolus-media-name': NAME, 'idempotency-key': undefined });
+    withInstallationSettings(core, { defaultMediaStorageLimit: 0 });
+    expect(refusalOf(await put(bytes, { 'aeolus-media-name': NAME })).code).toBe('MEDIA_STORAGE_LIMIT');
 
     expect(logLines.length).toBeGreaterThan(0);
     const written = `${logLines.join('\n')}\n${JSON.stringify(core.state.events)}`;
