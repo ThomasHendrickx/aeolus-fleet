@@ -1,7 +1,7 @@
 import { MEDIA_FILE_MAX_BYTES, type FleetId, type MediaId, type ShipId } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { agentCaller, initialiseFleet, messagingUseCases, operatorCaller, registryUseCases, withInstallationSettings } from '../../../test/support/core-fixtures.js';
+import { agentCaller, initialiseFleet, messagingUseCases, operatorCaller, registryUseCases, sealFleet, withInstallationSettings } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { inChunks, someBytes } from '../../../test/support/media-bytes.js';
 import { newKey } from '../../testing/keys.js';
@@ -279,6 +279,57 @@ describe('a server with no media store (decision 0076, scenario 5)', () => {
     expect(core.state.mediaFiles).toEqual([]);
     const sent = await messagingUseCases(core).sendMessage(scout, { selector: { kind: 'ship', name: 'argo' }, payload: 'no media here', model: 'claude-opus-5-5', idempotencyKey: newKey() });
     expect(sent.isOk).toBe(true);
+  });
+});
+
+describe('a sealed fleet, until media in a sealed fleet comes (decision 0076, S1; card d884b195)', () => {
+  const SEALED_FLEET = 'This fleet is sealed, and media in a sealed fleet comes later: it takes no media yet';
+
+  it('refuses a put in a sealed fleet MEDIA_NOT_AVAILABLE, saying media in a sealed fleet comes later, and reads and stores no byte', async () => {
+    await sealFleet(core, fleetId);
+    core.state.events.length = 0;
+    let isRead = false;
+    async function* watched(): AsyncGenerator<Uint8Array> {
+      isRead = true;
+      yield someBytes(10);
+    }
+
+    const refusal = refusalOf(await putMedia(scout, aPut(someBytes(10), { bytes: watched() })));
+
+    expect(refusal).toEqual({ kind: 'MEDIA_NOT_AVAILABLE', message: SEALED_FLEET });
+    expect(isRead).toBe(false);
+    expect(core.state.mediaFiles).toEqual([]);
+    expect(await core.mediaStore.keys()).toEqual([]);
+    expect(core.state.events).toEqual([]);
+  });
+
+  it('refuses a put in a fleet that is still sealing what it stored plain', async () => {
+    await sealFleet(core, fleetId);
+    core.state.fleetSealings = core.state.fleetSealings.map((sealing) => ({ ...sealing, state: 'sealing' }));
+
+    const refusal = refusalOf(await putMedia(scout, aPut(someBytes(10))));
+
+    expect(refusal).toEqual({ kind: 'MEDIA_NOT_AVAILABLE', message: SEALED_FLEET });
+    expect(core.state.mediaFiles).toEqual([]);
+  });
+
+  it('refuses a put whose fleet turned sealing on while the store took its bytes, and removes its put in progress and its object', async () => {
+    const store: MediaStore = {
+      ...core.mediaStore.store,
+      write: async (object, content) => {
+        const written = await core.mediaStore.store.write(object, content);
+        await sealFleet(core, fleetId);
+        return written;
+      },
+    };
+
+    const refusal = refusalOf(await putMediaWith(store)(scout, aPut(someBytes(10))));
+
+    expect(refusal).toEqual({ kind: 'MEDIA_NOT_AVAILABLE', message: SEALED_FLEET });
+    expect(core.state.mediaFiles).toEqual([]);
+    expect(await core.mediaStore.keys()).toEqual([]);
+    expect(core.state.mediaUsage).toEqual([]);
+    expect(core.state.events.filter((event) => event.type === 'MediaStored')).toEqual([]);
   });
 });
 
