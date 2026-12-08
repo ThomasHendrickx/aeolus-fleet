@@ -449,13 +449,13 @@ tr.row-highlight { background: var(--info-bg); }
     <div class="title-group">
       <div class="eyebrow">
         <a class="ticket-link" href="https://github.com/ThomasHendrickx/aeolus-fleet/issues/2148" target="_blank" rel="noopener">ThomasHendrickx/aeolus-fleet#2148 ↗</a>
-        <span class="own-page"><span class="chip chip-info"><span class="pulse-dot" aria-hidden="true"></span> Running · analyst</span></span>
+        <span class="own-page"><span class="chip chip-info"><span class="pulse-dot" aria-hidden="true"></span> Running · lead</span></span>
         
       </div>
       <h1 class="own-page">An operator sign-in releases and re-crews squadron members and a trierarch, so repeated sign-ins churn the fleet</h1>
       <div class="meta-line own-page">
         <span class="own-page meta-run">
-          <span>2026-12-08 17:07–17:07</span>
+          <span>2026-12-08 17:07–17:12</span>
           <span class="meta-sep">·</span>
           <button type="button" class="copyable" data-copy="run/run_aeolus-fleet_2148_fix_01.work" data-label="branch name">run/run_aeolus-fleet_2148_fix_01.work <span class="copy-hint">copy</span></button>
           <span>from <code>37cbe4b70e6560c29512f6e0f908cbf3733928d3</code></span>
@@ -465,16 +465,16 @@ tr.row-highlight { background: var(--info-bg); }
     </div>
     <button type="button" class="btn own-page" id="theme-toggle" title="Switch light or dark theme">◐ Theme</button>
   </div>
-  <div class="own-page"><nav class="stepper" aria-label="Pipeline stages"><a class="step-node active" href="#sec-scope"><span class="step-badge" aria-hidden="true">●</span><span class="step-info"><div class="step-title">Analyst</div><div class="step-sub">0s</div><div class="step-model">gpt-6.2-sol</div></span></a><a class="step-node pending" href="#sec-scope"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">Architect</div><div class="step-sub">pending</div></span></a><a class="step-node pending" href="#sec-trace"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">Implement</div><div class="step-sub">pending</div></span></a><a class="step-node pending" href="#sec-review"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">Review</div><div class="step-sub">pending</div></span></a><a class="step-node pending" href="#sec-qa"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">QA</div><div class="step-sub">pending</div></span></a><a class="step-node pending" href="#sec-hero"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">PR</div><div class="step-sub">pending</div></span></a></nav></div>
+  <div class="own-page"><nav class="stepper" aria-label="Pipeline stages"><a class="step-node pending" href="#sec-scope"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">Analyst</div><div class="step-sub">2 runs · 5m 55s</div><div class="step-model">gpt-6.2-sol</div></span></a><a class="step-node pending" href="#sec-scope"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">Architect</div><div class="step-sub">pending</div></span></a><a class="step-node pending" href="#sec-trace"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">Implement</div><div class="step-sub">pending</div></span></a><a class="step-node pending" href="#sec-review"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">Review</div><div class="step-sub">pending</div></span></a><a class="step-node pending" href="#sec-qa"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">QA</div><div class="step-sub">pending</div></span></a><a class="step-node pending" href="#sec-hero"><span class="step-badge" aria-hidden="true">○</span><span class="step-info"><div class="step-title">PR</div><div class="step-sub">pending</div></span></a></nav></div>
 </header>
 <section class="hero-box tone-info" id="sec-hero">
-      <p class="running" data-started="1796746020861" data-expect="0">Running: <b>analyst</b> on <code>gpt-6.2-sol</code> for <span class="elapsed">1m 47s</span><span class="late"></span></p>
+      <p class="running" data-started="1796746020861" data-expect="0">Running: <b>lead</b> on <code>gpt-6.2-sol</code> for <span class="elapsed">7m 30s</span><span class="late"></span></p>
       
       
     </section>
 <div class="tiles">
-  <div class="tile"><div class="value">0s</div><div class="label">total time</div></div>
-  
+  <div class="tile"><div class="value">5m 55s</div><div class="label">total time</div></div>
+  <div class="tile"><div class="value">1</div><div class="label">agent call</div><div class="sub">gpt-6.2-sol<span class="price"> · $0.06</span></div></div>
   <div class="tile"><div class="value">0</div><div class="label">review rounds</div></div>
   
   <div class="tile"><div class="value">0</div><div class="label">QA rounds</div></div>
@@ -482,24 +482,39 @@ tr.row-highlight { background: var(--info-bg); }
   <div class="tile"><div class="value">0</div><div class="label">your decisions</div></div>
   
   
-  
+  <div class="tile serious"><div class="value">2</div><div class="label">guard refusals</div></div>
 </div>
-<section class="card" id="sec-timeline"><h2>Timeline</h2><div class="track" role="list"><span class="muted">No steps yet.</span></div></section>
+<section class="card" id="sec-timeline">
+    <div class="card-head">
+      <h2>Timeline &amp; stage breakdown <span class="card-sub">click a block to jump to trace, or a stage to filter</span></h2>
+      
+    </div>
+    <div class="track" role="list"><button type="button" class="seg" style="flex: 354672 1 0; background-color: var(--g-analyst); color: var(--g-analyst-fg)" data-jump-row="1" aria-label="analyst: needs-info, 5m 55s" data-tip-title="analyst → needs-info" data-tip-body="17:07–17:12 · 5m 55s
+Analyse needs-info: Core operator takeover is scoped to argo; the downstream member/trierarch release trigger needs a cross-train reproduction or trace. Next: the Lead, on needs-info."><span class="seg-label">analyst · 5m 55s</span></button></div><div class="axis"><span>17:07</span><span>17:12</span></div><div class="stage-grid"><button type="button" class="stage-item" data-filter-stage="analyst" title="Filter execution trace to Analyst"><div class="stage-row-top"><span class="stage-name"><i class="swatch" style="background-color: var(--g-analyst)"></i>Analyst</span><span class="stage-val">5m 55s · 100%</span></div><div class="mini-bar-track"><div class="mini-bar-fill" style="width:100%; background-color: var(--g-analyst)"></div></div></button></div>
+  </section>
+<section class="card" id="sec-scope">
+    <div class="card-head">
+      <h2>What was asked</h2>
+      <div class="hero-actions"><span class="chip chip-neutral">○ 5 open</span></div>
+    </div>
+    
+    <details open><summary><span class="sum-left"><span class="chev">▶</span> Acceptance criteria <span class="muted">(5)</span></span></summary><div class="crit-list"><div class="crit-row" data-crit-state="open"><div class="crit-text"><span class="todo" aria-label="open">○</span> Operator sign-in and takeover leave every already crewed squadron member on its original lease without a new starting prompt, claim or check-in/role/on-station cycle.</div><span class="crit-badge open">Open</span></div><div class="crit-row" data-crit-state="open"><div class="crit-text"><span class="todo" aria-label="open">○</span> Operator sign-in and takeover leave an already crewed trierarch started through the operator on its original lease, with its active crew and work intact.</div><span class="crit-badge open">Open</span></div><div class="crit-row" data-crit-state="open"><div class="crit-text"><span class="todo" aria-label="open">○</span> Repeated fresh operator sign-ins and sign-outs cause only operator session/lease changes, no additional release, credential revoke, starting prompt or claim for unrelated ships; their existing crews can still call the fleet.</div><span class="crit-badge open">Open</span></div><div class="crit-row" data-crit-state="open"><div class="crit-text"><span class="todo" aria-label="open">○</span> The previous operator console session ceases to authenticate after takeover; the current session authenticates and argo&#39;s in-flight deliveries return to pending, with no change to unrelated in-flight deliveries.</div><span class="crit-badge open">Open</span></div><div class="crit-row" data-crit-state="open"><div class="crit-text"><span class="todo" aria-label="open">○</span> Explicit authorized release/re-crew still invalidates the intended crew&#39;s previous token and returns its in-flight deliveries; deliberate trierarch release retains its documented dependent-crew behavior.</div><span class="crit-badge open">Open</span></div></div></details>
+    
+  </section>
 
 
 
-
-<section class="card" id="sec-trace">
+<section class="card" id="sec-guards"><h2>Guard refusals (analyst 2)</h2><table><thead><tr><th>Time</th><th>Stage</th><th>Tool</th><th>Call</th><th>Reason</th></tr></thead><tbody><tr><td class="num">17:09</td><td>analyst</td><td>Bash</td><td><code></code></td><td class="summary">unresolvable</td></tr><tr><td class="num">17:12</td><td>analyst</td><td>Bash</td><td><code></code></td><td class="summary">unresolvable</td></tr></tbody></table></section><section class="card" id="sec-trace">
     <div class="card-head">
       <h2>Execution trace <span class="card-sub">every step, decision &amp; notice</span></h2>
       <div class="seg-control">
-        <button type="button" class="seg-btn active" data-trace-filter="all">All (1)</button>
+        <button type="button" class="seg-btn active" data-trace-filter="all">All (2)</button>
         
         
         <button type="button" class="seg-btn active" id="trace-stage-clear" data-trace-filter="all" hidden></button>
       </div>
     </div>
-    <div class="table-wrap"><table><thead><tr><th>Time</th><th>Step</th><th>Result</th><th>Took</th><th>File</th><th>Summary</th></tr></thead><tbody><tr id="trace-row-0" data-trace-row="1" data-group="analyst" data-decision="0" data-notice="0"><td class="num">16:07:00</td><td class="step"><i class="dot" style="background-color: var(--g-analyst)"></i>analyst</td><td>started</td><td class="num">0s</td><td></td><td class="summary">Bug-fix at v1.6.1 started on run/run_aeolus-fleet_2148_fix_01, its work on run/run_aeolus-fleet_2148_fix_01.work. Next: analyse.</td></tr></tbody></table></div>
+    <div class="table-wrap"><table><thead><tr><th>Time</th><th>Step</th><th>Result</th><th>Took</th><th>File</th><th>Summary</th></tr></thead><tbody><tr id="trace-row-0" data-trace-row="1" data-group="analyst" data-decision="0" data-notice="0"><td class="num">16:07:00</td><td class="step"><i class="dot" style="background-color: var(--g-analyst)"></i>analyst</td><td>started</td><td class="num">0s</td><td></td><td class="summary">Bug-fix at v1.6.1 started on run/run_aeolus-fleet_2148_fix_01, its work on run/run_aeolus-fleet_2148_fix_01.work. Next: analyse.</td></tr><tr id="trace-row-1" data-trace-row="1" data-group="analyst" data-decision="0" data-notice="0"><td class="num">16:12:55</td><td class="step"><i class="dot" style="background-color: var(--g-analyst)"></i>analyst</td><td>needs-info <span class="muted">by run-aeolus-fleet-2148-fix-01-78ae56-1-analyse</span></td><td class="num">5m 55s</td><td></td><td class="summary">Analyse needs-info: Core operator takeover is scoped to argo; the downstream member/trierarch release trigger needs a cross-train reproduction or trace. Next: the Lead, on needs-info.</td></tr></tbody></table></div>
   </section>
 
 <section class="card own-page" id="sec-files"><h2>Files <span class="card-sub">(1 · click to preview inline)</span></h2><div class="files"><a href="task.md">task.md</a></div></section>
@@ -909,4 +924,4 @@ if (!document.documentElement.classList.contains('framed')) {
 </body>
 </html>
 
-<!-- private-repository report step 1 -->
+<!-- private-repository report step 2 -->
