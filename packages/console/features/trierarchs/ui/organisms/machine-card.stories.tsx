@@ -7,7 +7,7 @@ import { MachineCard } from './machine-card';
 const meta = {
   title: 'Organisms/MachineCard',
   component: MachineCard,
-  args: { machine: ALIVE_MACHINE, spots: SPOTS, location: { kind: 'DEVICE', description: 'Mac mini' }, now: NOW },
+  args: { machine: ALIVE_MACHINE, spots: SPOTS, location: { kind: 'DEVICE', description: 'Mac host 1' }, now: NOW },
 } satisfies Meta<typeof MachineCard>;
 
 export default meta;

@@ -1,0 +1,73 @@
+{
+  "task": "run-aeolus-fleet-1979-fix-01-78ae56-4-fix",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1979",
+  "status": "done",
+  "decision": "done",
+  "runId": "run_aeolus-fleet_1979_fix_01",
+  "step": 4,
+  "stage": "fix",
+  "summary": "B1 fixed: a tour step now opens with focus on Next, or Finish on the last, centred or anchored.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "For an account signed in as itself, with an installation guide whose audience is accounts or everyone, Settings > Help shows Take the tour on desktop and phone, including after the guide was skipped or finished.",
+      "met": true,
+      "evidence": "Unchanged since step 2: account-notices-guide.test.ts (accounts/everyone, skipped and finished progress); help-settings.stories.tsx Desktop and Phone. No account browser run: QA off."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Activating Take the tour opens the first guide step on its configured page, with count 1 of N and keyboard focus on Next (or Finish for a single-step guide).",
+      "met": true,
+      "evidence": "tour-step.stories.tsx > Centred (1 of 6, focus on Next), SingleStep (1 of 1, focus on Finish), PointingAtItsAnchor (anchored, focus on Next): red at 607d0bc97, passed by name at the fix (7/7). Navigation to the step's page stays the shared useConsoleGuide path. No account browser run: QA off."
+    },
+    {
+      "id": "AC3",
+      "criterion": "When no installation guide exists or its audience excludes the current sign-in, Take the tour remains absent; other Help rows retain their existing desktop and phone behaviour.",
+      "met": true,
+      "evidence": "Unchanged code: read-guide.test.ts, account-notices-guide.test.ts (operators' guide is none for an account), help-settings.stories.tsx WithoutTour, Desktop, Phone; all console stories 1433/1433 passed."
+    }
+  ],
+  "findings": [],
+  "commit": "bf510034f7ae832c902e381e936c9dfa546a8322",
+  "answers": [
+    {
+      "id": "B1",
+      "fixed": "bf510034f7ae832c902e381e936c9dfa546a8322"
+    }
+  ],
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "skipped": 1,
+      "count": "7578/7579"
+    }
+  ],
+  "worktree": [
+    {
+      "command": ["npm", "exec", "--yes", "--package=node@26", "--", "npm", "ci", "--no-audit", "--no-fund"],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1); added 899 packages in 38s; npm emitted deprecation and install-scripts warnings."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "TourStep focuses its primary button (Next, or Finish on the last) through the anchored popover's initialFocus on open, and an effect on index and anchor for a centred step and every later step; focus uses preventScroll.",
+    "Focus moves on every step shown, not only the first, so it is not lost when Back or Next unmounts; the design names only the first step.",
+    "Checks: TourStep stories 7/7, console stories 1433/1433, lint, typecheck, database expected lists, unit 7578 passed 1 skipped, query plans ok, no conflict with origin/main. check:push in one go exceeded the 10 minute shell limit, so its steps ran one by one.",
+    "Non-blocking review suggestions (domain test names, staging walk prerequisite) not acted on."
+  ],
+  "lessons": [
+    {
+      "text": "A Base UI Popover opened without a trigger focuses its first focusable element; pass initialFocus to choose the primary action, and move focus yourself for a non-popover (centred) variant.",
+      "paths": ["packages/console/features/guide/ui/molecules/tour-step.tsx"]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1979_fix_01/implementation.md"
+  ]
+}

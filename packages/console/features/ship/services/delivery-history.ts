@@ -51,7 +51,7 @@ export function offsetTime(storedAt: Date, at: Date): string {
   return elapsedMs < MINUTE_MS ? `+${String(Math.floor(elapsedMs / SECOND_MS))} s` : `+${duration(storedAt, at)}`;
 }
 
-/** "the trierarch on mac-mini", "the plugin watcher", "the gateway": the computer side of a pushed ship, a trierarch by its computer. */
+/** "the trierarch on mac-host-1", "the plugin watcher", "the gateway": the computer side of a pushed ship, a trierarch by its computer. */
 export function computerSideWords(side: ComputerSide): string {
   switch (side.kind) {
     case 'trierarch':

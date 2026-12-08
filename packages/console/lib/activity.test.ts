@@ -36,4 +36,8 @@ describe("the ship page's Activity line", () => {
   it('says when the trierarch last reported once activity is unknown, never stopped work', () => {
     expect(activityLine(anActivity({ reportedAt: ago(25 * 60_000) }), NOW)).toEqual({ isUnknown: true, text: 'Activity unknown, trierarch last reported 25 min ago' });
   });
+
+  it('words a recent tool call as just now', () => {
+    expect(activityLine(anActivity({ at: ago(5_000) }), NOW)).toEqual({ isUnknown: false, text: 'Tool call just now' });
+  });
 });

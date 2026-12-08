@@ -24,7 +24,7 @@ beforeEach(async () => {
   argo = operatorCaller(fleet);
   registry = registryUseCases(core);
   plugin = await shipWithScopes({ registry, argo }, { name: 'trierarch-plugin', type: 'plugin', scopes: ['crew:assign'] });
-  trierarch = await shipWithScopes({ registry, argo }, { name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] });
+  trierarch = await shipWithScopes({ registry, argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
   ({ shipId: scoutId } = unwrap(await registry.commissionShip(argo, { idempotencyKey: newKey(), name: 'scout', type: 'reviewer' })));
   unwrap(await registry.requestCrew(argo, { shipId: scoutId, settings: aCrewSettings({ harness: 'claude-code' }) }));
   core.clock.advance(60_000);
@@ -79,14 +79,14 @@ describe('an assigned crew request read with the ship', () => {
 
     const listed = wholeShips((await registry.listFleet(argo)).ships).find((ship) => ship.id === scoutId);
 
-    expect(listed?.crewRequest).toMatchObject({ assignedTo: { id: trierarch.shipId, name: 'mac-mini' }, status: 'crewing' });
+    expect(listed?.crewRequest).toMatchObject({ assignedTo: { id: trierarch.shipId, name: 'mac-host-1' }, status: 'crewing' });
   });
 
   it('is read with the one ship, its trierarch by id and name', async () => {
     unwrap(await registry.assignCrew(plugin, { shipId: scoutId, trierarchShipId: trierarch.shipId, settingsVersion: 1 }));
 
     await expect(registry.getShip(argo, { shipId: scoutId })).resolves.toMatchObject({
-      value: { crewRequest: { assignedTo: { id: trierarch.shipId, name: 'mac-mini' }, status: null } },
+      value: { crewRequest: { assignedTo: { id: trierarch.shipId, name: 'mac-host-1' }, status: null } },
     });
   });
 
@@ -123,7 +123,7 @@ describe('who crewed the ship of a crew request', () => {
     await crewedWithPromptFrom(trierarch);
 
     await expect(registry.getShip(argo, { shipId: scoutId })).resolves.toMatchObject({
-      value: { crewRequest: { crewedBy: { id: trierarch.shipId, name: 'mac-mini' } } },
+      value: { crewRequest: { crewedBy: { id: trierarch.shipId, name: 'mac-host-1' } } },
     });
   });
 });

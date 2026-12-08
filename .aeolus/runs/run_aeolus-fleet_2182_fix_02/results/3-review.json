@@ -1,0 +1,78 @@
+{
+  "task": "run-aeolus-fleet-2182-fix-02-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2182",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On a trierarch-crewed ship the claim row names the trierarch rather than the reported description.",
+      "met": true,
+      "evidence": "history.ts claimTrierarchsStatement and timeline-sentence.ts claimedWhere; history.integration.test.ts and timeline-sentence.test.ts pass at af8ceb4b. End to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The trierarch's own claim row names its own ship.",
+      "met": true,
+      "evidence": "history.ts claimed.kind = 'trierarch' branch; history.integration.test.ts asserts trierarchName host-a on the trierarch's own claim. End to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Hand claims retain reported description/kind and do not use an unconfirmed assignment.",
+      "met": true,
+      "evidence": "The query reads only the preceding prompt's issuer, never crew_requests; history.integration.test.ts hand claim has no trierarchName; timeline-sentence.test.ts fallback cases."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Retained and paginated claims identify their own computer across releasing and re-crewing.",
+      "met": true,
+      "evidence": "Per-claim lateral lookup by seq; history.integration.test.ts reads the older claim by cursor after a hand re-crew and gets host-a."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Timeline ordering, icon/tone, non-claim rows and read scope remain unchanged.",
+      "met": true,
+      "evidence": "Paging code untouched; tone and icon asserted in timeline-sentence.test.ts; fleet-scoped bounded query, index asserted in public-evidence-plan.integration.test.ts."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2182_fix_02",
+  "step": 3,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve: each claim row names its own trierarch, including older pages and the trierarch itself; no blocking items.",
+  "commit": "af8ceb4b4c489314a493e7e468988538d5daef46",
+  "blocking": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1); added 899 packages in 37s; npm warn install-scripts: 5 packages have install scripts not yet covered by allowScripts."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "lessons": [
+    {
+      "text": "When a timeline row needs historical provenance, anchor the lookup on the event itself (its seq) rather than the current lease or assignment, and check it against history pruning: events pruned by the same cutoff keep the anchor safe.",
+      "paths": [
+        "packages/core/src/adapters/prisma/history.ts"
+      ]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2182_fix_02/review-1.md"
+  ]
+}

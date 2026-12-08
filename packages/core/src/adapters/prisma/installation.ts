@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Notice } from '../../domain/identity/notice.js';
 import type { GuideRepository, NoticeRepository } from '../../domain/identity/ports.js';
 import type { InstallationRequest } from '../../domain/registry/installation-request.js';
-import { appliedLimits } from '../../domain/registry/applied-limits.js';
+import { configuredLimits } from '../../domain/registry/applied-limits.js';
 import { NO_INSTALLATION_SETTINGS } from '../../domain/registry/limits.js';
 import type { FleetLimitReads } from '../../domain/shared/read-fleet-limits.js';
 import { limitSettingsOf } from './fleet-limit-settings.js';
@@ -274,7 +274,7 @@ export function createPrismaNoticeRepository(prisma: PrismaClient): NoticeReposi
 export function createPrismaFleetLimitReads(prisma: PrismaClient): FleetLimitReads {
   const limits = { fleets: createPrismaFleetRepository(prisma), installationSettings: createPrismaInstallationSettings(prisma) };
   return {
-    applied: (fleetId) => appliedLimits(limits, fleetId),
+    configured: (fleetId) => configuredLimits(limits, fleetId),
     activeShips: (fleetId) => prisma.ship.count({ where: { fleetId, retiredAt: null, kind: { not: 'viewer' } } }),
     messagesOn: async (fleetId, day) => {
       const row = await prisma.messageDay.findUnique({ where: { fleetId_day: { fleetId, day } }, select: { messages: true } });

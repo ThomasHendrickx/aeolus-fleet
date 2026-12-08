@@ -1,0 +1,57 @@
+{
+  "task": "run-aeolus-fleet-2143-fix-02-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2143",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2143_fix_02",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "size": "small",
+  "summary": "Analyzed: the checkbox name repeats because aria-label plus the wrapping label both name it; fix in PermissionChoices with aria-labelledby/aria-describedby (small).",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "In Commission a ship > Extra permissions, each permission checkbox accessible name is its permission name once and nothing else (getByRole checkbox name Read the fleet exact finds it).",
+      "met": false,
+      "evidence": "Not built yet: analysis only. Today the ARIA snapshot reads the name twice (issue #2143)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The scope code and description (or hint) stay exposed as the checkbox accessible description, not in its name.",
+      "met": false,
+      "evidence": "Not built yet: analysis only."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The ship page Permissions panel, which shares PermissionChoices, names its checkboxes the same way.",
+      "met": false,
+      "evidence": "Not built yet: analysis only."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Clicking anywhere on a choice row still toggles its checkbox; locked or disabled choices stay disabled.",
+      "met": false,
+      "evidence": "Not built yet: analysis only."
+    },
+    {
+      "id": "AC5",
+      "criterion": "The e2e commission walk that picks an extra permission by its scope code still finds and checks it.",
+      "met": false,
+      "evidence": "Not built yet: analysis only."
+    }
+  ],
+  "findings": [],
+  "cause": "packages/console/components/molecules/permission-choices.tsx gives the Checkbox aria-label set to the permission name and also wraps it in a <label htmlFor> whose text is the name, scope and description. The browser names the checkbox from the label, and the label text includes the embedded checkbox aria-label, so the name appears twice before the scope and description.",
+  "plan": "Test first: in commission-dialog.stories.tsx and ship-permissions.stories.tsx, assert getByRole(checkbox, {name: permission name, exact: true}) and toHaveAccessibleDescription with the scope (red on base). Then in PermissionChoices remove aria-label, give the name span and the scope/description span ids from the existing useId, and set aria-labelledby (name) and aria-describedby (detail) on the Checkbox, keeping the label wrapper as the click target. Update pickFleetScope in e2e/commission-a-ship.e2e.test.ts to find the row by label text containing the scope, then its checkbox.",
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "I could not read Base UI 1.8.0 Checkbox.Root source (unpkg 404, no node_modules). The exact-name story assertion confirms in a browser that an explicit aria-labelledby wins over the label-derived name."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2143_fix_02/requirements.md"
+  ]
+}

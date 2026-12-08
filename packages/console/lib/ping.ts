@@ -1,5 +1,5 @@
 import type { ListedShip } from '@aeolus-fleet/common';
-import { duration, relativeTime } from './relative-time';
+import { duration, inlineRelativeTime } from './relative-time';
 
 const MINUTE_MS = 60_000;
 const SECOND_MS = 1_000;
@@ -28,10 +28,8 @@ export function answerTime(sentAt: Date, answeredAt: Date): string {
 export function pingLine(ping: NonNullable<ListedShip['ping']>, now: Date): string {
   const sentAt = new Date(ping.sentAt);
   switch (ping.state) {
-    case 'waiting': {
-      const when = relativeTime(sentAt, now);
-      return `Pinged ${when === 'Just now' ? 'just now' : when}, no answer yet`;
-    }
+    case 'waiting':
+      return `Pinged ${inlineRelativeTime(sentAt, now)}, no answer yet`;
     case 'answered':
       return ping.answeredAt === null
         ? 'Answered ping'

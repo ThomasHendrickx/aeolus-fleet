@@ -83,6 +83,8 @@ import {
   sendInputSchema,
   sendOutputSchema,
   whoamiOutputSchema,
+  isDirectChildInputSchema,
+  isDirectChildOutputSchema,
   type ShipReportOutput,
 } from '@aeolus-fleet/common';
 import { TRPCError } from '@trpc/server';
@@ -158,6 +160,12 @@ export const shipRouter = router({
     })
     .output(whoamiOutputSchema)
     .query(async ({ ctx }) => okOrThrow(await ctx.useCases.whoami(ctx.caller))),
+
+  isDirectChild: authenticatedProcedure
+    .meta({ description: 'Checks whether the supplied ship id is currently your direct, active child. All other valid ids answer false.' })
+    .input(isDirectChildInputSchema)
+    .output(isDirectChildOutputSchema)
+    .query(async ({ ctx, input }) => okOrThrow(await ctx.useCases.isDirectChild(ctx.caller, input))),
 
   /**
    * Sends a message from the calling ship, `argo` included, to a selector.

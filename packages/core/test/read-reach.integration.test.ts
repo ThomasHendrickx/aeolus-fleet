@@ -85,7 +85,7 @@ beforeAll(async () => {
   nearToken = near.crewToken;
   const far = await crewed({ name: 'far', type: 'keeper' });
   const ghost = await crewed({ name: 'ghost', type: 'ghost' });
-  const trierarch = await crewed({ name: 'mac-mini', type: 'trierarch', fleetScopes: ['crew:run'] });
+  const trierarch = await crewed({ name: 'mac-host-1', type: 'trierarch', fleetScopes: ['crew:run'] });
   const networking = await crewed({ name: 'networking', type: 'networking', fleetScopes: ['fleet:network'] });
   const squadrons = await crewed({ name: 'squadrons', type: 'squadrons', fleetScopes: ['fleet:read', 'fleet:on-behalf'] });
   plugin = { crewToken: squadrons.crewToken, on: (shipId) => client(squadrons.crewToken, { [ON_BEHALF_OF]: shipId }) };

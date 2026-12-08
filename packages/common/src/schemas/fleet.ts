@@ -346,12 +346,12 @@ export type FleetStreamItem = z.infer<typeof fleetStreamItemSchema>;
  * its ships that are not retired (argo included), and the messages it stored
  * since 00:00 UTC, which count again from `resetsAt`. A limit of null is none.
  * Beside them its retention: the days it keeps its finished history, null
- * for kept for good (decision 0066).
+ * for kept for good (decision 0066), and whether it is set for the fleet.
  */
 export const fleetLimitsOutputSchema = z.object({
   ships: z.object({ limit: z.int().min(0).nullable(), count: z.int().min(0) }),
   dailyMessages: z.object({ limit: z.int().min(0).nullable(), count: z.int().min(0), resetsAt: z.iso.datetime() }),
-  retention: z.object({ days: z.int().min(1).nullable(), keptFrom: z.iso.datetime().nullable() }),
+  retention: z.object({ days: z.int().min(1).nullable(), isSetForFleet: z.boolean(), keptFrom: z.iso.datetime().nullable() }),
 });
 
 export type FleetLimitsOutput = z.infer<typeof fleetLimitsOutputSchema>;

@@ -1,0 +1,45 @@
+{
+  "task": "run-aeolus-fleet-1086-fix-01-78ae56-5-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1086",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Select several (or all shown) undeliverable deliveries and dismiss them in one request.",
+      "met": true,
+      "evidence": "fleet.dismissBatch takes all selected IDs in one call from useUndeliverableActions; tested by needs-attention.test.ts schema, dismiss-delivery.test.ts batch scenario, api.integration.test.ts batch scenario, SelectedDeliveries story. Browser journey: end to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The dismissed rows leave the list immediately; refused rows return with the reason and the operator receives success or failure feedback.",
+      "met": true,
+      "evidence": "use-undeliverable-actions.ts with visibleStuckPlaces/hiddenAfterBatch, tested in health-view.test.ts and ProcessingDeliveries/RefusedDelivery stories; hiding before a held response: end to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Resend supports the same batch selection, single request, immediate removal, and refusal recovery.",
+      "met": true,
+      "evidence": "fleet.resendBatch composes ResendDelivery per delivery; api.integration.test.ts batch scenario checks one replacement from the original sender; UI path shared with AC2: end to end: QA."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1086_fix_01",
+  "step": 5,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve: B1 fixed (row checkbox named by message preview and sender, asserted in SelectedDeliveries); no new blocking items.",
+  "commit": "95d0faee1e9a9832ae83d2bed241159cb3f95ffb",
+  "blocking": [],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "At 95d0faee1: related unit tests 4 files, 78 passed; stuck-drilldown stories 15 passed; eslint on changed files clean. The worktree had no node_modules, so npm ci ran first. tsc on packages/console reports only RouteContext missing in two untouched route files (Next.js generated types not built here).",
+    "Suggestions (non-blocking): empty preview reads 'Select delivery:  from <sender>'; round 1 suggestions (thrown error mid-batch, single Resend toast wording, ReadOnly and all-hidden story assertions) still stand."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1086_fix_01/review-2.md"
+  ]
+}

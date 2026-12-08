@@ -1,0 +1,59 @@
+{
+  "task": "run-aeolus-fleet-1979-fix-01-78ae56-7-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1979",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "For an account signed in as itself, with an installation guide whose audience is accounts or everyone, Settings > Help shows Take the tour on desktop and phone, including after the guide was skipped or finished.",
+      "met": true,
+      "evidence": "Step 5 review AC1; account-notices-guide.test.ts covers account/everyone and skipped/finished readability, guide.ts forwards the existing callback, HelpSettings desktop and phone stories cover the row. No current account browser execution (QA off)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Activating Take the tour opens the first guide step on its configured page, with count 1 of N and keyboard focus on Next (or Finish for a single-step guide).",
+      "met": false,
+      "evidence": "Step 5 B1 and step 6 Lead: useConsoleGuide repeats open step 0 and does not navigate when already on its page; TourStep focus effect only observes index and anchor. Previously added stories cover fresh centred, single and anchored steps, not reactivation at unchanged step."
+    },
+    {
+      "id": "AC3",
+      "criterion": "When no installation guide exists or its audience excludes the current sign-in, Take the tour remains absent; other Help rows retain their existing desktop and phone behaviour.",
+      "met": true,
+      "evidence": "Step 5 review AC3; read-guide.ts and read-guide.test.ts, account-notices-guide.test.ts, guideViewOf tests, HelpSettings WithoutTour/Desktop/Phone stories. No audience or Help-row behaviour change proposed."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1979_fix_01",
+  "step": 7,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "Replan AC2 B1: shared explicit restart intent restores focus even when step 0 stays open.",
+  "cause": "Take the tour repeats identical open step-0 progress and skips navigation when already on Settings. The independently called hooks share query data, not restart event identity; TourStep only refocuses when index or anchor changes. Staging guide eligibility is still unverified.",
+  "plan": "Red composed interaction on the actual Settings row and independently consumed ConsoleGuide for an already-open unanchored step 0 on Settings. Share a signed-in client-only restart revision, increment only on explicit Take the tour activation, forward through ConsoleGuide to existing primary focus effect. Keep persisted progress, mutation, navigation and eligibility unchanged. Preserve mount and navigation focus, preventScroll, and all adjacent Help and guide behaviour. Cover repeat activation, Next and Finish, no focus steal on ordinary query refresh; run targeted stories/unit and stage gates, no E2E file edits (QA off).",
+  "size": "standard",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 804ms\n\n\nadded 899 packages in 25s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.",
+      "attempts": 1
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1979_fix_01/requirements.md"
+  ]
+}

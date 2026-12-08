@@ -25,7 +25,35 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** Its anchor is not on the page: centred, pointing at nothing, so "1 of 6" stays. */
-export const Centred: Story = {};
+export const Centred: Story = {
+  play: async ({ canvasElement }) => {
+    // Given the guide's first step, centred, as Take the tour opens it.
+    const canvas = within(canvasElement);
+
+    // When it shows.
+    const next = canvas.getByRole('button', { name: 'Next' });
+
+    // Then focus is on Next (Take the tour, docs/design/app-navigation).
+    await expect(canvas.getByTestId('tour-step-count')).toHaveTextContent('1 of 6');
+    await expect(next).toHaveFocus();
+  },
+};
+
+/** A guide of one step: Finish, no Back, and focus on Finish. */
+export const SingleStep: Story = {
+  args: { total: 1 },
+  play: async ({ canvasElement }) => {
+    // Given a guide with one step, opened at it.
+    const canvas = within(canvasElement);
+
+    // When it shows.
+    const finish = canvas.getByRole('button', { name: 'Finish' });
+
+    // Then focus is on Finish.
+    await expect(canvas.getByTestId('tour-step-count')).toHaveTextContent('1 of 1');
+    await expect(finish).toHaveFocus();
+  },
+};
 
 /** A middle step: Skip, Back and Next. */
 export const MiddleStep: Story = { args: { index: 2, title: 'A message and its delivery', text: 'Each send is stored before it returns OK, then delivered to the ship.' } };
@@ -46,7 +74,19 @@ function Anchored(args: TourStepProps) {
 }
 
 /** Pointing at its anchor, below it. */
-export const PointingAtItsAnchor: Story = { render: (args) => <Anchored {...args} /> };
+export const PointingAtItsAnchor: Story = {
+  render: (args) => <Anchored {...args} />,
+  play: async ({ canvasElement }) => {
+    // Given the guide's first step pointing at its anchor, as Take the tour opens it.
+    const step = within(canvasElement.ownerDocument.body);
+
+    // When it shows.
+    const next = await step.findByRole('button', { name: 'Next' });
+
+    // Then focus is on Next.
+    await expect(next).toHaveFocus();
+  },
+};
 
 /** On a narrow window: above its anchor, so what follows the anchor stays in sight. */
 export const AboveItsAnchor: Story = { args: { side: 'top' }, render: (args) => <Anchored {...args} /> };

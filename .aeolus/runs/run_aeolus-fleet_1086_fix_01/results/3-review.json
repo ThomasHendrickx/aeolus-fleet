@@ -1,0 +1,51 @@
+{
+  "task": "run-aeolus-fleet-1086-fix-01-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1086",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Select several (or all shown) undeliverable deliveries and dismiss them in one request.",
+      "met": true,
+      "evidence": "fleet.dismissBatch takes all selected IDs in one call; tested by needs-attention.test.ts schema, dismiss-delivery.test.ts batch scenario, api.integration.test.ts batch scenario, SelectedDeliveries story. Browser journey: end to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The dismissed rows leave the list immediately; refused rows return with the reason and the operator receives success or failure feedback.",
+      "met": false,
+      "evidence": "use-undeliverable-actions.ts with visibleStuckPlaces/hiddenAfterBatch, tested in health-view.test.ts and ProcessingDeliveries/RefusedDelivery stories; hiding before the held response has no unit test: end to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Resend supports the same batch selection, single request, immediate removal, and refusal recovery.",
+      "met": true,
+      "evidence": "fleet.resendBatch composes ResendDelivery per delivery; api.integration.test.ts batch scenario checks one replacement from the original sender. UI path shared with AC2: end to end: QA."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1086_fix_01",
+  "step": 3,
+  "stage": "review",
+  "decision": "changes",
+  "summary": "Request changes: one blocking item (B1, the row selection checkbox is named by its raw delivery ID); the batch contract, composition and optimistic reconciliation are sound.",
+  "commit": "9e2209aae9d562222154c3e639d044258215c6a1",
+  "blocking": [
+    {
+      "id": "B1",
+      "file": "packages/console/features/health/ui/organisms/stuck-drilldown.tsx",
+      "finding": "stuck-drilldown.tsx:172: the new row selection checkbox is named \"Select delivery dlv_...\", an opaque ID, so screen reader users cannot tell which message they select (AC6). Name it after what the row shows (aria-labelledby to the message preview, or preview and sender in the label) and assert that name in the SelectedDeliveries story."
+    }
+  ],
+  "worktree": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "Ran unit tests for needs-attention (common, console), health-view, dismiss-delivery and resend-delivery at 9e2209aae: 89 passed. Typecheck passed; eslint on changed files clean.",
+    "Suggestions (non-blocking): a thrown error mid-batch marks committed deliveries as refused until the refresh; single-row Resend toast lost its place description; stories could assert ReadOnly hides selection, Resend selected disabled with a ping, and all-hidden with Load more."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1086_fix_01/review-1.md"
+  ]
+}

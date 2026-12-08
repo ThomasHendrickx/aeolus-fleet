@@ -45,7 +45,7 @@ beforeEach(async () => {
   unwrap(await fleet.registry.assignLabel(fleet.argo, { shipId: fleet.near.shipId, valueId: group('a') }));
   unwrap(await fleet.registry.assignLabel(fleet.argo, { shipId: fleet.far.shipId, valueId: group('b') }));
   await applyNetworkRules(fleet.registry, { by: fleet.networking, rules: [{ verb: 'manage', from: [group('a')], to: [group('a')] }, everyShipMay('send')] });
-  trierarch = await shipWithScopes({ registry: fleet.registry, argo: fleet.argo }, { name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] });
+  trierarch = await shipWithScopes({ registry: fleet.registry, argo: fleet.argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
   mathilde = { kind: 'account', accountId: MATHILDE, fleetId: fleet.fleetId, scopes: ['fleet:read', 'fleet:manage', 'crew:assign'], groupValues: ['a'], personShipId: null, throughShipId: null };
   fleet.core.state.events.length = 0;
 });

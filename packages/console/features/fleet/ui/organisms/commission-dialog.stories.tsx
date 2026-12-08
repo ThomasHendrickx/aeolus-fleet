@@ -62,6 +62,20 @@ export const FleetAccess: Story = {
     await expect(screen.getByText('1 selected')).toBeVisible();
   },
 };
+/** Each permission's checkbox is named by its permission name once; its scope and description describe it (#2143). */
+export const PermissionNamedOnce: Story = {
+  play: async () => {
+    // Given the extras searched for one permission.
+    await userEvent.click(await screen.findByTestId('commission-extra-permissions'));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Find a permission' }), 'fleet:read');
+    // Then its checkbox is found by its exact name (a string name matches whole), with its scope and description as its description.
+    const choice = screen.getByRole('checkbox', { name: 'Read the fleet' });
+    await expect(choice).toHaveAccessibleDescription(`fleet:read · ${CORE_SCOPE_DESCRIPTIONS['fleet:read']}`);
+    // When the description text of its row is clicked, the checkbox is checked.
+    await userEvent.click(screen.getByText(`· ${CORE_SCOPE_DESCRIPTIONS['fleet:read']}`, { exact: false }));
+    await expect(choice).toBeChecked();
+  },
+};
 /** A plugin's scopes, in their own picker under the name of the ship that declared them, each with its own description. */
 export const WithPluginScopes: Story = {
   args: { scopeGroups: [FLEET_ACCESS, SQUADRONS_SCOPES] },

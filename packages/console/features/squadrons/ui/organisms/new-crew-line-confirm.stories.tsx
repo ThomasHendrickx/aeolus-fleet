@@ -15,7 +15,7 @@ type Story = StoryObj<typeof meta>;
 export const EndsNothing: Story = {};
 
 export const EndsASession: Story = {
-  args: { replacedText: 'This ends the session on mac mini. 1 in-flight delivery returns to pending. Nothing is lost.' },
+  args: { replacedText: 'This ends the session on mac host 1. 1 in-flight delivery returns to pending. Nothing is lost.' },
 };
 
 export const EndsAnUnclaimedLine: Story = {

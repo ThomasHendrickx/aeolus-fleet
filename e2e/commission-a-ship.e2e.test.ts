@@ -80,18 +80,18 @@ async function fillCommission(page: Page, ship: { name: string; type: string; no
   await pickOwner(page, 'charlotte');
 }
 
-/** Picks an extra permission by its scope code and checks its description when given. */
-async function pickFleetScope(page: Page, { scope, description }: { scope: string; description?: string }): Promise<void> {
+/** Searches an extra permission by its scope code, picks it by its permission name and checks its description when given. */
+async function pickFleetScope(page: Page, { scope, name, description }: { scope: string; name: string; description?: string }): Promise<void> {
   const dialog = page.getByTestId('commission-dialog');
   await dialog.getByTestId('permissions-search').fill(scope);
   const choices = dialog.getByTestId('permissions-choices');
   if (description !== undefined) {
     await choices.getByText(description).waitFor();
   }
-  // The choice's label holds its scope code, so the label text finds its checkbox (and its hidden input, which the role leaves out).
-  const choice = choices.getByRole('checkbox').and(choices.getByLabel(scope));
-  await choice.click();
-  await expect.poll(() => choice.getAttribute('aria-checked')).toBe('true');
+  // The action goes through the choice's testid, narrowed to the one row whose checkbox is named by this permission name alone.
+  const checkbox = choices.getByRole('checkbox', { name, exact: true });
+  await choices.getByTestId('permissions-choice').and(checkbox).click();
+  await expect.poll(() => checkbox.getAttribute('aria-checked')).toBe('true');
 }
 
 async function commission(page: Page, ship: { name: string; type: string; note?: string }): Promise<void> {
@@ -170,7 +170,7 @@ describe('commissioning a ship in the console', () => {
     await page.getByRole('button', { name: 'Change owner', exact: true }).click();
     const owner = page.getByTestId('change-owner-field');
     await owner.fill('later-change-owner');
-    await page.getByText('No person ship is named later-change-owner.').waitFor();
+    await page.getByText('No ship is named later-change-owner.').waitFor();
 
     // When the account app commissions the person ship while the dialog stays open.
     unwrap(await useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'later-change-owner', type: 'person', kind: 'person' }));
@@ -254,8 +254,8 @@ describe('commissioning a ship in the console', () => {
     await fillCommission(page, { name: 'squad-manager', type: 'squadron' });
     const dialog = page.getByTestId('commission-dialog');
     await dialog.getByTestId('commission-extra-permissions').click();
-    await pickFleetScope(page, { scope: 'fleet:read', description: 'Read ships, timelines, messages, labels, events and fleet-wide views' });
-    await pickFleetScope(page, { scope: 'fleet:manage' });
+    await pickFleetScope(page, { scope: 'fleet:read', name: 'Read the fleet', description: 'Read ships, timelines, messages, labels, events and fleet-wide views' });
+    await pickFleetScope(page, { scope: 'fleet:manage', name: 'Manage ships' });
 
     await dialog.getByTestId('commission-submit').click();
 
@@ -267,15 +267,15 @@ describe('commissioning a ship in the console', () => {
 
   it('commissions a trierarch with crew:run, shown on its page', async () => {
     const page = await signedInPage();
-    await fillCommission(page, { name: 'mac-mini', type: 'trierarch' });
+    await fillCommission(page, { name: 'mac-host-1', type: 'trierarch' });
     const dialog = page.getByTestId('commission-dialog');
     await dialog.getByTestId('commission-extra-permissions').click();
-    await pickFleetScope(page, { scope: 'crew:run' });
+    await pickFleetScope(page, { scope: 'crew:run', name: 'Crew ships' });
 
     await dialog.getByTestId('commission-submit').click();
 
-    await promptBlock(page, 'mac-mini').getByRole('button', { name: 'Done' }).click();
-    await shipRow(page, 'mac-mini').getByRole('link', { name: /mac-mini/ }).click();
+    await promptBlock(page, 'mac-host-1').getByRole('button', { name: 'Done' }).click();
+    await shipRow(page, 'mac-host-1').getByRole('link', { name: /mac-host-1/ }).click();
     await page.getByTestId('ship-fleet-scope').getByText('crew:run').waitFor();
     await expect(page.getByTestId('ship-fleet-scope').allTextContents()).resolves.toEqual(expect.arrayContaining(['crew:run']));
   });

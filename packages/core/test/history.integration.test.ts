@@ -65,6 +65,29 @@ async function ack(crew: Crew, deliveryId: DeliveryId | undefined): Promise<void
 }
 
 describe('the history reads on Postgres', () => {
+  it('names each claim’s trierarch separately from its reported location, including older pages and the trierarch itself', async () => {
+    const { shipId: hostId, secret: hostSecret } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'host-a', type: 'trierarch', kind: 'trierarch', scopes: ['crew:run'] }));
+    unwrap(await core.useCases.claimShip({ shipId: hostId, secret: secretOf(hostSecret), location: { kind: 'OTHER', description: 'machine-a' }, harness: 'claude-code' }));
+    const trierarch: ShipCaller = { fleetId: argo.fleetId, shipId: hostId, kind: 'trierarch', scopes: ['crew:run'] };
+    const { shipId } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'builder', type: 'builder' }));
+    unwrap(await core.useCases.requestCrew(argo, { shipId, settings: aCrewSettings({ harness: 'claude-code' }) }));
+    unwrap(await core.useCases.assignCrew(argo, { shipId, trierarchShipId: hostId, settingsVersion: 1 }));
+    const { secret } = unwrap(await core.useCases.getStartingPrompt(trierarch, { shipId }));
+    unwrap(await core.useCases.claimShip({ shipId, secret, location: { kind: 'OTHER', description: 'machine-a' }, harness: 'claude-code' }));
+
+    const own = unwrap(await core.useCases.readShipTimeline(argo, { shipId: hostId }));
+    expect(own.items.find((entry) => entry.type === 'ShipClaimed')?.details).toMatchObject({ trierarchName: 'host-a', locationDescription: 'machine-a' });
+    unwrap(await core.useCases.releaseShip(argo, { shipId }));
+    const hand = unwrap(await core.useCases.getStartingPrompt(argo, { shipId }));
+    unwrap(await core.useCases.claimShip({ shipId, secret: hand.secret, location: { kind: 'OTHER', description: 'machine-b' }, harness: 'claude-code' }));
+
+    const first = unwrap(await core.useCases.readShipTimeline(argo, { shipId, limit: 1 }));
+    expect(first.items[0]?.details).toMatchObject({ locationDescription: 'machine-b' });
+    expect(first.items[0]?.details).not.toHaveProperty('trierarchName');
+    const older = unwrap(await core.useCases.readShipTimeline(argo, { shipId, cursor: first.nextCursor ?? undefined }));
+    expect(older.items.find((entry) => entry.type === 'ShipClaimed')?.details).toMatchObject({ trierarchName: 'host-a', locationDescription: 'machine-a' });
+  });
+
   it('reads current recipient progress only while its task names this message, and drops it on release', async () => {
     // Given a recipient whose current report names the sent message.
     const messageId = await send(planner, { to: { kind: 'ship', shipId: scout.shipId } });
@@ -220,7 +243,7 @@ describe('the history reads on Postgres', () => {
 
   it("give a pushed delivery's way through on a session its trierarch crewed: the trierarch on its computer, the overdue clock, the crew it runs and the replies", async () => {
     const { shipId: trierarchId } = unwrap(
-      await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] }),
+      await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] }),
     );
     const { shipId: pluginId } = unwrap(
       await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'trierarch-plugin', type: 'plugin', scopes: ['crew:assign'] }),
@@ -251,11 +274,11 @@ describe('the history reads on Postgres', () => {
 
     const message = unwrap(await core.useCases.readMessage(argo, { messageId }));
 
-    const atMacMini = { kind: 'trierarch', trierarch: { id: trierarchId, name: 'mac-mini' } };
+    const atMacHost1 = { kind: 'trierarch', trierarch: { id: trierarchId, name: 'mac-host-1' } };
     expect(message.delivery.history.map((step) => [step.type, step.by, step.handOverNumber, step.isAgain, step.overdue])).toEqual([
       ['DeliveryOverdue', null, null, false, { clock: 'notConfirmed', minutes: 10 }],
-      ['DeliveryHanded', atMacMini, 1, false, null],
-      ['DeliveryReceived', atMacMini, null, false, null],
+      ['DeliveryHanded', atMacHost1, 1, false, null],
+      ['DeliveryReceived', atMacHost1, null, false, null],
       ['MessageAccepted', null, null, false, null],
     ]);
     expect(message.delivery.way).toEqual({
@@ -263,7 +286,7 @@ describe('the history reads on Postgres', () => {
       since: handedAt,
       isPulled: false,
       overdue: { clock: 'notConfirmed', minutes: 10, toldAt },
-      lease: { by: atMacMini, isEnded: false, turn: null },
+      lease: { by: atMacHost1, isEnded: false, turn: null },
       crew: { status: 'running', attempt: 1, startedAt: null },
     });
     expect(message.replies).toMatchObject([{ sender: { id: builderId, name: 'builder' }, sentAt: core.clock.now() }]);

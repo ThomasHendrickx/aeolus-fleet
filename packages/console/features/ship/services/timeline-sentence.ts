@@ -71,8 +71,12 @@ function ownerSetParts(entry: TimelineEntry): SentencePart[] {
   return how === 'named' ? [text('Owner set: named'), ...by(entry.actor)] : [text('Owner set: argo by default')];
 }
 
-/** Where the claiming session runs: the description it reported, otherwise its kind. */
+/** Where the claiming session runs: its trierarch, reported description, or location kind. */
 function claimedWhere(entry: TimelineEntry): string {
+  const trierarchName = stringDetail(entry, 'trierarchName');
+  if (trierarchName !== undefined && trierarchName !== '') {
+    return trierarchName;
+  }
   const description = stringDetail(entry, 'locationDescription');
   if (description !== undefined && description !== '') {
     return description;

@@ -1,0 +1,68 @@
+{
+  "task": "run-aeolus-fleet-1979-fix-01-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1979",
+  "status": "done",
+  "decision": "done",
+  "runId": "run_aeolus-fleet_1979_fix_01",
+  "step": 2,
+  "stage": "implement",
+  "summary": "No console or server defect: Take the tour already shows for an account with a guide for it; added account regression tests for skip, finish and restart.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "For an account signed in as itself, with an installation guide whose audience is accounts or everyone, Settings > Help shows Take the tour on desktop and phone, including after the guide was skipped or finished.",
+      "met": true,
+      "evidence": "account-notices-guide.test.ts > the guide an account reads > stays readable once the account has skipped/finished it, so Settings still offers Take the tour (#1979): passed by name. useConsoleGuide sets onTakeTour whenever the guide returns steps, whatever the progress; HelpSettings renders it on desktop and phone (help-settings.stories.tsx Desktop, Phone). No account browser run: e2e is outside this stage and QA is off."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Activating Take the tour opens the first guide step on its configured page, with count 1 of N and keyboard focus on Next (or Finish for a single-step guide).",
+      "met": true,
+      "evidence": "account-notices-guide.test.ts > opens at the first step again when the account takes the tour after finishing it (#1979): passed by name. Navigation and focus come from the shared useConsoleGuide/ConsoleGuide path, which the existing viewer e2e covers (e2e/console-guide.e2e.test.ts); no account browser run in this stage."
+    },
+    {
+      "id": "AC3",
+      "criterion": "When no installation guide exists or its audience excludes the current sign-in, Take the tour remains absent; other Help rows retain their existing desktop and phone behaviour.",
+      "met": true,
+      "evidence": "Unchanged code. Existing tests: account-notices-guide.test.ts > is none for an account when the guide is the operators'; read-guide.test.ts; help-settings.stories.tsx WithoutTour, Desktop, Phone."
+    }
+  ],
+  "findings": [],
+  "commit": "efacd26d70e98c32f2a8cd1e1ae3a60326d1aabb",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "skipped": 1,
+      "count": "7578/7579"
+    }
+  ],
+  "worktree": [
+    {
+      "command": ["npm", "exec", "--yes", "--package=node@26", "--", "npm", "ci", "--no-audit", "--no-fund"],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1); added 899 packages in 19s; npm emitted deprecation and install-scripts warnings."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "No production change. The row is wired as decision 0024 asks: the console offers Take the tour only while console.guide returns steps for the sign-in, and readGuide returns the guide to an account for audience accounts or everyone. The staging symptom fits a walk with no installation guide for accounts: #1974 Walk step 3's start state should set one up (or staging's guide configuration should be checked) rather than the console changing.",
+    "No red commit: the new tests pass on the base code because there is no defect to fix, so redFirst cannot be met without inventing a behaviour change.",
+    "npm run check:push passed: 323 database expected-list tests, typecheck, lint, 7578 unit tests with 1 skipped, and the query-plan check.",
+    "An account browser check (sign in as an account with an accounts guide, skip or finish, Settings > Help > Take the tour, desktop and phone) is still unrun: e2e is outside this stage and QA is off."
+  ],
+  "lessons": [
+    {
+      "text": "When a staging walk reports a missing conditional UI entry, check that the walk's start state meets the condition (here an installation guide for the sign-in's audience) before looking for a code defect.",
+      "paths": ["packages/console/lib/guide.ts", "packages/core/src/domain/identity/read-guide.ts"]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1979_fix_01/requirements.md",
+    ".aeolus/runs/run_aeolus-fleet_1979_fix_01/implementation.md"
+  ]
+}

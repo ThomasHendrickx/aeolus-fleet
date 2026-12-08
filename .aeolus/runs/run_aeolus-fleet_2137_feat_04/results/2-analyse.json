@@ -1,0 +1,85 @@
+{
+  "task": "run-aeolus-fleet-2137-feat-04-78ae56-2-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Thomas approves the short design at the feature design gate before implementation.",
+      "met": false,
+      "evidence": "Requirements recorded; implementation, approval and verification are subsequent stages."
+    },
+    {
+      "id": "AC2",
+      "criterion": "An authenticated ship can ask core whether a supplied ship is its direct child now; the answer uses current core ownership records, not question content or approval.chain.",
+      "met": false,
+      "evidence": "Requirements recorded; implementation, approval and verification are subsequent stages."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only a currently active direct child answers yes; a grandchild, another owner's ship, retired or unknown ship answers no in the approved contract, with disclosure outside direct reach explicitly addressed.",
+      "met": false,
+      "evidence": "Requirements recorded; implementation, approval and verification are subsequent stages."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The same ship procedure is available through tRPC, REST and MCP, without independent business logic in the latter two.",
+      "met": false,
+      "evidence": "Requirements recorded; implementation, approval and verification are subsequent stages."
+    },
+    {
+      "id": "AC5",
+      "criterion": "In-memory unit tests cover each AC3 case; Postgres integration proves correctness and the query plan at representative scale.",
+      "met": false,
+      "evidence": "Requirements recorded; implementation, approval and verification are subsequent stages."
+    },
+    {
+      "id": "AC6",
+      "criterion": "docs/compatibility.md lists the call for plugin consumers; the blueprint's approval path names the call.",
+      "met": false,
+      "evidence": "Requirements recorded; implementation, approval and verification are subsequent stages."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Ownership reassignment and retirement are reflected on a subsequent call without re-crewing; a person ship's self-owner root is not a direct child. Cross-fleet targets never return yes.",
+      "met": false,
+      "evidence": "Requirements recorded; implementation, approval and verification are subsequent stages."
+    },
+    {
+      "id": "AC8",
+      "criterion": "Existing identity/discovery contracts and ownership writers remain unchanged unless an approved design explicitly extends a contract. The caller is established from authenticated server context, never a claimed owner in the input.",
+      "met": false,
+      "evidence": "Requirements recorded; implementation, approval and verification are subsequent stages."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2137_feat_04",
+  "step": 2,
+  "stage": "analyse",
+  "decision": "analyzed",
+  "summary": "Direct-child ownership check requirements established; standard size, design approval required.",
+  "cause": "The ship API does not expose an authoritative current direct-child relationship.",
+  "plan": "Design gate first; then test the approved direct-child contract in domain and Postgres, expose the same ship procedure across tRPC, REST and MCP, and document compatibility.",
+  "size": "standard",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed; Prisma Client generated; added 899 packages in 17s."
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2137_feat_04/requirements.md"
+  ]
+}

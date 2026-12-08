@@ -1,0 +1,149 @@
+{
+  "task": "run-aeolus-fleet-2137-feat-04-78ae56-9-qa",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "status": "done",
+  "runId": "run_aeolus-fleet_2137_feat_04",
+  "step": 10,
+  "stage": "qa",
+  "decision": "pass",
+  "summary": "All six acceptance criteria verified; 3/3 selected browser regression cases passed. Typed regression counts corrected.",
+  "commit": "698228f23354600cf2f95812faed8833d4f3d12c",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Design approval preceded code",
+      "met": true,
+      "evidence": "inputs/6-implement.json input.ownerNotes records approval before implementation; results/4-lead.json is the approval gate."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Core answers current direct ownership from server records",
+      "met": true,
+      "evidence": "is-direct-child.integration.test.ts: observes reassignment and retirement using the original crew token; passed."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only a current direct child returns yes; all specified negative cases uniformly return no",
+      "met": true,
+      "evidence": "is-direct-child.test.ts: five in-memory cases passed; integration verifies transport parity and current ownership."
+    },
+    {
+      "id": "AC4",
+      "criterion": "One procedure across tRPC, REST and MCP",
+      "met": true,
+      "evidence": "is-direct-child.integration.test.ts transport parity passed; REST and MCP contract suites passed; generated mappings delegate to the tRPC procedure."
+    },
+    {
+      "id": "AC5",
+      "criterion": "In-memory cases and Postgres indexed plan at scale",
+      "met": true,
+      "evidence": "is-direct-child.test.ts 5/5 and is-direct-child.integration.test.ts 4/4 including indexed point query at 3,000 ships."
+    },
+    {
+      "id": "AC6",
+      "criterion": "Compatibility and approval-path documentation identify the procedure",
+      "met": true,
+      "evidence": "docs/compatibility.md, docs/blueprint.md and docs/design/approval-path/README.md identify isDirectChild and its contract."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Prisma Client generated (7.10.1); added 899 packages in 20s."
+    }
+  ],
+  "setup": [
+    {
+      "name": "Node 26",
+      "ok": true,
+      "detail": "v26.14.0"
+    },
+    {
+      "name": "Docker",
+      "ok": true,
+      "detail": "Docker server available"
+    },
+    {
+      "name": "Playwright Chromium",
+      "ok": true,
+      "detail": "Chromium executable present"
+    }
+  ],
+  "automation": "run/run_aeolus-fleet_2137_feat_04@698228f23354600cf2f95812faed8833d4f3d12c",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "0/0",
+      "skipped": 0,
+      "flaky": 0
+    },
+    {
+      "project": "integration",
+      "outcome": "passed",
+      "count": "0/0",
+      "skipped": 0,
+      "flaky": 0
+    },
+    {
+      "project": "e2e",
+      "outcome": "passed",
+      "count": "3/3",
+      "skipped": 0,
+      "flaky": 0
+    }
+  ],
+  "regression": [
+    {
+      "id": "R1",
+      "case": "offers a person ship commissioned after Change owner opened (#1922)",
+      "project": "e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R2",
+      "case": "commissions a ship owned by the person ship picked, preselected at the next commission (#1777)",
+      "project": "e2e",
+      "outcome": "passed",
+      "reruns": 0
+    },
+    {
+      "id": "R3",
+      "case": "retires it after the typed confirm: gone from the default overview, shown under Show retired",
+      "project": "e2e",
+      "outcome": "passed",
+      "reruns": 0
+    }
+  ],
+  "manual": [],
+  "defects": [],
+  "failed": [],
+  "looks": [],
+  "screenshots": [],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2137_feat_04/qa-1.md"
+  ],
+  "notes": [
+    "The approved design requires no new browser scenario and existing API-layer coverage was reused; no product or test files needed changes.",
+    "The 17 out-of-scope scenarios filtered from the browser file are not selected regression cases and are excluded from selected case counts. Production E2E build passed with two existing-style Edge Runtime instrumentation warnings.",
+    "Step 10 send-back corrected regressionTyped accounting: unit and integration acceptance verification remains 160/160 and 4/4 from step 9, but neither is part of the three selected browser regression cases. No test or product changes since verification; results carried forward."
+  ]
+}

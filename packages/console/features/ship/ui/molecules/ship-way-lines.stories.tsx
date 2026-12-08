@@ -3,7 +3,7 @@ import { expect, fn } from 'storybook/test';
 
 import {
   HANDED_OVERDUE_WAY,
-  MAC_MINI,
+  MAC_HOST_1,
   NOTHING_WAITING_WAY,
   NOW,
   PULL_WAY,
@@ -45,9 +45,9 @@ export const Trierarch: Story = { args: { view: shipWayView(TRIERARCH_WAY, { now
 
 /** The trierarch plugin finds the trierarch's machine silent (3.1). */
 export const TrierarchSilent: Story = {
-  args: { view: shipWayView(TRIERARCH_WAY, { now: NOW, machines: [{ shipId: MAC_MINI.id, isSilent: true, lastSeenAt: minutesAgo(9) }] }) },
+  args: { view: shipWayView(TRIERARCH_WAY, { now: NOW, machines: [{ shipId: MAC_HOST_1.id, isSilent: true, lastSeenAt: minutesAgo(9) }] }) },
   play: async ({ canvas }) => {
-    await expect(canvas.getAllByTestId('ship-way-line')[1]).toHaveTextContent(/^Trierarch on mac-mini silent since/);
+    await expect(canvas.getAllByTestId('ship-way-line')[1]).toHaveTextContent(/^Trierarch on mac-host-1 silent since/);
   },
 };
 

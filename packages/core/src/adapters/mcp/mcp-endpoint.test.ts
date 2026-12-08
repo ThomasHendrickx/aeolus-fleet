@@ -30,6 +30,7 @@ const FLEET_ORIGIN = 'https://fleet.example.com';
 const SHIP_TOOLS = [
   'register',
   'whoami',
+  'isDirectChild',
   'send',
   'ask',
   'step',

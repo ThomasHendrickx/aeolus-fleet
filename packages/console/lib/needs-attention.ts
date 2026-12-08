@@ -69,6 +69,20 @@ export function useDismissDelivery() {
   return useMutation(trpc.fleet.dismiss.mutationOptions({ onSuccess: refresh }));
 }
 
+/** One request for the selected deliveries; refresh the fleet once when it settles. */
+export function useDismissDeliveryBatch() {
+  const trpc = useTRPC();
+  const refresh = useRefreshFleet();
+  return useMutation(trpc.fleet.dismissBatch.mutationOptions({ onSettled: () => { void refresh(); } }));
+}
+
+/** One resend request for the selected deliveries; refresh once when it settles. */
+export function useResendDeliveryBatch() {
+  const trpc = useTRPC();
+  const refresh = useRefreshFleet();
+  return useMutation(trpc.fleet.resendBatch.mutationOptions({ onSettled: () => { void refresh(); } }));
+}
+
 /** Who a message went to, in words: the ship's name, or any ship of its type. */
 function recipientWords(delivery: Pick<NeedsAttentionDelivery, 'message'>): string {
   const { recipient } = delivery.message;

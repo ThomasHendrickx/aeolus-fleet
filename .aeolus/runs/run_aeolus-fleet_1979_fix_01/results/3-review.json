@@ -1,0 +1,64 @@
+{
+  "task": "run-aeolus-fleet-1979-fix-01-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1979",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "For an account signed in as itself, with an installation guide whose audience is accounts or everyone, Settings > Help shows Take the tour on desktop and phone, including after the guide was skipped or finished.",
+      "met": true,
+      "evidence": "read-guide.ts:15-23 and account-notices-guide.test.ts:67-88 (accounts/everyone eligibility and skipped/finished progress); guide.ts:170-218, use-settings-items.ts and HelpSettings callback rendering across widths; Desktop/Phone stories and account integration test. End to end: none (QA off)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Activating Take the tour opens the first guide step on its configured page, with count 1 of N and keyboard focus on Next (or Finish for a single-step guide).",
+      "met": false,
+      "evidence": "guide.ts:183-218 resets step 0 and routes; tour-step.tsx:30-32 renders count. But tour-step.tsx:55-61,77-95 never establishes focus on the primary control for a legitimate centred first step. Existing tests assert progress or visibility, not focus. B1. End to end: none (QA off)."
+    },
+    {
+      "id": "AC3",
+      "criterion": "When no installation guide exists or its audience excludes the current sign-in, Take the tour remains absent; other Help rows retain their existing desktop and phone behaviour.",
+      "met": true,
+      "evidence": "read-guide.ts:18-23, read-guide.test.ts and account-notices-guide.test.ts:100-104 cover absent and excluded guides; HelpSettings conditional row, Desktop/Phone/WithoutTour stories and guideViewOf test. End to end: none (QA off)."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1979_fix_01",
+  "step": 3,
+  "stage": "review",
+  "decision": "changes",
+  "summary": "Account guide eligibility is covered; AC2 remains unmet because restarting a centred first step does not focus Next or Finish.",
+  "commit": "eeb7f55a9105664c7246fcba39c53244093acd66",
+  "blocking": [
+    {
+      "id": "B1",
+      "file": "packages/console/features/guide/ui/molecules/tour-step.tsx",
+      "finding": "AC2 requires focus on Next (or Finish for a one-step guide), but the centred TourStep is just a div with role=dialog and no focus transfer; its Next/Finish buttons have no focus target. A valid first step without an anchor, or with an anchor hidden on phone, therefore opens without assigning focus, even after Take the tour navigates. Implement explicit focus on the primary Next/Finish action when the reopened first step renders, handling both centred and anchored presentations and navigation, with Storybook interaction assertions for multi-step and single-step first steps. This is in scope under the accepted interaction design."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Generated Prisma Client (7.10.1); added 899 packages in 26s; npm emitted deprecation and install-scripts warnings."
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1979_fix_01/review-1.md"
+  ]
+}

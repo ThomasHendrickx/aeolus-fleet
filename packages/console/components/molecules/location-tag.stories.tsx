@@ -17,7 +17,7 @@ export const Other: Story = { args: { kind: 'OTHER', description: 'CI runner' } 
 export const NotCrewed: Story = { args: { kind: null } };
 export const Compact: Story = { args: { kind: 'OTHER', description: 'CI runner', isCompact: true } };
 export const Phone: Story = { args: { kind: 'OTHER', description: 'CI runner', size: 'sm' } };
-export const ClaudeCodeOnDevice: Story = { args: { kind: 'DEVICE', description: 'Mac mini', harness: 'claude-code', size: 'sm' } };
+export const ClaudeCodeOnDevice: Story = { args: { kind: 'DEVICE', description: 'Mac host 1', harness: 'claude-code', size: 'sm' } };
 export const CodexInCloud: Story = { args: { kind: 'CLOUD', harness: 'codex', size: 'sm' } };
 /** Copilot by name with the coding agent's icon, on every location kind, md on the ship page and sm in Runs on. */
 export const CopilotOnDevice: Story = { args: { kind: 'DEVICE', harness: 'copilot' } };

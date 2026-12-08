@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { idSchema } from '../ids/index.js';
 import { messageRecipientSchema, partySchema } from './history.js';
-import { pageInputOf, pageOutputOf } from './page.js';
+import { PAGE_SIZE_MAX, pageInputOf, pageOutputOf } from './page.js';
 
 /**
  * Inputs and outputs of Needs attention (docs/blueprint.md, 'Domain events'):
@@ -75,3 +75,16 @@ export const resendDeliveryInputSchema = z.object({
 export const resendDeliveryOutputSchema = z.object({
   messageId: idSchema('message'),
 });
+
+/** One action on the selected deliveries, bounded like a page. */
+export const deliveryBatchInputSchema = z.object({
+  deliveryIds: z.array(idSchema('delivery')).min(1).max(PAGE_SIZE_MAX),
+});
+
+/** The outcome of each selected delivery, including any domain refusal. */
+export const deliveryBatchOutputSchema = z.array(z.discriminatedUnion('isOk', [
+  z.object({ deliveryId: idSchema('delivery'), isOk: z.literal(true) }),
+  z.object({ deliveryId: idSchema('delivery'), isOk: z.literal(false), reason: z.string().min(1) }),
+]));
+
+export type DeliveryBatchOutcome = z.infer<typeof deliveryBatchOutputSchema>[number];

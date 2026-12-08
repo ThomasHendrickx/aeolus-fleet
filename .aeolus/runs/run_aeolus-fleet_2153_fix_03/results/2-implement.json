@@ -1,0 +1,40 @@
+{
+  "task": "run-aeolus-fleet-2153-fix-03-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2153",
+  "status": "done",
+  "decision": "done",
+  "runId": "run_aeolus-fleet_2153_fix_03",
+  "step": 2,
+  "stage": "implement",
+  "summary": "Kept the existing correct timeline formatter and strengthened regression coverage for the accepted message from both viewpoints.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "On the receiving ship's Timeline, a direct message from another ship names the sender and reads as received from it.",
+      "met": true,
+      "evidence": "timeline-sentence.test.ts: names the other ship on each timeline for the same accepted direct message; passed with the incoming sentence and icon. Existing exchange scenario now checks the actual MessageAccepted row; browser execution remains for CI."
+    },
+    {
+      "id": "AC2",
+      "criterion": "On the sender's Timeline the same message reads as sent to the recipient; either row opens the same message.",
+      "met": false,
+      "evidence": "The same unit test passed for the outgoing sentence and icon. The existing e2e/ship-page.e2e.test.ts exchange now opens both accepted-event rows and checks the same message ID and payload, but the Implementor is prohibited from running end-to-end tests."
+    }
+  ],
+  "findings": [],
+  "commit": "46b73795d08d5dada431a13497ca93ce42e1562e",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "skipped": 1,
+      "count": "7569/7570"
+    }
+  ],
+  "worktree": [],
+  "notes": [
+    "No production change: the current formatter already selects the correct direction based on the viewed ship. The regression passed on the supplied code; there is no red evidence or confirmed cause.",
+    "Full check:push passed: 322/322 database expected-list tests, typecheck, lint, 7569 unit tests with one skipped, and query-plan check.",
+    "The existing two-ship e2e scenario was extended, not run, per the stage role. CI must verify the real browser behavior and same-sheet navigation."
+  ]
+}

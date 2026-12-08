@@ -1,0 +1,93 @@
+{
+  "task": "run-aeolus-fleet-2:e240d8d91bc17c0c-13-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Thomas approves the short design at the feature design gate before implementation.",
+      "met": true,
+      "evidence": "inputs/6-implement.json ownerNotes records the design gate approval before implementation commit 0e3f148 (check)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "An authenticated ship can ask core whether a supplied ship is its direct child now; the answer uses current core ownership records, not question content or approval.chain.",
+      "met": true,
+      "evidence": "is-direct-child.ts reads ShipRepository.find(caller.fleetId, shipId); is-direct-child.integration.test.ts reassignment/retirement test passed at d310080."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only a currently active direct child answers yes; a grandchild, another owner's ship, retired or unknown ship answers no in the approved contract, with disclosure outside direct reach explicitly addressed.",
+      "met": true,
+      "evidence": "is-direct-child.test.ts 5/5 passed (grandchild, unrelated, unknown, self, removed, viewer false); integration transport parity 4/4."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The same ship procedure is available through tRPC, REST and MCP, without independent business logic in the latter two.",
+      "met": true,
+      "evidence": "trpc/ship.ts procedure; integration parity test over tRPC, REST and MCP passed; rest-api.test.ts and mcp-endpoint.test.ts mappings."
+    },
+    {
+      "id": "AC5",
+      "criterion": "In-memory unit tests cover each AC3 case; Postgres integration proves correctness and the query plan at representative scale.",
+      "met": true,
+      "evidence": "is-direct-child.test.ts 5/5; integration indexed point query at 3,000 ships with assertIndexedPlan passed."
+    },
+    {
+      "id": "AC6",
+      "criterion": "docs/compatibility.md lists the call for plugin consumers; the blueprint's approval path names the call.",
+      "met": true,
+      "evidence": "docs/compatibility.md:18, docs/blueprint.md:789, docs/design/approval-path/README.md:203, docs/guide/ship-contract.md (check)."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Ownership reassignment and retirement are reflected on a subsequent call without re-crewing; a person ship's self-owner root is not a direct child. Cross-fleet targets never return yes.",
+      "met": true,
+      "evidence": "is-direct-child.test.ts reassignment/retirement/replacement and self-root/cross-fleet cases; integration reassignment and retirement passed."
+    },
+    {
+      "id": "AC8",
+      "criterion": "Existing identity/discovery contracts and ownership writers remain unchanged unless an approved design explicitly extends a contract. The caller is established from authenticated server context, never a claimed owner in the input.",
+      "met": true,
+      "evidence": "Strict { shipId } schema in common/src/schemas/ship.ts; integration rejects extra owner/fleetId (400) and bad token (401); no writer changed; QA regression R1-R3 passed."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2137_feat_04",
+  "step": 13,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Restored the required PR description and Walk; all unit and PR guardrail checks pass.",
+  "commit": "3236d9cdbf9753372dcee1d2e4ac12d9554cf386",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "skipped": 1,
+      "count": "7599/7600"
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed; Prisma Client generated (7.10.1); added 899 packages in 16s."
+    }
+  ],
+  "description": "## Summary\n\nGate approval hops on a current direct ownership fact, without exposing other owners or requiring additional scope.\n\n```\nauthenticated ship -> fleet-scoped ship lookup -> distinct active direct child?\n  yes: { isDirectChild: true }\n  otherwise: { isDirectChild: false }\n```\n\nThe same read is available through tRPC, REST and MCP. The separate fresh whoami root check remains required.\n\n## Evidence\n\nThe red contract tests demonstrated that the procedure and generated mappings were absent. After implementation, the in-memory scenarios and Postgres tests verify current ownership, changes after reassignment and retirement, fleet isolation and transport parity. The indexed point read is tested with 3,000 ships.\n\n## Walk\n\nStart state: crew an owner ship that has an active direct child and a ship that is not its direct child. Hold the target ids.\n\n1. Call `isDirectChild` with `{\"shipId\":\"<direct child id>\"}`.\n   Shows: `{\"isDirectChild\":true}`.\n2. Call `isDirectChild` with `{\"shipId\":\"<non-child id>\"}`.\n   Shows: `{\"isDirectChild\":false}`.\n3. Staging only: reassign the direct child to another owner.\n   Shows: the child has the new owner.\n4. With the original crew, call `isDirectChild` with `{\"shipId\":\"<direct child id>\"}` again.\n   Shows: `{\"isDirectChild\":false}`.\n\n## Plans\n\nOne existing fleet-scoped indexed ship point read; Postgres integration captures and checks the actual SELECT plan for matches and nonmatches at 3,000 ships. No new tables, indexes, history reads or traversal.\n\n## Merge danger\n\n- Door: two-way; additive read with no database migration or change to existing writers.\n- Blast radius: narrow; callers of the new ship procedure and generated API contract.\n\nCloses #2137",
+  "notes": [
+    "The Guardrails job failed only because its PR body lacked a Walk section. No product or test code changes were needed; the runner must apply this description before the next finish CI dispatch.",
+    "The full unit suite passed (537 files, 7,599 passed and 1 skipped). PR_BODY checks passed: Walk section, Walk API replay (6/6), and Fleet query plans."
+  ]
+}

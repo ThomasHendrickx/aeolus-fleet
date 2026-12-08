@@ -134,11 +134,11 @@ describe("reading a message's way through", () => {
   };
   const toScout = () => scene.send(scene.planner, { to: { kind: 'ship', shipId: scene.scout.shipId } });
 
-  /** The trierarch on mac-mini, and builder crewed by it from the starting prompt it got. */
+  /** The trierarch on mac-host-1, and builder crewed by it from the starting prompt it got. */
   async function crewedByTrierarch(): Promise<{ trierarch: ShipCaller; builder: Crew }> {
     const { registry, argo, core } = scene;
     const plugin = await shipWithScopes({ registry, argo }, { name: 'trierarch-plugin', type: 'plugin', scopes: ['crew:assign'] });
-    const trierarch = await shipWithScopes({ registry, argo }, { name: 'mac-mini', type: 'trierarch', scopes: ['crew:run'] });
+    const trierarch = await shipWithScopes({ registry, argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
     const { shipId } = unwrap(await registry.commissionShip(argo, { idempotencyKey: newKey(), name: 'builder', type: 'builder' }));
     unwrap(await registry.requestCrew(argo, { shipId, settings: aCrewSettings({ harness: 'claude-code' }) }));
     unwrap(await registry.assignCrew(plugin, { shipId, trierarchShipId: trierarch.shipId, settingsVersion: 1 }));
@@ -192,8 +192,8 @@ describe("reading a message's way through", () => {
 
     const { delivery } = await read(messageId);
 
-    expect(delivery.way.holder).toMatchObject({ kind: 'trierarch', trierarch: { name: 'mac-mini' } });
-    expect(delivery.history[0]).toMatchObject({ type: 'DeliveryReceived', by: { kind: 'trierarch', trierarch: { name: 'mac-mini' } } });
+    expect(delivery.way.holder).toMatchObject({ kind: 'trierarch', trierarch: { name: 'mac-host-1' } });
+    expect(delivery.history[0]).toMatchObject({ type: 'DeliveryReceived', by: { kind: 'trierarch', trierarch: { name: 'mac-host-1' } } });
   });
 
   it('gives the crew its trierarch runs, restarting with its restart', async () => {

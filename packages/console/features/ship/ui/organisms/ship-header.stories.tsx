@@ -1,4 +1,4 @@
-import { idSchema, SHIP_LABELS_MAX, type ShipDetail } from '@aeolus-fleet/common';
+import { idSchema, SHIP_LABELS_MAX, type ComputerSide, type ShipDetail } from '@aeolus-fleet/common';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { KeyRound } from 'lucide-react';
 import { expect, fn, within } from 'storybook/test';
@@ -10,11 +10,13 @@ import { ShipLabels } from '../../../../components/molecules/ship-labels';
 import { ShipHeader } from './ship-header';
 import { AREA, carried, labelContext, labelledFleet, PROJECT } from '../../../../lib/fixtures/labels.fixtures';
 import { ShipLabelsEdit } from './ship-labels-edit';
-import { ARGO_SHIP, AWAITING_SHIP, CREWED_SHIP, minutesAgo, NOW, PULL_WAY, RETIRED_SHIP, UNKNOWN_SHIP_ID, WATCHER_BUSY_WAY } from '../../../../lib/fixtures/ship-page.fixtures';
+import { ARGO_SHIP, AWAITING_SHIP, CREWED_SHIP, minutesAgo, NOW, PULL_WAY, RETIRED_SHIP, UNKNOWN_SHIP_ID, WATCHER_BUSY_WAY, PLANNER } from '../../../../lib/fixtures/ship-page.fixtures';
 import { shipWayView } from '../../services/ship-way';
 import { ShipWayLines } from '../molecules/ship-way-lines';
 import { ShipOwner } from '../molecules/ship-owner';
 import { VIEWER_FLEET_ID } from '../../../../lib/fixtures/report.fixtures';
+import { crewRequestStage } from '../../../../lib/crew-request';
+import { CrewRequestCard } from './crew-request-card';
 
 const meta = {
   title: 'Organisms/ShipHeader',
@@ -104,6 +106,67 @@ export const WithReportDetails: Story = {
     },
   },
 };
+
+const LONG_REPORT_NOTE = 'Checking the complete report with a long unbroken reference: verylongunbrokenreferenceverylongunbrokenreferenceverylongunbrokenreference before sending the result.';
+
+export const LongReport: Story = {
+  args: {
+    ship: {
+      ...CREWED_SHIP,
+      report: { state: 'working', note: LONG_REPORT_NOTE, task: { kind: 'url', url: 'https://github.com/acme/ops/pull/88' }, step: { at: 2, of: 3 }, reportedAt: minutesAgo(1), reportChangedAt: minutesAgo(4), detailsVersion: 0, details: null, detailsBytes: null },
+      activity: { at: minutesAgo(2), kind: 'tool', tool: 'Bash', reportedAt: minutesAgo(0.2), intervalSeconds: 30 },
+    },
+  },
+  play: async ({ canvas }) => {
+    const note = canvas.getByText(LONG_REPORT_NOTE);
+    const report = canvas.getByTestId('ship-report');
+    const range = document.createRange();
+    range.selectNodeContents(note);
+
+    async function expectFullReport() {
+      const bounds = report.getBoundingClientRect();
+      const header = canvas.getByTestId('ship-header').getBoundingClientRect();
+      if (window.innerWidth === 390) {
+        await expect(note.getBoundingClientRect().width).toBeGreaterThan(header.width / 2);
+      }
+      await expect(getComputedStyle(note).whiteSpace).toBe('normal');
+      await expect(getComputedStyle(note).textOverflow).not.toBe('ellipsis');
+      await expect(note.scrollWidth).toBeLessThanOrEqual(note.clientWidth);
+      for (const line of range.getClientRects()) {
+        await expect(line.right).toBeLessThanOrEqual(bounds.right + 1);
+        await expect(line.bottom).toBeLessThanOrEqual(bounds.bottom + 1);
+      }
+      await expect(within(report).getByTestId('ship-state')).toHaveTextContent('Working');
+      await expect(canvas.getByTestId('ship-report-task')).toBeVisible();
+      await expect(canvas.getByTestId('ship-report-task')).toHaveAttribute('href', 'https://github.com/acme/ops/pull/88');
+      await expect(canvas.getByTestId('ship-report-step')).toBeVisible();
+      await expect(canvas.getByTestId('ship-report-changed')).toHaveTextContent('changed 4 min ago');
+      await expect(canvas.getByTestId('ship-activity')).toBeVisible();
+      await expect(canvas.getByTestId('ship-model')).toBeVisible();
+      await expect(canvas.getByText('Crewed since')).toBeVisible();
+      await expect(canvas.getByText('Commissioned')).toBeVisible();
+      await expect(canvas.getByText('Ship id')).toBeVisible();
+      await expect(canvas.getByRole('button', { name: 'Copy ship id' })).toBeVisible();
+      await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    }
+
+    if (!('__vitest_browser__' in window)) {
+      await expectFullReport();
+      return;
+    }
+    const { page } = await import('vitest/browser');
+    const original = { width: window.innerWidth, height: window.innerHeight };
+    try {
+      for (const width of [360, 375, 390, 1440, 1920, 2560]) {
+        await page.viewport(width, 1200);
+        await expectFullReport();
+      }
+    } finally {
+      await page.viewport(original.width, original.height);
+    }
+  },
+};
+export const LongReportPhone: Story = { ...LongReport, globals: { viewport: { value: 'mobile1' } } };
 export const Argo: Story = { args: { ship: ARGO_SHIP, actions: undefined } };
 export const Retired: Story = { args: { ship: RETIRED_SHIP }, play: async ({ canvasElement }) => expectStates(canvasElement, [['Retired', 'ended']]) };
 export const Removed: Story = {
@@ -409,7 +472,7 @@ export const ArgoHasNoOwnerRow: Story = {
 
 /** The approved detail mockup keeps the free type and adds the computer's kind. */
 export const Trierarch: Story = {
-  args: { ship: { ...CREWED_SHIP, name: 'mac-studio', type: 'trierarch', kind: 'trierarch', model: null, harness: null } },
+  args: { ship: { ...CREWED_SHIP, name: 'computer-one', type: 'trierarch', kind: 'trierarch', location: { kind: 'OTHER', description: 'label-one' }, model: null, harness: null } },
   play: async ({ canvasElement }) => {
     // Given a computer's trierarch ship, with its existing addressing type.
     const header = within(within(canvasElement).getByTestId('ship-header'));
@@ -421,5 +484,52 @@ export const Trierarch: Story = {
     await expect(kind).toHaveTextContent('Kind: Trierarch');
     await expect(header.getByTestId('ship-report')).toBeVisible();
     await expect(header.getByText('trierarch', { exact: true })).toBeVisible();
+    await expect(header.queryByText('label-one')).not.toBeInTheDocument();
+    await expect(header.getByText('Other', { exact: true })).toBeVisible();
+  },
+};
+
+const COMPUTER = { ...PLANNER, name: 'computer-one' };
+const SERVED_BY: ComputerSide = { kind: 'trierarch', trierarch: COMPUTER };
+const ASSIGNED_SHIP: ShipDetail = {
+  ...CREWED_SHIP,
+  location: { kind: 'OTHER', description: 'label-one' },
+  crewRequest: { settings: {}, settingsVersion: 1, requestedAt: minutesAgo(20), requestedBy: null, assignedTo: COMPUTER, status: 'running', reason: null, crewedBy: COMPUTER, attempt: 0, startedAt: minutesAgo(11), guard: null, approvals: null, givenBack: [] },
+};
+
+function assignedCard(hasTrierarchs: boolean) {
+  return <CrewRequestCard stage={crewRequestStage(ASSIGNED_SHIP)} requestedBy={null} now={NOW} canManage={false} isAwaitingCrew={false} hasTrierarchs={hasTrierarchs} onRequest={fn()} onRemove={fn()} onRelease={fn()} onRestart={fn()} onGetStartingPrompt={fn()} />;
+}
+
+export const AssignedComputer: Story = {
+  args: {
+    ship: ASSIGNED_SHIP,
+    crewRequest: assignedCard(true),
+    servedBy: SERVED_BY,
+    way: <ShipWayLines view={shipWayView({ lease: { by: SERVED_BY, turn: null }, waiting: 0, oldest: null }, { now: NOW, machines: [{ shipId: COMPUTER.id, isSilent: true, lastSeenAt: minutesAgo(9) }] })} onOpenMessage={fn()} />,
+  },
+  play: async ({ canvas }) => {
+    const requestLink = canvas.getByTestId('crew-request-trierarch');
+    await expect(requestLink).toHaveTextContent('computer-one');
+    await expect(requestLink).toHaveAttribute('href', `/trierarchs/${COMPUTER.id}`);
+    await expect(canvas.getByTestId('ship-delivery')).toHaveTextContent('Trierarch on computer-one silent');
+    await expect(canvas.getByText('Location').parentElement).toHaveTextContent('computer-one');
+    await expect(canvas.queryByText('label-one')).not.toBeInTheDocument();
+  },
+};
+
+export const AssignedComputerWithoutPlugin: Story = {
+  args: { ship: ASSIGNED_SHIP, crewRequest: assignedCard(false) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByTestId('crew-request-trierarch')).toHaveAttribute('href', `/ships/${COMPUTER.id}`);
+    await expect(canvas.getByText('Location').parentElement).toHaveTextContent('computer-one');
+    await expect(canvas.queryByText('label-one')).not.toBeInTheDocument();
+  },
+};
+
+export const HandCrewLocation: Story = {
+  args: { ship: { ...CREWED_SHIP, location: { kind: 'OTHER', description: 'label-two' } } },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('label-two')).toBeVisible();
   },
 };

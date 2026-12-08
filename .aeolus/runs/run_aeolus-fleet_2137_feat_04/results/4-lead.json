@@ -1,0 +1,95 @@
+{
+  "task": "run-aeolus-fleet-2137-feat-04-78ae56-4-lead",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2137",
+  "runId": "run_aeolus-fleet_2137_feat_04",
+  "step": 4,
+  "stage": "lead",
+  "status": "needs-decision",
+  "decision": "ask",
+  "situation": "design-needs-human",
+  "summary": "Founder design approval is required before code; recommend the dedicated direct-child read as designed.",
+  "why": "The issue explicitly makes founder approval before code AC1, and AGENTS.md requires approved designs for new core fleet functionality. As lead I recommend implementation only after that approval: the proposed ship-only point read reuses the existing authenticated whoami pattern and fleet-scoped repository find, honors decision 0045 direct ownership and 0057 server-derived caller authority, and discloses no reason or identity for a negative answer. The design does not grant approval authority and makes the point-in-time limitation explicit. No redesign is necessary unless the founder rejects the proposed contract; my recommendation is not approval.",
+  "note": "Approve the security-sensitive API contract in design.md before any production code? The recommended dedicated isDirectChild call takes only a ship ID and returns one boolean; no additional scope beyond ship authentication. Only a distinct active direct child is true, and all other well-formed IDs are false without further disclosure. The caller uses the delivery sender ID; ownership is current at the read. Fresh root checks and fail-closed behavior remain separate.",
+  "pick": "Approve design and implement",
+  "choices": [
+    {
+      "label": "Approve design and implement",
+      "detail": "Approve the dedicated ship.isDirectChild contract in design.md, including uniform negative results, authenticated ship-only access without an added scope, and point-in-time semantics. Run the planned tests and docs after approval.",
+      "decision": "implement"
+    },
+    {
+      "label": "Redesign before implementation",
+      "detail": "Return to the Architect to revise the proposed API, disclosure or scope contract and seek fresh approval before work begins.",
+      "decision": "redesign"
+    }
+  ],
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Thomas approves the short design at the feature design gate before implementation.",
+      "met": false,
+      "evidence": "Proposed design awaits Thomas's approval; no production code written."
+    },
+    {
+      "id": "AC2",
+      "criterion": "An authenticated ship can ask core whether a supplied ship is its direct child now; the answer uses current core ownership records, not question content or approval.chain.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Only a currently active direct child answers yes; a grandchild, another owner's ship, retired or unknown ship answers no in the approved contract, with disclosure outside direct reach explicitly addressed.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The same ship procedure is available through tRPC, REST and MCP, without independent business logic in the latter two.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    },
+    {
+      "id": "AC5",
+      "criterion": "In-memory unit tests cover each AC3 case; Postgres integration proves correctness and the query plan at representative scale.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    },
+    {
+      "id": "AC6",
+      "criterion": "docs/compatibility.md lists the call for plugin consumers; the blueprint's approval path names the call.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Ownership reassignment and retirement are reflected on a subsequent call without re-crewing; a person ship's self-owner root is not a direct child. Cross-fleet targets never return yes.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    },
+    {
+      "id": "AC8",
+      "criterion": "Existing identity/discovery contracts and ownership writers remain unchanged unless an approved design explicitly extends a contract. The caller is established from authenticated server context, never a claimed owner in the input.",
+      "met": false,
+      "evidence": "Design maps this criterion to the implementation and test plan; not yet implemented or verified."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed; Prisma Client generated; added 899 packages in 16s."
+    }
+  ]
+}

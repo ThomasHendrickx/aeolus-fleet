@@ -1,0 +1,62 @@
+{
+  "task": "run-aeolus-fleet-2181-fix-02-78ae56-3-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2181",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "After selecting a descendant and submitting, the inline refusal reads exactly 'The proposed owner chain contains an ownership cycle. Nothing changed.'",
+      "met": true,
+      "evidence": "change-owner-dialog.tsx:114 normalises the full stop; story Refused asserts the exact text (red in b54c2bf18); core message passed unchanged via ship-page-owner.tsx:51. Real descendant round trip: end to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Refusal retains open dialog, pick, title/alert, available actions and original owner.",
+      "met": true,
+      "evidence": "Dialog closes only onSuccess (ship-page-owner.tsx:57); story Refused asserts dialog, alert title, retained pick, enabled Cancel and Change owner, charlotte Current; owners.integration.test.ts:138 leaves the edge unchanged. End to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "An already-punctuated refusal receives exactly one full stop before Nothing changed.",
+      "met": true,
+      "evidence": "replace(/\\.$/, '') at change-owner-dialog.tsx:114; story RefusedWithFullStop asserts the single-stop text."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2181_fix_02",
+  "step": 3,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve: the Change owner refusal now ends its reason with one full stop before Nothing changed; stories cover all three criteria; unit layer green.",
+  "commit": "b2f0d2f477aae33053facd55938aa1c87ca5cd5c",
+  "blocking": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "prisma generate: Generated Prisma Client (7.10.1). added 899 packages in 48s. npm warn install-scripts 5 packages have install scripts not yet covered by allowScripts."
+    }
+  ],
+  "notes": [
+    "Follow-up worth an issue: seven other console refusals join a server reason and 'Nothing changed.' with a bare space (rename, remove member, request crew, crew request card, ship crew request, release, stand down); one shared formatter would fix them and the mcp-save-error copy.",
+    "console:stories could not run on the review host (Playwright Chromium not installed); the implementor reported all 13 dialog stories green. Unit layer at b2f0d2f: 7593 passed, 1 skipped."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2181_fix_02/review-1.md"
+  ]
+}

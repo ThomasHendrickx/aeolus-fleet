@@ -1,0 +1,62 @@
+{
+  "task": "run-aeolus-fleet-1979-fix-01-78ae56-14-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/1979",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "For an account signed in as itself, with an installation guide whose audience is accounts or everyone, Settings > Help shows Take the tour on desktop and phone, including after the guide was skipped or finished.",
+      "met": true,
+      "evidence": "Unchanged since round 1 (approved at edb7f2b): the finish repair a2b5da1..e12120b changes no product file. read-guide.ts audience rule (unchanged); guide.ts:220 onTakeTour set whenever steps exist; help-settings.tsx:56-60. account-notices-guide.test.ts:83 (skipped/finished readable) and accounts/everyone cases; help-settings and settings-page Desktop/Phone stories passed. End to end: none (QA off)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Activating Take the tour opens the first guide step on its configured page, with count 1 of N and keyboard focus on Next (or Finish for a single-step guide), including repeat activation with unchanged step and anchor.",
+      "met": true,
+      "evidence": "Unchanged since round 1 (approved at edb7f2b): the finish repair a2b5da1..e12120b changes no product file. guide.ts:220-223 moveTo step 0 plus restart(); lib/guide-restart.tsx; console-guide.tsx forwards restartRevision; tour-step.tsx:91-100,124 primary focus. settings-tour.stories.tsx Repeat Restores Next Focus and Repeat Restores Finish Focus, tour-step.stories.tsx Centred, Single Step, Pointing At Its Anchor passed by name (36/36 stories). End to end: none (QA off)."
+    },
+    {
+      "id": "AC3",
+      "criterion": "When no installation guide exists or its audience excludes the current sign-in, Take the tour remains absent; other Help rows retain their existing desktop and phone behaviour.",
+      "met": true,
+      "evidence": "Unchanged since round 1 (approved at edb7f2b): the finish repair a2b5da1..e12120b changes no product file. read-guide.ts (unchanged), guide.ts:220 undefined with no steps, help-settings.tsx:56. read-guide.test.ts, account-notices-guide.test.ts, guide.test.ts passed (36/36 unit); HelpSettings Without Tour, Desktop, Phone passed. End to end: none (QA off)."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_1979_fix_01",
+  "step": 14,
+  "stage": "review",
+  "decision": "approve",
+  "summary": "Approve the finish repair: PR #2177 body now has a valid Walk section; Walk check passes, no product code changed.",
+  "commit": "e12120b13d1c7d1fdcc3acfcb01a6658c38a4180",
+  "blocking": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting [redacted]\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 786ms\n\n\nadded 899 packages in 30s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.",
+      "attempts": 1
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "Finish repair range a2b5da1..e12120b holds only run records; the fix is the PR #2177 body (Summary, Evidence, Walk, Merge danger).",
+    "Locally: check-walk-section.ts with the PR body printed 'Walk section: ok'; replay-walk-section and check-walk-section tests passed 14/14. No E2E ran (QA off)."
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_1979_fix_01/review-2.md"
+  ]
+}

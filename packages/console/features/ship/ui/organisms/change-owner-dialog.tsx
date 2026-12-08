@@ -15,18 +15,19 @@ export interface OwnerChoice {
 
 interface ChangeOwnerDialogProps {
   shipName: string;
+  shipId: ShipId;
   /** The ship that owns it now: in the field when the dialog opens, and Change owner stays off while it is picked. */
   currentOwner: OwnerChoice;
-  /** The fleet's active person ships whose names hold what was typed; undefined until read. */
-  personShips: readonly OwnerChoice[] | undefined;
+  /** The fleet's active person, agent and app ships whose names hold what was typed; undefined until read. */
+  ownerShips: readonly OwnerChoice[] | undefined;
   /** argo, offered last and apart; `isYou` when this session is argo's. Undefined until read. */
   argo: (OwnerChoice & { isYou: boolean }) | undefined;
-  /** What was typed in the field: the person ships whose names hold it are read. */
+  /** What was typed in the field: the owner ships whose names hold it are read. */
   onQueryChange?: (query: string) => void;
-  hasMorePersonShips?: boolean;
-  isLoadingMorePersonShips?: boolean;
-  onLoadMorePersonShips?: () => void;
-  /** The person ships could not be read: why, and how to read them again. */
+  hasMoreOwnerShips?: boolean;
+  isLoadingMoreOwnerShips?: boolean;
+  onLoadMoreOwnerShips?: () => void;
+  /** The owner ships could not be read: why, and how to read them again. */
   readFailure?: { message: string; onRetry: () => void };
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
@@ -39,17 +40,18 @@ interface ChangeOwnerDialogProps {
 const CURRENT = <span className="text-meta text-muted-foreground">Current</span>;
 
 /** The open dialog's field: it starts at the current owner each time it opens. */
-function ChangeOwnerDialogBody({ shipName, currentOwner, personShips, argo, onQueryChange, hasMorePersonShips, isLoadingMorePersonShips, onLoadMorePersonShips, readFailure, isPending, error, onSubmit }: Omit<ChangeOwnerDialogProps, 'isOpen' | 'onOpenChange'>) {
+function ChangeOwnerDialogBody({ shipName, shipId, currentOwner, ownerShips, argo, onQueryChange, hasMoreOwnerShips, isLoadingMoreOwnerShips, onLoadMoreOwnerShips, readFailure, isPending, error, onSubmit }: Omit<ChangeOwnerDialogProps, 'isOpen' | 'onOpenChange'>) {
   const ownerId = useId();
   const hintId = useId();
   const [picked, setPicked] = useState<OwnerChoice | null>(currentOwner);
   const canChange = picked !== null && picked.id !== currentOwner.id;
   // The current owner is offered even where the search did not find it, so the field opens with it.
-  const isCurrentListed = currentOwner.id === argo?.id || personShips?.some((ship) => ship.id === currentOwner.id) === true;
-  const currentPeople = isCurrentListed ? (personShips ?? []) : [currentOwner, ...(personShips ?? [])];
-  const people = picked !== null && picked.id !== argo?.id && !currentPeople.some((ship) => ship.id === picked.id) ? [picked, ...currentPeople] : currentPeople;
-  const choices: readonly OwnerChoice[] = argo === undefined ? people : [...people, argo];
-  const options: ComboboxOption[] = people.map((ship) => ({ value: ship.id, label: ship.name, ...(ship.id === currentOwner.id ? { trailing: CURRENT } : {}) }));
+  const otherShips = (ownerShips ?? []).filter((ship) => ship.id !== shipId);
+  const isCurrentListed = currentOwner.id === argo?.id || otherShips.some((ship) => ship.id === currentOwner.id);
+  const withCurrent = isCurrentListed ? otherShips : [currentOwner, ...otherShips];
+  const ships = picked !== null && picked.id !== argo?.id && !withCurrent.some((ship) => ship.id === picked.id) ? [picked, ...withCurrent] : withCurrent;
+  const choices: readonly OwnerChoice[] = argo === undefined ? ships : [...ships, argo];
+  const options: ComboboxOption[] = ships.map((ship) => ({ value: ship.id, label: ship.name, ...(ship.id === currentOwner.id ? { trailing: CURRENT } : {}) }));
   const apartOptions: ComboboxOption[] =
     argo === undefined
       ? []
@@ -74,7 +76,7 @@ function ChangeOwnerDialogBody({ shipName, currentOwner, personShips, argo, onQu
     >
       <DialogHeader>
         <DialogTitle>Change the owner of {shipName}</DialogTitle>
-        <DialogDescription>An owner is an active person’s ship or argo.</DialogDescription>
+        <DialogDescription>An owner is an active person ship, agent, app or argo.</DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor={ownerId}>Owner</Label>
@@ -88,28 +90,28 @@ function ChangeOwnerDialogBody({ shipName, currentOwner, personShips, argo, onQu
             setPicked(choices.find((choice) => choice.id === value) ?? null);
           }}
           {...(onQueryChange === undefined ? {} : { onQueryChange })}
-          listAction={hasMorePersonShips ? (
-            <Button type="button" variant="ghost" disabled={isLoadingMorePersonShips} onClick={onLoadMorePersonShips}>
-              {isLoadingMorePersonShips ? 'Loading person ships' : 'Load more person ships'}
+          listAction={hasMoreOwnerShips ? (
+            <Button type="button" variant="ghost" disabled={isLoadingMoreOwnerShips} onClick={onLoadMoreOwnerShips}>
+              {isLoadingMoreOwnerShips ? 'Loading ships' : 'Load more ships'}
             </Button>
           ) : undefined}
-          emptyText={(query) => `No person ship is named ${query}.`}
+          emptyText={(query) => `No ship is named ${query}.`}
           leadingIcon={<UserRound />}
-          placeholder={personShips === undefined ? 'Reading the person ships' : 'Pick an owner'}
+          placeholder={ownerShips === undefined ? 'Reading the ships' : 'Pick an owner'}
           aria-describedby={hintId}
           data-testid="change-owner-field"
         />
         {readFailure === undefined ? (
           <p id={hintId} className="text-meta text-muted-foreground">
-            The person who answers for {shipName}: its questions, gates and trouble go to their ship.
+            The owner of {shipName}: its questions, gates and trouble go to that ship.
           </p>
         ) : (
           <div id={hintId}>
-            <InlineError title="Couldn’t read the person ships" description={`${readFailure.message}. Try again to pick another owner.`} onRetry={readFailure.onRetry} />
+            <InlineError title="Couldn’t read the ships" description={`${readFailure.message}. Try again to pick another owner.`} onRetry={readFailure.onRetry} />
           </div>
         )}
       </div>
-      {error === undefined ? null : <InlineError title="Couldn’t change the owner" description={`${error} Nothing changed.`} />}
+      {error === undefined ? null : <InlineError title="Couldn’t change the owner" description={`${error.replace(/\.$/, '')}. Nothing changed.`} />}
       <DialogFooter>
         <DialogClose render={<Button type="button" disabled={isPending} />}>Cancel</DialogClose>
         <Button type="submit" variant="primary" isLoading={isPending} disabled={!canChange} data-testid="change-owner-submit">
@@ -122,7 +124,7 @@ function ChangeOwnerDialogBody({ shipName, currentOwner, personShips, argo, onQu
 
 /**
  * Change a ship's owner (docs/design/ship-owners, "The Owner control on the
- * ship page"): the fleet's active person ships, the current owner marked,
+ * ship page"): the fleet's active person, agent and app ships, the current owner marked,
  * then argo apart, the fallback no person answers for. The dialog is the
  * confirm (Q4): Change owner stays off until another owner is picked; a
  * refusal shows the fleet's reason and that nothing changed. Desktop: a

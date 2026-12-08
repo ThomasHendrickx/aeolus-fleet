@@ -6,6 +6,7 @@ import type { z } from 'zod';
 
 import { showToast } from '@aeolus-fleet/ui';
 import { useAnalytics } from './analytics-client';
+import { useGuideRestart } from './guide-restart';
 import { useTRPC } from './trpc';
 
 type ConsoleGuide = z.output<typeof consoleGuideOutputSchema>;
@@ -156,6 +157,7 @@ export function useTourStarted(view: GuideView | undefined): void {
  */
 export function useConsoleGuide(): {
   view: GuideView | undefined;
+  restartRevision: number;
   onBack: () => void;
   onNext: () => void;
   onSkip: () => void;
@@ -167,6 +169,7 @@ export function useConsoleGuide(): {
   const router = useRouter();
   const pathname = usePathname();
   const queryClient = useQueryClient();
+  const { revision: restartRevision, restart } = useGuideRestart();
   const guide = useQuery(trpc.console.guide.queryOptions());
   const queryKey = trpc.console.guide.queryKey();
   const record = useMutation(
@@ -199,6 +202,7 @@ export function useConsoleGuide(): {
 
   return {
     view,
+    restartRevision,
     onBack: () => {
       reach(Math.max(at - 1, 0));
     },
@@ -215,6 +219,7 @@ export function useConsoleGuide(): {
     },
     onTakeTour: steps.length === 0 ? undefined : () => {
       moveTo({ step: 0, state: 'open' });
+      restart();
     },
   };
 }

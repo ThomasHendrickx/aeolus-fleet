@@ -262,6 +262,12 @@ const ACTIVITY_FLEET = [
   ship('h6ab', { name: 'merger-1', activity: { at: minutesBefore(30), kind: 'tool', tool: 'Bash', reportedAt: minutesBefore(25), intervalSeconds: 30 } }),
   ship('h6ac', { name: 'writer-2', activity: { at: minutesBefore(1), kind: 'text', tool: null, reportedAt: minutesBefore(0.2), intervalSeconds: 30 } }),
   ship('h6ad', { name: 'triage' }),
+  ship('h6ae', { name: 'result-ship', activity: { at: minutesBefore(2), kind: 'result', tool: null, reportedAt: minutesBefore(0.2), intervalSeconds: 30 } }),
+  ship('h6af', { name: 'error-ship', activity: { at: minutesBefore(2), kind: 'error', tool: null, reportedAt: minutesBefore(0.2), intervalSeconds: 30 } }),
+  ship('h6ag', { name: 'refused-ship', activity: { at: minutesBefore(2), kind: 'refused', tool: null, reportedAt: minutesBefore(0.2), intervalSeconds: 30 } }),
+  ship('h6ah', { name: 'asked-ship', activity: { at: minutesBefore(2), kind: 'asked', tool: null, reportedAt: minutesBefore(0.2), intervalSeconds: 30 } }),
+  ship('h6aj', { name: 'answered-ship', activity: { at: minutesBefore(2), kind: 'answered', tool: null, reportedAt: minutesBefore(0.2), intervalSeconds: 30 } }),
+  ship('h6ak', { name: 'awaiting-ship', status: 'awaitingCrew', lastSeenAt: null, location: null, harness: null, model: null }),
 ];
 export const Activity: Story = {
   args: { ships: ACTIVITY_FLEET, labels: labelContext(ACTIVITY_FLEET) },
@@ -272,6 +278,62 @@ export const Activity: Story = {
 };
 export const ActivityPhone: Story = { ...Activity, globals: { viewport: { value: 'mobile1' } } };
 export const ActivityDark: Story = { ...Activity, globals: { theme: 'dark' } };
+
+// Console content after the 256 px sidebar and 48 px page padding.
+const activityAtWidth = (width: number): Story => ({
+  args: Activity.args,
+  decorators: [(Story) => <div style={{ width }}><Story /></div>],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const table = canvas.getByRole('table', { name: 'Ships' });
+    await expect(table.getBoundingClientRect().width).toBeLessThanOrEqual(width);
+    const rows = within(table).getAllByTestId(/^fleet-row-/);
+    for (const row of rows) {
+      const seen = within(row).queryByTestId('fleet-last-seen');
+      const activity = within(row).queryByTestId('fleet-activity');
+      const action = within(row).getByRole('button', { name: /^Actions for / });
+      await expect(action).toBeVisible();
+      const reportAction = within(row).queryByRole('button', { name: 'Get starting prompt' });
+      if (reportAction !== null) {
+        const reportBounds = reportAction.closest('td')?.getBoundingClientRect();
+        await expect(reportAction.getBoundingClientRect().right).toBeLessThanOrEqual(reportBounds?.right ?? 0);
+      }
+      const runsOn = within(row).queryByTestId('fleet-runs-on');
+      if (runsOn !== null) {
+        const location = runsOn.querySelector('[data-slot="location-tag"]');
+        await expect(location).not.toBeNull();
+        await expect(location?.getBoundingClientRect().right).toBeLessThanOrEqual(runsOn.getBoundingClientRect().right);
+      }
+      if (activity !== null && seen !== null) {
+        const text = within(activity).getByText(/^(tool|text|result|error|refused|asked|answered|unknown)/);
+        const bounds = activity.closest('td')?.getBoundingClientRect();
+        // Some of the activity text shows; the rest is cut with an ellipsis and the hover holds it whole.
+        await expect(text.clientWidth).toBeGreaterThan(0);
+        await expect(getComputedStyle(text).textOverflow).toBe('ellipsis');
+        await expect(activity.getAttribute('title')?.startsWith(`${text.textContent} · `)).toBe(true);
+        await expect(activity.getBoundingClientRect().right).toBeLessThanOrEqual(bounds?.right ?? 0);
+        // The seen time stands beside the activity, on one line, as on main.
+        await expect(seen.getBoundingClientRect().right).toBeLessThanOrEqual(activity.getBoundingClientRect().left);
+        await expect(seen.getBoundingClientRect().top).toBeLessThan(activity.getBoundingClientRect().bottom);
+        await expect(activity.getBoundingClientRect().top).toBeLessThan(seen.getBoundingClientRect().bottom);
+        await expect(row.getBoundingClientRect().height).toBe(40);
+      }
+    }
+    // The column widths as on main: Ship 18%, Report 20%, Squadron and labels 15%, Seen 9%.
+    const headWidth = (name: string) => canvas.getByRole('columnheader', { name }).getBoundingClientRect().width;
+    const ship = headWidth('Ship');
+    await expect(headWidth('Report') / ship).toBeCloseTo(20 / 18, 1);
+    await expect(headWidth('Squadron and labels') / ship).toBeCloseTo(15 / 18, 1);
+    await expect(headWidth('Seen') / ship).toBeCloseTo(9 / 18, 1);
+    await expect(within(canvas.getByTestId('fleet-row-triage')).queryByTestId('fleet-activity')).not.toBeInTheDocument();
+    await expect(within(canvas.getByTestId('fleet-row-awaiting-ship')).queryByTestId('fleet-last-seen')).not.toBeInTheDocument();
+    await userEvent.click(canvas.getByRole('button', { name: 'Seen' }));
+    await expect(canvas.getByRole('columnheader', { name: 'Seen' })).toHaveAttribute('aria-sort', 'ascending');
+  },
+});
+
+export const ActivityLaptop: Story = activityAtWidth(976);
+export const ActivityWide: Story = activityAtWidth(1616);
 
 /** Crewed ships with when each last called: one live, one whose session went quiet. */
 export const LastSeen: Story = {

@@ -8,7 +8,7 @@ const newId = createIdGenerator();
 const planner = { id: newId('ship'), name: 'planner' };
 const toPlanner: MessageRecipient = { kind: 'ship', ship: planner };
 const toReviewers: MessageRecipient = { kind: 'type', type: 'reviewer' };
-const atMacMini = { kind: 'trierarch', trierarch: { id: newId('ship'), name: 'mac-mini' } } as const;
+const atMacHost1 = { kind: 'trierarch', trierarch: { id: newId('ship'), name: 'mac-host-1' } } as const;
 const watcher = { kind: 'pluginWatcher' } as const;
 
 function anEntry(type: DeliveryHistoryEntry['type'], overrides: Partial<DeliveryHistoryEntry> = {}): DeliveryHistoryEntry {
@@ -83,7 +83,7 @@ describe('deliveryHistorySentence', () => {
   });
 
   it('names the trierarch on its computer that received it', () => {
-    expect(sentence(anEntry('DeliveryReceived', { ship: planner, by: atMacMini }))).toBe('Received by the trierarch on mac-mini for planner.');
+    expect(sentence(anEntry('DeliveryReceived', { ship: planner, by: atMacHost1 }))).toBe('Received by the trierarch on mac-host-1 for planner.');
   });
 
   it('says the plugin watcher received it again, which changed nothing', () => {
@@ -91,8 +91,8 @@ describe('deliveryHistorySentence', () => {
   });
 
   it('says it was handed to the agent with its hand-over number, by the computer side', () => {
-    expect(sentence(anEntry('DeliveryHanded', { ship: planner, by: atMacMini, handOverNumber: 2, attempts: 2 }))).toBe(
-      'Handed to planner (no. 2) by the trierarch on mac-mini.',
+    expect(sentence(anEntry('DeliveryHanded', { ship: planner, by: atMacHost1, handOverNumber: 2, attempts: 2 }))).toBe(
+      'Handed to planner (no. 2) by the trierarch on mac-host-1.',
     );
   });
 
@@ -110,7 +110,7 @@ describe('deliveryHistorySentence', () => {
   });
 
   it('says it was handed once more after its turn died', () => {
-    expect(sentence(anEntry('DeliveryHanded', { ship: planner, by: atMacMini, handOverNumber: 3, isOnceMore: true }))).toBe(
+    expect(sentence(anEntry('DeliveryHanded', { ship: planner, by: atMacHost1, handOverNumber: 3, isOnceMore: true }))).toBe(
       'Handed once more to planner (no. 3): its turn died.',
     );
   });

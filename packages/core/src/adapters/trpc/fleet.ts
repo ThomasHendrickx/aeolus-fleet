@@ -29,6 +29,8 @@ import {
   lastNamedOwnerOutputSchema,
   dismissDeliveryInputSchema,
   dismissDeliveryOutputSchema,
+  deliveryBatchInputSchema,
+  deliveryBatchOutputSchema,
   fleetEventsInputSchema,
   followFleetInputSchema,
   followFleetOutputSchema,
@@ -748,7 +750,7 @@ export const fleetRouter = router({
   limits: actorScopedProcedure('fleet:read')
     .meta({
       description: [
-        "Needs fleet:read. The fleet's ship limit with its ships that are not retired (argo included), and its daily message limit with the messages it stored since 00:00 UTC and when that count starts again. A limit of null is none. Its retention: the days it keeps its finished history, null when no retention applies, and keptFrom, where its kept history begins: older finished history is no longer kept, older open deliveries are; null while nothing was pruned.",
+        "Needs fleet:read. The fleet's ship limit with its ships that are not retired (argo included), and its daily message limit with the messages it stored since 00:00 UTC and when that count starts again. A limit of null is none. Its retention: the days it keeps its finished history, null when no retention applies, isSetForFleet when retention is set for the fleet instead of following the installation default, and keptFrom, where its kept history begins: older finished history is no longer kept, older open deliveries are; null while nothing was pruned.",
       ].join(' '),
     })
     .output(fleetLimitsOutputSchema)
@@ -757,7 +759,7 @@ export const fleetRouter = router({
       return {
         ships,
         dailyMessages: { ...dailyMessages, resetsAt: dailyMessages.resetsAt.toISOString() },
-        retention: { days: retention.days, keptFrom: retention.keptFrom?.toISOString() ?? null },
+        retention: { ...retention, keptFrom: retention.keptFrom?.toISOString() ?? null },
       };
     }),
 
@@ -1478,6 +1480,18 @@ export const fleetRouter = router({
     .input(resendDeliveryInputSchema)
     .output(resendDeliveryOutputSchema)
     .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.resendDelivery(ctx.caller, input))),
+
+  /** Dismisses the selected deliveries, reporting each refusal separately. */
+  dismissBatch: actorScopedProcedure('messages:resend')
+    .input(deliveryBatchInputSchema)
+    .output(deliveryBatchOutputSchema)
+    .mutation(async ({ ctx, input }) => ctx.useCases.dismissDeliveryBatch(ctx.caller, input)),
+
+  /** Resends the selected deliveries with the same per-delivery guarantees. */
+  resendBatch: actorScopedProcedure('messages:resend')
+    .input(deliveryBatchInputSchema)
+    .output(deliveryBatchOutputSchema)
+    .mutation(async ({ ctx, input }) => ctx.useCases.resendDeliveryBatch(ctx.caller, input)),
 
   /** A page of the caller's inbox, argo's for the console: the messages to it the filter keeps, newest first. */
   inbox: actorScopedProcedure('fleet:read')

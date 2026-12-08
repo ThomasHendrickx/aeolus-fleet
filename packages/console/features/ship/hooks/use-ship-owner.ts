@@ -19,7 +19,7 @@ export interface ShipOwnerControl {
   canChange: boolean;
   /** What the dialog offers, read only while it is open. */
   choices: {
-    personShips: readonly OwnerChoice[] | undefined;
+    ownerShips: readonly OwnerChoice[] | undefined;
     argo: (OwnerChoice & { isYou: boolean }) | undefined;
     onQueryChange: (query: string) => void;
     hasMore: boolean;
@@ -33,9 +33,9 @@ export interface ShipOwnerControl {
 /**
  * A ship's owner on its page (decision 0045, docs/design/ship-owners): its
  * owner's ship by name, and, while Change owner is open, the fleet's active
- * person ships whose names hold what was typed and argo, the fallback. A
+ * person, agent and app ships whose names hold what was typed and argo, the fallback. A
  * person ship owns itself and is never changed; a retired ship keeps the
- * owner it had. Open choices refresh every 30 seconds so later person
+ * owner it had. Open choices refresh every 30 seconds so later
  * ships become available.
  */
 export function useShipOwner(ship: ShipDetail, isDialogOpen: boolean): ShipOwnerControl {
@@ -50,9 +50,9 @@ export function useShipOwner(ship: ShipDetail, isDialogOpen: boolean): ShipOwner
   const canChange = access.canChangeOwner && ship.status !== 'retired' && ship.kind !== 'person' && ownerShipId !== null;
   const isReading = isDialogOpen && canChange;
   const nameQuery = query.trim();
-  const personShips = useInfiniteQuery(
+  const ownerShips = useInfiniteQuery(
     trpc.fleet.list.infiniteQueryOptions(
-      { shipKind: ['person'], status: ['awaitingCrew', 'crewed'], limit: CONSOLE_PAGE_SIZE, ...(nameQuery === '' ? {} : { nameQuery }) },
+      { shipKind: ['person', 'agent', 'app'], status: ['awaitingCrew', 'crewed'], limit: CONSOLE_PAGE_SIZE, ...(nameQuery === '' ? {} : { nameQuery }) },
       { enabled: isReading, getNextPageParam: nextCursorOf, refetchInterval: LAST_SEEN_REFRESH_MS },
     ),
   );
@@ -60,7 +60,7 @@ export function useShipOwner(ship: ShipDetail, isDialogOpen: boolean): ShipOwner
   const argo = useQuery(trpc.fleet.list.queryOptions({ shipKind: ['operator'], limit: 1 }, { enabled: canChange }));
   const isArgoSession = account.data?.kind === 'operator';
   const argoShip = argo.data?.items[0];
-  const failed = personShips.isError ? personShips : argo.isError ? argo : undefined;
+  const failed = ownerShips.isError ? ownerShips : argo.isError ? argo : undefined;
 
   return {
     owner:
@@ -71,19 +71,19 @@ export function useShipOwner(ship: ShipDetail, isDialogOpen: boolean): ShipOwner
           : { kind: 'ship', id: ownerShipId, name: owner.data?.name, isYou: isArgoSession && owner.data !== undefined && isInReadReach(owner.data) && owner.data.kind === 'operator' },
     canChange,
     choices: {
-      personShips: personShips.data?.pages.flatMap((page) => page.items.map((each) => ({ id: each.id, name: each.name }))),
+      ownerShips: ownerShips.data?.pages.flatMap((page) => page.items.map((each) => ({ id: each.id, name: each.name }))),
       argo: argoShip === undefined ? undefined : { id: argoShip.id, name: argoShip.name, isYou: isArgoSession },
       onQueryChange: setQuery,
-      hasMore: personShips.hasNextPage,
-      isLoadingMore: personShips.isFetchingNextPage,
-      loadMore: () => { void personShips.fetchNextPage(); },
+      hasMore: ownerShips.hasNextPage,
+      isLoadingMore: ownerShips.isFetchingNextPage,
+      loadMore: () => { void ownerShips.fetchNextPage(); },
       ...(failed === undefined
         ? {}
         : {
             readFailure: {
               message: failed.error.message,
               onRetry: () => {
-                void personShips.refetch();
+                void ownerShips.refetch();
                 void argo.refetch();
               },
             },

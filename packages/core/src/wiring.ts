@@ -100,6 +100,7 @@ import { createAnswerPing, type AnswerPing } from './domain/messaging/answer-pin
 import { createCheckInbox, type CheckInbox } from './domain/messaging/check-inbox.js';
 import { createWatchWakeups, type WatchWakeups } from './domain/messaging/watch-wakeups.js';
 import { createDismissDelivery, type DismissDelivery } from './domain/messaging/dismiss-delivery.js';
+import { deliveryBatchAction, type DeliveryBatchAction } from './domain/messaging/delivery-batch-action.js';
 import { createMarkDone, type MarkDone } from './domain/messaging/mark-done.js';
 import { createMarkRead, type MarkRead } from './domain/messaging/mark-read.js';
 import type { WakeStreams } from './domain/messaging/ports.js';
@@ -202,6 +203,7 @@ import { createDeleteLabel, type DeleteLabel } from './domain/registry/delete-la
 import { createFindLabelValue, type FindLabelValue } from './domain/registry/find-label-value.js';
 import { createReadReportLog, type ReadReportLog } from './domain/registry/report-log.js';
 import { createWhoami, type Whoami } from './domain/registry/whoami.js';
+import { createIsDirectChild, type IsDirectChild } from './domain/registry/is-direct-child.js';
 import { createReadLastNamedOwner, type ReadLastNamedOwner } from './domain/registry/read-last-named-owner.js';
 import type { Clock } from './domain/shared/clock.js';
 import { createPing, type Ping } from './domain/shared/ping.js';
@@ -276,6 +278,7 @@ export interface UseCases {
   readOnBehalf: ReadOnBehalf;
   claimShip: ClaimShip;
   whoami: Whoami;
+  isDirectChild: IsDirectChild;
   readLastNamedOwner: ReadLastNamedOwner;
   report: Report;
   setStatement: SetStatement;
@@ -375,6 +378,8 @@ export interface UseCases {
   watchWakeups: WatchWakeups;
   dismissDelivery: DismissDelivery;
   resendDelivery: ResendDelivery;
+  dismissDeliveryBatch: DeliveryBatchAction;
+  resendDeliveryBatch: DeliveryBatchAction;
   markRead: MarkRead;
   markDone: MarkDone;
   replyToMessage: ReplyToMessage;
@@ -491,6 +496,8 @@ export function createUseCases(options: {
     flags: createPrismaFeatureFlagRepository(prisma),
   };
   const sealing = { sealer: aesGcmPayloadSealer, dataKeys: createFleetDataKeys({ sealings, vault: keyVault, sealer: aesGcmPayloadSealer, recoveryKeys: ageRecoveryKeys, clock, uow, ids }) };
+  const dismissDelivery = createDismissDelivery({ uow, clock, ids, readReach });
+  const resendDelivery = createResendDelivery({ uow, clock, ids, hasher: sha256Hasher, readReach, sealing });
 
   return {
     ping: createPing({ clock, fleets: createPrismaFleetCounter(prisma) }),
@@ -561,6 +568,7 @@ export function createUseCases(options: {
     readOnBehalf: createReadOnBehalf({ ships: createPrismaShipRepository(prisma) }),
     claimShip: createClaimShip({ uow, clock, ids, secrets }),
     whoami: createWhoami({ ships: createPrismaShipRepository(prisma) }),
+    isDirectChild: createIsDirectChild({ ships: createPrismaShipRepository(prisma) }),
     readLastNamedOwner: createReadLastNamedOwner({ ships: createPrismaShipRepository(prisma) }),
     report: createReport({ uow, clock, ids }),
     setStatement: createSetStatement({ uow, clock, ids }),
@@ -672,8 +680,10 @@ export function createUseCases(options: {
     pingShip: createPingShip({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     checkInbox: createCheckInbox({ uow }),
     watchWakeups: createWatchWakeups({ uow, wakeStreams }),
-    dismissDelivery: createDismissDelivery({ uow, clock, ids, readReach }),
-    resendDelivery: createResendDelivery({ uow, clock, ids, hasher: sha256Hasher, readReach, sealing }),
+    dismissDelivery,
+    resendDelivery,
+    dismissDeliveryBatch: (caller, input) => deliveryBatchAction(dismissDelivery, { caller, ...input }),
+    resendDeliveryBatch: (caller, input) => deliveryBatchAction(resendDelivery, { caller, ...input }),
     markRead: createMarkRead({ uow, clock }),
     markDone: createMarkDone({ uow, clock, ids }),
     replyToMessage: createReplyToMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),

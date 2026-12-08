@@ -1,0 +1,72 @@
+{
+  "task": "run-aeolus-fleet-2152-fix-03-78ae56-4-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2152",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "The ship summary uses one consistent name for the assigned or serving trierarch's computer across crew request, Location and Delivery.",
+      "met": true,
+      "evidence": "ship-header.stories.tsx: AssignedComputer; ship-location.test.ts: assigned and serving name cases."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The computer link retains its destination with or without the plugin, and status wording identifies the same computer.",
+      "met": true,
+      "evidence": "ship-header.stories.tsx: AssignedComputer and AssignedComputerWithoutPlugin cover the ID-based link and silent line; existing crew request and delivery status rendering are unchanged."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Hand crew and unknown serving trierarch retain the reported location, including OTHER; no session, plugin watcher and pull retain their existing meanings.",
+      "met": true,
+      "evidence": "ship-location.test.ts: fallback and no-location cases; ship-header.stories.tsx: HandCrewLocation and existing pull and watcher stories; ship-way.test.ts."
+    },
+    {
+      "id": "AC4",
+      "criterion": "A trierarch ship's own page does not display an alternate description next to its ship name, and its location kind and neighbouring details remain available.",
+      "met": true,
+      "evidence": "ship-header.stories.tsx: Trierarch asserts the alternate label is absent, Other is visible, and ship report and type remain visible."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2152_fix_03",
+  "step": 4,
+  "stage": "implement",
+  "decision": "done",
+  "summary": "Use the trierarch ship name consistently in the ship summary while preserving reported locations for hand crew.",
+  "commit": "a86c9ce5c3691d8ca605354aa3fd4c7c79f18cb7",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "skipped": 1,
+      "count": "7580/7581"
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Prisma schema loaded from src/adapters/prisma/schema.prisma.\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 597ms\n\n\nadded 899 packages in 17s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts."
+    }
+  ],
+  "notes": [
+    "Red regression: Trierarch story failed on the alternate label before code. All 60 ShipHeader stories passed after the fix. The full check:push passed, including 323 database integration tests, typecheck, lint, all unit tests and query plan checks.",
+    "No shared LocationTag, historical delivery text, machine identity, or existing crew request state wording changed. End-to-end scenarios were not run or changed."
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}

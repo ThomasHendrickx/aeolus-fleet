@@ -82,6 +82,12 @@ describe('timelineSentence', () => {
     expect(onScoutsPage(claimed).sentence).toBe('Claimed by a session on Device');
   });
 
+  it('names the claim’s trierarch rather than its reported location', () => {
+    const claimed = anEntry('ShipClaimed', { details: { location: 'DEVICE', locationDescription: 'machine-a', trierarchName: 'host-a' } });
+
+    expect(onScoutsPage(claimed)).toEqual({ sentence: 'Claimed by a session on host-a', tone: 'ok', icon: 'claimed' });
+  });
+
   it.each([
     ['released', 'Released by argo.'],
     ['deregistered', 'Its session deregistered.'],
@@ -188,11 +194,24 @@ describe('timelineSentence', () => {
     );
   });
 
-  it('says the ship received a message', () => {
-    expect(onScoutsPage(anEntry('MessageAccepted', { actor: planner, message: fromPlanner }))).toEqual({
+  it('names the other ship on each timeline for the same accepted direct message', () => {
+    // Given a message accepted from planner to scout.
+    const entry = anEntry('MessageAccepted', { actor: planner, message: fromPlanner });
+
+    // When each ship's timeline describes that event.
+    const received = onScoutsPage(entry);
+    const sent = timelineSentence(entry, { shipId: planner.id });
+
+    // Then each names the other ship and uses the corresponding direction.
+    expect(received).toEqual({
       sentence: 'Received a message from planner',
       tone: 'ended',
       icon: 'received',
+    });
+    expect({ sentence: plainText(sent.parts), tone: sent.tone, icon: sent.icon }).toEqual({
+      sentence: 'Sent a message to scout',
+      tone: 'ended',
+      icon: 'sent',
     });
   });
 
@@ -417,8 +436,8 @@ describe('timelineSentence', () => {
   });
 
   it('says the crew request was given back, why, and by which trierarch (#382)', () => {
-    expect(onScoutsPage(anEntry('CrewRequestGivenBack', { actor: argo, details: { reason: 'mac-mini: claude-code 2.1.293 refused claude-opus-5-5' } }))).toEqual({
-      sentence: 'Crew request given back: mac-mini: claude-code 2.1.293 refused claude-opus-5-5 by argo',
+    expect(onScoutsPage(anEntry('CrewRequestGivenBack', { actor: argo, details: { reason: 'mac-host-1: claude-code 2.1.293 refused claude-opus-5-5' } }))).toEqual({
+      sentence: 'Crew request given back: mac-host-1: claude-code 2.1.293 refused claude-opus-5-5 by argo',
       tone: 'waiting',
       icon: 'released',
     });

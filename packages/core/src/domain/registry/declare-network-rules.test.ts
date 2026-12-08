@@ -34,7 +34,7 @@ beforeEach(async () => {
   trierarchPlugin = await shipWithScopes({ registry, argo }, { name: 'trierarch-plugin', type: 'trierarch-plugin', scopes: ['labels:define', 'labels:assign'] });
   ({ labelId: squadronId } = unwrap(await registry.defineLabel(squadrons, { key: 'squadron', values: ['alpha', 'beta'] })));
   alpha = valueIdOf(core, { key: 'squadron', value: 'alpha' });
-  ({ labelId: trierarchId } = unwrap(await registry.defineLabel(trierarchPlugin, { key: 'trierarch', values: ['agent-host-1'] })));
+  ({ labelId: trierarchId } = unwrap(await registry.defineLabel(trierarchPlugin, { key: 'trierarch', values: ['linux-host-1'] })));
   declareNetworkRules = createDeclareNetworkRules({ uow: core.uow, clock: core.clock, ids: core.ids });
   core.state.events.length = 0;
 });
