@@ -7,6 +7,7 @@ import { useState } from 'react';
 
 import type { LiveState } from '../components/molecules/live-status';
 import { INBOX_KEY } from './inbox';
+import { SHIP_MESSAGE_CARD_KEY } from './ship-message-card';
 import { useIsReopening } from './live-updates';
 import { useTRPC } from './trpc';
 
@@ -430,10 +431,11 @@ export function createLiveFleetHandler(input: {
   const reloadAll = () => {
     reload(trpc.fleet.pathKey());
     reload(INBOX_KEY);
+    reload([SHIP_MESSAGE_CARD_KEY]);
   };
   // What the page kept from before it opened, read before the socket subscribed, may have missed an event.
   const reloadKeptReads = () => {
-    for (const queryKey of [trpc.fleet.pathKey(), INBOX_KEY]) {
+    for (const queryKey of [trpc.fleet.pathKey(), INBOX_KEY, [SHIP_MESSAGE_CARD_KEY]]) {
       for (const query of queryClient.getQueryCache().findAll({ queryKey, predicate: ({ state }) => state.dataUpdatedAt > 0 && state.dataUpdatedAt < openedAt })) {
         reload(query.queryKey);
       }
@@ -467,7 +469,8 @@ export function createLiveFleetHandler(input: {
       }
     }
     if (event.messageId !== null) {
-      reload(trpc.fleet.shipMessages.pathKey());
+      // Its card on a ship's Timeline: its delivery moved on.
+      reload([SHIP_MESSAGE_CARD_KEY, event.messageId]);
       // A delivery to a type waits for every ship of the type; an overdue one clears as its delivery moves on.
       reload(trpc.fleet.shipWay.pathKey());
       reload(trpc.fleet.message.queryKey({ messageId: event.messageId }));

@@ -218,7 +218,7 @@ export function placeNote(place: StuckPlace, read: { facts: PlaceFacts | undefin
 
 /** A ship's page with one of its messages open, where the drill-down opens a stuck delivery. */
 export function messagePathOn(shipId: string, messageId: string): string {
-  return `/ships/${shipId}?tab=messages&message=${messageId}`;
+  return `/ships/${shipId}?message=${messageId}`;
 }
 
 /** The first line of a payload, as a row shows it. */

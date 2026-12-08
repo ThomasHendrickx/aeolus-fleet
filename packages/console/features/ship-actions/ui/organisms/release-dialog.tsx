@@ -2,7 +2,7 @@
 
 import { CircleDashed, FileKey, KeyRound, Undo2 } from 'lucide-react';
 
-import { inFlightLine } from '../../../lib/ship-dialogs';
+import { inFlightLine } from '../../../../lib/ship-dialogs';
 import {
   AlertDialog,
   AlertDialogClose,
@@ -15,7 +15,7 @@ import {
   dialogSurface,
   InlineError,
 } from '@aeolus-fleet/ui';
-import { ConsequenceList, type Consequence } from '../../../components/molecules/consequence-list';
+import { ConsequenceList, type Consequence } from '../../../../components/molecules/consequence-list';
 
 interface ReleaseDialogProps {
   shipName: string;

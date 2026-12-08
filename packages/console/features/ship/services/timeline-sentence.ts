@@ -309,7 +309,8 @@ export function timelineSentence(entry: TimelineEntry, { shipId, ownerNames = ne
     case 'CrewStatusChanged': {
       const status = stringDetail(entry, 'status');
       return {
-        parts: [text(status === undefined ? 'Crew status changed' : `Crew ${status}`), ...by(entry.actor)],
+        // The trierarch that crews it reports the status: the request stands on it (docs/design/ship-page, view 3).
+        parts: [text(status === undefined ? 'Crew request status changed' : `Crew request ${status}`), ...(entry.actor ? [text(' on '), ship(entry.actor)] : [])],
         tone: status === 'crashed' ? 'attention' : 'active',
         icon: 'reported',
       };

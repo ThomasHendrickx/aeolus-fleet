@@ -136,7 +136,6 @@ const featuresInTheOldLayout = [
   'compose',
   'labels',
   'notices',
-  'ship-actions',
 ];
 
 const newFeatureLayout = 'packages/console/features/*/@(ui/@(atoms|molecules|organisms)|state|hooks|services)/**';

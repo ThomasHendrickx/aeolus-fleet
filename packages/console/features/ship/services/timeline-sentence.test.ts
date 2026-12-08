@@ -471,7 +471,7 @@ describe('timelineSentence', () => {
       icon: 'claimed',
     });
     expect(onScoutsPage(anEntry('CrewStatusChanged', { actor: argo, details: { status: 'running' } }))).toEqual({
-      sentence: 'Crew running by argo',
+      sentence: 'Crew request running on argo',
       tone: 'active',
       icon: 'reported',
     });

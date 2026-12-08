@@ -1,9 +1,8 @@
 'use client';
 
 import type { ListedShip, ShipDetail, ShipId } from '@aeolus-fleet/common';
-import { Archive, Copy, Ellipsis, Inbox, KeyRound, Pen, Radio, Shapes, SquarePen, UserMinus, UserPlus, UserX, type LucideIcon } from 'lucide-react';
-import Link from 'next/link';
-import { Fragment, useState, type ComponentType, type ReactNode } from 'react';
+import { Archive, Copy, Inbox, KeyRound, Pen, Radio, Shapes, SquarePen, UserMinus, UserPlus, UserX } from 'lucide-react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 
 import {
   useFleetLabels,
@@ -25,44 +24,18 @@ import { useRemoveMember, useSquadrons } from '../../../lib/squadrons-api';
 import type { Squadron } from '../../../lib/squadrons-schemas';
 import { otherMembersOfRole } from '../../../lib/squadrons-view';
 import { isUnclaimedPromptOut } from '../../../lib/starting-prompt';
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger, showToast } from '@aeolus-fleet/ui';
+import { showToast } from '@aeolus-fleet/ui';
 import type { StartingPromptDialogState } from '../../../components/organisms/starting-prompt-dialog';
+import { ShipActionList, type ShipAction, type ShipActionFailure, type ShipActionsLayout } from '../ui/organisms/ship-action-list';
 
 // Dialogs load when first opened, not with the page.
-const ReleaseDialog = lazyDialog(() => import('./release-dialog').then((module) => module.ReleaseDialog), (props) => props.isOpen);
+const ReleaseDialog = lazyDialog(() => import('../ui/organisms/release-dialog').then((module) => module.ReleaseDialog), (props) => props.isOpen);
 const RemoveMemberDialog = lazyDialog(() => import('../../../components/organisms/remove-member-dialog').then((module) => module.RemoveMemberDialog), (props) => props.isOpen);
-const RenameDialog = lazyDialog(() => import('./rename-dialog').then((module) => module.RenameDialog), (props) => props.isOpen);
-const RetireDialog = lazyDialog(() => import('./retire-dialog').then((module) => module.RetireDialog), (props) => props.isOpen);
+const RenameDialog = lazyDialog(() => import('../ui/organisms/rename-dialog').then((module) => module.RenameDialog), (props) => props.isOpen);
+const RetireDialog = lazyDialog(() => import('../ui/organisms/retire-dialog').then((module) => module.RetireDialog), (props) => props.isOpen);
 const StartingPromptDialog = lazyDialog(() => import('../../../components/organisms/starting-prompt-dialog').then((module) => module.StartingPromptDialog), (props) => props.isOpen);
 
 type OpenDialog = 'release' | 'recrew' | 'retire' | 'rename' | 'prompt' | 'remove' | undefined;
-
-/**
- * Where a ship's actions show: buttons on its page; the row menu of FleetTable,
- * a DropdownMenu on desktop and a bottom Sheet on phone; or the one next step
- * in a row's Report cell.
- */
-export type ShipActionsLayout = 'buttons' | 'menu' | 'sheet' | 'next';
-
-/** One action: its button label, its menu label, and what it does. */
-interface ShipAction {
-  key: string;
-  label: string;
-  menuLabel: string;
-  /** Its mark in the row menu and sheet (docs/design/png/FleetTable.png). */
-  icon: LucideIcon;
-  testId: string;
-  onSelect?: () => void;
-  href?: string;
-  isDisabled?: boolean;
-  isLoading?: boolean;
-  isDestructive?: boolean;
-  isPrimary?: boolean;
-  /** Menus only: Message, Copy ship id and Open inbox are not buttons on the ship page. */
-  isMenuOnly?: boolean;
-  /** What the session must be allowed to offer it; none for what only reads (Copy ship id, Open inbox, Open squadron). */
-  needs?: 'canManage' | 'canSend';
-}
 
 type Member = Squadron['members'][number];
 
@@ -80,7 +53,12 @@ interface ShipActionsProps {
   layout?: ShipActionsLayout;
   compose: ComposeSlot;
   crewLineFlow: CrewLineFlowSlot;
+  /** The ship has a problem (docs/design/ship-page, view 3): what crews it anew is the page's primary button. */
+  isCrewActionPrimary?: boolean;
 }
+
+/** The dialogs that read the ship's counts before they open, so their numbers are exact. */
+const COUNTED_DIALOGS: ReadonlySet<OpenDialog> = new Set<OpenDialog>(['release', 'recrew', 'retire', 'remove']);
 
 /** Where a crewed ship's session runs, as the release dialog names it. */
 function sessionLocationOf(ship: ListedShip): string | null {
@@ -102,8 +80,11 @@ function sessionLocationOf(ship: ListedShip): string | null {
  * inbox and Copy ship id; a retired ship Copy ship id. Ping needs no
  * confirm, and while a ping waits it shows that one instead of sending
  * another. A dialog reads the ship's counts first and opens once it has them,
- * so its numbers are exact and a retire never skips the typed confirm. A new
- * or re-crewed prompt shows once, in the StartingPromptDialog.
+ * so its numbers are exact and a retire never skips the typed confirm; its
+ * button shows it is working from the press until the dialog opens, and says
+ * so under the buttons when the counts cannot be read. A new or re-crewed
+ * prompt shows once, in the StartingPromptDialog. A release, a rename and a
+ * retire that worked each say so in a Toast.
  *
  * With squadrons (docs/design/console-conventions.md, "Squadrons"): a flagship offers
  * only Open squadron, since retiring, releasing or renaming it would break its
@@ -120,7 +101,7 @@ function sessionLocationOf(ship: ListedShip): string | null {
  * Open squadron. The viewer ship itself offers only Copy ship id: it is never
  * released, retired, renamed or pinged, and receives nothing (decision 0022).
  */
-export function ShipActions({ ship, layout = 'buttons', compose, crewLineFlow: CrewLineFlow }: ShipActionsProps) {
+export function ShipActions({ ship, layout = 'buttons', compose, crewLineFlow: CrewLineFlow, isCrewActionPrimary = false }: ShipActionsProps) {
   const connection = useSquadronsConnection();
   const squadrons = useSquadrons();
   const squadron = squadrons.data?.find(
@@ -135,7 +116,7 @@ export function ShipActions({ ship, layout = 'buttons', compose, crewLineFlow: C
   return (
     <CrewLineFlow of={squadron && member ? { squadronId: squadron.id, member, ship: memberDetail.data ?? undefined } : undefined}>
       {(crewLine) => (
-        <ShipActionsOf ship={ship} layout={layout} compose={compose} squadron={squadron} member={member} isMembershipPending={isMembershipPending} crewLine={crewLine} />
+        <ShipActionsOf ship={ship} layout={layout} compose={compose} squadron={squadron} member={member} isMembershipPending={isMembershipPending} crewLine={crewLine} isCrewActionPrimary={isCrewActionPrimary} />
       )}
     </CrewLineFlow>
   );
@@ -150,6 +131,7 @@ function ShipActionsOf({
   member,
   isMembershipPending,
   crewLine,
+  isCrewActionPrimary,
 }: {
   ship: ListedShip;
   layout: ShipActionsLayout;
@@ -158,6 +140,7 @@ function ShipActionsOf({
   member: Member | undefined;
   isMembershipPending: boolean;
   crewLine: { isReady: boolean; start: () => void; dialog: ReactNode };
+  isCrewActionPrimary: boolean;
 }) {
   const access = useAccess();
   const [dialog, setDialog] = useState<OpenDialog>();
@@ -172,8 +155,20 @@ function ShipActionsOf({
   const [typedName, setTypedName] = useState('');
   const isNameTaken = useIsShipNameTaken(dialog === 'rename' ? typedName : '');
   const labels = useFleetLabels();
-  const counted = useShip(dialog === 'release' || dialog === 'recrew' || dialog === 'retire' || dialog === 'remove' ? ship.id : undefined);
+  const counted = useShip(COUNTED_DIALOGS.has(dialog) ? ship.id : undefined);
   const removeMember = useRemoveMember();
+  // From the press until its dialog opens, the button shows it is reading the counts.
+  const isCounting = (asked: OpenDialog) => dialog === asked && counted.data === undefined && !counted.isError;
+  const failure: ShipActionFailure | undefined =
+    COUNTED_DIALOGS.has(dialog) && counted.isError
+      ? {
+          title: `Couldn’t read ${ship.name}’s deliveries`,
+          description: `${counted.error.message} Nothing changed.`,
+          onRetry: () => {
+            void counted.refetch();
+          },
+        }
+      : undefined;
 
   const close = () => {
     setDialog(undefined);
@@ -253,34 +248,34 @@ function ShipActionsOf({
       onSelect: crewLine.start,
       needs: 'canManage',
       isDisabled: !crewLine.isReady,
-      isPrimary: member.health === 'silent',
+      isPrimary: member.health === 'silent' || isCrewActionPrimary,
     });
     if (ship.status === 'crewed') {
-      actions.push({ key: 'release', label: 'Release', menuLabel: 'Release ship…', icon: UserX, testId: 'fleet-ship-release', onSelect: open('release'), needs: 'canManage' });
+      actions.push({ key: 'release', label: 'Release…', menuLabel: 'Release ship…', icon: UserX, testId: 'fleet-ship-release', onSelect: open('release'), isLoading: isCounting('release'), isSetApart: true, needs: 'canManage' });
     }
     if (squadron.state === 'sailing' || squadron.state === 'standing-down') {
-      actions.push({ key: 'remove', label: 'Remove from squadron', menuLabel: 'Remove from squadron…', icon: UserMinus, testId: 'fleet-ship-remove', onSelect: open('remove'), isDestructive: true, needs: 'canManage' });
+      actions.push({ key: 'remove', label: 'Remove from squadron…', menuLabel: 'Remove from squadron…', icon: UserMinus, testId: 'fleet-ship-remove', onSelect: open('remove'), isLoading: isCounting('remove'), isDestructive: true, isSetApart: true, needs: 'canManage' });
     }
   } else {
     actions.push(message, copy);
     if (ship.status === 'awaitingCrew') {
-      actions.push({ key: 'prompt', label: 'Get starting prompt', menuLabel: 'Get starting prompt…', icon: KeyRound, testId: 'fleet-ship-prompt', onSelect: requestPrompt, needs: 'canManage' });
+      actions.push({ key: 'prompt', label: 'Get starting prompt', menuLabel: 'Get starting prompt…', icon: KeyRound, testId: 'fleet-ship-prompt', onSelect: requestPrompt, isPrimary: isCrewActionPrimary, needs: 'canManage' });
     } else {
       actions.push(
         ...pings,
-        { key: 'recrew', label: 'Re-crew', menuLabel: 'Re-crew…', icon: UserPlus, testId: 'fleet-ship-recrew', onSelect: open('recrew'), needs: 'canManage' },
-        { key: 'release', label: 'Release', menuLabel: 'Release ship…', icon: UserX, testId: 'fleet-ship-release', onSelect: open('release'), needs: 'canManage' },
+        { key: 'recrew', label: 'Re-crew…', menuLabel: 'Re-crew…', icon: UserPlus, testId: 'fleet-ship-recrew', onSelect: open('recrew'), isLoading: isCounting('recrew'), isPrimary: isCrewActionPrimary, needs: 'canManage' },
+        { key: 'release', label: 'Release…', menuLabel: 'Release ship…', icon: UserX, testId: 'fleet-ship-release', onSelect: open('release'), isLoading: isCounting('release'), isSetApart: true, needs: 'canManage' },
       );
     }
     actions.push(
-      { key: 'rename', label: 'Rename', menuLabel: 'Rename…', icon: Pen, testId: 'fleet-ship-rename', onSelect: open('rename'), needs: 'canManage' },
-      { key: 'retire', label: 'Retire', menuLabel: 'Retire ship…', icon: Archive, testId: 'fleet-ship-retire', onSelect: open('retire'), isDestructive: true, needs: 'canManage' },
+      { key: 'rename', label: 'Rename…', menuLabel: 'Rename…', icon: Pen, testId: 'fleet-ship-rename', onSelect: open('rename'), needs: 'canManage' },
+      { key: 'retire', label: 'Retire…', menuLabel: 'Retire ship…', icon: Archive, testId: 'fleet-ship-retire', onSelect: open('retire'), isLoading: isCounting('retire'), isDestructive: true, isSetApart: true, needs: 'canManage' },
     );
   }
 
   return (
     <>
-      <ActionsIn layout={layout} ship={ship} actions={allowedActions(actions, access)} />
+      <ShipActionList layout={layout} shipName={ship.name} actions={allowedActions(actions, access)} failure={failure} />
       <ReleaseDialog
         shipName={ship.name}
         sessionLocation={sessionLocationOf(ship)}
@@ -307,7 +302,15 @@ function ShipActionsOf({
               },
             );
           } else {
-            releaseShip.mutate({ shipId: ship.id }, { onSuccess: close });
+            releaseShip.mutate(
+              { shipId: ship.id },
+              {
+                onSuccess: () => {
+                  close();
+                  showToast({ title: `Released ${ship.name}`, description: 'It awaits crew.', tone: 'success' });
+                },
+              },
+            );
           }
         }}
       />
@@ -324,7 +327,15 @@ function ShipActionsOf({
         isPending={retireShip.isPending}
         error={retireShip.error?.message}
         onConfirm={() => {
-          retireShip.mutate({ shipId: ship.id }, { onSuccess: close });
+          retireShip.mutate(
+            { shipId: ship.id },
+            {
+              onSuccess: () => {
+                close();
+                showToast({ title: `Retired ${ship.name}`, description: 'Its page is read-only now.', tone: 'success' });
+              },
+            },
+          );
         }}
         labelLines={labels.data === undefined ? undefined : retireLabelLines(retiredLabelsOf(ship, { labels: labels.data }))}
       />
@@ -361,7 +372,15 @@ function ShipActionsOf({
         isPending={renameShip.isPending}
         error={renameShip.error?.message}
         onSubmit={(name) => {
-          renameShip.mutate({ shipId: ship.id, name }, { onSuccess: close });
+          renameShip.mutate(
+            { shipId: ship.id, name },
+            {
+              onSuccess: () => {
+                close();
+                showToast({ title: `Renamed ${ship.name} to ${name}`, tone: 'success' });
+              },
+            },
+          );
         }}
       />
       <StartingPromptDialog
@@ -390,132 +409,4 @@ function ShipActionsOf({
 /** The actions the console session may offer: those it holds the scope for. */
 function allowedActions(actions: readonly ShipAction[], access: Access): ShipAction[] {
   return actions.filter((action) => action.needs === undefined || access[action.needs]);
-}
-
-/** Buttons, ghost for Rename and the destructive ones, as the ship page shows them. */
-function ActionButton({ action, className }: { action: ShipAction; className?: string }) {
-  const variant = action.isPrimary ? 'primary' : action.isDestructive || action.key === 'rename' ? 'ghost' : 'secondary';
-  if (action.href !== undefined) {
-    return (
-      <Button size="xs" variant={variant} nativeButton={false} data-testid={action.testId} className={className} render={<Link href={action.href} />}>
-        {action.label}
-      </Button>
-    );
-  }
-  return (
-    <Button size="xs" variant={variant} data-testid={action.testId} disabled={action.isDisabled} isLoading={action.isLoading} className={className} onClick={action.onSelect}>
-      {action.label}
-    </Button>
-  );
-}
-
-/**
- * Where a menu or sheet draws a separator before an action, as
- * docs/design/png/FleetTable.png groups them: after the menu-only actions
- * (Message, Copy ship id), and before the destructive one.
- */
-function startsGroup(actions: readonly ShipAction[], index: number): boolean {
-  const before = actions[index - 1];
-  const action = actions[index];
-  if (before === undefined || action === undefined) {
-    return false;
-  }
-  return (before.isMenuOnly === true && action.isMenuOnly !== true) || (action.isDestructive === true && before.isDestructive !== true);
-}
-
-/** The ship's actions in the layout asked for: buttons, a row menu or sheet, or the row's one next step. */
-function ActionsIn({ layout, ship, actions }: { layout: ShipActionsLayout; ship: ListedShip; actions: readonly ShipAction[] }): ReactNode {
-  if (layout === 'next') {
-    // At most one next step: a starting prompt for a ship awaiting crew, a new crew line for a silent member.
-    const next = actions.find((action) => action.key === 'prompt' || (action.key === 'crew-line' && action.isPrimary === true));
-    if (next === undefined) {
-      return null;
-    }
-    // The fleet overview's list draws the starting prompt as plain muted words in the Report cell (docs/design/fleet-overview).
-    if (next.key === 'prompt') {
-      return (
-        <Button size="xs" variant="ghost" data-testid={next.testId} disabled={next.isDisabled} isLoading={next.isLoading} className="-ml-2 font-normal text-muted-foreground max-sm:h-(--size-control-touch) max-sm:text-body-touch" onClick={next.onSelect}>
-          Get the starting prompt
-        </Button>
-      );
-    }
-    // On phone the next step is a full-width touch target (docs/design/console-conventions.md, "Components: which one").
-    return <ActionButton action={{ ...next, isPrimary: false }} className="max-sm:h-(--size-control-touch) max-sm:w-full max-sm:text-body-touch" />;
-  }
-  if (layout === 'buttons') {
-    const shown = actions.filter((action) => action.isMenuOnly !== true);
-    return shown.length === 0 ? null : (
-      <div className="flex flex-wrap items-center justify-end gap-2 max-sm:justify-start">
-        {shown.map((action) => (
-          <ActionButton key={action.key} action={action} />
-        ))}
-      </div>
-    );
-  }
-  const trigger = (
-    <Button size={layout === 'sheet' ? 'touch' : 'xs'} variant="ghost" isIconOnly aria-label={`Actions for ${ship.name}`} icon={<Ellipsis />} data-testid="fleet-actions" />
-  );
-  if (layout === 'sheet') {
-    return (
-      <Sheet>
-        <SheetTrigger render={trigger} />
-        <SheetContent side="bottom" data-testid="fleet-row-sheet">
-          <SheetHeader>
-            <SheetTitle>{ship.name}</SheetTitle>
-          </SheetHeader>
-          <ul className="flex flex-col pb-2">
-            {actions.map((action, index) => (
-              <li key={action.key} className={startsGroup(actions, index) ? 'mt-1 border-t border-border pt-1' : undefined}>
-                <SheetClose
-                  render={
-                    action.href === undefined ? (
-                      <button type="button" disabled={action.isDisabled} onClick={action.onSelect} />
-                    ) : (
-                      <Link href={action.href} />
-                    )
-                  }
-                  data-testid={action.testId}
-                  className={`flex h-(--size-control-touch) w-full items-center gap-3 px-4 text-left text-body-touch disabled:opacity-45 [&_svg]:size-(--size-icon) [&_svg]:shrink-0 ${action.isDestructive ? 'text-destructive-text' : 'text-foreground'}`}
-                >
-                  <action.icon aria-hidden />
-                  {action.menuLabel.replace(/…$/, '')}
-                </SheetClose>
-              </li>
-            ))}
-          </ul>
-          <div className="px-4 pb-4">
-            <SheetClose render={<Button size="touch" className="w-full" />}>Cancel</SheetClose>
-          </div>
-        </SheetContent>
-      </Sheet>
-    );
-  }
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger render={trigger} />
-      <DropdownMenuContent>
-        {actions.map((action, index) => (
-          <Fragment key={action.key}>
-            {startsGroup(actions, index) ? <DropdownMenuSeparator /> : null}
-            {action.href === undefined ? (
-              <DropdownMenuItem
-                data-testid={action.testId}
-                disabled={action.isDisabled}
-                variant={action.isDestructive ? 'destructive' : 'default'}
-                onClick={action.onSelect}
-              >
-                <action.icon aria-hidden />
-                {action.menuLabel}
-              </DropdownMenuItem>
-            ) : (
-              <DropdownMenuItem data-testid={action.testId} render={<Link href={action.href} />}>
-                <action.icon aria-hidden />
-                {action.menuLabel}
-              </DropdownMenuItem>
-            )}
-          </Fragment>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
 }

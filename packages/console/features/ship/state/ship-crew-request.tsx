@@ -1,10 +1,9 @@
 'use client';
 
 import type { ComputerSide, ShipDetail, TimelineEntry } from '@aeolus-fleet/common';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { shipLoginOf } from '../../../lib/api-key-logins';
-import { usageLinkOf } from '../../../lib/usage-link';
 import { lazyDialog } from '../../../lib/lazy-dialog';
 import { useAccess } from '../../../lib/access';
 import { crewRequestStage, releaseSteps, statusChangedAt, type CrewRequestStage } from '../../../lib/crew-request';
@@ -34,10 +33,11 @@ function sessionLocationOf(ship: ShipDetail, servedBy: ComputerSide | null | und
  * request with no settings, or with the trierarch plugin on opens the form
  * for its settings, which Edit opens again with the settings held; Restart writes the held settings again as a new
  * version, Remove request deletes an unassigned request, and Release removes
- * the request, then ends a hand crew's lease. Nothing for argo, the viewer
- * ship or a retired ship, which never hold one.
+ * the request, then ends a hand crew's lease. `deliveryWay` is how its
+ * messages reach it, shown as the card's Delivery row. Nothing for argo, the
+ * viewer ship or a retired ship, which never hold one.
  */
-export function ShipCrewRequest({ ship, timeline, now, servedBy }: { ship: ShipDetail; timeline: readonly TimelineEntry[]; now: Date; servedBy?: ComputerSide | null }) {
+export function ShipCrewRequest({ ship, timeline, now, servedBy, deliveryWay }: { ship: ShipDetail; timeline: readonly TimelineEntry[]; now: Date; servedBy?: ComputerSide | null; deliveryWay?: ReactNode }) {
   const access = useAccess();
   const plugin = useTrierarchPluginSettings();
   const hasTrierarchs = plugin.data !== undefined && plugin.data.state !== 'none';
@@ -143,7 +143,7 @@ export function ShipCrewRequest({ ship, timeline, now, servedBy }: { ship: ShipD
         canManage={access.canManage}
         isAwaitingCrew={ship.status === 'awaitingCrew'}
         hasTrierarchs={hasTrierarchs}
-        {...(hasTrierarchs ? { usageHref: usageLinkOf({ ship: ship.id }) } : {})}
+        {...(deliveryWay === undefined ? {} : { deliveryWay })}
         busy={stage.kind === 'none' && plugin.isPending ? 'request' : busy}
         error={error}
         guard={request?.guard}

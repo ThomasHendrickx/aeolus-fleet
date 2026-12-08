@@ -3,6 +3,7 @@ import { expect, waitFor, within } from 'storybook/test';
 
 import { MACHINE_LABELS, MACHINE_VALUES, OUT_OF_CREDIT_AT } from '../../../../lib/fixtures/machines.fixtures';
 import { ARGO, minutesAgo, NOW, PLANNER } from '../../../../lib/fixtures/ship-page.fixtures';
+import { ShipWayLines } from '../molecules/ship-way-lines';
 import { CrewRequestCard } from './crew-request-card';
 
 const TRIERARCH = { ...PLANNER, name: 'trierarch-mac' };
@@ -66,14 +67,14 @@ export const NeedsCrewWithPlugin: Story = {
 };
 export const WaitingForAssignment: Story = { args: { stage: { kind: 'needsCrew', requestedAt: minutesAgo(1), reason: null }, hasTrierarchs: true, settingsRows: ROWS, onEdit: () => undefined } };
 export const RunningWithPlugin: Story = { args: { ...Running.args, hasTrierarchs: true, settingsRows: ROWS, onEdit: () => undefined } };
-/** A request that names no MCP server: the row says None, as Squadron does. */
+/** A request that names no MCP server: it reads in the Not set line, as Squadron does, never as a row of its own. */
 export const RunningWithoutMcpServers: Story = {
   args: {
     ...RunningWithPlugin.args,
     settingsRows: ROWS.map((row) => (row.label === 'MCP servers' ? { ...row, value: null } : row)),
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('MCP servers').parentElement).toHaveTextContent('None');
+    await expect(within(canvasElement).getByTestId('crew-request-not-set')).toHaveTextContent('Not set: Sub-repositories · MCP servers · Squadron');
   },
 };
 export const CrashedWithPlugin: Story = { args: { ...Crashed.args, hasTrierarchs: true, settingsRows: ROWS, onEdit: () => undefined } };
@@ -128,19 +129,36 @@ export const NoKey: Story = {
   },
 };
 
-/** With the plugin the card links to the Usage page filtered to this ship. */
-export const RunningWithUsageLink: Story = {
-  args: { ...RunningWithPlugin.args, usageHref: '/usage?ship=shp_01j9k2t4qzr3a9w6m2v5n7sa01' },
+/**
+ * The card on the Setup tab (docs/design/ship-page, view 4): every setting that
+ * is set as a row, who requested it and when, how its deliveries reach it, and
+ * the settings that hold nothing in one "Not set:" line. Usage is the header's.
+ */
+export const OnTheSetupTab: Story = {
+  args: {
+    ...RunningWithPlugin.args,
+    requestedBy: PLANNER,
+    settingsRows: [...ROWS.filter((row) => row.label !== 'MCP servers'), { label: 'MCP servers', value: null, isMono: true }, { label: 'Rule set', value: null }],
+    deliveryWay: <ShipWayLines lines={[{ icon: 'computer', tone: 'neutral', text: 'Trierarch on trierarch-mac' }]} />,
+  },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTestId('crew-request-usage')).toHaveAttribute('href', '/usage?ship=shp_01j9k2t4qzr3a9w6m2v5n7sa01');
+    const canvas = within(canvasElement);
+    await expect(canvas.getByTestId('crew-request-requested-by')).toHaveTextContent(/^planner · /);
+    await expect(canvas.getByTestId('crew-request-delivery')).toHaveTextContent('Trierarch on trierarch-mac');
+    await expect(canvas.getByTestId('crew-request-not-set')).toHaveTextContent('Not set: Sub-repositories · Squadron · MCP servers · Rule set');
+    await expect(canvas.getByRole('button', { name: 'Edit…' })).toBeVisible();
+    await expect(canvas.queryByTestId('crew-request-usage')).toBeNull();
   },
 };
+export const OnTheSetupTabPhone: Story = { ...OnTheSetupTab, globals: { viewport: { value: 'mobile1' } } };
+export const OnTheSetupTabDark: Story = { ...OnTheSetupTab, globals: { theme: 'dark' } };
 
-/** Without the plugin there is no Usage link. */
-export const RunningWithoutUsageLink: Story = {
-  args: { ...Running.args },
+/** argo's own request reads "you"; a request with nothing unset has no Not set line. */
+export const RequestedByYou: Story = {
+  args: { ...Running.args, hasTrierarchs: true, settingsRows: ROWS.filter((row) => row.value !== null || (row.repositories?.length ?? 0) > 0), onEdit: () => undefined },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).queryByTestId('crew-request-usage')).toBeNull();
+    await expect(within(canvasElement).getByTestId('crew-request-requested-by')).toHaveTextContent(/^you · /);
+    await expect(within(canvasElement).queryByTestId('crew-request-not-set')).toBeNull();
   },
 };
 
@@ -148,13 +166,14 @@ export const RunningWithoutUsageLink: Story = {
 const withRepositories = (main: { repository: string; ref?: string }, subRepositories: readonly { repository: string; ref?: string }[]) =>
   ROWS.map((row) => (row.label === 'Main repository' ? { ...row, repositories: [main] } : row.label === 'Sub-repositories' ? { ...row, repositories: subRepositories } : row));
 
-/** Main repository only: a chip, and Sub-repositories None (docs/design/ship-repositories, ship board 1). */
+/** Main repository only: a chip, and Sub-repositories in the Not set line (docs/design/ship-repositories, ship board 1; docs/design/ship-page, view 4). */
 export const MainRepositoryOnly: Story = {
   args: { ...RunningWithPlugin.args },
   play: async ({ canvasElement }) => {
     const card = within(canvasElement);
     await expect(card.getByTestId('crew-request-main-repository')).toHaveTextContent('aeolus-fleet');
-    await expect(card.getByTestId('crew-request-sub-repositories')).toHaveTextContent('None');
+    await expect(card.queryByTestId('crew-request-sub-repositories')).toBeNull();
+    await expect(card.getByTestId('crew-request-not-set')).toHaveTextContent('Sub-repositories');
   },
 };
 /** One sub-repository (board 2). */
@@ -221,7 +240,7 @@ export const GuardRunning: Story = {
 };
 export const GuardRefusals: Story = {
   args: { ...GuardRunning.args, guard: { ...GUARD, refusals: 3 } },
-  play: async ({ canvasElement }) => { await expect(within(canvasElement).getByTestId('crew-request-refusals')).toHaveTextContent('3, see session activity'); await checkGuardLayout(within(canvasElement).getByTestId('crew-request')); },
+  play: async ({ canvasElement }) => { await expect(within(canvasElement).getByTestId('crew-request-refusals')).toHaveTextContent('3, see the Timeline’s tool calls'); await checkGuardLayout(within(canvasElement).getByTestId('crew-request')); },
 };
 export const GuardUnknownRuleSet: Story = {
   args: { ...NeedsCrewWithPlugin.args, settingsRows: GUARDED_ROWS, stage: { kind: 'needsCrew', requestedAt: minutesAgo(4), reason: 'rule set unknown: no-push' } },

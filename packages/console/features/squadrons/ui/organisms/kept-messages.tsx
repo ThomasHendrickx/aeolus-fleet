@@ -47,7 +47,7 @@ export function KeptMessages({ messages, state, error, onRetry, flagshipId, now 
           {messages.map((message) => (
             <li key={message.deliveryId} data-testid="kept-message">
               <Link
-                href={`/ships/${flagshipId}?tab=messages&message=${message.messageId}`}
+                href={`/ships/${flagshipId}?message=${message.messageId}`}
                 className="flex items-center gap-3 px-3 py-2.5 hover:bg-accent"
               >
                 <span className="flex min-w-0 grow flex-col gap-0.5">
