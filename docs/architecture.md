@@ -280,7 +280,7 @@ The parts below, plus the gateway in its own repository (decision 0049). The pac
 Layers, not folders (the code shows the folders):
 
 - `core/src/domain`: domain, use cases, ports, per context (`registry`, `messaging`, `identity`, `shared`). Other contexts import a context only through its `public.ts`.
-- `core/src/adapters`: everything that touches a technology, one folder each (Prisma, tRPC, HTTP, CLI, crypto, KMS, telemetry, REST, MCP). Depends on `src/domain`, never the reverse. REST and MCP go through the tRPC router.
+- `core/src/adapters`: everything that touches a technology, one folder each (Prisma, tRPC, HTTP, CLI, crypto, KMS, S3, telemetry, REST, MCP). Depends on `src/domain`, never the reverse. REST and MCP go through the tRPC router.
 - Composition: the server's entry points build the adapters and inject them into the use cases.
 - `console`: reaches the server only through the tRPC router and imports only its type. Shared code (`components/`, `lib/`) never imports a feature, and no feature imports another.
 - Every repository call takes a fleet scope (exception: decision 0007).
