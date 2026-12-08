@@ -2,9 +2,9 @@
 
 import type { ReactNode } from 'react';
 
-import { Select, SelectContent, SelectItem, SelectTrigger } from '../../../../components/atoms/select';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '../atoms/select';
 import { classNames } from '@aeolus-fleet/ui';
-import { ALL, pickedAfter, pickedSummary, shownPicks } from '../../services/filter-pick';
+import { ALL, pickedAfter, pickedSummary, shownPicks } from '../../lib/filter-pick';
 
 export interface FilterSelectProps {
   /** The filter's name, muted before what is picked: "State". */
@@ -16,6 +16,8 @@ export interface FilterSelectProps {
   onPickedChange: (picked: string[]) => void;
   /** How many ships each value holds, and All, at the end of each row (docs/design/fleet-overview); none draws no counts. */
   counts?: { total: number; of: Readonly<Record<string, number>> };
+  /** What nothing picked reads as: "All" unless the filter has its own word, such as the Timeline's "Everything". */
+  allWord?: string;
   /** A value as its row shows it, such as a state's icon and word in its tone; its word without one. */
   renderItem?: (value: string, word: string) => ReactNode;
   size?: 'sm' | 'touch';
@@ -31,13 +33,14 @@ function Count({ value }: { value: number | undefined }) {
 }
 
 /**
- * An overview filter that picks several values (#815): the themed Select
+ * A filter that picks several values (#815), as the overview's and a ship's
+ * Timeline show it (docs/design/ship-page, view 2): the themed Select
  * (docs/design/png/Select.png), open until dismissed, each value checked
  * when picked, All checked while nothing is. The trigger names the one value
  * picked or counts several, in the pill the Labels button counts with. With
  * counts, each row says how many ships it holds, its check at the start.
  */
-export function FilterSelect({ label, items, picked, onPickedChange, counts, renderItem, size = 'sm', valueClassName, className, testId }: FilterSelectProps) {
+export function FilterSelect({ label, items, picked, onPickedChange, counts, allWord = 'All', renderItem, size = 'sm', valueClassName, className, testId }: FilterSelectProps) {
   const summary = pickedSummary(picked, items);
   const indicator = counts === undefined ? 'end' : 'start';
   return (
@@ -57,13 +60,13 @@ export function FilterSelect({ label, items, picked, onPickedChange, counts, ren
               <span className="sr-only"> picked</span>
             </span>
           ) : (
-            <span className={classNames('font-medium', summary.kind === 'one' ? valueClassName : undefined)}>{summary.kind === 'one' ? summary.word : 'All'}</span>
+            <span className={classNames('font-medium', summary.kind === 'one' ? valueClassName : undefined)}>{summary.kind === 'one' ? summary.word : allWord}</span>
           )}
         </span>
       </SelectTrigger>
       <SelectContent className={counts === undefined ? undefined : 'min-w-55'}>
         <SelectItem value={ALL} indicator={indicator}>
-          All
+          {allWord}
           <Count value={counts?.total} />
         </SelectItem>
         {counts === undefined ? null : <div role="separator" className="-mx-1 my-1 h-px bg-border" />}

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 
-import { DISCARDED, PR_READY } from '../../../../lib/fixtures/inbox.fixtures';
+import { DISCARDED, PR_READY } from '../../lib/fixtures/inbox.fixtures';
 import { MessageBody } from './message-body';
 
 const meta = {

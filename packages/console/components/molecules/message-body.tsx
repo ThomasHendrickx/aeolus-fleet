@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { Button, classNames } from '@aeolus-fleet/ui';
-import type { Block, Inline } from '../../../../lib/message-document';
+import type { Block, Inline } from '../../lib/message-document';
 
 /*
  * The parsed body has no ids: its parts are keyed by their place in it, which
@@ -106,9 +106,11 @@ function Blocks({ blocks }: { blocks: readonly Block[] }) {
 /**
  * A message's body as the web app's server laid it out (lib/message-text.ts):
  * paragraphs, lists, code and links, never HTML. A body over 12 lines folds
- * behind Show all.
+ * behind Show all. The inbox reads it at ease; a ship's Timeline card sets
+ * its blocks closer (`isCompact`). `area` names where it shows, for its test
+ * ids.
  */
-export function MessageBody({ blocks, lineCount, className }: { blocks: readonly Block[]; lineCount: number; className?: string }) {
+export function MessageBody({ blocks, lineCount, isCompact = false, area = 'inbox', className }: { blocks: readonly Block[]; lineCount: number; isCompact?: boolean; area?: string; className?: string }) {
   const isLong = lineCount > FOLD_AFTER_LINES;
   const [isShown, setIsShown] = useState(false);
   if (blocks.length === 0) {
@@ -118,10 +120,11 @@ export function MessageBody({ blocks, lineCount, className }: { blocks: readonly
   return (
     <div className={classNames('flex flex-col gap-2', className)}>
       <div
-        data-testid="inbox-message-body"
+        data-testid={`${area}-message-body`}
         data-folded={isFolded ? 'true' : undefined}
         className={classNames(
-          'flex flex-col gap-3 text-prose text-foreground [overflow-wrap:anywhere] max-sm:text-body-touch',
+          'flex flex-col text-prose text-foreground [overflow-wrap:anywhere] max-sm:text-body-touch',
+          isCompact ? 'gap-1.5' : 'gap-3',
           isFolded ? 'max-h-72 overflow-hidden [mask-image:linear-gradient(to_bottom,black_70%,transparent)]' : undefined,
         )}
       >
@@ -132,7 +135,7 @@ export function MessageBody({ blocks, lineCount, className }: { blocks: readonly
           variant="ghost"
           size="sm"
           className="self-start"
-          data-testid="inbox-show-all"
+          data-testid={`${area}-show-all`}
           onClick={() => {
             setIsShown(true);
           }}
