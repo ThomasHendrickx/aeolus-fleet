@@ -17,7 +17,8 @@ export const TIMELINE_CATEGORIES = [
 export type TimelineCategory = (typeof TIMELINE_CATEGORIES)[number]['key'];
 
 /**
- * The kind of an event: what a ship said or scheduled is a message; what its
+ * The kind of an event: what a ship said, scheduled or put as a media file
+ * for a message to name is a message; what its
  * session did, a turn or a tool call; what happened to a delivery; who crews
  * it and how; and what changed about the ship or its fleet, a setup change.
  */
@@ -49,6 +50,7 @@ export function timelineCategoryOf(type: EventType): TimelineCategory {
     case 'SchedulePaused':
     case 'ScheduleResumed':
     case 'ScheduleEnded':
+    case 'MediaStored':
       return 'messages';
     case 'TurnReported':
     case 'ShipReported':
