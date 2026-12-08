@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { MediaObject, MediaStore } from '../../src/domain/messaging/media-store.js';
 import { unwrap } from '../../src/testing/result.js';
+import { bytesOf, CHUNK_BYTES, inChunks, someBytes } from './media-bytes.js';
 
 /** A media store as a test drives it: what it holds, and whether it answers. */
 export interface MediaStoreWorld {
@@ -26,37 +27,11 @@ const FLEET: FleetId = 'flt_01m62dg2f1v5nndyp9ft549m90';
 const OTHER_FLEET: FleetId = 'flt_01m62dg2f1v5nndyp9ft549m93';
 const MEDIA: MediaId = 'med_01m9b0d2f1v5nndyp9ft549m90';
 const OTHER_MEDIA: MediaId = 'med_01m9b0d2f1v5nndyp9ft549m91';
-const CHUNK_BYTES = 64 * 1024;
-
-/** Bytes that differ from place to place, so a chunk lost, repeated or moved shows. */
-function someBytes(length: number, seed = 1): Uint8Array {
-  const bytes = new Uint8Array(length);
-  for (let index = 0; index < length; index += 1) {
-    bytes[index] = (index * 31 + seed * 17) % 251;
-  }
-  return bytes;
-}
-
-/** The bytes as a stream of chunks, as a request body arrives. */
-async function* inChunks(bytes: Uint8Array, chunkBytes = CHUNK_BYTES): AsyncGenerator<Uint8Array> {
-  for (let start = 0; start < bytes.length; start += chunkBytes) {
-    await Promise.resolve();
-    yield bytes.subarray(start, start + chunkBytes);
-  }
-}
 
 /** A stream that gives its bytes, then fails, as a connection that drops mid upload. */
 async function* breakingAfter(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
   yield* inChunks(bytes);
   throw new Error('the connection broke');
-}
-
-async function bytesOf(stream: AsyncIterable<Uint8Array>): Promise<Uint8Array> {
-  const chunks: Uint8Array[] = [];
-  for await (const chunk of stream) {
-    chunks.push(chunk);
-  }
-  return new Uint8Array(Buffer.concat(chunks));
 }
 
 function anObject(overrides: Partial<MediaObject> = {}): MediaObject {
