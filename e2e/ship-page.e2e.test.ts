@@ -12,15 +12,16 @@ import { FLEET_URL, OPERATOR, operatorCaller, secretOf } from '../packages/core/
 import { createMigratedDatabase } from '../packages/core/src/testing/database.js';
 import { createTestClock } from '../packages/core/test/support/postgres-core.js';
 import { unwrap } from '../packages/core/src/testing/result.js';
+import { isInState } from './support/browser.js';
 import { signIn } from './support/console.js';
 import { launchChromium, reserveWebUrl, startWeb, type RunningWeb } from './support/web.js';
 import { newKey } from '../packages/core/src/testing/keys.js';
 import { withOperatorLogin } from '../packages/core/test/support/operator-login.js';
 
 // The ship page, end to end: two ships exchange messages over the REST API
-// as their sessions would, and the page of one shows the thread and each
-// delivery state as it changes, without a reload, and the message's delivery
-// history in the MessageSheet.
+// as their sessions would, and the Timeline of one shows each message as a
+// card, its reply inside it and its delivery state as it changes, without a
+// reload, and the message's delivery history in the MessageSheet.
 
 const clock = createTestClock('2026-10-01T09:00:00.000Z');
 /** A live change shows within this. */
@@ -111,13 +112,22 @@ async function pruneWithFiveDaysOfRetention(at: string): Promise<void> {
   await useCases.pruneHistory((_, error) => { throw error; });
 }
 
-/** A message's row, found by what it says: the question and its reply are rows of one thread. */
-function messageRow(page: Page | Locator, saying: string | RegExp) {
-  return page.getByTestId('message-row').filter({ hasText: saying });
+/** Opens every fold of a Timeline: two or more events in a row show as one line until it is opened. */
+async function openFolds(timeline: Locator): Promise<void> {
+  const closed = timeline.getByTestId('ship-timeline-fold-toggle').and(timeline.getByRole('button', { expanded: false }));
+  await timeline.getByTestId('ship-timeline-entry').or(closed).first().waitFor();
+  while ((await closed.count()) > 0) {
+    await closed.first().click();
+  }
 }
 
-/** The asked message's line: its JSON fields as `key value`. */
-const ASKED = 'task review';
+/** A message's card in the Timeline, found by what it says: a reply sits inside the card of the message it answers. */
+function messageCardSaying(page: Page | Locator, saying: string | RegExp) {
+  return page.getByTestId('ship-message').filter({ hasText: saying });
+}
+
+/** The asked message as its card shows it: its JSON, laid out. */
+const ASKED = '"task": "review"';
 
 describe('the ship page', () => {
   it('opens a message task from its report and shows the matching recipient progress', async () => {
@@ -145,15 +155,18 @@ describe('the ship page', () => {
     await expect(page.getByTestId('message-recipient-progress').count()).resolves.toBe(0);
   });
 
-  it('shows two ships exchanging messages over the API: the thread and each delivery state, live, the delivery history, and the models they state', async () => {
+  it('shows two ships exchanging messages over the API: each message a card in the Timeline, its reply inside it and each delivery state, live, the delivery history, and the models they state', async () => {
     const planner = await crewedOverRest({ name: 'planner', type: 'planner' });
     const scout = await crewedOverRest({ name: 'scout', type: 'reviewer' });
     const page = await signedInPage();
     await page.getByRole('link', { name: 'scout', exact: true }).click();
     await page.waitForURL(`${web.url}/ships/${scout.shipId}`);
-    await page.getByTestId('ship-header').getByText('Crewed', { exact: true }).first().waitFor();
-    await page.getByRole('tab', { name: 'Messages' }).click();
-    await page.waitForURL(`${web.url}/ships/${scout.shipId}?tab=messages`);
+    // The header names what the ship runs on; its status, Crewed, is not the header's, and no Messages tab shows.
+    const header = page.getByTestId('ship-header');
+    await header.getByTestId('ship-runs-on').getByText('Claude Code · Device').waitFor();
+    await expect(header.getByText('Crewed', { exact: true }).count()).resolves.toBe(0);
+    await expect(page.getByRole('tab', { name: 'Timeline' }).getAttribute('aria-selected')).resolves.toBe('true');
+    await expect(page.getByRole('tab', { name: 'Messages' }).count()).resolves.toBe(0);
 
     const asked = sentSchema.parse(
       await planner.call('send', {
@@ -163,12 +176,21 @@ describe('the ship page', () => {
         idempotencyKey: 'ask-scout',
       }),
     ).messageId;
-    await messageRow(page, ASKED).getByText('Pending').waitFor({ timeout: LIVE_TIMEOUT_MS });
+    const timeline = page.getByTestId('ship-timeline');
+    const card = messageCardSaying(timeline, ASKED);
+    // A delivery shows on its card only while it is not acknowledged.
+    await card.getByTestId('ship-message-delivery').getByText(/^Pending · /).waitFor({ timeout: LIVE_TIMEOUT_MS });
+    await card.getByText('From planner').waitFor();
+    // The pending delivery is a chip in the header that jumps to its card.
+    await header.getByTestId('ship-need-pendingDeliveries').getByText('1 delivery pending').waitFor({ timeout: LIVE_TIMEOUT_MS });
+    await header.getByTestId('ship-need-pendingDeliveries').click();
+    await expect.poll(() => isInState(card, ':focus')).toBe(true);
 
     const [delivery] = receivedSchema.parse(await scout.call('receive', { max: 1 })).deliveries;
-    await messageRow(page, ASKED).getByText('Handed (pulled)').waitFor({ timeout: LIVE_TIMEOUT_MS });
+    await card.getByTestId('ship-message-delivery').getByText(/^Handed/).waitFor({ timeout: LIVE_TIMEOUT_MS });
     await scout.call('ack', { deliveryId: delivery?.deliveryId });
-    await messageRow(page, ASKED).getByText('Acknowledged').waitFor({ timeout: LIVE_TIMEOUT_MS });
+    await card.getByTestId('ship-message-delivery').waitFor({ state: 'detached', timeout: LIVE_TIMEOUT_MS });
+    await header.getByTestId('ship-needs').waitFor({ state: 'detached', timeout: LIVE_TIMEOUT_MS });
 
     sentSchema.parse(
       await scout.call('send', {
@@ -178,20 +200,20 @@ describe('the ship page', () => {
         inReplyTo: asked,
       }),
     );
-    const thread = page.getByTestId('message-thread').filter({ has: messageRow(page, ASKED) });
-    await messageRow(thread, 'Reviewed: two comments on PR 48').getByText('Pending').waitFor({ timeout: LIVE_TIMEOUT_MS });
-    await expect(page.getByTestId('message-thread').count()).resolves.toBe(1);
+    // The reply sits inside the message it answers: one card, not two.
+    await card.getByTestId('ship-message-reply').filter({ hasText: 'Reviewed: two comments on PR 48' }).waitFor({ timeout: LIVE_TIMEOUT_MS });
+    await expect(timeline.getByTestId('ship-message').count()).resolves.toBe(1);
 
-    await page.getByRole('tab', { name: 'Timeline' }).click();
-    const timeline = page.getByTestId('ship-timeline');
-    await timeline.getByTestId('ship-timeline-entry').filter({ hasText: 'Sent a message to' }).waitFor();
-    await timeline.getByTestId('ship-timeline-entry').filter({ hasText: 'acknowledged' }).waitFor();
+    // What happened since the message folds into one line above its card; opened, every row shows.
+    const newest = timeline.getByTestId('ship-timeline-fold').first();
+    await newest.getByTestId('ship-timeline-fold-toggle').click();
+    await newest.getByTestId('ship-timeline-entry').filter({ hasText: 'replied on' }).waitFor();
+    await newest.getByTestId('ship-timeline-entry').filter({ hasText: 'acknowledged' }).waitFor();
 
-    await page.getByRole('tab', { name: 'Messages' }).click();
-    await messageRow(page, ASKED).click();
+    await card.getByTestId('ship-message-open').click();
     const sheet = page.getByTestId('message-sheet');
     await sheet.waitFor();
-    expect(page.url()).toContain(`message=${asked}`);
+    await page.waitForURL(`${web.url}/ships/${scout.shipId}?message=${asked}`);
     const history = sheet.getByTestId('delivery-history-entry');
     await history.nth(2).waitFor();
     const types = await Promise.all((await history.all()).map((entry) => entry.getAttribute('data-type')));
@@ -201,25 +223,29 @@ describe('the ship page', () => {
       'MessageAccepted',
     ]);
     await sheet.getByText('"task": "review"').waitFor();
-    // The model the planner's session stated with the message, and the scout's harness and current model in the header.
+    // The model the planner's session stated with the message, and the scout's current model in the header's facts.
     await expect(sheet.getByTestId('message-model').textContent()).resolves.toBe('claude-opus-5-5');
-    await expect(page.getByTestId('ship-model').textContent()).resolves.toMatch(/^Claude Code·claude-opus-5-5$/);
+    await expect(page.getByTestId('ship-model').textContent()).resolves.toBe('claude-opus-5-5');
 
-    // The accepted event, not the later delivery event, describes the same message from both ships' viewpoints.
+    // The same message reads from each ship's own side, and its card opens its sheet.
     for (const perspective of [
-      { shipId: scout.shipId, sentence: 'Received a message from planner' },
-      { shipId: planner.shipId, sentence: 'Sent a message to scout' },
+      { shipId: scout.shipId, parties: 'From planner' },
+      { shipId: planner.shipId, parties: 'To scout' },
     ]) {
       await page.goto(`/ships/${perspective.shipId}`);
-      // The timeline is newest first, so the accepted event precedes any delivery event with the same sentence.
-      const accepted = page.getByTestId('ship-timeline').getByTestId('ship-timeline-entry')
-        .filter({ hasText: perspective.sentence }).last();
-      await accepted.waitFor();
-      await expect(accepted.getAttribute('data-type')).resolves.toBe('MessageAccepted');
-      await accepted.getByRole('button').click();
+      const shown = messageCardSaying(page.getByTestId('ship-timeline'), ASKED);
+      await shown.getByText(perspective.parties).waitFor();
+      await shown.getByTestId('ship-message-open').first().click();
       await page.getByTestId('message-sheet').getByText('"task": "review"').waitFor();
       await page.waitForURL(`${web.url}/ships/${perspective.shipId}?message=${asked}`);
     }
+
+    // The Setup tab holds what sets the ship up: its id to copy among it.
+    await page.goto(`/ships/${scout.shipId}`);
+    await page.getByTestId('ship-tab-setup').click();
+    await page.waitForURL(`${web.url}/ships/${scout.shipId}?tab=setup`);
+    await page.getByTestId('ship-id').getByText(scout.shipId).waitFor();
+    await page.getByTestId('ship-id').getByRole('button', { name: 'Copy ship id' }).waitFor();
 
     // On the overview, the scout's row says what it runs on and its model.
     await page.goto('/?view=list');
@@ -239,7 +265,7 @@ describe('the ship page', () => {
       }),
     ).messageId;
     const page = await signedInPage();
-    await page.goto(`/ships/${deckhand.shipId}?tab=messages&message=${asked}`);
+    await page.goto(`/ships/${deckhand.shipId}?message=${asked}`);
     const sheet = page.getByTestId('message-sheet');
 
     await sheet.getByTestId('message-reply').click();
@@ -281,6 +307,7 @@ describe('the ship page', () => {
 
     // When argo follows the link in the retained entry.
     const timeline = page.getByTestId('ship-timeline');
+    await openFolds(timeline);
     const ownerLink = timeline.getByTestId('ship-timeline-entry').filter({ hasText: 'Owner retired:' })
       .getByRole('link', { name: new RegExp(`^(tester|${tester.shipId})`) });
     await ownerLink.click({ timeout: 10_000 });
@@ -292,7 +319,9 @@ describe('the ship page', () => {
       await header.getByText(date, { exact: true }).waitFor();
     }
     await expect(header.getByRole('button').count()).resolves.toBe(0);
-    await expect(header.getByText('Permissions', { exact: true }).count()).resolves.toBe(0);
+    // None of its setup is kept, so its page has no Setup tab.
+    await expect(page.getByTestId('ship-tab-setup').count()).resolves.toBe(0);
+    await openFolds(timeline);
     await timeline.getByText('Commissioned', { exact: false }).first().waitFor();
     await expect.soft(page.getByRole('tab', { name: 'Schedules' }).count()).resolves.toBe(0);
 
@@ -300,8 +329,8 @@ describe('the ship page', () => {
     await header.getByText('Removed', { exact: true }).waitFor();
     await expect.soft(page.getByRole('tab', { name: 'Timeline' }).getAttribute('aria-selected')).resolves.toBe('true');
 
-    await page.getByRole('tab', { name: 'Messages' }).click();
-    await messageRow(page, payload).click();
+    // The message it sent is kept: its card in the Timeline opens it, with no way to reply.
+    await messageCardSaying(page, payload).getByTestId('ship-message-open').click();
     const sheet = page.getByTestId('message-sheet');
     await sheet.getByTestId('message-payload').filter({ hasText: payload }).waitFor();
     await expect.soft(page.getByRole('button', { name: /^Reply\b/ }).count()).resolves.toBe(0);
@@ -328,14 +357,14 @@ describe('the ship page', () => {
     unwrap(await useCases.retireShip(argo, { shipId: tester.shipId }));
     await pruneWithFiveDaysOfRetention('2026-11-04T15:00:00.000Z');
     const page = await signedInPage({ timezoneId: 'UTC', reducedMotion: 'reduce' });
+
+    // When argo opens the remnant's page: its messages show in its Timeline, the tab it opens on.
     await page.goto(`/ships/${tester.shipId}`);
 
-    // When argo opens the remnant's Messages tab.
-    await page.getByRole('tab', { name: 'Messages' }).click();
-
-    // Then the empty state names the retained history and its cutoff.
-    const messages = page.getByRole('tabpanel', { name: 'Messages', exact: true });
-    await messages.getByRole('heading', { name: 'No messages kept' }).waitFor({ timeout: 6_000 });
-    await messages.getByText('This fleet keeps its finished history from 30 Oct 2026, 15:00. Older open deliveries stay.').waitFor();
+    // Then the Timeline says no message is kept, and names the retained history and its cutoff.
+    const timeline = page.getByRole('tabpanel', { name: 'Timeline', exact: true });
+    await timeline.getByRole('heading', { name: 'No messages kept' }).waitFor({ timeout: 6_000 });
+    await expect(timeline.getByTestId('ship-message').count()).resolves.toBe(0);
+    await timeline.getByText('This fleet keeps its finished history from 30 Oct 2026, 15:00. Older open deliveries stay.').waitFor();
   });
 });

@@ -97,7 +97,9 @@ describe('a ship’s schedules on its page', () => {
 
     const page = await signedInPage();
     await page.goto(`/ships/${scheduler.shipId}`);
-    await page.getByRole('tab', { name: 'Schedules' }).click();
+    // The Schedules tab counts the ship's schedules.
+    await page.getByTestId('ship-tab-schedules-count').getByText('1', { exact: true }).waitFor();
+    await page.getByTestId('ship-tab-schedules').click();
     await page.waitForURL(`${web.url}/ships/${scheduler.shipId}?tab=schedules`);
     const row = page.getByTestId('ship-schedule');
     await row.getByText('To chief-of-staff').waitFor();
@@ -115,8 +117,11 @@ describe('a ship’s schedules on its page', () => {
     await row.getByText('Cancelled', { exact: true }).waitFor();
     expect(await row.getByTestId('ship-schedule-cancel').count()).toBe(0);
 
-    await page.getByRole('tab', { name: 'Timeline' }).click();
-    await page.getByText('A scheduled message was paused by argo').waitFor();
-    await page.getByText('A scheduled message was cancelled by argo').waitFor();
+    await page.getByTestId('ship-tab-timeline').click();
+    // The Timeline folds the ship's events into one line; opened, the pause and the cancel show.
+    const timeline = page.getByTestId('ship-timeline');
+    await timeline.getByTestId('ship-timeline-fold-toggle').first().click();
+    await timeline.getByTestId('ship-timeline-entry').getByText('A scheduled message was paused by argo').waitFor();
+    await timeline.getByTestId('ship-timeline-entry').getByText('A scheduled message was cancelled by argo').waitFor();
   });
 });

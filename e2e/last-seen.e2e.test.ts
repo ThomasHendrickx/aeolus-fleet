@@ -111,11 +111,11 @@ describe('last seen', () => {
     await page.goto('/?view=list');
     await page.getByTestId('fleet-row-scout').getByTitle('Last seen 20 s ago').waitFor();
     await page.goto(`/ships/${scout.shipId}`);
-    await page.getByTestId('ship-last-seen').getByText('Last seen 20 s ago').waitFor();
+    await page.getByTestId('ship-last-seen').getByText('last seen 20 s ago').waitFor();
 
     await page.clock.setFixedTime(new Date(calledAt.getTime() + 6 * 60_000));
     await page.reload();
-    await page.getByTestId('ship-last-seen').getByText('Last seen 6 min ago').waitFor();
+    await page.getByTestId('ship-last-seen').getByText('last seen 6 min ago').waitFor();
   });
 });
 
@@ -129,9 +129,10 @@ describe("a crew's report", () => {
 
     await lookout.call('report', { state: 'blocked', note: 'waiting for review' });
 
+    // The report shows in full in the header: its state word, its note, and when it changed.
     const report = page.getByTestId('ship-report');
-    await report.getByText('waiting for review').waitFor({ timeout: 20_000 });
-    await expect(report.getAttribute('title')).resolves.toBe('Blocked: waiting for review');
+    await report.getByTestId('ship-report-note').getByText('waiting for review', { exact: true }).waitFor({ timeout: 20_000 });
+    await expect(report.getByTestId('ship-state').textContent()).resolves.toBe('Blocked');
     await report.getByText('changed just now').waitFor();
     await page.goto('/?view=list');
     await page.getByTestId('fleet-row-lookout').getByTestId('fleet-report').getByText('waiting for review').waitFor();
