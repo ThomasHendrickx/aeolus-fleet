@@ -89,7 +89,7 @@ In every option core's database keeps one row per media file with `fleet_id`; th
 
 **Pick 1.** One provider and one invoice, in the EU; 1 TB is about a million screenshots of 1 MB. Creating the bucket and its keys is a step for Thomas when the build reaches it.
 
-**Answer:** open.
+**Answer:** 1 (8 Dec, card `c2d8fde3`, through orchestrator-1).
 
 ### M3 The path of the bytes
 
@@ -98,7 +98,7 @@ In every option core's database keeps one row per media file with `fleet_id`; th
 
 **Pick 1.** It keeps L3 and L6 whole, and every ship keeps one address. The cost, bytes through the small server, is bounded by M7.
 
-**Answer:** open.
+**Answer:** 1 (8 Dec, card `2c903361`, through orchestrator-1).
 
 ### M4 How a message names media
 
