@@ -25,6 +25,10 @@ describe('messagePreviewOf', () => {
   it('keeps an empty first line empty', () => {
     expect(messagePreviewOf({ contentType: MARKDOWN, payload: '\n# Next' })).toBe('');
   });
+
+  it.each(['```ts', '---', '***', '[details]: https://example.com'])('keeps the first line when Markdown %s has no text', (firstLine) => {
+    expect(messagePreviewOf({ contentType: MARKDOWN, payload: `  ${firstLine}  \nNext` })).toBe(firstLine);
+  });
 });
 
 describe('messageTextOf', () => {
