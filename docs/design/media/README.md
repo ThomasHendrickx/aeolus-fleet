@@ -121,7 +121,7 @@ An intake ship gets a screenshot from a person and hands the work to a builder.
 
 **Pick 1.** Ships pass work on all the time, and a ship that can read content can send it on anyway, so no right is created (L3). Storage is not multiplied per hop.
 
-**Answer:** open.
+**Answer:** 1 (8 Dec, card `3ce8f0bd`, through orchestrator-1).
 
 ### M6 A scope for media
 
@@ -132,7 +132,7 @@ Fetching follows the message (purpose, truth 2). This is about putting.
 
 **Pick 1.** No extra rule on top of the scopes there are (0016); bounding cost is a limit's work.
 
-**Answer:** open.
+**Answer:** 1 (8 Dec, card `372adbc5`, through orchestrator-1).
 
 ### M7 The largest media file
 
