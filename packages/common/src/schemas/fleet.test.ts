@@ -535,10 +535,11 @@ describe('pingStateSchema', () => {
 });
 
 describe('fleetLimitsOutputSchema', () => {
-  it("gives the fleet's ship and daily message limits with what each counts, when today's count starts again, and its retention with where its finished history begins", () => {
+  it("gives the fleet's ship and daily message limits with what each counts, when today's count starts again, its media storage limit with the bytes used, and its retention with where its finished history begins", () => {
     const limits = {
       ships: { limit: 10, count: 7 },
       dailyMessages: { limit: 1000, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' },
+      mediaStorage: { limit: 5 * 1024 ** 3, used: 3 * 1024 ** 3 },
       retention: { days: 30, isSetForFleet: false, keptFrom: '2026-09-04T11:00:00.000Z' },
     };
 
@@ -546,19 +547,25 @@ describe('fleetLimitsOutputSchema', () => {
   });
 
   it('gives no limit and no retention (kept for good) as null', () => {
-    const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, retention: { days: null, isSetForFleet: false, keptFrom: null } };
+    const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, mediaStorage: { limit: null, used: 0 }, retention: { days: null, isSetForFleet: false, keptFrom: null } };
 
     expect(fleetLimitsOutputSchema.parse(limits)).toEqual(limits);
   });
 
   it('preserves an explicit unlimited retention setting', () => {
-    const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, retention: { days: null, isSetForFleet: true, keptFrom: null } };
+    const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, mediaStorage: { limit: null, used: 0 }, retention: { days: null, isSetForFleet: true, keptFrom: null } };
 
     expect(fleetLimitsOutputSchema.parse(limits)).toEqual(limits);
   });
 
+  it('refuses limits without the media storage limit and its bytes used', () => {
+    const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, retention: { days: null, isSetForFleet: false, keptFrom: null } };
+
+    expect(fleetLimitsOutputSchema.safeParse(limits).success).toBe(false);
+  });
+
   it('refuses a retention of 0 days', () => {
-    const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, retention: { days: 0, isSetForFleet: false, keptFrom: null } };
+    const limits = { ships: { limit: null, count: 7 }, dailyMessages: { limit: null, count: 12, resetsAt: '2026-10-05T00:00:00.000Z' }, mediaStorage: { limit: null, used: 0 }, retention: { days: 0, isSetForFleet: false, keptFrom: null } };
 
     expect(fleetLimitsOutputSchema.safeParse(limits).success).toBe(false);
   });

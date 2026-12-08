@@ -559,6 +559,8 @@ export interface InstallationFleetFacts {
   lastActivityAt: Date | null;
   /** The UTF-8 bytes of every message payload it ever stored. */
   storage: number;
+  /** The plain bytes of the media files it holds, from its usage rollup (decision 0076). */
+  mediaBytes: number;
   /** The messages it stored on each UTC day (YYYY-MM-DD) from the window's first day on; a day without any is left out. */
   messagesPerUtcDay: { date: string; count: number }[];
   /** How its limits are set. */

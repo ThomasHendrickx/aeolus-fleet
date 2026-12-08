@@ -17,6 +17,7 @@ import {
 } from './installation.js';
 
 const newId = createIdGenerator();
+const GB = 1024 ** 3;
 
 describe('installationFleetsCreateInputSchema with a viewer ship', () => {
   it('takes whether the fleet gets a viewer ship', () => {
@@ -63,6 +64,7 @@ describe('installationFleetSchema', () => {
     messagesLast7Days: 12,
     lastActivityAt: '2026-10-04T12:30:00.000Z',
     storage: 4096,
+    mediaBytes: 2 * GB,
     messagesToday: 3,
     messagesPerDay: [
       { date: '2026-09-28', count: 0 },
@@ -78,6 +80,7 @@ describe('installationFleetSchema', () => {
       dailyMessages: { setting: { kind: 'fleet', limit: null }, applies: null },
       schedulesPerShip: { setting: { kind: 'fleet', limit: 5 }, applies: 5 },
       minimumScheduleInterval: { setting: { kind: 'default' }, applies: 60 },
+      mediaStorage: { setting: { kind: 'fleet', limit: 5 * GB }, applies: 5 * GB },
       retention: { setting: { kind: 'fleet', days: 30 }, applies: 30 },
     },
     health: {
@@ -101,7 +104,7 @@ describe('installationFleetSchema', () => {
     featureFlags: [{ flag: 'sealing', isOn: true, canTurnOff: false }],
   };
 
-  it('describes a fleet: its measures, its messages today and per UTC day of the last 7 days, the limits that apply and its health', () => {
+  it('describes a fleet: its measures, its media bytes, its messages today and per UTC day of the last 7 days, the limits that apply and its health', () => {
     expect(installationFleetSchema.parse(fleet)).toEqual(fleet);
   });
 
@@ -114,6 +117,8 @@ describe('installationFleetSchema', () => {
     ['a fractional message count', { ...fleet, messagesLast7Days: 1.5 }],
     ['a missing storage', { ...fleet, storage: undefined }],
     ['a negative storage', { ...fleet, storage: -1 }],
+    ['missing media bytes', { ...fleet, mediaBytes: undefined }],
+    ['negative media bytes', { ...fleet, mediaBytes: -1 }],
     ['a day that is no date', { ...fleet, messagesPerDay: [{ date: 'yesterday', count: 1 }] }],
     ['missing limits', { ...fleet, limits: undefined }],
     ['missing health', { ...fleet, health: undefined }],
@@ -176,12 +181,16 @@ describe('installationOperatorsIssueSignInTicket', () => {
 });
 
 describe('installation settings', () => {
-  const NOTHING_SET = { defaultShipLimit: null, defaultDailyMessageLimit: null, defaultSchedulesPerShipLimit: null, defaultMinimumScheduleInterval: null, defaultRetentionDays: null, fleetCap: null };
+  const NOTHING_SET = { defaultShipLimit: null, defaultDailyMessageLimit: null, defaultSchedulesPerShipLimit: null, defaultMinimumScheduleInterval: null, defaultMediaStorageLimit: null, defaultRetentionDays: null, fleetCap: null };
 
-  it('hold the default ship, daily message and schedule limits and retention for new fleets and the cap on fleets; each may be none', () => {
-    const settings = { defaultShipLimit: 10, defaultDailyMessageLimit: null, defaultSchedulesPerShipLimit: 20, defaultMinimumScheduleInterval: null, defaultRetentionDays: 30, fleetCap: 500 };
+  it('hold the default ship, daily message, schedule and media storage limits and retention for new fleets and the cap on fleets; each may be none', () => {
+    const settings = { defaultShipLimit: 10, defaultDailyMessageLimit: null, defaultSchedulesPerShipLimit: 20, defaultMinimumScheduleInterval: null, defaultMediaStorageLimit: 5 * GB, defaultRetentionDays: 30, fleetCap: 500 };
 
     expect(installationSettingsSchema.parse(settings)).toEqual(settings);
+  });
+
+  it('take a default media storage limit of 0 bytes, which is no media (decision 0076)', () => {
+    expect(installationSettingsSchema.parse({ ...NOTHING_SET, defaultMediaStorageLimit: 0 })).toMatchObject({ defaultMediaStorageLimit: 0 });
   });
 
   it('take a default retention of 1 day, the least there is, and none', () => {
@@ -192,10 +201,12 @@ describe('installation settings', () => {
   it.each([
     ['a negative limit', { ...NOTHING_SET, defaultShipLimit: -1 }],
     ['a fractional limit', { ...NOTHING_SET, defaultShipLimit: 1.5 }],
-    ['a missing cap', { defaultShipLimit: 1, defaultDailyMessageLimit: 1, defaultSchedulesPerShipLimit: null, defaultMinimumScheduleInterval: null, defaultRetentionDays: null }],
-    ['a missing minimum schedule interval', { defaultShipLimit: 1, defaultDailyMessageLimit: 1, defaultSchedulesPerShipLimit: null, defaultRetentionDays: null, fleetCap: null }],
+    ['a missing cap', { ...NOTHING_SET, fleetCap: undefined }],
+    ['a missing minimum schedule interval', { ...NOTHING_SET, defaultMinimumScheduleInterval: undefined }],
+    ['a missing media storage limit', { ...NOTHING_SET, defaultMediaStorageLimit: undefined }],
+    ['a negative media storage limit', { ...NOTHING_SET, defaultMediaStorageLimit: -1 }],
     ['a retention of 0 days', { ...NOTHING_SET, defaultRetentionDays: 0 }],
-    ['a missing retention', { defaultShipLimit: null, defaultDailyMessageLimit: null, defaultSchedulesPerShipLimit: null, defaultMinimumScheduleInterval: null, fleetCap: null }],
+    ['a missing retention', { ...NOTHING_SET, defaultRetentionDays: undefined }],
   ])('refuse %s', (_case, settings) => {
     expect(installationSettingsSchema.safeParse(settings).success).toBe(false);
   });
@@ -211,6 +222,7 @@ describe("a fleet's limits", () => {
       dailyMessages: { setting: { kind: 'fleet', limit: null }, applies: null },
       schedulesPerShip: { setting: { kind: 'fleet', limit: 5 }, applies: 5 },
       minimumScheduleInterval: { setting: { kind: 'default' }, applies: 60 },
+      mediaStorage: { setting: { kind: 'default' }, applies: 5 * GB },
       retention: { setting: { kind: 'default' }, applies: 30 },
     };
 
@@ -220,6 +232,12 @@ describe("a fleet's limits", () => {
   it('are set one or both at a time, back to the default too', () => {
     expect(installationFleetsSetLimitsInputSchema.parse({ fleetId, ships: { kind: 'fleet', limit: 25 } })).toEqual({ fleetId, ships: { kind: 'fleet', limit: 25 } });
     expect(installationFleetsSetLimitsInputSchema.parse({ fleetId, dailyMessages: { kind: 'default' } })).toEqual({ fleetId, dailyMessages: { kind: 'default' } });
+  });
+
+  it('set the media storage limit for the fleet in bytes: 0 is no media, null is no limit (decision 0076)', () => {
+    expect(installationFleetsSetLimitsInputSchema.parse({ fleetId, mediaStorage: { kind: 'fleet', limit: 5 * GB } })).toEqual({ fleetId, mediaStorage: { kind: 'fleet', limit: 5 * GB } });
+    expect(installationFleetsSetLimitsInputSchema.parse({ fleetId, mediaStorage: { kind: 'fleet', limit: 0 } })).toEqual({ fleetId, mediaStorage: { kind: 'fleet', limit: 0 } });
+    expect(installationFleetsSetLimitsInputSchema.parse({ fleetId, mediaStorage: { kind: 'fleet', limit: null } })).toEqual({ fleetId, mediaStorage: { kind: 'fleet', limit: null } });
   });
 
   it('set the retention for the fleet to a number of days or to none (kept for good)', () => {

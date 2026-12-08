@@ -296,6 +296,7 @@ describe("the exchange read's mark of how far pruning went", () => {
       dailyMessages: { kind: 'default' },
       schedulesPerShip: { kind: 'default' },
       minimumScheduleInterval: { kind: 'default' },
+      mediaStorage: { kind: 'default' },
       retention: { kind: 'fleet', days: RETENTION_DAYS },
     });
     core.clock.advance((RETENTION_DAYS + 1) * DAY_MS);

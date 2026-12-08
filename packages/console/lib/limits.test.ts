@@ -18,16 +18,16 @@ const RESETS = '2026-10-05T00:00:00.000Z';
 
 describe('the limits the console shows', () => {
   it('finds the fleet at its ship limit only when a limit applies and its ships reach it', () => {
-    expect(shipLimitReached({ ships: { limit: 10, count: 10 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBe(10);
-    expect(shipLimitReached({ ships: { limit: 10, count: 9 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBeUndefined();
-    expect(shipLimitReached({ ships: { limit: null, count: 99 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBeUndefined();
+    expect(shipLimitReached({ ships: { limit: 10, count: 10 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, mediaStorage: { limit: null, used: 0 }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBe(10);
+    expect(shipLimitReached({ ships: { limit: 10, count: 9 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, mediaStorage: { limit: null, used: 0 }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBeUndefined();
+    expect(shipLimitReached({ ships: { limit: null, count: 99 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, mediaStorage: { limit: null, used: 0 }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBeUndefined();
     expect(shipLimitReached(undefined)).toBeUndefined();
   });
 
   it('finds the daily message limit reached only when a limit applies and today reaches it', () => {
-    expect(messageLimitReached({ ships: { limit: null, count: 1 }, dailyMessages: { limit: 1000, count: 1000, resetsAt: RESETS }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toEqual({ limit: 1000, resetsAt: RESETS });
-    expect(messageLimitReached({ ships: { limit: null, count: 1 }, dailyMessages: { limit: 1000, count: 999, resetsAt: RESETS }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBeUndefined();
-    expect(messageLimitReached({ ships: { limit: null, count: 1 }, dailyMessages: { limit: null, count: 5000, resetsAt: RESETS }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBeUndefined();
+    expect(messageLimitReached({ ships: { limit: null, count: 1 }, dailyMessages: { limit: 1000, count: 1000, resetsAt: RESETS }, mediaStorage: { limit: null, used: 0 }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toEqual({ limit: 1000, resetsAt: RESETS });
+    expect(messageLimitReached({ ships: { limit: null, count: 1 }, dailyMessages: { limit: 1000, count: 999, resetsAt: RESETS }, mediaStorage: { limit: null, used: 0 }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBeUndefined();
+    expect(messageLimitReached({ ships: { limit: null, count: 1 }, dailyMessages: { limit: null, count: 5000, resetsAt: RESETS }, mediaStorage: { limit: null, used: 0 }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBeUndefined();
   });
 
   it('words when the count resets in UTC', () => {
@@ -88,20 +88,20 @@ describe('the limit meters', () => {
   });
 
   it('are shown when only a retention applies', () => {
-    expect(hasLimits({ ships: { limit: null, count: 1 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, retention: { days: 30, isSetForFleet: false, keptFrom: null } })).toBe(true);
+    expect(hasLimits({ ships: { limit: null, count: 1 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, mediaStorage: { limit: null, used: 0 }, retention: { days: 30, isSetForFleet: false, keptFrom: null } })).toBe(true);
   });
 
   it('are shown even without quotas when retention is explicitly set to unlimited', () => {
-    const limits = { ships: { limit: null, count: 1 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, retention: { days: null, isSetForFleet: true, keptFrom: null } };
+    const limits = { ships: { limit: null, count: 1 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, mediaStorage: { limit: null, used: 0 }, retention: { days: null, isSetForFleet: true, keptFrom: null } };
 
     expect(hasLimits(limits)).toBe(true);
     expect(retentionLine(limits.retention)).toBe('Finished history is kept for good');
   });
 
   it('are shown when any limit applies, and not without one', () => {
-    expect(hasLimits({ ships: { limit: 10, count: 1 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBe(true);
-    expect(hasLimits({ ships: { limit: null, count: 1 }, dailyMessages: { limit: 1000, count: 0, resetsAt: RESETS }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBe(true);
-    expect(hasLimits({ ships: { limit: null, count: 1 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBe(false);
+    expect(hasLimits({ ships: { limit: 10, count: 1 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, mediaStorage: { limit: null, used: 0 }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBe(true);
+    expect(hasLimits({ ships: { limit: null, count: 1 }, dailyMessages: { limit: 1000, count: 0, resetsAt: RESETS }, mediaStorage: { limit: null, used: 0 }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBe(true);
+    expect(hasLimits({ ships: { limit: null, count: 1 }, dailyMessages: { limit: null, count: 0, resetsAt: RESETS }, mediaStorage: { limit: null, used: 0 }, retention: { days: null, isSetForFleet: false, keptFrom: null } })).toBe(false);
     expect(hasLimits(undefined)).toBe(false);
   });
 });

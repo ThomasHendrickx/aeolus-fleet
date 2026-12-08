@@ -1,5 +1,6 @@
 import type { IdGenerator, MediaId } from '@aeolus-fleet/common';
 
+import type { AppliedLimitsTx } from '../registry/public.js';
 import { actorOf, type ShipCaller } from '../shared/caller.js';
 import type { Clock } from '../shared/clock.js';
 import { refuse, type DomainError } from '../shared/errors.js';
@@ -10,10 +11,11 @@ import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { contentType } from './content-type.js';
 import type { MediaCheckValues, RunningCheckValue } from './media-check-value.js';
 import { isSameRequest, keyReused, mediaLength, mediaName, objectOf, repeatOfPut, startPut, storeMediaFile, type MediaFile, type PutRequest } from './media-file.js';
+import { withinMediaStorageLimit } from './media-storage-limit.js';
 import type { MediaByteStream, MediaObjectContent, MediaStore } from './media-store.js';
 import type { MediaFileRepository, MediaUsageRepository, PutKey } from './ports.js';
 
-export interface PutMediaTx {
+export interface PutMediaTx extends AppliedLimitsTx {
   mediaFiles: MediaFileRepository;
   mediaUsage: MediaUsageRepository;
   events: EventLog;
@@ -40,6 +42,7 @@ export type PutMediaRefusal = DomainError<
   | 'INVALID_IDEMPOTENCY_KEY'
   | 'INVALID_MEDIA_LENGTH'
   | 'MEDIA_TOO_LARGE'
+  | 'MEDIA_STORAGE_LIMIT'
   | 'MEDIA_LENGTH_MISMATCH'
   | 'MEDIA_STORE_UNAVAILABLE'
   | 'IDEMPOTENCY_KEY_REUSED'
@@ -62,19 +65,24 @@ interface PutMediaDeps {
  * media store, what the ship states of the file, and that it is at most 25
  * MB. A key the ship stored a media file with before is a repeat: the body
  * is read, never stored, and the same content type, name and bytes answer
- * the original id.
+ * the original id, whatever the fleet's media storage limit, since a repeat
+ * stores nothing.
  *
- * Else one unit of work writes a put in progress with a new media id; the
- * body is streamed to the media store, outside any unit of work, its check
- * value made as it passes; and one unit of work, holding the fleet's media
- * usage so the fleet's puts commit one at a time, marks the media file
+ * Else the fleet's media bytes with the file must stay within its media
+ * storage limit, checked before a byte is read too. Then one unit of work
+ * writes a put in progress with a new media id; the body is streamed to the
+ * media store, outside any unit of work, its check value made as it passes;
+ * and one unit of work, holding the fleet's media usage so the fleet's puts
+ * commit one at a time, checks the limit again, marks the media file
  * stored, adds it to the usage and writes MediaStored. The id is answered
  * only after that commit.
  *
  * A put that fails stores no media file: a body that is not its stated
  * length and a store that does not answer leave the put in progress to the
- * pass that removes it. Of two puts with one key at once the first to commit
- * wins; the other answers it as a repeat does, and removes its own object.
+ * pass that removes it. Of two puts that together pass the limit the first
+ * to commit is stored; the other is refused, and removes its own object. Of
+ * two puts with one key at once the first to commit wins; the other answers
+ * it as a repeat does, storing nothing more, and removes its own object.
  */
 export function createPutMedia(deps: PutMediaDeps): PutMedia {
   return async (caller, input) => {
@@ -90,8 +98,18 @@ export function createPutMedia(deps: PutMediaDeps): PutMedia {
     const key: PutKey = { fleetId, shipId, idempotencyKey: request.value.idempotencyKey };
     const content: MediaObjectContent = { bytes: input.bytes, length: request.value.bytes };
 
-    const original = await deps.uow.run(async (tx) => ok(await tx.mediaFiles.findStoredByIdempotencyKey(key)));
-    if (original.isOk && original.value !== undefined) {
+    const original = await deps.uow.run(async (tx): Promise<Result<MediaFile | undefined, DomainError<'MEDIA_STORAGE_LIMIT'>>> => {
+      const stored = await tx.mediaFiles.findStoredByIdempotencyKey(key);
+      if (stored !== undefined) {
+        return ok(stored);
+      }
+      const fits = await withinMediaStorageLimit(tx, { fleetId, used: (await tx.mediaUsage.find(fleetId)).bytes, size: content.length });
+      return fits.isOk ? ok(undefined) : fits;
+    });
+    if (!original.isOk) {
+      return original;
+    }
+    if (original.value !== undefined) {
       return repeat(deps, { original: original.value, request: request.value, content });
     }
 
@@ -108,11 +126,16 @@ export function createPutMedia(deps: PutMediaDeps): PutMedia {
     }
     const checkValue = running.end();
 
-    const committed = await deps.uow.run(async (tx): Promise<Result<{ stored: MediaFile } | { winner: MediaFile }, never>> => {
+    const committed = await deps.uow.run(async (tx): Promise<Result<{ stored: MediaFile } | { winner: MediaFile }, DomainError<'MEDIA_STORAGE_LIMIT'>>> => {
       const usage = await tx.mediaUsage.findForUpdate(fleetId);
       const winner = await tx.mediaFiles.findStoredByIdempotencyKey(key);
       if (winner !== undefined) {
         return ok({ winner });
+      }
+      // Another put may have passed the limit since the first check: the usage is held from here.
+      const fits = await withinMediaStorageLimit(tx, { fleetId, used: usage.bytes, size: put.bytes });
+      if (!fits.isOk) {
+        return fits;
       }
       const { state, events } = storeMediaFile(put, { checkValue, at: deps.clock.now(), actor: actorOf(caller) });
       await tx.mediaFiles.save(state);
@@ -123,6 +146,7 @@ export function createPutMedia(deps: PutMediaDeps): PutMedia {
       return ok({ stored: state });
     });
     if (!committed.isOk) {
+      await discard({ uow: deps.uow, store }, put);
       return committed;
     }
     if ('stored' in committed.value) {

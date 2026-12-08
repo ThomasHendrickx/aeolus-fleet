@@ -227,7 +227,7 @@ export const shipRouter = router({
         'Idempotency-Key is a new unique string for every file. Reuse one only to put the same file again after an error or a lost answer:',
         'the same bytes, content type and name then answer the original mediaId and store nothing, and another file with a used key is refused (CONFLICT, IDEMPOTENCY_KEY_REUSED).',
         'Aeolus-Media-Name, optional, is the name of the file, at most 255 characters, percent-encoded as UTF-8: every reader of a message that names the file reads its name, so keep client data out of it.',
-        'A refusal stores nothing: MEDIA_TOO_LARGE for a file over 25 MB, MEDIA_NOT_AVAILABLE on a server that takes no media,',
+        "A refusal stores nothing: MEDIA_TOO_LARGE for a file over 25 MB, MEDIA_STORAGE_LIMIT when the fleet's media bytes with the file would pass its media storage limit, MEDIA_NOT_AVAILABLE on a server that takes no media,",
         'MEDIA_STORE_UNAVAILABLE when the file could not be stored now: put it again with the same Idempotency-Key.',
         'It needs the messages:send scope (FORBIDDEN without it).',
       ].join(' '),

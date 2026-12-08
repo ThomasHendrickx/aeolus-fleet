@@ -1,7 +1,7 @@
 import { MEDIA_FILE_MAX_BYTES, type FleetId, type MediaId, type ShipId } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { agentCaller, initialiseFleet, messagingUseCases, operatorCaller, registryUseCases } from '../../../test/support/core-fixtures.js';
+import { agentCaller, initialiseFleet, messagingUseCases, operatorCaller, registryUseCases, withInstallationSettings } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { inChunks, someBytes } from '../../../test/support/media-bytes.js';
 import { newKey } from '../../testing/keys.js';
@@ -12,6 +12,7 @@ import { createPutMedia, type MediaToPut, type PutMedia } from './put-media.js';
 
 const NOW = '2026-12-08T12:00:00.000Z';
 const KB = 1024;
+const MB = 1024 * KB;
 
 let core: InMemoryCore;
 let putMedia: PutMedia;
@@ -43,6 +44,24 @@ async function put(caller: ShipCaller, input: MediaToPut): Promise<MediaId> {
 /** A put with the store the use case is given, or none. */
 function putMediaWith(store: MediaStore | undefined): PutMedia {
   return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues });
+}
+
+/**
+ * A put that is slow to commit: once the store took its bytes, another put
+ * runs whole and commits before it.
+ */
+function overtakenBy(other: MediaToPut): { slowPut: PutMedia; fastPut: () => ReturnType<PutMedia> } {
+  let fast: ReturnType<PutMedia> | undefined;
+  const store: MediaStore = {
+    ...core.mediaStore.store,
+    write: async (object, content) => {
+      const written = await core.mediaStore.store.write(object, content);
+      fast = putMedia(scout, other);
+      await fast;
+      return written;
+    },
+  };
+  return { slowPut: putMediaWith(store), fastPut: () => fast ?? Promise.reject(new Error('The other put never started.')) };
 }
 
 describe('putting a media file (decision 0076, scenario 1)', () => {
@@ -143,6 +162,110 @@ describe('a media file over the limit (decision 0076, scenario 2)', () => {
   });
 });
 
+describe("a put at the fleet's storage limit (decision 0076, scenarios 3 and 4)", () => {
+  it('refuses a put of 2 MB in a fleet 1 MB under its storage limit MEDIA_STORAGE_LIMIT, naming used, limit and size, and reads and stores no byte; a message without media is sent as before (scenario 3)', async () => {
+    // Given a fleet 1 MB under its storage limit of 5 MB.
+    withInstallationSettings(core, { defaultMediaStorageLimit: 5 * MB });
+    const held = await put(scout, aPut(someBytes(4 * MB)));
+    let wasRead = false;
+    async function* body(): AsyncGenerator<Uint8Array> {
+      wasRead = true;
+      yield await Promise.resolve(someBytes(10));
+    }
+
+    // When a ship puts 2 MB.
+    const refusal = refusalOf(await putMedia(scout, aPut(someBytes(0), { bytes: body(), length: 2 * MB })));
+
+    // Then it is refused naming used, limit and size, no byte is read, and nothing is stored.
+    expect(refusal).toEqual({
+      kind: 'MEDIA_STORAGE_LIMIT',
+      message: 'The fleet holds 4194304 bytes of media and its media storage limit is 5242880 bytes, so a file of 2097152 bytes does not fit: nothing is stored',
+    });
+    expect(wasRead).toBe(false);
+    expect(core.state.mediaFiles).toHaveLength(1);
+    expect(await core.mediaStore.keys()).toEqual([`${fleetId}/${held}/1`]);
+    expect(core.state.mediaUsage).toEqual([{ fleetId, files: 1, bytes: 4 * MB }]);
+    // And a message without media is sent as before.
+    const sent = await messagingUseCases(core).sendMessage(scout, { selector: { kind: 'ship', name: 'argo' }, payload: 'no media here', model: 'claude-opus-5-5', idempotencyKey: newKey() });
+    expect(sent.isOk).toBe(true);
+  });
+
+  it('takes a put that brings the fleet to exactly its storage limit', async () => {
+    withInstallationSettings(core, { defaultMediaStorageLimit: 5 * MB });
+    await put(scout, aPut(someBytes(4 * MB)));
+
+    await put(scout, aPut(someBytes(1 * MB, 2)));
+
+    expect(core.state.mediaUsage).toEqual([{ fleetId, files: 2, bytes: 5 * MB }]);
+  });
+
+  it('refuses any file in a fleet whose storage limit is 0, a file of 0 bytes too (scenario 4)', async () => {
+    // Given a fleet whose own storage limit is 0, in an installation that sets none.
+    unwrap(await registryUseCases(core).setFleetLimits({ fleetId, mediaStorage: { kind: 'fleet', limit: 0 } }));
+
+    // When a ship puts a file of 1 byte, and one of 0 bytes.
+    const oneByte = refusalOf(await putMedia(scout, aPut(someBytes(1))));
+    const noBytes = refusalOf(await putMedia(scout, aPut(someBytes(0))));
+
+    // Then each is refused, and nothing is stored.
+    expect(oneByte).toEqual({
+      kind: 'MEDIA_STORAGE_LIMIT',
+      message: 'The fleet holds 0 bytes of media and its media storage limit is 0 bytes, so a file of 1 bytes does not fit: nothing is stored',
+    });
+    expect(noBytes.kind).toBe('MEDIA_STORAGE_LIMIT');
+    expect(core.state.mediaFiles).toEqual([]);
+    expect(await core.mediaStore.keys()).toEqual([]);
+  });
+
+  it("applies the fleet's own storage limit over the installation's: no limit takes a put the default would refuse", async () => {
+    withInstallationSettings(core, { defaultMediaStorageLimit: 0 });
+    unwrap(await registryUseCases(core).setFleetLimits({ fleetId, mediaStorage: { kind: 'fleet', limit: null } }));
+
+    await put(scout, aPut(someBytes(400 * KB)));
+
+    expect(core.state.mediaUsage).toEqual([{ fleetId, files: 1, bytes: 400 * KB }]);
+  });
+});
+
+describe('two puts that together pass the storage limit (decision 0076, scenario 9)', () => {
+  it('stores the one that commits first; the other is refused MEDIA_STORAGE_LIMIT, its put in progress and its object removed, and the usage equals the stored one', async () => {
+    // Given a storage limit of 3 MB, and two puts of 2 MB that each fit alone.
+    withInstallationSettings(core, { defaultMediaStorageLimit: 3 * MB });
+    const { slowPut, fastPut } = overtakenBy(aPut(someBytes(2 * MB, 2)));
+
+    // When they run at once.
+    const slow = refusalOf(await slowPut(scout, aPut(someBytes(2 * MB, 1))));
+    const fast = unwrap(await fastPut());
+
+    // Then one is stored and one is refused, its put in progress and its object gone, and the usage equals the stored one.
+    expect(slow).toEqual({
+      kind: 'MEDIA_STORAGE_LIMIT',
+      message: 'The fleet holds 2097152 bytes of media and its media storage limit is 3145728 bytes, so a file of 2097152 bytes does not fit: nothing is stored',
+    });
+    expect(core.state.mediaFiles).toMatchObject([{ id: fast.mediaId, state: 'stored' }]);
+    expect(core.state.mediaFiles).toHaveLength(1);
+    expect(await core.mediaStore.keys()).toEqual([`${fleetId}/${fast.mediaId}/1`]);
+    expect(core.state.mediaUsage).toEqual([{ fleetId, files: 1, bytes: 2 * MB }]);
+    expect(core.state.events.filter((event) => event.type === 'MediaStored')).toHaveLength(1);
+  });
+
+  it('answers the first of two puts with one key at once, though the fleet is at its storage limit with it: it stores nothing more', async () => {
+    // Given a storage limit the file fills exactly, and two puts of that file with one key.
+    withInstallationSettings(core, { defaultMediaStorageLimit: 2 * MB });
+    const png = someBytes(2 * MB);
+    const idempotencyKey = newKey();
+    const { slowPut, fastPut } = overtakenBy(aPut(png, { idempotencyKey }));
+
+    // When they run at once.
+    const slow = unwrap(await slowPut(scout, aPut(png, { idempotencyKey })));
+    const fast = unwrap(await fastPut());
+
+    // Then both answer the one media file, and the usage equals it.
+    expect(slow.mediaId).toBe(fast.mediaId);
+    expect(core.state.mediaUsage).toEqual([{ fleetId, files: 1, bytes: 2 * MB }]);
+  });
+});
+
 describe('a server with no media store (decision 0076, scenario 5)', () => {
   it('refuses a put MEDIA_NOT_AVAILABLE, and a send without media works', async () => {
     // Given a server with no media store.
@@ -233,6 +356,22 @@ describe('a repeat of a put (decision 0076, scenario 7)', () => {
     expect(core.state.mediaUsage).toEqual([{ fleetId, files: 1, bytes: 400 * KB }]);
   });
 
+  it('answers the original id though the fleet is at its storage limit, and refuses other bytes IDEMPOTENCY_KEY_REUSED: a repeat stores nothing, so the limit has nothing to refuse', async () => {
+    // Given the stored media file fills its fleet's storage limit exactly.
+    withInstallationSettings(core, { defaultMediaStorageLimit: 400 * KB });
+
+    // When its ship puts the same bytes, type and name with the same key, and other bytes with it.
+    const again = await put(scout, aPut(png, { idempotencyKey: original.idempotencyKey }));
+    const others = refusalOf(await putMedia(scout, aPut(someBytes(400 * KB, 2), { idempotencyKey: original.idempotencyKey })));
+
+    // Then the same put answers the original id, the other is told its key is used, and the usage is unchanged.
+    expect(again).toBe(originalId);
+    expect(others.kind).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect(core.state.mediaUsage).toEqual([{ fleetId, files: 1, bytes: 400 * KB }]);
+    // And a put with a key of its own is refused at the limit, as before.
+    expect(refusalOf(await putMedia(scout, aPut(someBytes(1)))).kind).toBe('MEDIA_STORAGE_LIMIT');
+  });
+
   it("takes another ship's put with the same key as a put of its own", async () => {
     const { shipId: plannerId } = unwrap(await registryUseCases(core).commissionShip(argo, { idempotencyKey: newKey(), name: 'planner', type: 'planner' }));
 
@@ -276,24 +415,6 @@ describe('a body that is not its stated length (decision 0076, scenario 10)', ()
 });
 
 describe('two puts with one key at once (decision 0076, R5)', () => {
-  /**
-   * A put that is slow to commit: once the store took its bytes, another put
-   * with the same key runs whole and commits before it.
-   */
-  function overtakenBy(other: MediaToPut): { slowPut: PutMedia; fastPut: () => ReturnType<PutMedia> } {
-    let fast: ReturnType<PutMedia> | undefined;
-    const store: MediaStore = {
-      ...core.mediaStore.store,
-      write: async (object, content) => {
-        const written = await core.mediaStore.store.write(object, content);
-        fast = putMedia(scout, other);
-        await fast;
-        return written;
-      },
-    };
-    return { slowPut: putMediaWith(store), fastPut: () => fast ?? Promise.reject(new Error('The other put never started.')) };
-  }
-
   it('stores one media file: the put that commits second answers the first one, and removes its own object', async () => {
     // Given two puts of the same file with one key at once.
     const png = someBytes(400 * KB);

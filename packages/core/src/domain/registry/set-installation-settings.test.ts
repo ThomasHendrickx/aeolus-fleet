@@ -5,11 +5,14 @@ import { unwrap } from '../../testing/result.js';
 import { createGetInstallationSettings } from './get-installation-settings.js';
 import { createSetInstallationSettings, type SetInstallationSettings } from './set-installation-settings.js';
 
+const GB = 1024 ** 3;
+
 const NOTHING_SET = {
   defaultShipLimit: null,
   defaultDailyMessageLimit: null,
   defaultSchedulesPerShipLimit: null,
   defaultMinimumScheduleInterval: null,
+  defaultMediaStorageLimit: null,
   defaultRetentionDays: null,
   fleetCap: null,
 };
@@ -23,9 +26,9 @@ beforeEach(() => {
 });
 
 describe("setting the installation's settings", () => {
-  it('stores the default ship, daily message and schedule limits, the default retention and the fleet cap, each a number or none', async () => {
+  it('stores the default ship, daily message, schedule and media storage limits, the default retention and the fleet cap, each a number or none', async () => {
     unwrap(
-      await setSettings({ defaultShipLimit: 10, defaultDailyMessageLimit: null, defaultSchedulesPerShipLimit: 20, defaultMinimumScheduleInterval: 300, defaultRetentionDays: 30, fleetCap: 500 }),
+      await setSettings({ defaultShipLimit: 10, defaultDailyMessageLimit: null, defaultSchedulesPerShipLimit: 20, defaultMinimumScheduleInterval: 300, defaultMediaStorageLimit: 5 * GB, defaultRetentionDays: 30, fleetCap: 500 }),
     );
 
     await expect(createGetInstallationSettings({ settings: core.installationSettings })()).resolves.toEqual({
@@ -33,9 +36,16 @@ describe("setting the installation's settings", () => {
       defaultDailyMessageLimit: null,
       defaultSchedulesPerShipLimit: 20,
       defaultMinimumScheduleInterval: 300,
+      defaultMediaStorageLimit: 5 * GB,
       defaultRetentionDays: 30,
       fleetCap: 500,
     });
+  });
+
+  it('takes a default media storage limit of 0 bytes, which is no media (decision 0076)', async () => {
+    const settings = unwrap(await setSettings({ ...NOTHING_SET, defaultMediaStorageLimit: 0 }));
+
+    expect(settings.defaultMediaStorageLimit).toBe(0);
   });
 
   it('takes a default retention of 1 day, the least there is', async () => {
@@ -45,10 +55,11 @@ describe("setting the installation's settings", () => {
   });
 
   it.each([
-    ['a negative limit', { defaultShipLimit: -1, defaultDailyMessageLimit: null, defaultSchedulesPerShipLimit: null, defaultMinimumScheduleInterval: null, defaultRetentionDays: null, fleetCap: null }],
-    ['a fractional limit', { defaultShipLimit: null, defaultDailyMessageLimit: 2.5, defaultSchedulesPerShipLimit: null, defaultMinimumScheduleInterval: null, defaultRetentionDays: null, fleetCap: null }],
-    ['a negative schedules per ship limit', { defaultShipLimit: null, defaultDailyMessageLimit: null, defaultSchedulesPerShipLimit: -1, defaultMinimumScheduleInterval: null, defaultRetentionDays: null, fleetCap: null }],
-    ['a fractional minimum schedule interval', { defaultShipLimit: null, defaultDailyMessageLimit: null, defaultSchedulesPerShipLimit: null, defaultMinimumScheduleInterval: 0.5, defaultRetentionDays: null, fleetCap: null }],
+    ['a negative limit', { ...NOTHING_SET, defaultShipLimit: -1 }],
+    ['a fractional limit', { ...NOTHING_SET, defaultDailyMessageLimit: 2.5 }],
+    ['a negative schedules per ship limit', { ...NOTHING_SET, defaultSchedulesPerShipLimit: -1 }],
+    ['a fractional minimum schedule interval', { ...NOTHING_SET, defaultMinimumScheduleInterval: 0.5 }],
+    ['a negative media storage limit', { ...NOTHING_SET, defaultMediaStorageLimit: -1 }],
   ])('refuses %s and changes nothing', async (_case, settings) => {
     await expect(setSettings(settings)).resolves.toMatchObject({ isOk: false, error: { kind: 'INVALID_LIMIT' } });
     await expect(createGetInstallationSettings({ settings: core.installationSettings })()).resolves.toEqual(NOTHING_SET);

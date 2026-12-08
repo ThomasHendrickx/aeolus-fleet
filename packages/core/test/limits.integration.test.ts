@@ -23,6 +23,9 @@ import { NO_INSTALLATION_SETTINGS } from '../src/domain/registry/limits.js';
 
 const INSTALLATION_TOKEN = 'aeolus_installation_test_0123456789abcdef';
 const MODEL = 'claude-opus-5-5';
+const MB = 1024 ** 2;
+/** Past what a 32 bit column holds: a media storage limit is a number of bytes. */
+const GB = 1024 ** 3;
 const clock = createTestClock('2026-10-04T12:00:00.000Z');
 
 let database: PrismaClient;
@@ -92,7 +95,7 @@ async function refusalOf(call: Promise<unknown>): Promise<{ code: string | undef
 describe("the installation's settings", () => {
   it('are no limit and no retention until set, and keep what is set', async () => {
     await expect(installation().settings.get.query()).resolves.toEqual({ ...NO_INSTALLATION_SETTINGS, defaultShipLimit: null, defaultDailyMessageLimit: null, defaultRetentionDays: null, fleetCap: null });
-    const settings = { defaultShipLimit: 10, defaultDailyMessageLimit: 1000, defaultSchedulesPerShipLimit: 20, defaultMinimumScheduleInterval: 300, defaultRetentionDays: 30, fleetCap: 50 };
+    const settings = { defaultShipLimit: 10, defaultDailyMessageLimit: 1000, defaultSchedulesPerShipLimit: 20, defaultMinimumScheduleInterval: 300, defaultMediaStorageLimit: 5 * GB, defaultRetentionDays: 30, fleetCap: 50 };
 
     await installation().settings.set.mutate(settings);
 
@@ -107,7 +110,7 @@ describe("the installation's settings", () => {
 describe("a fleet's limits", () => {
   it('follow the defaults until set for the fleet, and go back to them', async () => {
     const { fleetId } = await newFleet('limited');
-    await installation().settings.set.mutate({ ...NO_INSTALLATION_SETTINGS, defaultShipLimit: 10, defaultDailyMessageLimit: 1000, defaultRetentionDays: 30, fleetCap: null });
+    await installation().settings.set.mutate({ ...NO_INSTALLATION_SETTINGS, defaultShipLimit: 10, defaultDailyMessageLimit: 1000, defaultMediaStorageLimit: 5 * GB, defaultRetentionDays: 30, fleetCap: null });
 
     await expect(
       installation().fleets.setLimits.mutate({
@@ -116,6 +119,7 @@ describe("a fleet's limits", () => {
         dailyMessages: { kind: 'fleet', limit: null },
         schedulesPerShip: { kind: 'fleet', limit: 3 },
         minimumScheduleInterval: { kind: 'fleet', limit: 600 },
+        mediaStorage: { kind: 'fleet', limit: 20 * GB },
         retention: { kind: 'fleet', days: 7 },
       }),
     ).resolves.toEqual({
@@ -124,12 +128,14 @@ describe("a fleet's limits", () => {
       dailyMessages: { setting: { kind: 'fleet', limit: null }, applies: null },
       schedulesPerShip: { setting: { kind: 'fleet', limit: 3 }, applies: 3 },
       minimumScheduleInterval: { setting: { kind: 'fleet', limit: 600 }, applies: 600 },
+      mediaStorage: { setting: { kind: 'fleet', limit: 20 * GB }, applies: 20 * GB },
       retention: { setting: { kind: 'fleet', days: 7 }, applies: 7 },
     });
-    await expect(installation().fleets.get.query({ fleetId })).resolves.toMatchObject({ limits: { schedulesPerShip: { applies: 3 }, minimumScheduleInterval: { applies: 600 } } });
-    await installation().fleets.setLimits.mutate({ fleetId, ships: { kind: 'default' }, retention: { kind: 'default' } });
+    await expect(installation().fleets.get.query({ fleetId })).resolves.toMatchObject({ limits: { schedulesPerShip: { applies: 3 }, minimumScheduleInterval: { applies: 600 }, mediaStorage: { applies: 20 * GB } } });
+    await installation().fleets.setLimits.mutate({ fleetId, ships: { kind: 'default' }, mediaStorage: { kind: 'default' }, retention: { kind: 'default' } });
     await expect(installation().fleets.limits.query({ fleetId })).resolves.toMatchObject({
       ships: { setting: { kind: 'default' }, applies: 10 },
+      mediaStorage: { setting: { kind: 'default' }, applies: 5 * GB },
       retention: { setting: { kind: 'default' }, applies: 30 },
     });
   });
@@ -150,7 +156,7 @@ describe("a fleet's limits", () => {
   });
 
   it('are read by the console with what each counts', async () => {
-    await installation().settings.set.mutate({ ...NO_INSTALLATION_SETTINGS, defaultShipLimit: 10, defaultDailyMessageLimit: 1000, defaultRetentionDays: 30, fleetCap: null });
+    await installation().settings.set.mutate({ ...NO_INSTALLATION_SETTINGS, defaultShipLimit: 10, defaultDailyMessageLimit: 1000, defaultMediaStorageLimit: 5 * GB, defaultRetentionDays: 30, fleetCap: null });
     const signedIn = await fetch(`${address}/trpc/console.signIn`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', origin: new URL(FLEET_URL).origin },
@@ -164,11 +170,25 @@ describe("a fleet's limits", () => {
     expect(limits.ships.limit).toBe(10);
     expect(limits.ships.count).toBe(await database.ship.count({ where: { fleetId: homeFleet, retiredAt: null } }));
     expect(limits.dailyMessages).toMatchObject({ limit: 1000, resetsAt: '2026-10-05T00:00:00.000Z' });
+    expect(limits.mediaStorage).toEqual({ limit: 5 * GB, used: 0 });
     expect(limits.retention).toEqual({ days: 30, isSetForFleet: false, keptFrom: null });
 
     await installation().fleets.setLimits.mutate({ fleetId: homeFleet, retention: { kind: 'fleet', days: null } });
     expect((await console.fleet.limits.query()).retention).toEqual({ days: null, isSetForFleet: true, keptFrom: null });
     await installation().fleets.setLimits.mutate({ fleetId: homeFleet, retention: { kind: 'default' } });
+  });
+
+  it('are read with the plain bytes of the media files the fleet holds, against its media storage limit (decision 0076)', async () => {
+    // Given a fleet whose own media storage limit is 20 GB, holding 2 media files of 3 MB together.
+    const fleet = await newFleet('holds-media');
+    await installation().fleets.setLimits.mutate({ fleetId: fleet.fleetId, mediaStorage: { kind: 'fleet', limit: 20 * GB } });
+    await database.$executeRaw`INSERT INTO media_usage (fleet_id, files, bytes) VALUES (${fleet.fleetId}, 2, ${3 * MB})`;
+
+    // When its limits are read.
+    const limits = await core.readFleetLimits(argoOf(fleet));
+
+    // Then its limit comes with the bytes used.
+    expect(limits.mediaStorage).toEqual({ limit: 20 * GB, used: 3 * MB });
   });
 
   it("are read with where the fleet's finished history begins once a pruning pass let older history go", async () => {

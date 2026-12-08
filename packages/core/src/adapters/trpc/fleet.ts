@@ -744,21 +744,23 @@ export const fleetRouter = router({
 
   /**
    * The fleet's ship and daily message limits with what each counts, when
-   * today's message count starts again, and its retention: what the console
-   * shows at a limit, and how long the fleet keeps its finished history.
+   * today's message count starts again, its media storage limit with the
+   * bytes used, and its retention: what the console shows at a limit, and
+   * how long the fleet keeps its finished history.
    */
   limits: actorScopedProcedure('fleet:read')
     .meta({
       description: [
-        "Needs fleet:read. The fleet's ship limit with its ships that are not retired (argo included), and its daily message limit with the messages it stored since 00:00 UTC and when that count starts again. A limit of null is none. Its retention: the days it keeps its finished history, null when no retention applies, isSetForFleet when retention is set for the fleet instead of following the installation default, and keptFrom, where its kept history begins: older finished history is no longer kept, older open deliveries are; null while nothing was pruned.",
+        "Needs fleet:read. The fleet's ship limit with its ships that are not retired (argo included), and its daily message limit with the messages it stored since 00:00 UTC and when that count starts again. A limit of null is none. Its media storage limit in bytes (decision 0076), with used, the plain bytes of the media files it holds: null is no limit, 0 is no media. Its retention: the days it keeps its finished history, null when no retention applies, isSetForFleet when retention is set for the fleet instead of following the installation default, and keptFrom, where its kept history begins: older finished history is no longer kept, older open deliveries are; null while nothing was pruned.",
       ].join(' '),
     })
     .output(fleetLimitsOutputSchema)
     .query(async ({ ctx }) => {
-      const { ships, dailyMessages, retention } = await ctx.useCases.readFleetLimits(ctx.caller);
+      const { ships, dailyMessages, mediaStorage, retention } = await ctx.useCases.readFleetLimits(ctx.caller);
       return {
         ships,
         dailyMessages: { ...dailyMessages, resetsAt: dailyMessages.resetsAt.toISOString() },
+        mediaStorage,
         retention: { ...retention, keptFrom: retention.keptFrom?.toISOString() ?? null },
       };
     }),
