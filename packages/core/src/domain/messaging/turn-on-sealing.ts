@@ -12,11 +12,12 @@ import { checkCompanyKey } from './company-key-check.js';
 import type { CompanyKeyReference, KeyVault } from './key-vault.js';
 import type { PayloadSealer } from './payload-sealer.js';
 import { recoveryKey as recoveryKeyOf, type RecoveryKey, type RecoveryKeys } from './recovery-key.js';
-import type { FleetSealingRepository } from './ports.js';
+import type { FleetSealingRepository, MediaUsageRepository } from './ports.js';
 
 export interface TurnOnSealingTx {
   sealings: FleetSealingRepository;
   featureFlags: Pick<FeatureFlagRepository, 'isOnForUpdate'>;
+  mediaUsage: Pick<MediaUsageRepository, 'findForUpdate'>;
   events: EventLog;
 }
 
@@ -27,7 +28,7 @@ export interface SealingTurnedOn {
   recoveryKeyFingerprint?: string;
 }
 
-export type TurnOnSealingRefusal = DomainError<'FORBIDDEN' | 'FEATURE_FLAG_OFF' | 'FLEET_ALREADY_SEALED' | 'INVALID_RECOVERY_KEY' | 'KEY_UNAVAILABLE' | 'KEY_NOT_BOUND_TO_FLEET'>;
+export type TurnOnSealingRefusal = DomainError<'FORBIDDEN' | 'FEATURE_FLAG_OFF' | 'FLEET_ALREADY_SEALED' | 'FLEET_HOLDS_MEDIA' | 'INVALID_RECOVERY_KEY' | 'KEY_UNAVAILABLE' | 'KEY_NOT_BOUND_TO_FLEET'>;
 
 export type TurnOnSealing = (caller: Caller, input: { companyKey: CompanyKeyReference; recoveryKey?: string }) => Promise<Result<SealingTurnedOn, TurnOnSealingRefusal>>;
 
@@ -46,7 +47,9 @@ export type TurnOnSealing = (caller: Caller, input: { companyKey: CompanyKeyRefe
  * KEY_NOT_BOUND_TO_FLEET. Every key vault call runs before the unit of work;
  * a refusal or no answer is KEY_UNAVAILABLE with its reason, and nothing is
  * stored. The first data key is wrapped to the recovery key too, outside it.
- * Then one unit of work: the fleet sealed under its company key with its
+ * Then one unit of work, which refuses a fleet that holds media
+ * FLEET_HOLDS_MEDIA until sealing media comes (the media design, S1 and S5):
+ * the fleet sealed under its company key with its
  * recovery key, its first data key current, FleetSealingTurnedOn naming the
  * key reference and the recovery key's fingerprint, and no key material. A fleet that stores a plain payload reads sealing
  * until the sealing pass leaves none; one that stores none reads sealed.
@@ -102,6 +105,10 @@ export function createTurnOnSealing(deps: {
       }
       if ((await tx.sealings.findForUpdate(fleetId)) !== undefined) {
         return refuse('FLEET_ALREADY_SEALED', `Fleet ${fleetId} is sealed already`);
+      }
+      // Held as a put holds it to store a media file: of the two, the one that commits second sees the other.
+      if ((await tx.mediaUsage.findForUpdate(fleetId)).files > 0) {
+        return refuse('FLEET_HOLDS_MEDIA', `Fleet ${fleetId} holds media, and sealing a fleet's media comes later: it cannot turn sealing on yet`);
       }
       const at = deps.clock.now();
       const state: SealingState = (await tx.sealings.storesPlainPayload(fleetId)) ? 'sealing' : 'sealed';

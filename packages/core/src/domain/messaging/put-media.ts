@@ -1,4 +1,4 @@
-import type { IdGenerator, MediaId } from '@aeolus-fleet/common';
+import type { FleetId, IdGenerator, MediaId } from '@aeolus-fleet/common';
 
 import type { AppliedLimitsTx } from '../registry/public.js';
 import { actorOf, type ShipCaller } from '../shared/caller.js';
@@ -13,11 +13,12 @@ import type { MediaCheckValues, RunningCheckValue } from './media-check-value.js
 import { isSameRequest, keyReused, mediaLength, mediaName, objectOf, repeatOfPut, startPut, storeMediaFile, type MediaFile, type PutRequest } from './media-file.js';
 import { withinMediaStorageLimit } from './media-storage-limit.js';
 import type { MediaByteStream, MediaObjectContent, MediaStore } from './media-store.js';
-import type { MediaFileRepository, MediaUsageRepository, PutKey } from './ports.js';
+import type { FleetSealingRepository, MediaFileRepository, MediaUsageRepository, PutKey } from './ports.js';
 
 export interface PutMediaTx extends AppliedLimitsTx {
   mediaFiles: MediaFileRepository;
   mediaUsage: MediaUsageRepository;
+  sealings: Pick<FleetSealingRepository, 'find'>;
   events: EventLog;
 }
 
@@ -62,8 +63,8 @@ interface PutMediaDeps {
 /**
  * Use case: a ship puts a media file in its fleet (decision 0076; the media
  * design, R3 to R5). Checked before a byte is read: that the server has a
- * media store, what the ship states of the file, and that it is at most 25
- * MB. A key the ship stored a media file with before is a repeat: the body
+ * media store, what the ship states of the file, that it is at most 25 MB,
+ * and that the fleet is not sealed, which takes no media until S5. A key the ship stored a media file with before is a repeat: the body
  * is read, never stored, and the same content type, name and bytes answer
  * the original id, whatever the fleet's media storage limit, since a repeat
  * stores nothing.
@@ -98,7 +99,11 @@ export function createPutMedia(deps: PutMediaDeps): PutMedia {
     const key: PutKey = { fleetId, shipId, idempotencyKey: request.value.idempotencyKey };
     const content: MediaObjectContent = { bytes: input.bytes, length: request.value.bytes };
 
-    const original = await deps.uow.run(async (tx): Promise<Result<MediaFile | undefined, DomainError<'MEDIA_STORAGE_LIMIT'>>> => {
+    const original = await deps.uow.run(async (tx): Promise<Result<MediaFile | undefined, DomainError<'MEDIA_NOT_AVAILABLE' | 'MEDIA_STORAGE_LIMIT'>>> => {
+      const open = await notSealed(tx, fleetId);
+      if (!open.isOk) {
+        return open;
+      }
       const stored = await tx.mediaFiles.findStoredByIdempotencyKey(key);
       if (stored !== undefined) {
         return ok(stored);
@@ -126,8 +131,13 @@ export function createPutMedia(deps: PutMediaDeps): PutMedia {
     }
     const checkValue = running.end();
 
-    const committed = await deps.uow.run(async (tx): Promise<Result<{ stored: MediaFile } | { winner: MediaFile }, DomainError<'MEDIA_STORAGE_LIMIT'>>> => {
+    const committed = await deps.uow.run(async (tx): Promise<Result<{ stored: MediaFile } | { winner: MediaFile }, DomainError<'MEDIA_NOT_AVAILABLE' | 'MEDIA_STORAGE_LIMIT'>>> => {
       const usage = await tx.mediaUsage.findForUpdate(fleetId);
+      // Read after the usage is held, which turning sealing on holds too: the one that commits second sees the other.
+      const open = await notSealed(tx, fleetId);
+      if (!open.isOk) {
+        return open;
+      }
       const winner = await tx.mediaFiles.findStoredByIdempotencyKey(key);
       if (winner !== undefined) {
         return ok({ winner });
@@ -237,6 +247,17 @@ async function discard(deps: { uow: UnitOfWork<PutMediaTx>; store: MediaStore },
     await tx.mediaFiles.removeInProgress(put.fleetId, put.id);
     return ok(undefined);
   });
+}
+
+/**
+ * A sealed or sealing fleet takes no media until media in a sealed fleet
+ * comes (the media design, S1 and S5): a put there would store plain bytes.
+ */
+async function notSealed(tx: Pick<PutMediaTx, 'sealings'>, fleetId: FleetId): Promise<Result<undefined, DomainError<'MEDIA_NOT_AVAILABLE'>>> {
+  if ((await tx.sealings.find(fleetId)) !== undefined) {
+    return refuse('MEDIA_NOT_AVAILABLE', 'This fleet is sealed, and media in a sealed fleet comes later: it takes no media yet');
+  }
+  return ok(undefined);
 }
 
 function notAsStated(length: number): Result<never, DomainError<'MEDIA_LENGTH_MISMATCH'>> {
