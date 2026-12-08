@@ -26,7 +26,16 @@ export async function start(): Promise<void> {
     installationToken: config.installationToken,
     accountTokenIssuer: config.accountTokenIssuer,
     ...(config.kms === undefined ? {} : { keyVault: createAwsKmsKeyVault(config.kms) }),
-    ...(config.mediaStore === undefined ? {} : { mediaStore: createS3MediaStore(config.mediaStore) }),
+    ...(config.mediaStore === undefined
+      ? {}
+      : {
+          mediaStore: createS3MediaStore({
+            ...config.mediaStore,
+            // Called only once the server runs, so the server's own log is there by then.
+            log: { warn: (fields, message) => { server.log.warn(fields, message); } },
+          }),
+        }),
+    mediaTransfersAtOnce: config.mediaTransfersAtOnce,
   });
   for (const warning of startupWarnings(config)) {
     server.log.warn(warning);

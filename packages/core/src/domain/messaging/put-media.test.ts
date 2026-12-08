@@ -1,14 +1,16 @@
 import { MEDIA_FILE_MAX_BYTES, type FleetId, type MediaId, type ShipId } from '@aeolus-fleet/common';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { agentCaller, initialiseFleet, messagingUseCases, operatorCaller, registryUseCases, withInstallationSettings } from '../../../test/support/core-fixtures.js';
+import { agentCaller, initialiseFleet, messagingUseCases, operatorCaller, registryUseCases, sealFleet, withInstallationSettings } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { inChunks, someBytes } from '../../../test/support/media-bytes.js';
 import { newKey } from '../../testing/keys.js';
 import { refusalOf, unwrap } from '../../testing/result.js';
 import type { ShipCaller } from '../shared/caller.js';
 import type { MediaStore } from './media-store.js';
+import { mediaTransfers, DEFAULT_MEDIA_TRANSFERS_AT_ONCE } from './media-transfers.js';
 import { createPutMedia, type MediaToPut, type PutMedia } from './put-media.js';
+import { createRemoveUnusedMedia } from './remove-unused-media.js';
 
 const NOW = '2026-12-08T12:00:00.000Z';
 const KB = 1024;
@@ -42,8 +44,8 @@ async function put(caller: ShipCaller, input: MediaToPut): Promise<MediaId> {
 }
 
 /** A put with the store the use case is given, or none. */
-function putMediaWith(store: MediaStore | undefined): PutMedia {
-  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues });
+function putMediaWith(store: MediaStore | undefined, transfersAtOnce = DEFAULT_MEDIA_TRANSFERS_AT_ONCE): PutMedia {
+  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues, transfers: mediaTransfers(transfersAtOnce) });
 }
 
 /**
@@ -282,6 +284,100 @@ describe('a server with no media store (decision 0076, scenario 5)', () => {
   });
 });
 
+describe('a sealed fleet, until media in a sealed fleet comes (decision 0076, S1; card d884b195)', () => {
+  const SEALED_FLEET = 'This fleet is sealed, and media in a sealed fleet comes later: it takes no media yet';
+
+  it('refuses a put in a sealed fleet MEDIA_NOT_AVAILABLE, saying media in a sealed fleet comes later, and reads and stores no byte', async () => {
+    await sealFleet(core, fleetId);
+    core.state.events.length = 0;
+    let isRead = false;
+    async function* watched(): AsyncGenerator<Uint8Array> {
+      isRead = true;
+      yield await Promise.resolve(someBytes(10));
+    }
+
+    const refusal = refusalOf(await putMedia(scout, aPut(someBytes(10), { bytes: watched() })));
+
+    expect(refusal).toEqual({ kind: 'MEDIA_NOT_AVAILABLE', message: SEALED_FLEET });
+    expect(isRead).toBe(false);
+    expect(core.state.mediaFiles).toEqual([]);
+    expect(await core.mediaStore.keys()).toEqual([]);
+    expect(core.state.events).toEqual([]);
+  });
+
+  it('refuses a put in a fleet that is still sealing what it stored plain', async () => {
+    await sealFleet(core, fleetId);
+    core.state.fleetSealings = core.state.fleetSealings.map((sealing) => ({ ...sealing, state: 'sealing' }));
+
+    const refusal = refusalOf(await putMedia(scout, aPut(someBytes(10))));
+
+    expect(refusal).toEqual({ kind: 'MEDIA_NOT_AVAILABLE', message: SEALED_FLEET });
+    expect(core.state.mediaFiles).toEqual([]);
+  });
+
+  it('refuses a put whose fleet turned sealing on while the store took its bytes, and removes its put in progress and its object', async () => {
+    const store: MediaStore = {
+      ...core.mediaStore.store,
+      write: async (object, content) => {
+        const written = await core.mediaStore.store.write(object, content);
+        await sealFleet(core, fleetId);
+        return written;
+      },
+    };
+
+    const refusal = refusalOf(await putMediaWith(store)(scout, aPut(someBytes(10))));
+
+    expect(refusal).toEqual({ kind: 'MEDIA_NOT_AVAILABLE', message: SEALED_FLEET });
+    expect(core.state.mediaFiles).toEqual([]);
+    expect(await core.mediaStore.keys()).toEqual([]);
+    expect(core.state.mediaUsage).toEqual([]);
+    expect(core.state.events.filter((event) => event.type === 'MediaStored')).toEqual([]);
+  });
+});
+
+describe('more transfers at once than the server carries (decision 0076, R15, A6; card 78bd9657)', () => {
+  it('refuses a put past the number at once SERVICE_UNAVAILABLE, reading and storing no byte, and takes the same call again once a transfer ends', async () => {
+    // Given a server that carries 2 transfers at once, and 2 puts under way.
+    core.mediaStore.holdWrites();
+    const putMediaCarryingTwo = putMediaWith(core.mediaStore.store, 2);
+    const underWay = [putMediaCarryingTwo(scout, aPut(someBytes(10, 1))), putMediaCarryingTwo(scout, aPut(someBytes(10, 2)))];
+    await vi.waitFor(() => {
+      expect(core.mediaStore.heldWrites()).toBe(2);
+    });
+    const third = aPut(someBytes(10, 3));
+    let isRead = false;
+    async function* watched(): AsyncGenerator<Uint8Array> {
+      isRead = true;
+      yield await Promise.resolve(someBytes(10, 3));
+    }
+
+    // When a third put comes.
+    const refusal = refusalOf(await putMediaCarryingTwo(scout, { ...third, bytes: watched() }));
+
+    // Then it is refused, reading and storing no byte.
+    expect(refusal).toEqual({ kind: 'MEDIA_TRANSFERS_BUSY', message: 'The server carries as many media transfers as it takes at once; nothing was stored. Put it again with the same idempotency key.' });
+    expect(isRead).toBe(false);
+    expect(core.state.mediaFiles).toHaveLength(2);
+
+    // And once the transfers under way end, the same call again is stored.
+    core.mediaStore.letGo();
+    for (const put of underWay) {
+      unwrap(await put);
+    }
+    unwrap(await putMediaCarryingTwo(scout, third));
+    expect(core.state.mediaFiles.filter((file) => file.state === 'stored')).toHaveLength(3);
+  });
+
+  it('frees its transfer when a put is refused, so a refusal holds none', async () => {
+    const putMediaCarryingOne = putMediaWith(core.mediaStore.store, 1);
+    core.mediaStore.goDown();
+    refusalOf(await putMediaCarryingOne(scout, aPut(someBytes(10))));
+    core.mediaStore.comeBack();
+
+    expect(unwrap(await putMediaCarryingOne(scout, aPut(someBytes(10)))).mediaId).toMatch(/^med_/);
+  });
+});
+
 describe('a media store that does not answer (decision 0076, scenario 6)', () => {
   it('refuses a put MEDIA_STORE_UNAVAILABLE with no media file, and the same call again stores one file once the store answers', async () => {
     // Given the store not answering.
@@ -312,6 +408,32 @@ describe('a media store that does not answer (decision 0076, scenario 6)', () =>
     refusalOf(await putMedia(scout, aPut(someBytes(10))));
 
     expect(core.state.mediaFiles).toMatchObject([{ state: 'inProgress', checkValue: null, storedAt: null }]);
+  });
+});
+
+describe('a put slower than 1 hour (decision 0076, R4 and R11)', () => {
+  it('stores nothing once the pass removed its put in progress while the store took its bytes: it is refused, to put again with the same key, and leaves no object', async () => {
+    // Given a put whose store takes its bytes for more than 1 hour, while the pass runs.
+    const store: MediaStore = {
+      ...core.mediaStore.store,
+      write: async (object, content) => {
+        const written = await core.mediaStore.store.write(object, content);
+        core.clock.advance(60 * 60 * 1000 + 1);
+        await createRemoveUnusedMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: core.mediaStore.store, mediaFiles: core.mediaFiles })();
+        return written;
+      },
+    };
+    const idempotencyKey = newKey();
+
+    // When its bytes are taken at last.
+    const refusal = refusalOf(await putMediaWith(store)(scout, aPut(someBytes(10), { idempotencyKey })));
+
+    // Then it is refused, nothing is stored, no object is left, and the same key puts the file again.
+    expect(refusal).toEqual({ kind: 'MEDIA_STORE_UNAVAILABLE', message: 'The put took longer than 1 hour, so what it sent was removed: nothing is stored, put it again with the same idempotency key' });
+    expect(core.state.mediaFiles).toEqual([]);
+    expect(await core.mediaStore.keys()).toEqual([]);
+    expect(core.state.mediaUsage).toEqual([]);
+    expect(await put(scout, aPut(someBytes(10), { idempotencyKey }))).toMatch(/^med_/);
   });
 });
 

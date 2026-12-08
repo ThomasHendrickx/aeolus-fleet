@@ -1,3 +1,8 @@
+import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
+
 import { CreateBucketCommand, GetObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { createIdGenerator, MEDIA_FILE_MAX_BYTES } from '@aeolus-fleet/common';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -11,13 +16,20 @@ import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
 import { createS3MediaStore } from '../src/adapters/s3/s3-media-store.js';
 import { createApp } from '../src/app.js';
 import type { MediaStore } from '../src/domain/messaging/media-store.js';
+import { DEFAULT_MEDIA_TRANSFERS_AT_ONCE, mediaTransfers } from '../src/domain/messaging/media-transfers.js';
 import { createPutMedia, type MediaToPut } from '../src/domain/messaging/put-media.js';
+import { createTurnOnSealing } from '../src/domain/messaging/turn-on-sealing.js';
+import { aesGcmPayloadSealer } from '../src/adapters/crypto/payload-sealer.js';
+import { ageRecoveryKeys } from '../src/adapters/crypto/age-recovery-keys.js';
+import { createPrismaFleetSealingRepository } from '../src/adapters/prisma/sealings.js';
+import { createPrismaFeatureFlagRepository } from '../src/adapters/prisma/feature-flags.js';
 import type { ShipCaller } from '../src/domain/shared/caller.js';
 import { newKey } from '../src/testing/keys.js';
 import { refusalOf, unwrap } from '../src/testing/result.js';
 import { createUseCases } from '../src/wiring.js';
 import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 import { agentCaller, FLEET_URL, operatorCaller, secretOf } from './support/core-fixtures.js';
+import { createInMemoryKeyVault } from './support/in-memory-key-vault.js';
 import { startLocalStack, type StartedLocalStack } from './support/localstack.js';
 import { inChunks, someBytes } from './support/media-bytes.js';
 import { withOperatorLogin } from './support/operator-login.js';
@@ -101,6 +113,24 @@ async function usage() {
 
 function mediaEvents() {
   return core.prisma.event.findMany({ where: { fleetId: scout.fleetId, type: 'MediaStored' }, select: { shipId: true, actorShipId: true, details: true } });
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+/** As many stored media files as make the planner prefer an index to reading the table. */
+const STORED_FILES = 2000;
+
+/** A put whose process dies once the bucket took every byte, before its last transaction commits: its put in progress and its object stay. */
+async function aPutWhoseProcessDied(bytes: Uint8Array): Promise<void> {
+  const uow = createPrismaUnitOfWork(core.prisma);
+  const dying = createPutMedia({
+    uow: { run: (work) => uow.run((tx) => work({ ...tx, events: { ...tx.events, append: () => Promise.reject(new Error('the process died')) } })) },
+    clock: core.clock,
+    ids: createIdGenerator(),
+    store,
+    checkValues: sha256MediaCheckValues,
+    transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE),
+  });
+  await expect(dying(scout, aPut(bytes))).rejects.toThrow('the process died');
 }
 
 describe('a put on Postgres and a LocalStack bucket (decision 0076, scenario 1)', () => {
@@ -384,6 +414,39 @@ describe('the media tables (decision 0076)', () => {
     }
   });
 
+  it('are read and written by the removal of puts in progress through their indexes, among many stored files', async () => {
+    // Given a fleet that stored many media files, and one put in progress older than 1 hour.
+    await core.prisma.mediaFile.createMany({
+      data: Array.from({ length: STORED_FILES }, (_, index) => ({
+        id: `med_${newKey()}`,
+        fleetId: scout.fleetId,
+        shipId: scout.shipId,
+        idempotencyKey: `stored-${String(index)}`,
+        state: 'stored' as const,
+        contentType: 'image/png',
+        bytes: 10,
+        checkValue: 'a'.repeat(64),
+        objectNumber: 1,
+        startedAt: core.clock.now(),
+        storedAt: core.clock.now(),
+      })),
+    });
+    await aPutWhoseProcessDied(someBytes(10));
+    await core.prisma.$executeRaw`ANALYZE media_files`;
+    core.clock.advance(HOUR_MS + 1);
+
+    const statements = await mediaStatements(async (client) => {
+      const useCases = createUseCases({ prisma: client, clock: core.clock, mediaStore: store });
+      await useCases.removeUnusedMedia();
+    });
+
+    expect(statements.some((statement) => statement.query.includes('SKIP LOCKED'))).toBe(true);
+    for (const plan of await plansWithinFleet(statements)) {
+      expect(plan).not.toContain('Seq Scan');
+    }
+    expect(await core.prisma.mediaFile.count({ where: { fleetId: scout.fleetId, state: { not: 'stored' } } })).toBe(0);
+  });
+
   it('go with their fleet in the removal batches, each statement finding its rows by the fleet', async () => {
     unwrap(await core.useCases.putMedia(scout, aPut(someBytes(10))));
     const ofFleet = { where: { fleetId: scout.fleetId } };
@@ -414,6 +477,55 @@ describe('the media tables (decision 0076)', () => {
   });
 });
 
+describe('a fleet and sealing, until sealed media comes (decision 0076, S1; card d884b195)', () => {
+  it('refuses turning sealing on in a fleet that holds media FLEET_HOLDS_MEDIA, reading its media usage by the fleet, and a sealed fleet refuses a put MEDIA_NOT_AVAILABLE', async () => {
+    const world = createInMemoryKeyVault();
+    unwrap(await core.useCases.putMedia(scout, aPut(someBytes(10))));
+    const companyKey = await world.aCompanyKey();
+    await world.bindToFleet(companyKey, scout.fleetId);
+
+    const statements: { query: string; params: string }[] = [];
+    const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
+      statements.push({ query, params });
+    });
+    try {
+      const turnOnSealing = createTurnOnSealing({
+        uow: createPrismaUnitOfWork(client),
+        clock: core.clock,
+        ids: createIdGenerator(),
+        vault: world.vault,
+        sealer: aesGcmPayloadSealer,
+        recoveryKeys: ageRecoveryKeys,
+        sealings: createPrismaFleetSealingRepository(client),
+        featureFlags: { source: { kind: 'server', on: ['sealing'] }, flags: createPrismaFeatureFlagRepository(client) },
+      });
+      expect(refusalOf(await turnOnSealing(argo, { companyKey })).kind).toBe('FLEET_HOLDS_MEDIA');
+    } finally {
+      await client.$disconnect();
+    }
+
+    const usageStatements = statements.filter((statement) => statement.query.includes('media_usage'));
+    expect(usageStatements).toHaveLength(1);
+    for (const statement of usageStatements) {
+      expect(await assertIndexedPlan(core.prisma, statement)).toContain('media_usage_pkey');
+    }
+    expect(await core.prisma.fleet.findUnique({ where: { id: scout.fleetId }, select: { sealingState: true } })).toEqual({ sealingState: null });
+
+    const other = await createPostgresCore({ mediaStore: store, keyVault: world.vault });
+    try {
+      const otherArgo = operatorCaller(unwrap(await withOperatorLogin(other.prisma, other.useCases.initialiseFleet({ name: 'sealed fleet' }))));
+      const otherKey = await world.aCompanyKey();
+      await world.bindToFleet(otherKey, otherArgo.fleetId);
+      unwrap(await other.useCases.turnOnSealing(otherArgo, { companyKey: otherKey }));
+
+      expect(refusalOf(await other.useCases.putMedia(otherArgo, aPut(someBytes(10)))).kind).toBe('MEDIA_NOT_AVAILABLE');
+      expect(await other.prisma.mediaFile.count()).toBe(0);
+    } finally {
+      await other.close();
+    }
+  });
+});
+
 describe('a put whose last transaction fails (the guarantee: a forced failure stores nothing)', () => {
   it('stores no media file, counts nothing and writes no event, the put left in progress', async () => {
     const uow = createPrismaUnitOfWork(core.prisma);
@@ -423,6 +535,7 @@ describe('a put whose last transaction fails (the guarantee: a forced failure st
       ids: createIdGenerator(),
       store,
       checkValues: sha256MediaCheckValues,
+      transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE),
     });
 
     await expect(failing(scout, aPut(someBytes(400 * KB)))).rejects.toThrow('forced failure');
@@ -430,6 +543,32 @@ describe('a put whose last transaction fails (the guarantee: a forced failure st
     expect((await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).map((file) => file.state)).toEqual(['inProgress']);
     expect(await usage()).toEqual([]);
     expect(await mediaEvents()).toEqual([]);
+  });
+});
+
+describe('a put whose process is killed after the bucket took its bytes (decision 0076, R11, R12, scenario 8)', () => {
+  it('stores no media file once core starts again, and after 1 hour the pass has removed its object and its row, with MediaRemoved', async () => {
+    // Given a put whose process was killed after the bucket took its bytes.
+    await aPutWhoseProcessDied(someBytes(400 * KB));
+    const [object] = await keysInBucket();
+
+    // When core starts again, and the pass runs before and after 1 hour.
+    const restarted = createUseCases({ prisma: core.prisma, clock: core.clock, mediaStore: createS3MediaStore({ bucket, region: REGION, endpoint: relay.endpoint, credentials: CREDENTIALS }) });
+    expect(await storedFiles()).toEqual([]);
+    core.clock.advance(HOUR_MS);
+    await restarted.removeUnusedMedia();
+    const keptForAnHour = await keysInBucket();
+    core.clock.advance(1);
+    await restarted.removeUnusedMedia();
+
+    // Then the object stayed its hour, and is gone with its row after it, counted by MediaRemoved; the usage never moved.
+    expect(keptForAnHour).toEqual([object]);
+    expect(await keysInBucket()).toEqual([]);
+    expect(await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).toEqual([]);
+    expect(await usage()).toEqual([]);
+    expect(await core.prisma.event.findMany({ where: { fleetId: scout.fleetId, type: 'MediaRemoved' }, select: { actorKind: true, details: true } })).toEqual([
+      { actorKind: 'system', details: { files: 1, bytes: 400 * KB } },
+    ]);
   });
 });
 
@@ -454,6 +593,114 @@ describe('a put over REST on the whole server (decision 0076, R18)', () => {
       expect(await core.prisma.mediaFile.findMany({ where: { shipId }, select: { id: true, state: true, name: true, contentType: true, bytes: true } })).toEqual([
         { id: mediaId, state: 'stored', name: 'harbour.jpg', contentType: 'image/jpeg', bytes: 3 * MB },
       ]);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+describe('8 puts of 25 MB at once over REST (decision 0076, R15, scenario 40)', () => {
+  /** Where each put's body waits, half sent, while the memory is read. */
+  const PAUSED_AT = 12 * MB;
+  /** One chunk, sent again and again: the client holds nothing of what it sent. */
+  const CHUNK = someBytes(64 * KB);
+  /** How little the memory may still fall between two readings for the bytes already on their way to have passed through. */
+  const SETTLED_BYTES = MB;
+  const SETTLE_WAIT_MS = 500;
+
+  /**
+   * What the process holds once what it no longer needs is collected: its
+   * heap, and the buffers that carry bytes. Not the other memory beside the
+   * heap, which the database client takes and keeps for its queries.
+   */
+  function heldBytes(): number {
+    setFlagsFromString('--expose-gc');
+    z.function().parse(runInNewContext('gc'))();
+    const { heapUsed, arrayBuffers } = process.memoryUsage();
+    return heapUsed + arrayBuffers;
+  }
+
+  /** The memory held once the bytes already sent have passed through: it no longer falls. */
+  async function settledHeldBytes(): Promise<number> {
+    let last = heldBytes();
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_WAIT_MS));
+      const now = heldBytes();
+      if (last - now < SETTLED_BYTES) {
+        return now;
+      }
+      last = now;
+    }
+  }
+
+  /** A put of 25 MB over a plain HTTP connection, written only as fast as it is read, that waits half sent until let go. */
+  function aPutOf25Mb(put: { url: URL; crewToken: string; halfSent: () => void; letGo: Promise<unknown> }): Promise<number> {
+    return new Promise((resolve, reject) => {
+      const headers = { authorization: `Bearer ${put.crewToken}`, 'content-type': 'video/mp4', 'content-length': String(MEDIA_FILE_MAX_BYTES), 'idempotency-key': newKey() };
+      const request = httpRequest(new URL('/api/v1/ship/putMedia', put.url), { method: 'POST', headers }, (response) => {
+        response.resume();
+        response.on('end', () => {
+          resolve(response.statusCode ?? 0);
+        });
+      });
+      request.on('error', reject);
+      void (async () => {
+        for (let sent = 0; sent < MEDIA_FILE_MAX_BYTES; sent += CHUNK.length) {
+          if (sent === PAUSED_AT) {
+            put.halfSent();
+            await put.letGo;
+          }
+          if (!request.write(CHUNK)) {
+            await once(request, 'drain');
+          }
+        }
+        request.end();
+      })();
+    });
+  }
+
+  it('hold under 1 MB of memory each while under way, with every byte streamed to the bucket', { timeout: 180_000 }, async () => {
+    // Given a server straight on the bucket that has taken one put already, so what it loads once is loaded.
+    const server = createApp({
+      databaseUrl: core.databaseUrl,
+      publicUrl: FLEET_URL,
+      logger: false,
+      hasMaintenancePass: false,
+      mediaStore: createS3MediaStore({ bucket, region: REGION, endpoint: localStack.s3Endpoint, credentials: CREDENTIALS }),
+    });
+    try {
+      const url = new URL(await server.listen({ host: '127.0.0.1', port: 0 }));
+      const { shipId, secret } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'lookout', type: 'reviewer' }));
+      const { crewToken } = unwrap(await core.useCases.claimShip({ shipId, secret: secretOf(secret), location: { kind: 'CLOUD' }, harness: 'claude-code' }));
+      const first = await fetch(new URL('/api/v1/ship/putMedia', url), { method: 'POST', headers: { authorization: `Bearer ${crewToken}`, 'content-type': 'image/png', 'idempotency-key': newKey() }, body: someBytes(10) });
+      expect(first.status).toBe(200);
+      const before = await settledHeldBytes();
+
+      // When 8 puts of 25 MB run at once, and each is half sent.
+      const letGo = Promise.withResolvers<undefined>();
+      const allHalfSent = Promise.withResolvers<undefined>();
+      let halfSent = 0;
+      const answers = Array.from({ length: 8 }, () =>
+        aPutOf25Mb({
+          url,
+          crewToken,
+          halfSent: () => {
+            halfSent += 1;
+            if (halfSent === 8) {
+              allHalfSent.resolve(undefined);
+            }
+          },
+          letGo: letGo.promise,
+        }),
+      );
+      await allHalfSent.promise;
+      const during = await settledHeldBytes();
+      letGo.resolve(undefined);
+
+      // Then the server holds less than 1 MB more a transfer, and each put is stored whole.
+      expect(during - before).toBeLessThan(8 * MB);
+      expect(await Promise.all(answers)).toEqual(Array.from({ length: 8 }, () => 200));
+      expect((await storedFiles()).filter((file) => file.bytes === MEDIA_FILE_MAX_BYTES)).toHaveLength(8);
     } finally {
       await server.close();
     }

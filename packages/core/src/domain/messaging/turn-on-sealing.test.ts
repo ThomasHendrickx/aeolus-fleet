@@ -1,12 +1,14 @@
 import { accountIdSchema, type FleetId, type ShipId } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { hostedFleet } from '../../../test/support/core-fixtures.js';
+import { hostedFleet, messagingUseCases } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { createInMemoryKeyVault } from '../../../test/support/in-memory-key-vault.js';
 import type { KeyVaultWorld } from '../../../test/support/key-vault-contract.js';
 import { inMemoryPayloadSealer } from '../../../test/support/in-memory-payload-sealer.js';
 import { inMemoryRecoveryKeys, openedByRecoveryKey } from '../../../test/support/in-memory-recovery-keys.js';
+import { inChunks, someBytes } from '../../../test/support/media-bytes.js';
+import { newKey } from '../../testing/keys.js';
 import { refusalOf, unwrap } from '../../testing/result.js';
 import type { AccountCaller, InstallationCaller, ShipCaller } from '../shared/caller.js';
 import { createTurnOnSealing, type TurnOnSealing } from './turn-on-sealing.js';
@@ -128,6 +130,19 @@ describe('turning sealing on (decision 0068, B4)', () => {
     const refusal = refusalOf(await turnOnSealing(fleetManager, { companyKey }));
 
     expect(refusal.kind).toBe('FEATURE_FLAG_OFF');
+    expect(core.state).toEqual(before);
+  });
+
+  it('refuses a fleet that holds media FLEET_HOLDS_MEDIA, until sealing media comes, and nothing is stored (decision 0076, S1; card d884b195)', async () => {
+    const argo: ShipCaller = { kind: 'operator', shipId: operatorShipId, fleetId, scopes: ['messages:send'] };
+    const png = someBytes(10);
+    unwrap(await messagingUseCases(core).putMedia(argo, { bytes: inChunks(png), contentType: 'image/png', length: png.length, idempotencyKey: newKey() }));
+    const companyKey = await aBoundCompanyKey();
+    const before = structuredClone(core.state);
+
+    const refusal = refusalOf(await turnOnSealing(fleetManager, { companyKey }));
+
+    expect(refusal).toEqual({ kind: 'FLEET_HOLDS_MEDIA', message: `Fleet ${fleetId} holds media, and sealing a fleet's media comes later: it cannot turn sealing on yet` });
     expect(core.state).toEqual(before);
   });
 

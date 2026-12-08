@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { addAgentShip, crewShip, FLEET_URL, historyUseCases, identityUseCases, initialiseFleet, messagingUseCases, putMediaWithoutStore, registryUseCases, withInstallationSettings } from '../../../test/support/core-fixtures.js';
+import { addAgentShip, crewShip, FLEET_URL, historyUseCases, identityUseCases, initialiseFleet, messagingUseCases, putMediaCarrying, putMediaWithoutStore, registryUseCases, withInstallationSettings } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { someBytes } from '../../../test/support/media-bytes.js';
 import { buildHttpServer } from '../http/server.js';
@@ -215,6 +215,39 @@ describe('a put at POST /api/v1/ship/putMedia (decision 0076, R18)', () => {
     expect(core.state.mediaFiles).toHaveLength(1);
   });
 
+  it('refuses a body longer than its stated length MEDIA_LENGTH_MISMATCH as a bad request, storing nothing (scenario 10)', async () => {
+    start();
+
+    const response = await put(someBytes(400), { 'content-length': '300' });
+
+    expect(refusalOf(response)).toEqual({
+      status: 400,
+      code: 'MEDIA_LENGTH_MISMATCH',
+      message: 'The body is not the 300 bytes the put stated: nothing is stored, put it again with its exact length',
+    });
+    expect(storedFiles()).toEqual([]);
+  });
+
+  it('answers SERVICE_UNAVAILABLE past the media transfers the server carries at once, storing nothing (R15, A6)', async () => {
+    start({ useCases: useCasesOf({ putMedia: putMediaCarrying(core, 1) }) });
+    core.mediaStore.holdWrites();
+    const underWay = put(someBytes(10));
+    await vi.waitFor(() => {
+      expect(core.mediaStore.heldWrites()).toBe(1);
+    });
+
+    const response = await put(someBytes(10, 2));
+
+    expect(refusalOf(response)).toEqual({
+      status: 503,
+      code: 'SERVICE_UNAVAILABLE',
+      message: 'The server carries as many media transfers as it takes at once; nothing was stored. Put it again with the same idempotency key.',
+    });
+    expect(core.state.mediaFiles).toHaveLength(1);
+    core.mediaStore.letGo();
+    mediaIdOf(await underWay);
+  });
+
   it('answers MEDIA_NOT_AVAILABLE on a server with no media store (scenario 5)', async () => {
     start({ useCases: useCasesOf({ putMedia: putMediaWithoutStore(core) }) });
 
@@ -314,6 +347,7 @@ describe('what a put leaves in the log and the events (decision 0076, scenario 3
     await put(bytes, { 'aeolus-media-name': NAME });
     core.mediaStore.comeBack();
     await put(bytes, { 'aeolus-media-name': NAME, 'idempotency-key': undefined });
+    expect(refusalOf(await put(bytes, { 'aeolus-media-name': NAME, 'content-length': '10' })).code).toBe('MEDIA_LENGTH_MISMATCH');
     withInstallationSettings(core, { defaultMediaStorageLimit: 0 });
     expect(refusalOf(await put(bytes, { 'aeolus-media-name': NAME })).code).toBe('MEDIA_STORAGE_LIMIT');
 

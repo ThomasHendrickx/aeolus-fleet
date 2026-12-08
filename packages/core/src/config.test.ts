@@ -47,6 +47,7 @@ describe('loadConfig', () => {  it('refuses plaintext plugin context dispatch ou
       accountTokenIssuer: undefined,
       kms: undefined,
       mediaStore: undefined,
+      mediaTransfersAtOnce: 8,
     });
   });
 
@@ -84,6 +85,16 @@ describe('loadConfig', () => {  it('refuses plaintext plugin context dispatch ou
     expect(load).toThrow(/MEDIA_STORE_REGION: must be set with the other MEDIA_STORE variables/);
     expect(load).toThrow(/MEDIA_STORE_ACCESS_KEY_ID: must be set with the other MEDIA_STORE variables/);
     expect(load).not.toThrow(mediaSecret);
+  });
+
+  it('reads how many media transfers the server carries at once, 8 unless set (decision 0076, R15)', () => {
+    expect(loadConfig({ ...required, MEDIA_TRANSFERS_AT_ONCE: '20' }).mediaTransfersAtOnce).toBe(20);
+  });
+
+  it('refuses a number of media transfers at once that is no whole number of at least 1', () => {
+    for (const value of ['0', '-1', '2.5', 'eight']) {
+      expect(() => loadConfig({ ...required, MEDIA_TRANSFERS_AT_ONCE: value })).toThrow(/MEDIA_TRANSFERS_AT_ONCE/);
+    }
   });
 
   it('refuses a media store endpoint that is no http URL, and one without a bucket', () => {

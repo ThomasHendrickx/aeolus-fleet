@@ -243,6 +243,7 @@ describe('eventTypeSchema', () => {
       'PluginReadRecovered',
       'MeetingReadUpTo',
       'MediaStored',
+      'MediaRemoved',
     ]);
   });
 });

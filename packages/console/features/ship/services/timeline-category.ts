@@ -125,6 +125,7 @@ export function timelineCategoryOf(type: EventType): TimelineCategory {
     case 'VerifiedFactsSet':
     case 'VerifiedFactsRemoved':
     case 'HistoryPruned':
+    case 'MediaRemoved':
     case 'FleetSealingTurnedOn':
     case 'FleetPayloadsSealed':
     case 'FleetKeyUnavailable':

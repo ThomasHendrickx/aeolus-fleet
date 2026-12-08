@@ -2,6 +2,8 @@ import { pluginTargetsSchema, type PluginTarget } from './adapters/http/plugin-t
 import { plainHttpWarning } from '@aeolus-fleet/common/rules';
 import { z } from 'zod';
 
+import { DEFAULT_MEDIA_TRANSFERS_AT_ONCE } from './domain/messaging/media-transfers.js';
+
 /** A domain name alone, such as example.com: no scheme, port, path or leading dot. */
 const DOMAIN_NAME = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i;
 
@@ -50,6 +52,7 @@ const environmentSchema = z.object({
   MEDIA_STORE_ENDPOINT: z.url({ protocol: /^https?$/, error: 'must be an http:// or https:// URL' }).optional(),
   MEDIA_STORE_ACCESS_KEY_ID: z.string().min(1).optional(),
   MEDIA_STORE_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  MEDIA_TRANSFERS_AT_ONCE: z.coerce.number({ error: 'must be a whole number of at least 1' }).int('must be a whole number of at least 1').min(1, 'must be a whole number of at least 1').default(DEFAULT_MEDIA_TRANSFERS_AT_ONCE),
 }).refine((environment) => environment.KMS_ENDPOINT === undefined || environment.KMS_REGION !== undefined, {
   path: ['KMS_REGION'],
   message: 'must be set with KMS_ENDPOINT',
@@ -126,6 +129,8 @@ export interface Config {
    * nothing else changes.
    */
   mediaStore: MediaStoreConfig | undefined;
+  /** How many media transfers the server carries at once; past it a put is refused SERVICE_UNAVAILABLE (decision 0076, R15). */
+  mediaTransfersAtOnce: number;
 }
 
 export interface MediaStoreConfig {
@@ -185,6 +190,7 @@ export function loadConfig(environment: Record<string, string | undefined>): Con
     accountTokenIssuer: ACCOUNT_TOKEN_ISSUER,
     kms: KMS_REGION === undefined ? undefined : { region: KMS_REGION, endpoint: KMS_ENDPOINT },
     mediaStore: mediaStoreOf(result.data),
+    mediaTransfersAtOnce: result.data.MEDIA_TRANSFERS_AT_ONCE,
   };
 }
 

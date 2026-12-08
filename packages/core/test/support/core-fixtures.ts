@@ -68,6 +68,7 @@ import { createReceiveDeliveries } from '../../src/domain/messaging/receive-deli
 import { createReceiveReply } from '../../src/domain/messaging/receive-reply.js';
 import { createResendDelivery } from '../../src/domain/messaging/resend-delivery.js';
 import { createPutMedia, type PutMedia } from '../../src/domain/messaging/put-media.js';
+import { mediaTransfers, DEFAULT_MEDIA_TRANSFERS_AT_ONCE } from '../../src/domain/messaging/media-transfers.js';
 import { createSendMessage } from '../../src/domain/messaging/send-message.js';
 import { createSendFormattedMessage } from '../../src/domain/messaging/send-formatted-message.js';
 import { createOpenMeeting } from '../../src/domain/messaging/open-meeting.js';
@@ -426,7 +427,12 @@ export function historyUseCases(core: InMemoryCore) {
 /** The messaging use cases, wired to the in-memory core. */
 /** The put of a server with no media store, which takes no media (decision 0076). */
 export function putMediaWithoutStore(core: InMemoryCore): PutMedia {
-  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: undefined, checkValues: core.mediaCheckValues });
+  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: undefined, checkValues: core.mediaCheckValues, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
+}
+
+/** The put of a server that carries this many media transfers at once (decision 0076, R15). */
+export function putMediaCarrying(core: InMemoryCore, transfersAtOnce: number): PutMedia {
+  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: core.mediaStore.store, checkValues: core.mediaCheckValues, transfers: mediaTransfers(transfersAtOnce) });
 }
 
 export function messagingUseCases(core: InMemoryCore) {
@@ -436,7 +442,7 @@ export function messagingUseCases(core: InMemoryCore) {
   const resendDelivery = createResendDelivery({ ...deps, hasher: core.hasher, readReach: readReachOf(core), sealing });
   return {
     sendMessage: createSendMessage({ ...deps, hasher: core.hasher, sealing }),
-    putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues }),
+    putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) }),
     sendFormattedMessage: createSendFormattedMessage({ ...deps, hasher: core.hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ ...deps, vault: core.keyVault.vault, sealer: sealing.sealer, recoveryKeys: core.recoveryKeys, sealings: core.sealings, featureFlags: core.featureFlagReads }),
     changeCompanyKey: createChangeCompanyKey({ ...deps, vault: core.keyVault.vault, sealer: sealing.sealer, sealings: core.sealings, featureFlags: core.featureFlagReads }),

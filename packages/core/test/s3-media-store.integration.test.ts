@@ -84,6 +84,48 @@ async function aWorld(): Promise<MediaStoreWorld> {
 
 describeMediaStore('the S3 media store on LocalStack', aWorld);
 
+describe('what the S3 media store tells its log (decision 0076; the media design, scenario 39)', () => {
+  it("logs why it answered unavailable at warn: the call, the fleet and the store's error name, never the file's name or a byte of it", async () => {
+    const lines: { fields: unknown; message: string }[] = [];
+    const store = createS3MediaStore({
+      bucket: 'no-such-bucket',
+      region: REGION,
+      endpoint: relay.endpoint,
+      credentials: CREDENTIALS,
+      log: {
+        warn: (fields, message) => {
+          lines.push({ fields, message });
+        },
+      },
+    });
+    const object: MediaObject = { fleetId: FLEET, mediaId: MEDIA, number: 1 };
+    const bytes = someBytes(100);
+
+    const written = await store.write(object, { bytes: inChunks(bytes), length: bytes.length });
+    const read = await store.read(object);
+    const deleted = await store.delete([object]);
+
+    expect([written.isOk, read.isOk, deleted.isOk]).toEqual([false, false, false]);
+    const message = 'the media store refused the call or did not answer it: the call is answered MEDIA_STORE_UNAVAILABLE';
+    expect(lines).toEqual([
+      { fields: { mediaStoreCall: 'write', fleetId: FLEET, mediaStoreError: 'NoSuchBucket' }, message },
+      { fields: { mediaStoreCall: 'read', fleetId: FLEET, mediaStoreError: 'NoSuchBucket' }, message },
+      { fields: { mediaStoreCall: 'delete', fleetId: FLEET, mediaStoreError: 'NoSuchBucket' }, message },
+    ]);
+  });
+
+  it('logs nothing for a call that succeeds, nor for an object the store no longer holds', async () => {
+    const lines: unknown[] = [];
+    const store = createS3MediaStore({ bucket: await aBucket(), region: REGION, endpoint: relay.endpoint, credentials: CREDENTIALS, log: { warn: (fields) => lines.push(fields) } });
+    const object: MediaObject = { fleetId: FLEET, mediaId: MEDIA, number: 1 };
+
+    expect((await store.read(object)).isOk).toBe(false);
+    expect((await store.write(object, { bytes: inChunks(someBytes(10)), length: 10 })).isOk).toBe(true);
+
+    expect(lines).toEqual([]);
+  });
+});
+
 describe('the S3 media store when the store does not answer in time (decision 0076, R14)', () => {
   it('answers unavailable for a write, a read and a delete the store leaves unanswered', async () => {
     const bucket = await aBucket();

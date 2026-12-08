@@ -99,6 +99,7 @@ const ERROR_CODES: Record<DomainErrorKind, TRPCError['code']> = {
   DELIVERY_NOT_UNDELIVERABLE: 'CONFLICT',
   FLEET_ALREADY_EXISTS: 'CONFLICT',
   FLEET_ALREADY_SEALED: 'CONFLICT',
+  FLEET_HOLDS_MEDIA: 'CONFLICT',
   FLEET_NOT_SEALED: 'CONFLICT',
   FLEET_LIMIT_REACHED: 'FORBIDDEN',
   FLEET_NOT_FOUND: 'NOT_FOUND',
@@ -128,6 +129,7 @@ const ERROR_CODES: Record<DomainErrorKind, TRPCError['code']> = {
   // The media store refused or did not answer: nothing was stored, and the same call again may pass (decision 0076).
   MEDIA_STORE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   MEDIA_LENGTH_MISMATCH: 'BAD_REQUEST',
+  MEDIA_TRANSFERS_BUSY: 'SERVICE_UNAVAILABLE',
   INVALID_MEDIA_NAME: 'BAD_REQUEST',
   INVALID_MEDIA_LENGTH: 'BAD_REQUEST',
   INVALID_MEETING_GOAL: 'BAD_REQUEST',
@@ -277,7 +279,8 @@ const ERROR_CODES: Record<DomainErrorKind, TRPCError['code']> = {
  * KEY_UNAVAILABLE, not SERVICE_UNAVAILABLE, so a crew can tell its fleet's
  * key is cut off from a server that is down, and wait (decision 0068); a
  * put's own codes, so a crew can tell a server that takes no media, a file
- * too large and a store to put the file to again (decision 0076).
+ * too large, a body that is not its stated length and a store to put the
+ * file to again (decision 0076).
  */
 const SHIP_REFUSAL_CODES = [
   'LEASE_ENDED',
@@ -297,6 +300,7 @@ const SHIP_REFUSAL_CODES = [
   'MEDIA_TOO_LARGE',
   'MEDIA_STORAGE_LIMIT',
   'MEDIA_STORE_UNAVAILABLE',
+  'MEDIA_LENGTH_MISMATCH',
 ] as const satisfies readonly DomainErrorKind[];
 
 type ShipRefusalCodeKind = (typeof SHIP_REFUSAL_CODES)[number] | 'SCHEDULE_NOT_FOUND';

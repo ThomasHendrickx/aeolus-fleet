@@ -113,6 +113,9 @@ import { createPingShip, type PingShip } from './domain/messaging/ping-ship.js';
 import { createSendMessage, type SendMessage } from './domain/messaging/send-message.js';
 import { createPutMedia, type PutMedia } from './domain/messaging/put-media.js';
 import type { MediaStore } from './domain/messaging/media-store.js';
+import { DEFAULT_MEDIA_TRANSFERS_AT_ONCE, mediaTransfers } from './domain/messaging/media-transfers.js';
+import { createRemoveUnusedMedia, type RemoveUnusedMedia } from './domain/messaging/remove-unused-media.js';
+import { createPrismaMediaFileRepository } from './adapters/prisma/media.js';
 import { sha256MediaCheckValues } from './adapters/crypto/media-check-values.js';
 import { createSendFormattedMessage, type SendFormattedMessage } from './domain/messaging/send-formatted-message.js';
 import { createTurnOnSealing, type TurnOnSealing } from './domain/messaging/turn-on-sealing.js';
@@ -332,6 +335,7 @@ export interface UseCases {
   deregister: Deregister;
   sendMessage: SendMessage;
   putMedia: PutMedia;
+  removeUnusedMedia: RemoveUnusedMedia;
   sendFormattedMessage: SendFormattedMessage;
   turnOnSealing: TurnOnSealing;
   changeCompanyKey: ChangeCompanyKey;
@@ -473,6 +477,8 @@ export function createUseCases(options: {
   keyVault?: KeyVault;
   /** The server's media store (decision 0076); without it, the server takes no media. */
   mediaStore?: MediaStore;
+  /** How many media transfers the server carries at once (decision 0076, R15); 8 unless set. */
+  mediaTransfersAtOnce?: number;
   /** Whether the server has an installation token, so the installation sets each fleet's feature flags; without one each flag has its own value (decision 0069). */
   hasInstallation?: boolean;
   /** How long one fleet's pruning pass runs before it leaves the rest to the next hour; 10 seconds unless a test says otherwise (0 ends it after its first batch). */
@@ -625,7 +631,8 @@ export function createUseCases(options: {
     reportLog: createReadReportLog({ leases: createPrismaLeaseRepository(prisma) }),
     deregister: createDeregister({ uow, clock, ids }),
     sendMessage: createSendMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
-    putMedia: createPutMedia({ uow, clock, ids, store: options.mediaStore, checkValues: sha256MediaCheckValues }),
+    removeUnusedMedia: createRemoveUnusedMedia({ uow, clock, ids, store: options.mediaStore, mediaFiles: createPrismaMediaFileRepository(prisma) }),
+    putMedia: createPutMedia({ uow, clock, ids, store: options.mediaStore, checkValues: sha256MediaCheckValues, transfers: mediaTransfers(options.mediaTransfersAtOnce ?? DEFAULT_MEDIA_TRANSFERS_AT_ONCE) }),
     sendFormattedMessage: createSendFormattedMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ uow, clock, ids, vault: keyVault, sealer: aesGcmPayloadSealer, recoveryKeys: ageRecoveryKeys, sealings, featureFlags }),
     changeCompanyKey: createChangeCompanyKey({ uow, clock, ids, vault: keyVault, sealer: aesGcmPayloadSealer, sealings, featureFlags }),

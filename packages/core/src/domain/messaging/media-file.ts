@@ -8,7 +8,7 @@
 import { MEDIA_FILE_MAX_BYTES, MEDIA_NAME_MAX_LENGTH, type FleetId, type MediaId, type ShipId } from '@aeolus-fleet/common';
 
 import { refuse, type DomainError } from '../shared/errors.js';
-import type { Actor, NewEvent } from '../shared/events.js';
+import { SYSTEM, type Actor, type NewEvent } from '../shared/events.js';
 import { ok, type Result } from '../shared/result.js';
 import type { MediaObject } from './media-store.js';
 
@@ -16,7 +16,16 @@ const BYTES_PER_MB = 1024 * 1024;
 /** The number of a media file's first object in the media store. */
 const FIRST_OBJECT = 1;
 
-export type MediaFileState = 'inProgress' | 'stored';
+/** Removed: its row stays until its object is deleted, so no object is left without one (R12). */
+export type MediaFileState = 'inProgress' | 'stored' | 'removed';
+
+/** How long a put in progress is kept before the pass removes it and whatever the store took of it (R11). */
+export const PUT_IN_PROGRESS_KEPT_MS = 60 * 60 * 1000;
+
+/** The time a put in progress started before is removed at: one started longer than an hour ago. */
+export function putsInProgressCutoff(now: Date): Date {
+  return new Date(now.getTime() - PUT_IN_PROGRESS_KEPT_MS);
+}
 
 export interface MediaFile {
   id: MediaId;
@@ -108,4 +117,18 @@ export function repeatOfPut(original: MediaFile, put: { request: PutRequest; che
 
 export function keyReused(): Result<never, DomainError<'IDEMPOTENCY_KEY_REUSED'>> {
   return refuse('IDEMPOTENCY_KEY_REUSED', 'This idempotency key was already used for another media file: put a new file with a new key');
+}
+
+/**
+ * Media files of one fleet the pass removes together (R11): each marked
+ * removed, and MediaRemoved, a system event, counting them and their bytes,
+ * never an id, a name or a byte of them. The usage does not move for a put
+ * in progress, which it never counted.
+ */
+export function removeTogether({ fleetId, files }: { fleetId: FleetId; files: readonly MediaFile[] }, at: Date): { states: MediaFile[]; events: NewEvent[] } {
+  const bytes = files.reduce((sum, file) => sum + file.bytes, 0);
+  return {
+    states: files.map((file) => ({ ...file, state: 'removed' })),
+    events: [{ fleetId, type: 'MediaRemoved', occurredAt: at, actor: SYSTEM, details: { files: files.length, bytes } }],
+  };
 }

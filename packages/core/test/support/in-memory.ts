@@ -137,8 +137,7 @@ import type { RecoveryKeys } from '../../src/domain/messaging/recovery-key.js';
 import { inMemoryRecoveryKeys } from './in-memory-recovery-keys.js';
 import { createFleetDataKeys, type FleetDataKeyMaker, type FleetDataKeys, type PayloadSealing } from '../../src/domain/messaging/data-keys.js';
 import { plainBytesOf, type StoredPayload } from '../../src/domain/messaging/sealed-payload.js';
-import { createInMemoryKeyVault } from './in-memory-key-vault.js';import { createInMemoryMediaStore } from './in-memory-media-store.js';
-import type { MediaStoreWorld } from './media-store-contract.js';
+import { createInMemoryKeyVault } from './in-memory-key-vault.js';import { createInMemoryMediaStore, type InMemoryMediaStoreWorld } from './in-memory-media-store.js';
 import type { KeyVaultWorld } from './key-vault-contract.js';
 import { inMemoryPayloadSealer } from './in-memory-payload-sealer.js';
 import type { ExchangeList, FleetSealingRepository, PrunedExchanges } from '../../src/domain/messaging/ports.js';
@@ -399,7 +398,8 @@ export interface InMemoryCore {
   random: RandomTokens;
   wakeStreams: InMemoryWakeStreams;
   /** The media store, as a test drives it: what it holds, and whether it answers (decision 0076). */
-  mediaStore: MediaStoreWorld;
+  mediaStore: InMemoryMediaStoreWorld;
+  mediaFiles: MediaFileRepository;
   mediaCheckValues: MediaCheckValues;
 }
 
@@ -571,6 +571,30 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
       },
       removeInProgress: (fleetId, mediaId) => {
         const kept = state.mediaFiles.filter((held) => held.fleetId !== fleetId || held.id !== mediaId || held.state !== 'inProgress');
+        state.mediaFiles.splice(0, state.mediaFiles.length, ...kept);
+        return Promise.resolve();
+      },
+      findForUpdate: (fleetId, mediaId) => Promise.resolve(structuredClone(state.mediaFiles.find((held) => held.fleetId === fleetId && held.id === mediaId))),
+      fleetsWithMediaToRemove: (startedBefore) =>
+        Promise.resolve([
+          ...new Set(
+            state.mediaFiles
+              .filter((held) => held.state === 'removed' || (held.state === 'inProgress' && held.startedAt.getTime() < startedBefore.getTime()))
+              .map((held) => held.fleetId),
+          ),
+        ]),
+      takePutsInProgress: (fleetId, { startedBefore, limit }) =>
+        Promise.resolve(
+          structuredClone(
+            state.mediaFiles
+              .filter((held) => held.fleetId === fleetId && held.state === 'inProgress' && held.startedAt.getTime() < startedBefore.getTime())
+              .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
+              .slice(0, limit),
+          ),
+        ),
+      findRemoved: (fleetId, limit) => Promise.resolve(structuredClone(state.mediaFiles.filter((held) => held.fleetId === fleetId && held.state === 'removed').slice(0, limit))),
+      deleteRemoved: (fleetId, mediaIds) => {
+        const kept = state.mediaFiles.filter((held) => held.fleetId !== fleetId || held.state !== 'removed' || !mediaIds.includes(held.id));
         state.mediaFiles.splice(0, state.mediaFiles.length, ...kept);
         return Promise.resolve();
       },
@@ -2890,7 +2914,7 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
     },
   };
 
-  return { state, uow, meetings: tx.meetings, fleets: tx.fleets, scheduleAttempts, pushedCrews, ships: tx.ships, leases: tx.leases, crewRequests: tx.crewRequests, clearRequests: tx.clearRequests, labels: tx.labels, reachRefusals: tx.reachRefusals, declaredNetworkRules: tx.declaredNetworkRules, scopeNamespaces: tx.scopeNamespaces, commissionApprovals: tx.commissionApprovals, definedScopes: tx.definedScopes, sealings: tx.sealings, featureFlags: tx.featureFlags, featureFlagReads: { source: { kind: 'installation' }, flags: tx.featureFlags }, keyVault, recoveryKeys: inMemoryRecoveryKeys, sealing: { sealer: inMemoryPayloadSealer, dataKeys: createFleetDataKeys({ sealings: tx.sealings, vault: keyVault.vault, sealer: inMemoryPayloadSealer, recoveryKeys: inMemoryRecoveryKeys, clock, uow, ids }) }, callers, accounts, listing, installationFleets, installationSettings: installationSettingsRepository, fleetLimitReads, feed, history, health: healthRecords, healthSnapshots, notices, noticeDismissals, guide, guideProgress, clock, ids, hasher, passwords, random, wakeStreams, mediaStore: createInMemoryMediaStore(), mediaCheckValues: sha256MediaCheckValues };
+  return { state, uow, meetings: tx.meetings, fleets: tx.fleets, scheduleAttempts, pushedCrews, ships: tx.ships, leases: tx.leases, crewRequests: tx.crewRequests, clearRequests: tx.clearRequests, labels: tx.labels, reachRefusals: tx.reachRefusals, declaredNetworkRules: tx.declaredNetworkRules, scopeNamespaces: tx.scopeNamespaces, commissionApprovals: tx.commissionApprovals, definedScopes: tx.definedScopes, sealings: tx.sealings, featureFlags: tx.featureFlags, featureFlagReads: { source: { kind: 'installation' }, flags: tx.featureFlags }, keyVault, recoveryKeys: inMemoryRecoveryKeys, sealing: { sealer: inMemoryPayloadSealer, dataKeys: createFleetDataKeys({ sealings: tx.sealings, vault: keyVault.vault, sealer: inMemoryPayloadSealer, recoveryKeys: inMemoryRecoveryKeys, clock, uow, ids }) }, callers, accounts, listing, installationFleets, installationSettings: installationSettingsRepository, fleetLimitReads, feed, history, health: healthRecords, healthSnapshots, notices, noticeDismissals, guide, guideProgress, clock, ids, hasher, passwords, random, wakeStreams, mediaStore: createInMemoryMediaStore(), mediaFiles: tx.mediaFiles, mediaCheckValues: sha256MediaCheckValues };
 }
 
 /** The tables whose rows belong to a fleet by their fleet id: all but the fleets and the installation's requests. */

@@ -40,12 +40,31 @@ async function* inChunks(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
   }
 }
 
-export function createInMemoryMediaStore(): MediaStoreWorld {
+/** The media store in memory, whose writes a test can also hold, so as many puts as it likes are under way at once. */
+export interface InMemoryMediaStoreWorld extends MediaStoreWorld {
+  /** From now on every write waits before it takes a byte, until {@link letGo}. */
+  holdWrites(): void;
+  /** How many writes wait. */
+  heldWrites(): number;
+  /** The writes that wait go on, and the ones after them no longer wait. */
+  letGo(): void;
+}
+
+export function createInMemoryMediaStore(): InMemoryMediaStoreWorld {
   const objects = new Map<string, Uint8Array>();
   let isDown = false;
+  let isHolding = false;
+  const held: (() => void)[] = [];
 
   const store: MediaStore = {
     write: async (object, content) => {
+      if (isHolding) {
+        const { promise, resolve } = Promise.withResolvers<undefined>();
+        held.push(() => {
+          resolve(undefined);
+        });
+        await promise;
+      }
       if (isDown) {
         return unavailable();
       }
@@ -84,6 +103,16 @@ export function createInMemoryMediaStore(): MediaStoreWorld {
     },
     comeBack: () => {
       isDown = false;
+    },
+    holdWrites: () => {
+      isHolding = true;
+    },
+    heldWrites: () => held.length,
+    letGo: () => {
+      isHolding = false;
+      for (const go of held.splice(0)) {
+        go();
+      }
     },
   };
 }

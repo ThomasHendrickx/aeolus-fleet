@@ -23,6 +23,7 @@ describe('the kind of a Timeline event, for the Show filter', () => {
     ['AlertRaised', 'alerts'],
     ['MessageAccepted', 'messages'],
     ['MediaStored', 'messages'],
+    ['MediaRemoved', 'setup'],
   ] as const)('counts %s as %s', (type, category) => {
     expect(timelineCategoryOf(type)).toBe(category);
   });
