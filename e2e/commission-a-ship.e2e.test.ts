@@ -166,8 +166,8 @@ describe('commissioning a ship in the console', () => {
     // Given an open Change owner search that has already read an empty result.
     const ship = unwrap(await useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'owner-refresh-subject', type: 'reviewer' }));
     const page = await signedInPage();
-    await page.goto(`/ships/${ship.shipId}`);
-    await page.getByRole('button', { name: 'Change owner', exact: true }).click();
+    await page.goto(`/ships/${ship.shipId}?tab=setup`);
+    await page.getByTestId('ship-owner').getByRole('button', { name: 'Change owner…', exact: true }).click();
     const owner = page.getByTestId('change-owner-field');
     await owner.fill('later-change-owner');
     await page.getByText('No ship is named later-change-owner.').waitFor();
@@ -261,6 +261,8 @@ describe('commissioning a ship in the console', () => {
 
     await promptBlock(page, 'squad-manager').getByRole('button', { name: 'Done' }).click();
     await shipRow(page, 'squad-manager').getByRole('link', { name: /squad-manager/ }).click();
+    // Its permissions are the Setup tab's.
+    await page.getByTestId('ship-tab-setup').click();
     await page.getByTestId('ship-fleet-scope').getByText('fleet:manage').waitFor();
     await expect(page.getByTestId('ship-fleet-scope').allTextContents()).resolves.toEqual(expect.arrayContaining(['fleet:read', 'fleet:manage']));
   });
@@ -276,6 +278,7 @@ describe('commissioning a ship in the console', () => {
 
     await promptBlock(page, 'mac-host-1').getByRole('button', { name: 'Done' }).click();
     await shipRow(page, 'mac-host-1').getByRole('link', { name: /mac-host-1/ }).click();
+    await page.getByTestId('ship-tab-setup').click();
     await page.getByTestId('ship-fleet-scope').getByText('crew:run').waitFor();
     await expect(page.getByTestId('ship-fleet-scope').allTextContents()).resolves.toEqual(expect.arrayContaining(['crew:run']));
   });

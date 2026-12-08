@@ -7,6 +7,10 @@ describe('classNames', () => {
     expect(classNames('text-primary-foreground', 'text-body')).toBe('text-primary-foreground text-body');
   });
 
+  it('keeps the reading text style next to a text colour written after it', () => {
+    expect(classNames('text-prose', 'text-foreground')).toBe('text-prose text-foreground');
+  });
+
   it('lets a later text style win over an earlier one', () => {
     expect(classNames('text-body', 'text-meta')).toBe('text-meta');
   });

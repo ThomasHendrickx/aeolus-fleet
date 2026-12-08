@@ -44,12 +44,6 @@ export function useShipTimeline(shipId: ShipId) {
   return pagedListOf(useInfiniteQuery(trpc.fleet.shipTimeline.infiniteQueryOptions({ shipId, limit: CONSOLE_PAGE_SIZE }, { getNextPageParam: nextCursorOf })));
 }
 
-/** The messages the ship sent, was sent, or claimed as a ship of their type, newest first, a page at a time. */
-export function useShipMessages(shipId: ShipId) {
-  const trpc = useTRPC();
-  return pagedListOf(useInfiniteQuery(trpc.fleet.shipMessages.infiniteQueryOptions({ shipId, limit: CONSOLE_PAGE_SIZE }, { getNextPageParam: nextCursorOf })));
-}
-
 /** One message with its delivery's history; idle while no message is open. */
 export function useMessage(messageId: MessageId | undefined) {
   const trpc = useTRPC();
@@ -64,6 +58,18 @@ export function useMessageDeliveries(messageId: MessageId | undefined) {
       trpc.fleet.messageDeliveries.infiniteQueryOptions(messageId === undefined ? skipToken : { messageId, limit: CONSOLE_PAGE_SIZE }, { getNextPageParam: nextCursorOf, refetchInterval: LAST_SEEN_REFRESH_MS }),
     ),
   );
+}
+
+/**
+ * The questions a ship asked that wait for an answer, oldest first: the first
+ * page, and whether more follow. A read of its own, so a question asked
+ * before the events its Timeline has loaded still counts. Read again when a
+ * message of the ship is accepted (lib/live-fleet.ts), and as often as its
+ * last seen, for a ship it asked that was retired meanwhile.
+ */
+export function useShipOpenQuestions(shipId: ShipId) {
+  const trpc = useTRPC();
+  return useQuery(trpc.fleet.shipOpenQuestions.queryOptions({ shipId, limit: CONSOLE_PAGE_SIZE }, { refetchInterval: LAST_SEEN_REFRESH_MS }));
 }
 
 /** A ship's side of the way: the part that serves it, its turn and its oldest delivery waiting (#756). */

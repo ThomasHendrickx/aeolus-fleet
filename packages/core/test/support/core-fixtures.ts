@@ -192,6 +192,7 @@ import { createReadStuckHistory } from '../../src/domain/shared/read-stuck-histo
 import { createReadStuckSummary } from '../../src/domain/shared/read-stuck-summary.js';
 import { createReadStuck } from '../../src/domain/shared/read-stuck.js';
 import { createReadShipMessages } from '../../src/domain/shared/read-ship-messages.js';
+import { createReadShipOpenQuestions } from '../../src/domain/shared/read-ship-open-questions.js';
 import { createReadShipTimeline } from '../../src/domain/shared/read-ship-timeline.js';
 import type { Recipient } from '../../src/domain/shared/selector.js';
 import type { InMemoryCore } from './in-memory.js';
@@ -403,6 +404,7 @@ export function historyUseCases(core: InMemoryCore) {
   return {
     readShipTimeline: createReadShipTimeline({ history: core.history, readReach }),
     readShipMessages: createReadShipMessages({ history: core.history, readReach , sealing: core.sealing }),
+    readShipOpenQuestions: createReadShipOpenQuestions({ history: core.history, readReach }),
     readReportTasks: createReadReportTasks({ history: core.history, readReach }),
     readMessage: createReadMessage({ history: core.history, readReach , sealing: core.sealing }),
     readMessageDeliveries: createReadMessageDeliveries({ history: core.history, readReach }),

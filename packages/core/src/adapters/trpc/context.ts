@@ -168,6 +168,7 @@ import type { ReadStuck } from '../../domain/shared/read-stuck.js';
 import type { ReadStuckSummary } from '../../domain/shared/read-stuck-summary.js';
 import type { ReadShipWay } from '../../domain/shared/read-ship-way.js';
 import type { ReadShipMessages } from '../../domain/shared/read-ship-messages.js';
+import type { ReadShipOpenQuestions } from '../../domain/shared/read-ship-open-questions.js';
 import type { ReadShipTimeline } from '../../domain/shared/read-ship-timeline.js';
 import type { TurnOnSealing } from '../../domain/messaging/turn-on-sealing.js';
 import type { ChangeCompanyKey } from '../../domain/messaging/change-company-key.js';
@@ -323,6 +324,7 @@ export interface UseCases {
   followFleet: FollowFleet;
   readShipTimeline: ReadShipTimeline;
   readShipMessages: ReadShipMessages;
+  readShipOpenQuestions: ReadShipOpenQuestions;
   readMessage: ReadMessage;
   readReportTasks: ReadReportTasks;
   readMessageDeliveries: ReadMessageDeliveries;

@@ -14,7 +14,7 @@ import { PayloadNotReachable } from '../../../../components/molecules/payload-no
 import { SealedMark } from '../../../../components/molecules/sealed-mark';
 import { SendShortcutHint } from '../../../../components/molecules/send-shortcut-hint';
 import { ShipName } from '../../../../components/molecules/ship-name';
-import { MessageBody } from '../molecules/message-body';
+import { MessageBody } from '../../../../components/molecules/message-body';
 import { MessageMenu } from '../molecules/message-menu';
 
 /** The reply field the R key focuses. */

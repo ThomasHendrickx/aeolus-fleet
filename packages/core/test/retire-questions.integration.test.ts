@@ -2,6 +2,7 @@ import { ANSWER_CONTENT_TYPE, createIdGenerator, REPLACEMENT_CONTENT_TYPE, idSch
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { sha256Hasher } from '../src/adapters/crypto/secrets.js';
+import { createPrismaShipHistory } from '../src/adapters/prisma/history.js';
 import { createPrismaMessageRepository } from '../src/adapters/prisma/messaging.js';
 import { createReplyToMessage } from '../src/domain/messaging/reply-to-message.js';
 import { createRetireShip } from '../src/domain/registry/retire-ship.js';
@@ -167,6 +168,26 @@ describe("the open questions of a ship, as Postgres selects them", () => {
       ],
       [{ messageId: replacement, askedShipId: argo.shipId, questionId: REPLACEMENT }],
     ]);
+  });
+
+  it('reads them for the ship page a page at a time, oldest first, each with the ship it asked and when, and none that is answered', async () => {
+    // Given scout asked argo three questions, and argo answered the first
+    const answered = await askedArgo(ANSWERED);
+    unwrap(await core.useCases.replyToMessage(argo, answerTo(answered.deliveryId, ANSWERED)));
+    const older = await askedArgo(OPEN);
+    const newer = await askedArgo(REPLACEMENT);
+    const askedAt = async (messageId: MessageId) => (await core.prisma.message.findUniqueOrThrow({ where: { id: messageId } })).createdAt;
+    const history = createPrismaShipHistory(core.prisma);
+
+    const page = await history.openQuestions(scout.fleetId, { shipId: scout.shipId, limit: 1 });
+    const next = await history.openQuestions(scout.fleetId, { shipId: scout.shipId, limit: 1, cursor: older.messageId });
+
+    expect(page).toEqual({ items: [{ messageId: older.messageId, questionId: OPEN, asked: { id: argo.shipId, name: 'argo' }, askedAt: await askedAt(older.messageId) }], nextCursor: older.messageId });
+    expect(next).toEqual({ items: [{ messageId: newer.messageId, questionId: REPLACEMENT, asked: { id: argo.shipId, name: 'argo' }, askedAt: await askedAt(newer.messageId) }], nextCursor: null });
+  });
+
+  it('answers nothing for a ship the fleet does not have', async () => {
+    await expect(createPrismaShipHistory(core.prisma).openQuestions(scout.fleetId, { shipId: idSchema('ship').parse('shp_01m8wexamp1e00000000000000'), limit: 20 })).resolves.toBeUndefined();
   });
 });
 

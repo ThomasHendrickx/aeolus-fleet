@@ -2637,6 +2637,20 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
           .map(historyMessageOf);
       return Promise.resolve(pageOf(rows, { limit, cursorOf: (message) => message.id }));
     },
+    openQuestions: async (fleetId, { shipId, cursor, limit }) => {
+      if (!ship(fleetId, shipId)) {
+        return undefined;
+      }
+      const rows = await tx.messages.listOpenQuestionsOf(fleetId, { shipId, ...(cursor === undefined ? {} : { after: cursor }), limit: limit + 1 });
+      const page = pageOf(rows, { limit, cursorOf: (row) => row.messageId });
+      return {
+        items: page.items.flatMap(({ messageId, questionId, askedShipId }) => {
+          const asking = messageOf(fleetId, messageId);
+          return asking ? [{ messageId, questionId, asked: partyOf(fleetId, askedShipId), askedAt: asking.createdAt }] : [];
+        }),
+        nextCursor: page.nextCursor,
+      };
+    },
     message: (fleetId, messageId) => {
       const message = messageOf(fleetId, messageId);
       if (!message) {

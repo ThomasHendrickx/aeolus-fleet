@@ -280,11 +280,24 @@ export function isKeptBy(filter: InboxFilter, state: DeliveryState): boolean {
  * such ship or message. Payloads come as stored, sealed in a sealed fleet:
  * the reads unseal them (decision 0068, B9).
  */
+/** A question a ship asked another ship that waits for its answer (decision 0038). */
+export interface ShipOpenQuestion {
+  /** The message that asked it. */
+  messageId: MessageId;
+  /** The question's own uuid, which its answer names. */
+  questionId: string;
+  /** The ship it asked. */
+  asked: HistoryParty;
+  askedAt: Date;
+}
+
 export interface ShipHistory {
   /** A page newest first, by the stream's order, after the event the cursor names. */
   timeline(fleetId: FleetId, query: { shipId: ShipId } & PageQuery<EventId>): Promise<Page<TimelineEntry, EventId> | undefined>;
   /** A page newest first, by id, after the message the cursor names. */
   messages(fleetId: FleetId, query: { shipId: ShipId } & PageQuery<MessageId>): Promise<Page<HistoryMessage<StoredPayload>, MessageId> | undefined>;
+  /** A page of the questions the ship asked another ship that wait for their answer (decision 0038), oldest first by message id, after the message the cursor names. */
+  openQuestions(fleetId: FleetId, query: { shipId: ShipId } & PageQuery<MessageId>): Promise<Page<ShipOpenQuestion, MessageId> | undefined>;
   /** The message, with its delivery's steps newest first and what its way is read from. */
   message(fleetId: FleetId, messageId: MessageId): Promise<MessageRead<StoredPayload> | undefined>;
   /** A page of the message's deliveries by id, after the delivery the cursor names; empty when the fleet has no such message. */

@@ -121,6 +121,9 @@ describe('ping', () => {
     await scout.call('pong', { deliveryId: deliveries[0]?.deliveryId });
 
     await page.getByTestId('ship-ping-status').getByText('Answered ping in 4 s').waitFor({ timeout: LIVE_TIMEOUT_MS });
+    // A ping is never a card: its events fold into one line of the Timeline, which opens to every row.
+    await expect(page.getByTestId('ship-message').count()).resolves.toBe(0);
+    await page.getByTestId('ship-timeline-fold-toggle').first().click();
     await page
       .getByTestId('ship-timeline-entry')
       .getByText('Answered a ping from argo with pong')

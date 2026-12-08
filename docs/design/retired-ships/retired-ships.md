@@ -176,14 +176,14 @@ The remnant's page (D8)
 18. Given a removed ship within read reach, when a reader calls `fleet.ship` with its id, then it answers its id, name, type, kind, status retired, its commission, retire and removed dates, no scopes, and no owner, note, statement, labels or crew.
 19. Given a timeline entry naming a removed ship, when argo opens its link, then the ship page says the ship was retired and removed, with both dates, offers no action, and shows the kept history that names it.
 20. Given a removed ship outside the reader's read reach, when the reader calls `fleet.ship`, then it is refused as today.
-21. Given a removed ship whose messages are all pruned, when argo opens its Messages tab, then it says "No messages kept" with the line saying from when the fleet keeps its history.
+21. Given a removed ship whose messages are all pruned, when argo opens its page, then its Timeline says "No messages kept" under the events it still keeps, with the line saying from when the fleet keeps its history.
 
 ## 7. Screens and their mockups (approved by Thomas, 30 Oct)
 
 Each is built to its approved mockup: [screen 1](mockups/fleet-overview.html), [screen 2](mockups/removed-ship-page.html).
 
 1. **The fleet overview** (desktop and the phone's filter sheet). Before: subtitle "12 active ships and argo, 216 retired", "Show retired (216)", "12 of 228 ships". After: "12 active ships and argo", "Show retired" with no number, "12 of 12 ships"; with Show retired on, the retired ships not removed in the list and the count line "7 ships shown", the rows on screen (RM1).
-2. **The ship page of a removed ship.** Before: a retired ship's header, its notice "Retired on ... Read-only.", the meta strip with owner, scopes, note and labels. After: the header with name, type and kind; the notice "Retired on ..., removed on .... Kept: its name, type and the history that names it."; a meta strip with commission, retire and removed dates only; the timeline with what the fleet still keeps, its kept-from line as today; a Messages tab with every message pruned says "No messages kept" above the kept-from line (RM2).
+2. **The ship page of a removed ship.** Before: a retired ship's header, its notice "Retired on ... Read-only.", the meta strip with owner, scopes, note and labels. After: the header with name, type and kind; the notice "Retired on ..., removed on .... Kept: its name, type and the history that names it."; a meta strip with commission, retire and removed dates only; the timeline with what the fleet still keeps, its kept-from line as today; a Messages tab with every message pruned says "No messages kept" above the kept-from line (RM2). The ship page now holds its messages in the Timeline (`docs/design/ship-page`): "No messages kept" shows there under the kept events, and a removed ship's page has the Timeline tab alone, with no Schedules or Setup tab.
 
 ## 8. Slices
 

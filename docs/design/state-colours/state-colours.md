@@ -20,7 +20,7 @@ Not the purpose: what a ship's state is (the blueprint and `harbourStateOf` deci
 | --- | --- | --- | --- |
 | L1 | Console ship list, Status | Awaiting crew: amber (CircleDashed). Crewed: green (UserCheck). Alert: red, filled (TriangleAlert). Retired: grey (Archive) | `console/components/molecules/status-badge.tsx:80-82, :120` |
 | L2 | Console ship list, Report; ship page report line | Working: blue (Activity). Blocked: amber (OctagonPause). Idle: grey (CirclePause) | `console/lib/report.ts:14`, `report-line.tsx:19-23` |
-| L3 | Ship page header | The same badge as L1, then the report line as L2 | `features/ship/ui/organisms/ship-header.tsx:273` |
+| L3 | Ship page header | The report line as L2; a problem leads it with the Alert badge or Awaiting crew as L1. No status (Crewed) beside the state; Retired still shows by the name | `features/ship/ui/molecules/ship-report-card.tsx`, `features/ship/ui/organisms/ship-header.tsx` |
 | L4 | Needs crew page | Needs crew: amber (Clock); with the trierarch plugin, the crew request's states (Crewing blue, Running green, Restarting amber, Crashed red) | `needs-crew-list.tsx:75, :91`, `status-badge.tsx:100-106` |
 | L5 | Sidebar, Needs crew count | Neutral grey pill, while its rows are amber; the Health count beside it is red | `components/organisms/sidebar.tsx:89, :108` |
 | L6 | Harbour (console build) numbers and tiles | Alert: red, filled (CircleAlert). Waiting: amber (Hourglass). Working: green (CirclePlay). Idle: grey word, plain tile | `features/fleet/ui/molecules/harbour-state.ts:11-15` |
@@ -54,7 +54,7 @@ And one meaning with several looks: Working (green in Harbour, blue in the list)
 
 ### Five states
 
-A ship shows one of five states, first match wins: **Alert** (an open alert), **Awaiting crew** (no session holds the lease), **Blocked** (a blocked report), **Working** (a working report), **Idle** (anything else). Harbour's Waiting splits into Awaiting crew and Blocked: two actions, two states (crew the ship; unblock the crew that is there). Harbour's numbers become six: Ships, then the five. The State filter offers the five. A ship's status (Crewed, Retired) still shows beside it in the console list and on its page.
+A ship shows one of five states, first match wins: **Alert** (an open alert), **Awaiting crew** (no session holds the lease), **Blocked** (a blocked report), **Working** (a working report), **Idle** (anything else). Harbour's Waiting splits into Awaiting crew and Blocked: two actions, two states (crew the ship; unblock the crew that is there). Harbour's numbers become six: Ships, then the five. The State filter offers the five. A ship's status (Crewed, Retired) still shows beside it in the console list. Its page shows the state alone ([ship-page](../ship-page/ship-page.html)): no Crewed beside it; Retired still shows there, by the ship's name.
 
 ### One meaning per colour
 
@@ -87,7 +87,7 @@ The colours live only in `@aeolus-fleet/ui`: its tone tokens carry the values, a
 
 ### Without colour
 
-One icon and one word per state, from one part in `@aeolus-fleet/ui` that every place uses (console list, ship page, Harbour, Bridge): Alert TriangleAlert, Awaiting crew CircleDashed, Blocked OctagonPause, Working Activity, Idle CirclePause; the status beside it Crewed UserCheck, Retired Archive. Harbour's Hourglass, CirclePlay and CircleAlert go. Needs crew is a crew request's state, not a ship's: its rows keep Needs crew (Clock, amber).
+One icon and one word per state, from one part in `@aeolus-fleet/ui` that every place uses (console list, ship page, Harbour, Bridge): Alert TriangleAlert, Awaiting crew CircleDashed, Blocked OctagonPause, Working Activity, Idle CirclePause; the status beside it Crewed UserCheck, Retired Archive (on the ship page Retired alone). Harbour's Hourglass, CirclePlay and CircleAlert go. Needs crew is a crew request's state, not a ship's: its rows keep Needs crew (Clock, amber).
 
 ### Order
 

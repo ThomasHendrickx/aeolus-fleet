@@ -153,7 +153,7 @@ describe('Labels in the console', () => {
     await expect.poll(() => listed(page), WITHIN).toEqual(['helix-api', 'helix-web']);
   });
 
-  it('shows a label assigned meanwhile without a reload, and a ship’s labels on its page', async () => {
+  it('shows a label assigned meanwhile without a reload, and a ship’s labels on its page’s Setup tab', async () => {
     const page = await signedIn();
     await page.getByTestId('fleet-row-helix-web').waitFor();
 
@@ -161,6 +161,7 @@ describe('Labels in the console', () => {
     await expect.poll(() => page.getByTestId('fleet-row-helix-web').getByTestId('fleet-labels').textContent(), WITHIN).toContain('area: frontend');
 
     await page.goto(`/ships/${shipIdOf('helix-api')}`);
+    await page.getByTestId('ship-tab-setup').click();
     await expect.poll(() => page.getByTestId('ship-labels').textContent(), WITHIN).toContain('area: backend');
     await expect(page.getByTestId('ship-labels').textContent()).resolves.toContain('project: helix');
   });
@@ -205,9 +206,9 @@ describe('Labels in the console', () => {
     await expect.poll(() => page.getByTestId('labels-row-site').count(), WITHIN).toBe(0);
   });
 
-  it('puts one of argo’s labels on argo’s own ship from its page', async () => {
+  it('puts one of argo’s labels on argo’s own ship from its page’s Setup tab', async () => {
     const page = await signedIn();
-    await page.goto(`/ships/${argo.shipId}`);
+    await page.goto(`/ships/${argo.shipId}?tab=setup`);
     const labels = page.getByTestId('ship-labels');
     await expect.poll(() => labels.textContent(), WITHIN).toContain('No labels');
 
@@ -218,9 +219,9 @@ describe('Labels in the console', () => {
     await expect.poll(() => labels.textContent(), WITHIN).toContain('area: frontend');
   });
 
-  it('puts one of argo’s labels on a ship from its page, changes its value, names it in the retire confirm and takes it off', async () => {
+  it('puts one of argo’s labels on a ship from its page’s Setup tab, changes its value, names it in the retire confirm and takes it off', async () => {
     const page = await signedIn();
-    await page.goto(`/ships/${shipIdOf('scout-2')}`);
+    await page.goto(`/ships/${shipIdOf('scout-2')}?tab=setup`);
     const labels = page.getByTestId('ship-labels');
     await expect.poll(() => labels.textContent(), WITHIN).toContain('No labels');
 

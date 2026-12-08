@@ -42,6 +42,10 @@ describe('the ship history reads on a fleet with 120,000 messages', () => {
     expect(await scansOf((history) => history.messages(scale.fleetId, { shipId: ship(), limit: 20 }))).toEqual([]);
   });
 
+  it('fleet.shipOpenQuestions pages a ship\'s open questions through their indexes', async () => {
+    expect(await scansOf((history) => history.openQuestions(scale.fleetId, { shipId: ship(), limit: 20 }))).toEqual([]);
+  });
+
   it('fleet.message, fleet.messageDeliveries, ship.sentMessage and fleet.shipWay read one message through its indexes', async () => {
     expect(await scansOf((history) => history.message(scale.fleetId, message()))).toEqual([]);
   });

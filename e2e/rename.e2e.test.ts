@@ -87,7 +87,9 @@ describe('renaming a ship', () => {
 
     await dialog.waitFor({ state: 'hidden' });
     await page.getByRole('heading', { name: 'reviewer-web' }).first().waitFor();
-    await page.getByText('Renamed from reviewer-01 to reviewer-web by argo').waitFor();
+    // The Timeline folds the ship's events into one line; opened, the rename shows.
+    await page.getByTestId('ship-timeline-fold-toggle').first().click();
+    await page.getByTestId('ship-timeline-entry').getByText('Renamed from reviewer-01 to reviewer-web by argo').waitFor();
     await expect(database.ship.findUniqueOrThrow({ where: { id: shipId } })).resolves.toMatchObject({ name: 'reviewer-web' });
   });
 

@@ -71,7 +71,7 @@ export function NotHandled({ shipId }: { shipId: ShipId }) {
         onResend={access.canResend ? onResend : undefined}
         onDismiss={access.canResend ? onDismiss : undefined}
         onOpen={(delivery) => {
-          router.replace(`/ships/${shipId}?tab=messages&message=${delivery.message.id}`, { scroll: false });
+          router.replace(`/ships/${shipId}?message=${delivery.message.id}`, { scroll: false });
         }}
         pendingIds={pendingIds}
         now={now}

@@ -184,7 +184,7 @@ describe('shared code never imports a feature or app/', () => {
 
 describe('no feature imports another', () => {
   it.each([
-    { label: "an organism imports another feature's organism", path: probes.featureOrganism, code: "import { ShipActions } from '../../ship-actions/organisms/ship-actions';" },
+    { label: "an organism imports another feature's organism", path: probes.featureOrganism, code: "import { ComposeMessage } from '../../compose/organisms/compose-message';" },
     { label: "a hook imports another feature's hook", path: probes.featureHook, code: "import { useSendMessage } from '../../compose/hooks/compose';" },
     { label: "a ui organism imports another feature's ui", path: probes.uiOrganism, code: "import { Row } from '../../../compose/ui/molecules/row';" },
     { label: "a state container imports another feature's state", path: probes.state, code: "import { Compose } from '../../compose/state/compose';" },
@@ -193,7 +193,7 @@ describe('no feature imports another', () => {
   });
 
   it.each([
-    { label: 'a page composes features', path: probes.page, code: "import { ShipActions } from '../../features/ship-actions/organisms/ship-actions';" },
+    { label: 'a page composes features', path: probes.page, code: "import { ShipActions } from '../../features/ship-actions/state/ship-actions';" },
     { label: 'a feature imports shared lib', path: probes.featureHook, code: "import { useFleetSnapshot } from '../../../lib/fleet';" },
   ])('allows: $label', async ({ code, path }) => {
     await expect(importViolations(code, path)).resolves.toEqual([]);

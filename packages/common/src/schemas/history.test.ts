@@ -12,6 +12,8 @@ import {
   shipInputSchema,
   shipMessagesInputSchema,
   shipMessagesOutputSchema,
+  shipOpenQuestionsInputSchema,
+  shipOpenQuestionsOutputSchema,
   shipTimelineInputSchema,
   shipTimelineOutputSchema,
 } from './history.js';
@@ -42,6 +44,32 @@ describe('shipMessagesInputSchema', () => {
 
   it('refuses a cursor that names no message', () => {
     expect(shipMessagesInputSchema.safeParse({ shipId: scout.id, cursor: newId('event') }).success).toBe(false);
+  });
+});
+
+describe('shipOpenQuestionsInputSchema', () => {
+  it('takes a ship id, and the cursor and size of a page of its open questions', () => {
+    const input = { shipId: scout.id, cursor: newId('message'), limit: 20 };
+
+    expect(shipOpenQuestionsInputSchema.parse(input)).toEqual(input);
+  });
+
+  it('refuses a cursor that names no message', () => {
+    expect(shipOpenQuestionsInputSchema.safeParse({ shipId: scout.id, cursor: newId('event') }).success).toBe(false);
+  });
+});
+
+describe('shipOpenQuestionsOutputSchema', () => {
+  const question = { messageId: newId('message'), questionId: '11111111-1111-4111-8111-111111111111', asked: planner, askedAt: AT };
+
+  it('accepts a page of open questions, each with its message, its uuid, the ship it asked and when, and the cursor of its last', () => {
+    const page = { items: [question], nextCursor: question.messageId };
+
+    expect(shipOpenQuestionsOutputSchema.parse(page)).toEqual(page);
+  });
+
+  it('refuses a question that names no asked ship', () => {
+    expect(shipOpenQuestionsOutputSchema.safeParse({ items: [{ ...question, asked: null }], nextCursor: null }).success).toBe(false);
   });
 });
 

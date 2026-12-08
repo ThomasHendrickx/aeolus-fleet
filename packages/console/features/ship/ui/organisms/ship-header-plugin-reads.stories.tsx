@@ -30,7 +30,6 @@ const meta = {
     now: new Date('2026-11-25T14:07:00Z'),
     viewerFleetId: undefined,
     isPluginShip: true,
-    owner: 'argo',
   },
 } satisfies Meta<typeof ShipHeader>;
 export default meta;
@@ -43,7 +42,7 @@ export const Failing: Story = {
     // When its ship page shows the recorded read fact.
     const canvas = within(canvasElement);
     const reads = canvas.getByTestId('ship-plugin-reads');
-    // Then the attention heading and three facts appear between details and Permissions.
+    // Then the attention heading and three facts appear under its report.
     await expect(within(reads).getByRole('heading', { name: 'Plugin read failed' })).toBeVisible();
     const terms = within(reads).getAllByRole('term');
     await expect(terms.map((term) => term.textContent))
@@ -56,8 +55,7 @@ export const Failing: Story = {
       value.getBoundingClientRect().top - (terms[index]?.getBoundingClientRect().top ?? NaN));
     await expect(new Set(valueOffsets).size).toBe(1);
     await expect(within(reads).getByText('An answer the console cannot use')).toBeVisible();
-    await expect(canvas.getByText('Commissioned').compareDocumentPosition(reads)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    await expect(reads.compareDocumentPosition(canvas.getByRole('heading', { name: 'Permissions' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await expect(canvas.getByTestId('ship-report-card').compareDocumentPosition(reads)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   },
 };
 

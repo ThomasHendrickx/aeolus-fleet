@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 
-import { alertOutputSchema, ANY_LABEL_VALUE, createIdGenerator, raiseAlertInputSchema, idSchema, MEETING_ADDED_CONTENT_TYPE, SAME_LABEL_VALUE, SCOPES, type FleetId, type NetworkRule, type Scope, type SendInput, type ShipId } from '@aeolus-fleet/common';
+import { alertOutputSchema, ANY_LABEL_VALUE, createIdGenerator, raiseAlertInputSchema, idSchema, MEETING_ADDED_CONTENT_TYPE, QUESTION_CONTENT_TYPE, SAME_LABEL_VALUE, SCOPES, type FleetId, type NetworkRule, type Scope, type SendInput, type ShipId } from '@aeolus-fleet/common';
 import { createTRPCClient, httpBatchLink, TRPCClientError, type TRPCClient } from '@trpc/client';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -1542,6 +1542,24 @@ describe('the ship page reads at the API', () => {
     expect(deliveries).toEqual({ items: [{ id: message.delivery.id, ship: { id: argoId, name: 'argo' }, state: 'pending', since: message.sentAt, progress: null }], nextCursor: null });
   });
 
+  it("serve a ship's open questions to argo: the questions it asked that wait for an answer, oldest first", async () => {
+    const asArgo = await signedInArgo();
+    const { shipId, prompt } = await asArgo.fleet.commission.mutate({ idempotencyKey: newKey(), owner: ownerId, name: `asker-${newId('ship').slice(-6)}`, type: 'reviewer' });
+    const { crewToken } = await client().ship.register.mutate({ shipId, secret: secretIn(prompt), location: { kind: 'DEVICE' }, harness: 'claude-code' });
+    const question = { id: '0b9f6f0e-3a54-4c9e-9a53-2f5f0f0d7a11', title: 'Ship it?', context: '', options: [{ key: 1, label: 'Ship', detail: '' }, { key: 2, label: 'Wait', detail: '' }] };
+    const { messageId } = await client({ authorization: `Bearer ${crewToken}` }).ship.send.mutate({
+      selector: { kind: 'ship', name: 'argo' },
+      contentType: QUESTION_CONTENT_TYPE,
+      payload: JSON.stringify(question),
+      model: 'claude-opus-5-5',
+      idempotencyKey: `ask-${newId('message')}`,
+    });
+
+    const open = await asArgo.fleet.shipOpenQuestions.query({ shipId });
+
+    expect(open).toEqual({ items: [{ messageId, questionId: question.id, asked: { id: argoId, name: 'argo' }, askedAt: clock.now().toISOString() }], nextCursor: null });
+  });
+
   it("serve a ship with its crew's statement (decision 0047)", async () => {
     const asArgo = await signedInArgo();
     const { shipId, prompt } = await asArgo.fleet.commission.mutate({ idempotencyKey: newKey(), owner: ownerId, name: `stater-${newId('ship').slice(-6)}`, type: 'reviewer' });
@@ -1559,6 +1577,7 @@ describe('the ship page reads at the API', () => {
     await expect(codeOf(reader.fleet.ship.query({ shipId: argoId }))).resolves.toBe('FORBIDDEN');
     await expect(codeOf(reader.fleet.shipTimeline.query({ shipId: argoId }))).resolves.toBe('FORBIDDEN');
     await expect(codeOf(reader.fleet.shipMessages.query({ shipId: argoId }))).resolves.toBe('FORBIDDEN');
+    await expect(codeOf(reader.fleet.shipOpenQuestions.query({ shipId: argoId }))).resolves.toBe('FORBIDDEN');
     await expect(codeOf(reader.fleet.message.query({ messageId: newId('message') }))).resolves.toBe('FORBIDDEN');
     await expect(codeOf(reader.fleet.messageDeliveries.query({ messageId: newId('message') }))).resolves.toBe('FORBIDDEN');
   });
@@ -1569,6 +1588,7 @@ describe('the ship page reads at the API', () => {
     await expect(codeOf(asArgo.fleet.ship.query({ shipId: newId('ship') }))).resolves.toBe('NOT_FOUND');
     await expect(codeOf(asArgo.fleet.shipTimeline.query({ shipId: newId('ship') }))).resolves.toBe('NOT_FOUND');
     await expect(codeOf(asArgo.fleet.shipMessages.query({ shipId: newId('ship') }))).resolves.toBe('NOT_FOUND');
+    await expect(codeOf(asArgo.fleet.shipOpenQuestions.query({ shipId: newId('ship') }))).resolves.toBe('NOT_FOUND');
     await expect(codeOf(asArgo.fleet.message.query({ messageId: newId('message') }))).resolves.toBe('NOT_FOUND');
     await expect(codeOf(asArgo.fleet.messageDeliveries.query({ messageId: newId('message') }))).resolves.toBe('NOT_FOUND');
   });

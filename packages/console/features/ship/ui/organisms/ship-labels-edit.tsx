@@ -109,8 +109,8 @@ function AddLabel({ keys, isBusy, onAssign }: Pick<ShipLabelsEditProps, 'keys' |
   const [isOpen, setIsOpen] = useState(false);
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
-      <PopoverTrigger render={<Button variant="ghost" size="xs" icon={<Plus />} disabled={isBusy} data-testid="ship-labels-add" />}>Add label</PopoverTrigger>
-      <PopoverContent align="start" sideOffset={6} className="w-80 p-2" data-testid="ship-labels-add-popover">
+      <PopoverTrigger render={<Button size="xs" icon={<Plus />} disabled={isBusy} data-testid="ship-labels-add" />}>Add label</PopoverTrigger>
+      <PopoverContent align="end" sideOffset={6} className="w-80 p-2" data-testid="ship-labels-add-popover">
         <span className="flex items-center justify-between px-2 pt-1 pb-2 text-body font-medium">
           Add a label
           <span className="text-meta font-normal text-muted-foreground">Yours</span>
@@ -153,7 +153,7 @@ export function ShipLabelsEdit({ chips, keys, limit, isBusy, error, onAssign, on
   const owners = [...new Set(shown.filter((chip) => chip.mark !== 'none').map((chip) => chip.ownerName))];
 
   return (
-    <span className="flex min-w-0 flex-col gap-2" data-testid="ship-labels-edit">
+    <span className="flex min-w-0 flex-1 flex-col gap-2" data-testid="ship-labels-edit">
       <span className="flex min-w-0 flex-wrap items-center gap-1.5">
         {chips.length === 0 ? <span className="text-meta text-muted-foreground">No labels</span> : null}
         {shown
@@ -174,7 +174,6 @@ export function ShipLabelsEdit({ chips, keys, limit, isBusy, error, onAssign, on
             +{chips.length - SHOWN}
           </button>
         ) : null}
-        {limit.isAtLimit ? null : <AddLabel keys={keys} isBusy={isBusy} onAssign={onAssign} />}
         {owners.map((owner) => (
           <span key={owner} className="inline-flex flex-wrap items-center gap-1.5">
             <span className="text-meta text-muted-foreground">by {owner}</span>
@@ -198,11 +197,14 @@ export function ShipLabelsEdit({ chips, keys, limit, isBusy, error, onAssign, on
           </button>
         ) : null}
         {limit.isAtLimit ? <span className="text-meta text-muted-foreground">At the limit: a ship carries at most 20 labels (decision 0031).</span> : null}
-        {limit.count === undefined ? null : (
-          <span className="ml-auto text-meta text-muted-foreground tabular-nums" data-testid="ship-labels-count">
-            {limit.count}
-          </span>
-        )}
+        <span className="ml-auto inline-flex items-center gap-2">
+          {limit.count === undefined ? null : (
+            <span className="text-meta text-muted-foreground tabular-nums" data-testid="ship-labels-count">
+              {limit.count}
+            </span>
+          )}
+          {limit.isAtLimit ? null : <AddLabel keys={keys} isBusy={isBusy} onAssign={onAssign} />}
+        </span>
       </span>
       {error === undefined ? null : <InlineError title={error.title} description={`Refused: ${error.message}. Nothing changed.`} />}
     </span>
