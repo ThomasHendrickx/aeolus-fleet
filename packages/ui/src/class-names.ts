@@ -11,6 +11,7 @@ const TEXT_STYLES = [
   'caption',
   'meta',
   'body',
+  'prose',
   'section',
   'body-touch',
   'input-touch',
