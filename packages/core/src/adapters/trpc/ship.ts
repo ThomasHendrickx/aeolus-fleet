@@ -206,6 +206,8 @@ export const shipRouter = router({
         'the retry answers with the original messageId instead of sending twice, and a different send with a used key is refused (CONFLICT).',
         'isForced: true sends a forced message, one that changes or stops what the recipient is doing now: its delivery comes before every other and stops the recipient\'s current turn, best effort.',
         'It needs the messages:force scope (FORBIDDEN without it).',
+        'media, optional, names 1 to 10 media files, each once, in order: each one you put with putMedia, or one a message you sent or received names. The payload may then be empty: an image on its own.',
+        'A file that is not one you may name is refused MEDIA_NOT_FOUND, the same for every cause, and nothing is sent.',
       ].join(' '),
       requiredOfCrews: ['model'],
     })

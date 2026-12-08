@@ -1,6 +1,6 @@
 import { meetingListCursor, type ListedMeeting } from '../../src/domain/messaging/meeting-list.js';
 import type { CommissionApproval, CommissionApprovalRepository } from '../../src/domain/registry/commission-approval.js';
-import { createIdGenerator, readMeetingsCursor, isConventionContentType, idSchema, LEASE_END_REASONS, PING_CONTENT_TYPE, type DeliveryId, type FeatureFlag, type FleetId, type IdGenerator, type LabelValueId, type LeaseWaker, type MessageId, type ShipId } from '@aeolus-fleet/common';
+import { createIdGenerator, readMeetingsCursor, isConventionContentType, idSchema, LEASE_END_REASONS, PING_CONTENT_TYPE, type DeliveryId, type FeatureFlag, type FleetId, type IdGenerator, type LabelValueId, type LeaseWaker, type MediaId, type MessageId, type ShipId } from '@aeolus-fleet/common';
 
 import type { ConsoleSession } from '../../src/domain/identity/console-session.js';
 import type { Credential } from '../../src/domain/identity/credential.js';
@@ -251,6 +251,8 @@ export interface InMemoryState {
   mediaFiles: MediaFile[];
   /** Each fleet's media usage, a row once it stored a media file (decision 0076). */
   mediaUsage: ({ fleetId: FleetId } & MediaUsage)[];
+  /** The messages' names of media files, each in the message's order from 1 (decision 0076, R6). */
+  messageMedia: { fleetId: FleetId; messageId: MessageId; mediaId: MediaId; place: number }[];
 }
 
 /** A fleet's events, numbered in the order they were appended, the places of pruned events skipped. */
@@ -484,6 +486,7 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
     featureFlags: [],
     mediaFiles: [],
     mediaUsage: [],
+    messageMedia: [],
   };
 
   let now = new Date(startAt);
@@ -596,6 +599,33 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
       deleteRemoved: (fleetId, mediaIds) => {
         const kept = state.mediaFiles.filter((held) => held.fleetId !== fleetId || held.state !== 'removed' || !mediaIds.includes(held.id));
         state.mediaFiles.splice(0, state.mediaFiles.length, ...kept);
+        return Promise.resolve();
+      },
+      holdNameable: (fleetId, { shipId, mediaIds }) => {
+        const reached = (messageId: MessageId) =>
+          state.deliveries.some(
+            (delivery) => delivery.fleetId === fleetId && delivery.messageId === messageId && ((delivery.recipient.kind === 'ship' && delivery.recipient.shipId === shipId) || delivery.claimedByShipId === shipId),
+          );
+        const isNamedTo = (mediaId: MediaId) =>
+          state.messageMedia.some(
+            (name) =>
+              name.fleetId === fleetId &&
+              name.mediaId === mediaId &&
+              (state.messages.some((message) => message.fleetId === fleetId && message.id === name.messageId && message.senderShipId === shipId) || reached(name.messageId)),
+          );
+        return Promise.resolve(
+          state.mediaFiles
+            .filter((file) => file.fleetId === fleetId && mediaIds.includes(file.id) && file.state === 'stored' && (file.shipId === shipId || isNamedTo(file.id)))
+            .map((file) => file.id),
+        );
+      },
+      name: ({ fleetId, messageId }, { mediaIds, at }) => {
+        state.messageMedia.push(...mediaIds.map((mediaId, index) => ({ fleetId, messageId, mediaId, place: index + 1 })));
+        for (const file of state.mediaFiles) {
+          if (file.fleetId === fleetId && mediaIds.includes(file.id) && file.firstNamedAt === null) {
+            file.firstNamedAt = at;
+          }
+        }
         return Promise.resolve();
       },
     },
@@ -2968,6 +2998,7 @@ const FLEET_TABLES = [
   'prunedExchanges',
   'mediaFiles',
   'mediaUsage',
+  'messageMedia',
 ] as const satisfies readonly Exclude<keyof InMemoryState, 'fleets' | 'installationRequests' | 'installationSettings' | 'installationNotices' | 'installationGuide'>[];
 
 const TABLES = [
@@ -3018,6 +3049,7 @@ const TABLES = [
   'prunedExchanges',
   'mediaFiles',
   'mediaUsage',
+  'messageMedia',
   'notices',
 ] as const satisfies readonly (keyof InMemoryState)[];
 

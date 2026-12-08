@@ -131,6 +131,7 @@ model Fleet {
   releaseReports                   ReleaseReport[]
   mediaFiles                       MediaFile[]
   mediaUsage                       MediaUsage?
+  mediaNames                       MessageMedia[]
   reachRefusals                    ReachRefusal[]
   credentials                      Credential[]
   messages                         Message[]
@@ -919,6 +920,7 @@ model Message {
   deliveries           Delivery[]
   events               Event[]
   exchangesNewest      Exchange[]
+  mediaNames           MessageMedia[]
 
   @@unique([fleetId, id])
   /// A sender uses an idempotency key once: a repeat of the same request, told by its
@@ -980,9 +982,12 @@ model MediaFile {
   objectNumber   Int            @map("object_number")
   startedAt      DateTime       @map("started_at") @db.Timestamptz(3)
   storedAt       DateTime?      @map("stored_at") @db.Timestamptz(3)
+  /// When a message first named it; null while none did.
+  firstNamedAt   DateTime?      @map("first_named_at") @db.Timestamptz(3)
 
-  fleet Fleet @relation(fields: [fleetId], references: [id])
-  ship  Ship  @relation(fields: [fleetId, shipId], references: [fleetId, id])
+  fleet Fleet          @relation(fields: [fleetId], references: [id])
+  ship  Ship           @relation(fields: [fleetId, shipId], references: [fleetId, id])
+  names MessageMedia[]
 
   @@unique([fleetId, id])
   /// One stored media file per ship and idempotency key, beside that key's puts in progress: of two puts at once the first to commit wins.
@@ -991,6 +996,25 @@ model MediaFile {
   /// What the maintenance pass removes: puts in progress by when they started, and media files marked removed.
   @@index([fleetId, startedAt], map: "media_files_unfinished_idx", where: raw("(state <> 'stored'::media_file_state)"))
   @@map("media_files")
+}
+
+/// A message naming a media file (decision 0076): one row per file, in the
+/// message's order from 1. Written in the transaction that stores the
+/// message; found by the media file, to tell who may name or fetch it.
+model MessageMedia {
+  fleetId   String @map("fleet_id")
+  messageId String @map("message_id")
+  mediaId   String @map("media_id")
+  place     Int
+
+  fleet     Fleet     @relation(fields: [fleetId], references: [id])
+  message   Message   @relation(fields: [fleetId, messageId], references: [fleetId, id])
+  mediaFile MediaFile @relation(fields: [fleetId, mediaId], references: [fleetId, id])
+
+  @@id([fleetId, messageId, place])
+  @@unique([fleetId, messageId, mediaId])
+  @@index([fleetId, mediaId])
+  @@map("message_media")
 }
 
 /// A fleet's media usage (decision 0076): its stored media files and their

@@ -564,6 +564,15 @@ export interface MediaFileRepository {
   findRemoved(fleetId: FleetId, limit: number): Promise<MediaFile[]>;
   /** Deletes the rows of media files marked removed, once the store holds none of their objects. */
   deleteRemoved(fleetId: FleetId, mediaIds: readonly MediaId[]): Promise<void>;
+  /**
+   * Of the media ids, the ones of the fleet's stored media files the ship may
+   * name: one it put, or one a message it sent or a delivery reached it with
+   * names (R6, M5). Each is held, shared, until the unit of work ends, so
+   * nothing removes it before the names commit.
+   */
+  holdNameable(fleetId: FleetId, naming: { shipId: ShipId; mediaIds: readonly MediaId[] }): Promise<MediaId[]>;
+  /** Stores the message's names of the media files, in their order, and marks each named from now when no message named it before. */
+  name(message: { fleetId: FleetId; messageId: MessageId }, named: { mediaIds: readonly MediaId[]; at: Date }): Promise<void>;
 }
 
 /** A fleet's media usage: its stored media files and their plain bytes (decision 0076, R16). */

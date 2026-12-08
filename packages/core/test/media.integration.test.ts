@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { sha256MediaCheckValues } from '../src/adapters/crypto/media-check-values.js';
 import { createPrismaClientTellingStatements, type PrismaClient } from '../src/adapters/prisma/client.js';
 import { createPrismaFleetRemoval } from '../src/adapters/prisma/fleet-removal.js';
+import { createPrismaHistoryPruner } from '../src/adapters/prisma/history-pruner.js';
 import { createPrismaMediaFileRepository } from '../src/adapters/prisma/media.js';
 import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
 import { createS3MediaStore } from '../src/adapters/s3/s3-media-store.js';
@@ -155,6 +156,7 @@ describe('a put on Postgres and a LocalStack bucket (decision 0076, scenario 1)'
       objectNumber: 1,
       startedAt: core.clock.now(),
       storedAt: core.clock.now(),
+      firstNamedAt: null,
     });
     expect(checkValue).toMatch(/^[0-9a-f]{64}$/);
     expect(await usage()).toEqual([{ files: 1, bytes: 400 * KB }]);
@@ -374,7 +376,7 @@ describe('the media tables (decision 0076)', () => {
   async function mediaStatements(run: (client: PrismaClient) => Promise<unknown>) {
     const statements: { query: string; params: string }[] = [];
     const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
-      if (query.includes('media_files') || query.includes('media_usage')) {
+      if (query.includes('media_files') || query.includes('media_usage') || query.includes('message_media')) {
         statements.push({ query, params });
       }
     });
@@ -448,7 +450,8 @@ describe('the media tables (decision 0076)', () => {
   });
 
   it('go with their fleet in the removal batches, each statement finding its rows by the fleet', async () => {
-    unwrap(await core.useCases.putMedia(scout, aPut(someBytes(10))));
+    const { mediaId } = unwrap(await core.useCases.putMedia(scout, aPut(someBytes(10))));
+    unwrap(await core.useCases.sendMessage(scout, { selector: { kind: 'ship', name: 'argo' }, payload: '', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
     const ofFleet = { where: { fleetId: scout.fleetId } };
 
     // Rolled back: the batches before the media tables take the fleet's other records first.
@@ -456,6 +459,9 @@ describe('the media tables (decision 0076)', () => {
       await expect(
         client.$transaction(async (tx) => {
           const removal = createPrismaFleetRemoval(tx);
+          while ((await removal.removeHistoryBatch(scout.fleetId, 500)) === 'more') {
+            // The fleet's history goes first, the media files' names with it.
+          }
           while ((await tx.mediaFile.count(ofFleet)) + (await tx.mediaUsage.count(ofFleet)) > 0) {
             await removal.removeRecordsBatch(scout.fleetId, 500);
           }
@@ -470,6 +476,7 @@ describe('the media tables (decision 0076)', () => {
     const removals = statements.filter((statement) => statement.query.includes('DELETE'));
     expect(removals.some((removal) => removal.query.includes('media_files'))).toBe(true);
     expect(removals.some((removal) => removal.query.includes('media_usage'))).toBe(true);
+    expect(removals.some((removal) => removal.query.includes('message_media'))).toBe(true);
     for (const plan of await plansWithinFleet(removals)) {
       expect(plan).toContain(`"Index Cond": "(fleet_id = '${scout.fleetId}'::text)"`);
     }
@@ -624,6 +631,44 @@ describe('a send that names media on Postgres (decision 0076, R6, scenarios 11 a
     expect(statements.length).toBeGreaterThan(0);
     for (const statement of statements) {
       expect(statement.query).toContain('fleet_id');
+      expect(await assertIndexedPlan(core.prisma, statement)).not.toContain('Seq Scan');
+    }
+  });
+
+  it("let a pruned message's names go with it by its key, the media file staying", async () => {
+    const author = await crewed('author', 'reviewer');
+    const { mediaId } = unwrap(await core.useCases.putMedia(author, aPut(someBytes(10))));
+    const { messageId } = unwrap(await core.useCases.sendMessage(author, { selector: { kind: 'ship', name: 'argo' }, payload: '', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
+
+    const statements: { query: string; params: string }[] = [];
+    const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
+      if (query.includes('message_media')) {
+        statements.push({ query, params });
+      }
+    });
+    try {
+      await client.$transaction((tx) =>
+        createPrismaHistoryPruner(tx).go(scout.fleetId, {
+          messageIds: [messageId],
+          meetingEventIds: [],
+          shipIds: [],
+          removedAt: core.clock.now(),
+          eventIds: [],
+          leaseIds: [],
+          credentialIds: [],
+          consoleSessionIds: [],
+          signInTicketHashes: [],
+          reachRefusalIds: [],
+        }),
+      );
+    } finally {
+      await client.$disconnect();
+    }
+
+    expect(await names()).toEqual([]);
+    expect(await core.prisma.mediaFile.count({ where: { id: mediaId, state: 'stored' } })).toBe(1);
+    expect(statements).toHaveLength(1);
+    for (const statement of statements) {
       expect(await assertIndexedPlan(core.prisma, statement)).not.toContain('Seq Scan');
     }
   });

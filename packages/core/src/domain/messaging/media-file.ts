@@ -46,6 +46,8 @@ export interface MediaFile {
   /** When its put started. */
   startedAt: Date;
   storedAt: Date | null;
+  /** When a message first named it; none while no message did, which the pass removes it for after 24 hours (R11). */
+  firstNamedAt: Date | null;
 }
 
 /** A media file's name, as its ship gave it: 1 to 255 characters, taken exactly as given. The rule is shared with the common schema. */
@@ -80,7 +82,7 @@ export interface PutRequest {
 /** A put in progress: the media file before the store holds its bytes. */
 export function startPut(put: { id: MediaId; fleetId: FleetId; shipId: ShipId; request: PutRequest; at: Date }): MediaFile {
   const { id, fleetId, shipId, request, at } = put;
-  return { id, fleetId, shipId, ...request, state: 'inProgress', checkValue: null, objectNumber: FIRST_OBJECT, startedAt: at, storedAt: null };
+  return { id, fleetId, shipId, ...request, state: 'inProgress', checkValue: null, objectNumber: FIRST_OBJECT, startedAt: at, storedAt: null, firstNamedAt: null };
 }
 
 /** Where the media file's bytes are in the media store. */

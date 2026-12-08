@@ -18,6 +18,7 @@ const mediaFileRow = z.object({
   objectNumber: z.number().int(),
   startedAt: z.date(),
   storedAt: z.date().nullable(),
+  firstNamedAt: z.date().nullable(),
 });
 
 function toMediaFile(row: unknown): MediaFile {
@@ -79,6 +80,31 @@ export function createPrismaMediaFileRepository(db: Db): MediaFileRepository {
     },
     deleteRemoved: async (fleetId, mediaIds) => {
       await db.mediaFile.deleteMany({ where: { fleetId, id: { in: [...mediaIds] }, state: 'removed' } });
+    },
+    holdNameable: async (fleetId, { shipId, mediaIds }) => {
+      // Each way a ship may name a file, through its own index: it put it, a
+      // message it sent names it, or a delivery that reached it names it.
+      // Held shared: sends naming one file go on together, and the removal
+      // pass, which skips held rows, leaves it.
+      const ids = [...mediaIds];
+      const rows: unknown[] = await db.$queryRaw`
+        SELECT f.id FROM media_files f
+        WHERE f.fleet_id = ${fleetId} AND f.state = 'stored'::media_file_state AND f.id IN (
+          SELECT p.id FROM media_files p WHERE p.fleet_id = ${fleetId} AND p.id = ANY(${ids}::text[]) AND p.ship_id = ${shipId}
+          UNION
+          SELECT n.media_id FROM message_media n
+          JOIN messages m ON m.fleet_id = n.fleet_id AND m.id = n.message_id
+          WHERE n.fleet_id = ${fleetId} AND n.media_id = ANY(${ids}::text[]) AND m.sender_ship_id = ${shipId}
+          UNION
+          SELECT n.media_id FROM message_media n
+          JOIN deliveries d ON d.fleet_id = n.fleet_id AND d.message_id = n.message_id
+          WHERE n.fleet_id = ${fleetId} AND n.media_id = ANY(${ids}::text[]) AND d.reached_ship_id = ${shipId})
+        FOR SHARE OF f`;
+      return z.array(z.object({ id: idSchema('media') })).parse(rows).map((row) => row.id);
+    },
+    name: async ({ fleetId, messageId }, { mediaIds, at }) => {
+      await db.messageMedia.createMany({ data: mediaIds.map((mediaId, index) => ({ fleetId, messageId, mediaId, place: index + 1 })) });
+      await db.mediaFile.updateMany({ where: { fleetId, id: { in: [...mediaIds] }, firstNamedAt: null }, data: { firstNamedAt: at } });
     },
   };
 }

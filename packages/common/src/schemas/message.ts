@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { idSchema } from '../ids/index.js';
+import { isNamedMediaList, NAMED_MEDIA_RULE } from '../rules/media.js';
 import { PAYLOAD_MAX_BYTES, payloadBytes } from '../rules/payload.js';
 import { shipHandleSchema } from './fleet.js';
 import { idempotencyKeySchema } from './idempotency-key.js';
@@ -116,6 +117,13 @@ export const payloadSchema = z
 
 export type SelectorInput = z.infer<typeof selectorSchema>;
 
+/**
+ * The media files a message names (decision 0076, R6): 1 to 10 media ids,
+ * each once, in the order the message names them. Each must be one the
+ * sender may name: one it put, or one a message it sent or received names.
+ */
+export const namedMediaSchema = z.array(idSchema('media')).refine(isNamedMediaList, NAMED_MEDIA_RULE);
+
 /** Input of `ship.send`. The sender is the calling ship, never named in the input. */
 export const sendInputSchema = z.object({
   callId: idSchema('message').optional(),
@@ -130,6 +138,8 @@ export const sendInputSchema = z.object({
   inReplyTo: idSchema('message').optional(),
   /** A forced send: act now. Its delivery comes first; it needs messages:force (decision 0040). */
   isForced: z.boolean().optional(),
+  /** The media files the message names, put first with `putMedia` (decision 0076). */
+  media: namedMediaSchema.optional(),
 });
 
 export type SendInput = z.infer<typeof sendInputSchema>;

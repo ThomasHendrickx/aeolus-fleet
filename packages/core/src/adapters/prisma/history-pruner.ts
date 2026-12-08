@@ -299,6 +299,8 @@ export function createPrismaHistoryPruner(db: Db): HistoryPruner {
       const crewEvents = await db.$executeRaw`DELETE FROM events WHERE fleet_id = ${fleetId} AND id = ANY(${[...set.eventIds]}::text[])`;
       const overdueDeliveries = await db.$executeRaw`DELETE FROM overdue_deliveries WHERE fleet_id = ${fleetId} AND delivery_id = ANY(${deliveryIds})`;
       const deliveries = await db.$executeRaw`DELETE FROM deliveries WHERE fleet_id = ${fleetId} AND id = ANY(${deliveryIds})`;
+      // A pruned message's names of media files go with it; the files stay until the pass removes what no message names (decision 0076).
+      await db.$executeRaw`DELETE FROM message_media WHERE fleet_id = ${fleetId} AND message_id = ANY(${messageIds})`;
       const messages = await db.$executeRaw`DELETE FROM messages WHERE fleet_id = ${fleetId} AND id = ANY(${messageIds})`;
       const noticeDismissals = await db.$executeRaw`DELETE FROM notice_dismissals WHERE fleet_id = ${fleetId} AND console_session_id = ANY(${consoleSessionIds}::text[])`;
       const guideProgress = await db.$executeRaw`DELETE FROM guide_progress WHERE fleet_id = ${fleetId} AND console_session_id = ANY(${consoleSessionIds}::text[])`;

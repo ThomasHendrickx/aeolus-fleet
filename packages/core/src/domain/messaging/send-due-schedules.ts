@@ -210,6 +210,8 @@ async function sendTimeWithin(
     idempotencyKey: scheduledMessageKey(schedule.id, sendTime),
     inReplyTo,
     isForced: send.isForced,
+    // A schedule names no media (decision 0076, M13).
+    media: [],
     requestHash: deps.hasher.hash(sendRequestText({ selector: send.selector, payload: payload.value, contentType: send.contentType, inReplyTo, isForced: send.isForced })),
     sealedRequestHash: deps.hasher.hash(sendRequestText({ selector: send.selector, payload: undefined, contentType: send.contentType, inReplyTo, isForced: send.isForced })),
     scheduledFor: { scheduleId: schedule.id, sendTime },

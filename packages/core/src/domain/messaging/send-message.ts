@@ -1,4 +1,4 @@
-import { isPingContentType, PING_CONTENT_TYPE, SCHEDULE_IDEMPOTENCY_KEY_PREFIX, type IdGenerator, type MessageId, type ShipId } from '@aeolus-fleet/common';
+import { isPingContentType, PING_CONTENT_TYPE, SCHEDULE_IDEMPOTENCY_KEY_PREFIX, type IdGenerator, type MediaId, type MessageId, type ShipId } from '@aeolus-fleet/common';
 
 import {
   checkReach,
@@ -34,6 +34,7 @@ import { sealedMessage, unsealed, withDataKeys, type DataKeysNeeded, type HeldDa
 import type { Message } from './message.js';
 import { checkContribution, type ContributionRefusal, type Meeting } from './meeting.js';
 import { sendRequestText } from './send-request.js';
+import { acceptedNaming, holdNamedMedia, nameMedia, namedMedia, type MediaNamingTx } from './media-names.js';
 
 export interface SendMessageTx extends Omit<ResolveSelectorTx, 'ships'>, Omit<CheckReachTx, 'ships'>, DailyMessageLimitTx {
   ships: ResolveSelectorTx['ships'] & CheckReachTx['ships'] & ResolveLabelSelectionTx['ships'] & Pick<ShipRepository, 'findMany'>;
@@ -43,6 +44,7 @@ export interface SendMessageTx extends Omit<ResolveSelectorTx, 'ships'>, Omit<Ch
   sealings: Pick<FleetSealingRepository, 'currentDataKeyId'>;
   events: EventLog;
   notifier: Notifier;
+  mediaFiles: MediaNamingTx['mediaFiles'];
 }
 
 export interface MessageToSend {
@@ -58,6 +60,8 @@ export interface MessageToSend {
   inReplyTo?: MessageId;
   /** A forced send: act now (decision 0040). It needs messages:force, and its delivery comes first. */
   isForced?: boolean;
+  /** The media files it names, 1 to 10, each once (decision 0076, R6). */
+  media?: readonly MediaId[];
 }
 
 export interface MessageSent {
@@ -73,7 +77,7 @@ export type SendMessageRefusal =
   | NotReachable
   | CallRefusal
   | ContributionRefusal
-  | DomainError<'MESSAGE_LIMIT_REACHED' | 'KEY_UNAVAILABLE' | 'PARTICIPANT_NOT_FOUND' | 'ALREADY_PRESENT' | 'MESSAGE_NOT_FOUND'>;
+  | DomainError<'MESSAGE_LIMIT_REACHED' | 'KEY_UNAVAILABLE' | 'PARTICIPANT_NOT_FOUND' | 'ALREADY_PRESENT' | 'MESSAGE_NOT_FOUND' | 'INVALID_MEDIA' | 'MEDIA_NOT_FOUND'>;
 
 export type SendMessage = (caller: ShipCaller, input: MessageToSend) => Promise<Result<MessageSent, SendMessageRefusal>>;
 
@@ -118,6 +122,13 @@ export type SendMessage = (caller: ShipCaller, input: MessageToSend) => Promise<
  * never the sender, each held in id order after the key; the sender must
  * reach every one, or the send is refused whole. One message, one delivery
  * per ship, in the same unit of work.
+ *
+ * A send that names media files (decision 0076, R6) holds each, after every
+ * other check, when it is a stored file of the fleet the sender may name,
+ * and stores the names with the message; else it is refused
+ * MEDIA_NOT_FOUND, one message for every cause, and stores nothing. The
+ * request hash covers the names in their order, and MessageAccepted carries
+ * the ids. A send makes no call to the media store.
  *
  * In a sealed fleet (decision 0068, B8) the payload is stored sealed under
  * the fleet's current data key, bound to the new message's id, with its
@@ -167,6 +178,8 @@ export interface CheckedSend {
   idempotencyKey: string;
   inReplyTo: MessageId | undefined;
   isForced: boolean;
+  /** The media files it names, checked; none when it names none. */
+  media: MediaId[];
   requestHash: string;
   /** The hash of the request with its payload left out: a sealed message's (decision 0068, B10). */
   sealedRequestHash: string;
@@ -195,13 +208,17 @@ export function checkedSend(input: MessageToSend, hasher: RequestHasher): Result
   if (key.value.startsWith(SCHEDULE_IDEMPOTENCY_KEY_PREFIX)) {
     return refuse('INVALID_IDEMPOTENCY_KEY', `An idempotency key starting ${SCHEDULE_IDEMPOTENCY_KEY_PREFIX} is reserved for scheduled messages: pick another key`);
   }
+  const media = namedMedia(input.media);
+  if (!media.isOk) {
+    return media;
+  }
   const { selector, inReplyTo, callId } = input;
   if (callId !== undefined && selector.kind !== 'meeting') return refuse('MESSAGE_NOT_FOUND', 'An answer names a call in a meeting');
   const isForced = input.isForced === true;
-  const request = { callId, selector, contentType: mediaType.value, inReplyTo, isForced };
+  const request = { callId, selector, contentType: mediaType.value, inReplyTo, isForced, media: media.value };
   const requestHash = hasher.hash(sendRequestText({ ...request, payload: text.value }));
   const sealedRequestHash = hasher.hash(sendRequestText({ ...request, payload: undefined }));
-  return ok({ callId, selector, payload: text.value, contentType: mediaType.value, model: input.model, idempotencyKey: key.value, inReplyTo, isForced, requestHash, sealedRequestHash });
+  return ok({ callId, selector, payload: text.value, contentType: mediaType.value, model: input.model, idempotencyKey: key.value, inReplyTo, isForced, media: media.value, requestHash, sealedRequestHash });
 }
 
 /** What a send runs with inside its unit of work: the data keys it seals and unseals with among them (decision 0068). */
@@ -289,14 +306,19 @@ export async function sendWithin(
     return accepted;
   }
 
-  const { delivery, events } = accepted.value;
+  const { delivery } = accepted.value;
+  const held = await holdNamedMedia(tx, { fleetId, shipId: senderShipId, mediaIds: send.request.media });
+  if (!held.isOk) {
+    return held;
+  }
   const message = await sealedMessage(deps, { message: accepted.value.message, sealedRequestHash: send.request.sealedRequestHash });
   if (!message.isOk) {
     return message;
   }
   await tx.messages.create(message.value);
+  await nameMedia(tx, { fleetId, messageId: message.value.id, mediaIds: send.request.media, at });
   await tx.deliveries.create(delivery, message.value);
-  for (const event of events) {
+  for (const event of acceptedNaming(accepted.value.events, send.request.media)) {
     await recordEvent({ events: tx.events, ids }, event);
   }
   await tx.notifier.deliveryPending({ fleetId, deliveryId: delivery.id, recipient: delivery.recipient });
@@ -373,17 +395,22 @@ async function contributeWithin(
   if (!accepted.isOk) {
     return accepted;
   }
-  const { deliveries, events } = accepted.value;
+  const { deliveries } = accepted.value;
+  const held = await holdNamedMedia(tx, { fleetId, shipId: senderShipId, mediaIds: send.request.media });
+  if (!held.isOk) {
+    return held;
+  }
   const message = await sealedMessage(deps, { message: accepted.value.message, sealedRequestHash: send.request.sealedRequestHash });
   if (!message.isOk) {
     return message;
   }
   await tx.messages.create(message.value);
+  await nameMedia(tx, { fleetId, messageId: message.value.id, mediaIds: send.request.media, at });
   for (const delivery of deliveries) {
     await tx.deliveries.create(delivery, message.value);
   }
   await tx.meetings.contributed(fleetId, { meetingId, at });
-  for (const event of events) {
+  for (const event of acceptedNaming(accepted.value.events, send.request.media)) {
     await recordEvent({ events: tx.events, ids }, event);
   }
   for (const delivery of deliveries) {
@@ -447,16 +474,21 @@ async function sendToLabelWithin(
   if (!accepted.isOk) {
     return accepted;
   }
-  const { deliveries, events } = accepted.value;
+  const { deliveries } = accepted.value;
+  const held = await holdNamedMedia(tx, { fleetId, shipId: senderShipId, mediaIds: send.request.media });
+  if (!held.isOk) {
+    return held;
+  }
   const message = await sealedMessage(deps, { message: accepted.value.message, sealedRequestHash: send.request.sealedRequestHash });
   if (!message.isOk) {
     return message;
   }
   await tx.messages.create(message.value);
+  await nameMedia(tx, { fleetId, messageId: message.value.id, mediaIds: send.request.media, at });
   for (const delivery of deliveries) {
     await tx.deliveries.create(delivery, message.value);
   }
-  for (const event of events) {
+  for (const event of acceptedNaming(accepted.value.events, send.request.media)) {
     await recordEvent({ events: tx.events, ids }, event);
   }
   for (const delivery of deliveries) {
@@ -479,9 +511,12 @@ async function answerWithin(deps: SendDeps, send: { caller: ShipCaller; request:
   if (!limit.isOk) return limit;
   const accepted = acceptContribution({ messageId, fleetId: caller.fleetId, senderShipId: caller.shipId, senderKind: caller.kind, senderLeaseId: isCrew(caller) ? caller.leaseId : null, meetingId: meeting.id, deliveries: [], payload: request.payload, contentType: request.contentType, model: request.model, idempotencyKey: request.idempotencyKey, requestHash: request.requestHash, ...(caller.signedInAccountId === undefined ? {} : { signedInAccountId: caller.signedInAccountId }), at });
   if (!accepted.isOk) return accepted;
+  const held = await holdNamedMedia(tx, { fleetId: caller.fleetId, shipId: caller.shipId, mediaIds: request.media });
+  if (!held.isOk) return held;
   const message = await sealedMessage(deps, { message: { ...accepted.value.message, callId: request.callId, isLate: answered.value.call.answers.find((answer) => answer.messageId === messageId)?.isLate ?? false }, sealedRequestHash: request.sealedRequestHash });
   if (!message.isOk) return message;
   await tx.messages.create(message.value);
+  await nameMedia(tx, { fleetId: caller.fleetId, messageId: message.value.id, mediaIds: request.media, at });
   await tx.meetings.contributed(caller.fleetId, { meetingId: meeting.id, at });
   for (const event of answered.value.events) await recordEvent({ events: tx.events, ids }, event);
   const closed = await closeCallWithin(deps, { meeting, call: answered.value.call, by: caller.shipId, at });

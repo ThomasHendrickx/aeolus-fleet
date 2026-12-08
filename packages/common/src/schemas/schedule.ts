@@ -81,6 +81,8 @@ export const scheduleInputSchema = z.object({
   idempotencyKey: idempotencyKeySchema,
   inReplyTo: idSchema('message').optional(),
   isForced: z.boolean().optional(),
+  /** Refused by name: a schedule names no media (decision 0076, M13). */
+  media: z.never({ error: 'A schedule names no media: send the message itself to name media files' }).optional(),
   timing: scheduleTimingSchema,
   /** skip unless given. */
   onRefused: refusalStrategySchema.optional(),

@@ -130,6 +130,8 @@ const ERROR_CODES: Record<DomainErrorKind, TRPCError['code']> = {
   MEDIA_STORE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   MEDIA_LENGTH_MISMATCH: 'BAD_REQUEST',
   MEDIA_TRANSFERS_BUSY: 'SERVICE_UNAVAILABLE',
+  MEDIA_NOT_FOUND: 'NOT_FOUND',
+  INVALID_MEDIA: 'BAD_REQUEST',
   INVALID_MEDIA_NAME: 'BAD_REQUEST',
   INVALID_MEDIA_LENGTH: 'BAD_REQUEST',
   INVALID_MEETING_GOAL: 'BAD_REQUEST',
@@ -280,7 +282,8 @@ const ERROR_CODES: Record<DomainErrorKind, TRPCError['code']> = {
  * key is cut off from a server that is down, and wait (decision 0068); a
  * put's own codes, so a crew can tell a server that takes no media, a file
  * too large, a body that is not its stated length and a store to put the
- * file to again (decision 0076).
+ * file to again, and a send's MEDIA_NOT_FOUND, so a crew can tell a media
+ * file it may not name from a recipient that is not there (decision 0076).
  */
 const SHIP_REFUSAL_CODES = [
   'LEASE_ENDED',
@@ -301,6 +304,7 @@ const SHIP_REFUSAL_CODES = [
   'MEDIA_STORAGE_LIMIT',
   'MEDIA_STORE_UNAVAILABLE',
   'MEDIA_LENGTH_MISMATCH',
+  'MEDIA_NOT_FOUND',
 ] as const satisfies readonly DomainErrorKind[];
 
 type ShipRefusalCodeKind = (typeof SHIP_REFUSAL_CODES)[number] | 'SCHEDULE_NOT_FOUND';

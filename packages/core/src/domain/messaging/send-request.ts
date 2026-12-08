@@ -1,4 +1,4 @@
-import type { MessageId } from '@aeolus-fleet/common';
+import type { MediaId, MessageId } from '@aeolus-fleet/common';
 
 import type { Selector } from '../shared/selector.js';
 
@@ -11,6 +11,8 @@ export interface SendRequest {
   contentType: string;
   inReplyTo: MessageId | undefined;
   isForced: boolean;
+  /** The media files it names, in their order (decision 0076, R6); none when it names none. */
+  media?: readonly MediaId[];
 }
 
 /**
@@ -18,14 +20,17 @@ export interface SendRequest {
  * fields came in: the selector as sent (one ship by id and by name are two
  * requests, and so are a label selection's values in another order), the
  * payload, the content type, the message it replies to and, only when
- * forced, the force, so a plain send keeps the text it always had. A sealed
+ * forced, the force, and only when it names media, the media ids in their
+ * order (decision 0076), so a plain send keeps the text it always had. A sealed
  * message's request leaves the payload out (decision 0068, B10).
  * Its hash is kept with the message to tell a repeat from a reused key.
  */
 export function sendRequestText(request: SendRequest): string {
   const fields = [selectorFields(request.selector), ...(request.payload === undefined ? [] : [request.payload]), request.contentType, request.inReplyTo ?? null];
   const forced = request.isForced ? [...fields, 'forced'] : fields;
-  return JSON.stringify(request.callId === undefined ? forced : [...forced, 'call', request.callId]);
+  const called = request.callId === undefined ? forced : [...forced, 'call', request.callId];
+  const media = request.media ?? [];
+  return JSON.stringify(media.length === 0 ? called : [...called, 'media', ...media]);
 }
 
 function selectorFields(selector: Selector): string[] {

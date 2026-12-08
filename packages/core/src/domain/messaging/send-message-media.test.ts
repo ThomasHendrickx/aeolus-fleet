@@ -6,7 +6,7 @@ import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-
 import { inChunks, someBytes } from '../../../test/support/media-bytes.js';
 import { newKey } from '../../testing/keys.js';
 import { refusalOf, unwrap } from '../../testing/result.js';
-import type { ShipCaller } from '../shared/caller.js';
+import type { Crew, ShipCaller } from '../shared/caller.js';
 import type { MessageToSend } from './send-message.js';
 
 /**
@@ -22,8 +22,8 @@ let core: InMemoryCore;
 let messaging: ReturnType<typeof messagingUseCases>;
 let fleetId: FleetId;
 let argoId: ShipId;
-let scout: ShipCaller;
-let lookout: ShipCaller;
+let scout: Crew;
+let lookout: Crew;
 
 beforeEach(async () => {
   core = createInMemoryCore(NOW);
@@ -68,7 +68,7 @@ describe('a send that names media files (decision 0076, scenario 11)', () => {
       { mediaId: mockup, place: 1 },
       { mediaId: board, place: 2 },
     ]);
-    expect(core.state.events.filter((event) => event.type === 'MessageAccepted').map((event) => event.details)).toMatchObject([{ media: [mockup, board] }]);
+    expect(core.state.events.filter((event) => event.type === 'MessageAccepted').map((event) => event.details)).toMatchObject([{ media: `${mockup},${board}` }]);
   });
 
   it('marks each file named from the time of its first naming, and keeps that time when it is named again', async () => {
@@ -142,13 +142,10 @@ describe('the media field (decision 0076, scenario 14)', () => {
     for (let seed = 1; seed <= 11; seed += 1) {
       files.push(await aFilePutBy(scout, seed));
     }
-    const [first] = files;
-    if (first === undefined) {
-      throw new Error('no file');
-    }
+    const first = files.slice(0, 1);
 
     const eleven = refusalOf(await messaging.sendMessage(scout, aSend({ media: files })));
-    const twice = refusalOf(await messaging.sendMessage(scout, aSend({ media: [first, first] })));
+    const twice = refusalOf(await messaging.sendMessage(scout, aSend({ media: [...first, ...first] })));
 
     expect(eleven).toEqual({ kind: 'INVALID_MEDIA', message: 'media names 1 to 10 media files, each once' });
     expect(twice).toEqual({ kind: 'INVALID_MEDIA', message: 'media names 1 to 10 media files, each once' });
