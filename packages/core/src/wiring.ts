@@ -246,6 +246,7 @@ import { createCloseHealthSnapshots, type CloseHealthSnapshots } from './domain/
 import { createRemoveDeletedFleets, type RemoveDeletedFleets } from './domain/registry/remove-deleted-fleets.js';
 import { createPruneHistory, type PruneHistory } from './domain/shared/prune-history.js';
 import { createReadShipMessages, type ReadShipMessages } from './domain/shared/read-ship-messages.js';
+import { createReadShipOpenQuestions, type ReadShipOpenQuestions } from './domain/shared/read-ship-open-questions.js';
 import { createReadShipTimeline, type ReadShipTimeline } from './domain/shared/read-ship-timeline.js';
 
 export interface UseCases {
@@ -391,6 +392,7 @@ export interface UseCases {
   followFleet: FollowFleet;
   readShipTimeline: ReadShipTimeline;
   readShipMessages: ReadShipMessages;
+  readShipOpenQuestions: ReadShipOpenQuestions;
   readMessage: ReadMessage;
   readReportTasks: ReadReportTasks;
   readMessageDeliveries: ReadMessageDeliveries;
@@ -702,6 +704,7 @@ export function createUseCases(options: {
     }),
     readShipTimeline: createReadShipTimeline({ history: createPrismaShipHistory(prisma), readReach }),
     readShipMessages: createReadShipMessages({ history: createPrismaShipHistory(prisma), readReach , sealing }),
+    readShipOpenQuestions: createReadShipOpenQuestions({ history: createPrismaShipHistory(prisma), readReach }),
     readReportTasks: createReadReportTasks({ history: createPrismaShipHistory(prisma), readReach }),
     readMessage: createReadMessage({ history: createPrismaShipHistory(prisma), readReach , sealing }),
     readMessageDeliveries: createReadMessageDeliveries({ history: createPrismaShipHistory(prisma), readReach }),

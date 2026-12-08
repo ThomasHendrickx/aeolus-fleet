@@ -72,6 +72,8 @@ import {
   shipInputSchema,
   shipMessagesInputSchema,
   shipMessagesOutputSchema,
+  shipOpenQuestionsInputSchema,
+  shipOpenQuestionsOutputSchema,
   shipWayOutputSchema,
   shipTimelineInputSchema,
   shipTimelineOutputSchema,
@@ -1345,6 +1347,15 @@ export const fleetRouter = router({
     .query(async ({ ctx, input }) => {
       const { items, nextCursor } = okOrThrow(await ctx.useCases.readShipMessages(ctx.caller, input));
       return { items: items.map((message) => ({ ...message, sentAt: message.sentAt.toISOString() })), nextCursor };
+    }),
+
+  /** A page of the questions a ship asked another ship that wait for their answer, oldest first: what its page counts apart from its timeline. */
+  shipOpenQuestions: actorScopedProcedure('fleet:read')
+    .input(shipOpenQuestionsInputSchema)
+    .output(shipOpenQuestionsOutputSchema)
+    .query(async ({ ctx, input }) => {
+      const { items, nextCursor } = okOrThrow(await ctx.useCases.readShipOpenQuestions(ctx.caller, input));
+      return { items: items.map((question) => ({ ...question, askedAt: question.askedAt.toISOString() })), nextCursor };
     }),
 
   /** Whether this viewer may open each message task, without fetching its payload. */

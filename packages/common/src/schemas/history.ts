@@ -157,6 +157,25 @@ export const shipMessagesInputSchema = shipInputSchema.extend(pageInputOf(idSche
 /** Output of `fleet.shipMessages`: a page of the messages the ship sent, was sent or claimed, newest first. */
 export const shipMessagesOutputSchema = pageOutputOf(listedMessageSchema, idSchema('message'));
 
+/** A question a ship asked another ship that waits for its answer (decision 0038): never its payload, so a sealed fleet's reads the same. */
+export const shipOpenQuestionSchema = z.object({
+  /** The message that asked it. */
+  messageId: idSchema('message'),
+  /** The question's own uuid, which its answer names. */
+  questionId: z.string(),
+  /** The ship it asked. */
+  asked: partySchema,
+  askedAt: isoTime,
+});
+
+export type ShipOpenQuestion = z.infer<typeof shipOpenQuestionSchema>;
+
+/** Input of `fleet.shipOpenQuestions`: the ship, and the cursor and size of a page of its open questions. */
+export const shipOpenQuestionsInputSchema = shipInputSchema.extend(pageInputOf(idSchema('message')).shape);
+
+/** Output of `fleet.shipOpenQuestions`: a page of the questions the ship asked that wait for an answer, oldest first. */
+export const shipOpenQuestionsOutputSchema = pageOutputOf(shipOpenQuestionSchema, idSchema('message'));
+
 /** Input of `fleet.message`. */
 export const messageInputSchema = z.object({ messageId: idSchema('message') });
 

@@ -124,7 +124,7 @@ describe("reading a ship's open questions", () => {
   });
 
   it('refuses a ship the fleet does not have', async () => {
-    await expect(scene.history.readShipOpenQuestions(scene.argo, { shipId: newId('ship') })).resolves.toMatchObject({ isOk: false, error: { code: 'SHIP_NOT_FOUND' } });
+    await expect(scene.history.readShipOpenQuestions(scene.argo, { shipId: newId('ship') })).resolves.toMatchObject({ isOk: false, error: { kind: 'SHIP_NOT_FOUND' } });
   });
 });
 
