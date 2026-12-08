@@ -1,3 +1,8 @@
+import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
+
 import { CreateBucketCommand, GetObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { createIdGenerator, MEDIA_FILE_MAX_BYTES } from '@aeolus-fleet/common';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -456,6 +461,114 @@ describe('a put over REST on the whole server (decision 0076, R18)', () => {
       expect(await core.prisma.mediaFile.findMany({ where: { shipId }, select: { id: true, state: true, name: true, contentType: true, bytes: true } })).toEqual([
         { id: mediaId, state: 'stored', name: 'harbour.jpg', contentType: 'image/jpeg', bytes: 3 * MB },
       ]);
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+describe('8 puts of 25 MB at once over REST (decision 0076, R15, scenario 40)', () => {
+  /** Where each put's body waits, half sent, while the memory is read. */
+  const PAUSED_AT = 12 * MB;
+  /** One chunk, sent again and again: the client holds nothing of what it sent. */
+  const CHUNK = someBytes(64 * KB);
+  /** How little the memory may still fall between two readings for the bytes already on their way to have passed through. */
+  const SETTLED_BYTES = MB;
+  const SETTLE_WAIT_MS = 500;
+
+  /**
+   * What the process holds once what it no longer needs is collected: its
+   * heap, and the buffers that carry bytes. Not the other memory beside the
+   * heap, which the database client takes and keeps for its queries.
+   */
+  function heldBytes(): number {
+    setFlagsFromString('--expose-gc');
+    z.function().parse(runInNewContext('gc'))();
+    const { heapUsed, arrayBuffers } = process.memoryUsage();
+    return heapUsed + arrayBuffers;
+  }
+
+  /** The memory held once the bytes already sent have passed through: it no longer falls. */
+  async function settledHeldBytes(): Promise<number> {
+    let last = heldBytes();
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, SETTLE_WAIT_MS));
+      const now = heldBytes();
+      if (last - now < SETTLED_BYTES) {
+        return now;
+      }
+      last = now;
+    }
+  }
+
+  /** A put of 25 MB over a plain HTTP connection, written only as fast as it is read, that waits half sent until let go. */
+  function aPutOf25Mb(put: { url: URL; crewToken: string; halfSent: () => void; letGo: Promise<unknown> }): Promise<number> {
+    return new Promise((resolve, reject) => {
+      const headers = { authorization: `Bearer ${put.crewToken}`, 'content-type': 'video/mp4', 'content-length': String(MEDIA_FILE_MAX_BYTES), 'idempotency-key': newKey() };
+      const request = httpRequest(new URL('/api/v1/ship/putMedia', put.url), { method: 'POST', headers }, (response) => {
+        response.resume();
+        response.on('end', () => {
+          resolve(response.statusCode ?? 0);
+        });
+      });
+      request.on('error', reject);
+      void (async () => {
+        for (let sent = 0; sent < MEDIA_FILE_MAX_BYTES; sent += CHUNK.length) {
+          if (sent === PAUSED_AT) {
+            put.halfSent();
+            await put.letGo;
+          }
+          if (!request.write(CHUNK)) {
+            await once(request, 'drain');
+          }
+        }
+        request.end();
+      })();
+    });
+  }
+
+  it('hold under 1 MB of memory each while under way, with every byte streamed to the bucket', { timeout: 180_000 }, async () => {
+    // Given a server straight on the bucket that has taken one put already, so what it loads once is loaded.
+    const server = createApp({
+      databaseUrl: core.databaseUrl,
+      publicUrl: FLEET_URL,
+      logger: false,
+      hasMaintenancePass: false,
+      mediaStore: createS3MediaStore({ bucket, region: REGION, endpoint: localStack.s3Endpoint, credentials: CREDENTIALS }),
+    });
+    try {
+      const url = new URL(await server.listen({ host: '127.0.0.1', port: 0 }));
+      const { shipId, secret } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'lookout', type: 'reviewer' }));
+      const { crewToken } = unwrap(await core.useCases.claimShip({ shipId, secret: secretOf(secret), location: { kind: 'CLOUD' }, harness: 'claude-code' }));
+      const first = await fetch(new URL('/api/v1/ship/putMedia', url), { method: 'POST', headers: { authorization: `Bearer ${crewToken}`, 'content-type': 'image/png', 'idempotency-key': newKey() }, body: someBytes(10) });
+      expect(first.status).toBe(200);
+      const before = await settledHeldBytes();
+
+      // When 8 puts of 25 MB run at once, and each is half sent.
+      const letGo = Promise.withResolvers<undefined>();
+      const allHalfSent = Promise.withResolvers<undefined>();
+      let halfSent = 0;
+      const answers = Array.from({ length: 8 }, () =>
+        aPutOf25Mb({
+          url,
+          crewToken,
+          halfSent: () => {
+            halfSent += 1;
+            if (halfSent === 8) {
+              allHalfSent.resolve(undefined);
+            }
+          },
+          letGo: letGo.promise,
+        }),
+      );
+      await allHalfSent.promise;
+      const during = await settledHeldBytes();
+      letGo.resolve(undefined);
+
+      // Then the server holds less than 1 MB more a transfer, and each put is stored whole.
+      expect(during - before).toBeLessThan(8 * MB);
+      expect(await Promise.all(answers)).toEqual(Array.from({ length: 8 }, () => 200));
+      expect((await storedFiles()).filter((file) => file.bytes === MEDIA_FILE_MAX_BYTES)).toHaveLength(8);
     } finally {
       await server.close();
     }
