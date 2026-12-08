@@ -1,0 +1,80 @@
+{
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2148",
+  "runId": "run_aeolus-fleet_2148_fix_01",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Operator sign-in and takeover leave every already crewed squadron member on its original lease without a new starting prompt, claim or check-in/role/on-station cycle.",
+      "met": false,
+      "evidence": "Ticket; cross-train reproduction not yet performed."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Operator sign-in and takeover leave an already crewed trierarch started through the operator on its original lease, with its active crew and work intact.",
+      "met": false,
+      "evidence": "Ticket; cross-train reproduction not yet performed."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Repeated fresh operator sign-ins and sign-outs cause only operator session/lease changes, no additional release, credential revoke, starting prompt or claim for unrelated ships; their existing crews can still call the fleet.",
+      "met": false,
+      "evidence": "Ticket; event history and existing crew-token authentication are observable."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The previous operator console session ceases to authenticate after takeover; the current session authenticates and argo's in-flight deliveries return to pending, with no change to unrelated in-flight deliveries.",
+      "met": false,
+      "evidence": "identity/sign-in.test.ts covers the argo contract, not the reported plugin scenario."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Explicit authorized release/re-crew still invalidates the intended crew's previous token and returns its in-flight deliveries; deliberate trierarch release retains its documented dependent-crew behavior.",
+      "met": false,
+      "evidence": "registry/release-ship.test.ts, registry/recrew-ship.test.ts and ADR 0010."
+    }
+  ],
+  "findings": [],
+  "task": "run-aeolus-fleet-2148-fix-01-78ae56-2-lead",
+  "step": 2,
+  "stage": "lead",
+  "status": "needs-decision",
+  "decision": "ask",
+  "situation": "needs-info",
+  "summary": "Cross-train evidence is needed before choosing a fix location.",
+  "why": "My choice is to preserve the documented lease semantics and obtain cross-train evidence. The analysis and core source agree: startConsoleSession ends sessions scoped to argo; takeOverOperatorLease finds and ends only argo’s lease with reason takenOver. The incident reports separate released events for squadron members and trierarchs, not a direct takeover of those leases. ADRs 0010 and 0012 preserve intentional release and operator takeover; ADR 0049 puts the affected downstream components in separate repositories, absent from this worktree. Speculatively changing core lease handling would not establish AC1–AC3 and risks breaking AC4–AC5.",
+  "note": "Can the investigation be routed to the squadrons and trierarch-related repositories or be provided with a sanitized trace that identifies the initiating release paths? Do not change production code without attributing the reported churn. Replan only once this evidence or the relevant checkouts are available.",
+  "choices": [
+    {
+      "label": "Provide cross-train access or sanitized trace",
+      "detail": "Make the affected squadrons and trierarch-related checkouts or a sanitized release-caller trace available to analysis, then identify the owning path. Retain all five criteria and use a core-only control to distinguish independent crew churn from operator takeover. Do not use production secrets."
+    },
+    {
+      "label": "Stop this core-only run and route separately",
+      "detail": "Stop without a speculative core patch; route the investigation to the owning trains with the same acceptance criteria.",
+      "decision": "stop"
+    }
+  ],
+  "pick": "Provide cross-train access or sanitized trace",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "Loaded Prisma config from prisma.config.ts.\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 889ms\n\n\nadded 902 packages in 48s"
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
