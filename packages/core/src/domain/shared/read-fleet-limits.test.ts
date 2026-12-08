@@ -6,6 +6,9 @@ import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-
 import type { ShipCaller } from './caller.js';
 import { createReadFleetLimits, type ReadFleetLimits } from './read-fleet-limits.js';
 
+const MB = 1024 ** 2;
+const GB = 1024 ** 3;
+
 let core: InMemoryCore;
 let readLimits: ReadFleetLimits;
 let fleetId: FleetId;
@@ -35,6 +38,7 @@ describe("reading the caller's fleet's limits", () => {
     await expect(readLimits(argo)).resolves.toEqual({
       ships: { limit: null, count: 1 },
       dailyMessages: { limit: null, count: 0, resetsAt: new Date('2026-10-05T00:00:00.000Z') },
+      mediaStorage: { limit: null, used: 0 },
       retention: { days: null, isSetForFleet: false, keptFrom: null },
     });
   });
@@ -52,8 +56,31 @@ describe("reading the caller's fleet's limits", () => {
     await expect(readLimits(argo)).resolves.toEqual({
       ships: { limit: 10, count: 2 },
       dailyMessages: { limit: 1000, count: 1, resetsAt: new Date('2026-10-05T00:00:00.000Z') },
+      mediaStorage: { limit: null, used: 0 },
       retention: { days: 30, isSetForFleet: false, keptFrom: null },
     });
+  });
+
+  it('gives the media storage limit that applies with the plain bytes of the media files the fleet holds (decision 0076)', async () => {
+    // Given a media storage limit of 5 GB for every fleet, and a fleet that holds 2 media files of 3 MB together.
+    withInstallationSettings(core, { defaultMediaStorageLimit: 5 * GB });
+    core.state.mediaUsage.push({ fleetId, files: 2, bytes: 3 * MB });
+
+    // When its limits are read.
+    const limits = await readLimits(argo);
+
+    // Then the limit comes with the bytes used.
+    expect(limits.mediaStorage).toEqual({ limit: 5 * GB, used: 3 * MB });
+  });
+
+  it("gives the fleet's own media storage limit where it set one: 0 is no media", async () => {
+    withInstallationSettings(core, { defaultMediaStorageLimit: 5 * GB });
+    const defaults = await core.fleets.limitSettings(fleetId);
+    assert(defaults);
+
+    await core.fleets.setLimitSettings(fleetId, { ...defaults, mediaStorage: { kind: 'fleet', limit: 0 } });
+
+    expect((await readLimits(argo)).mediaStorage).toEqual({ limit: 0, used: 0 });
   });
 
   it('distinguishes retention explicitly set for the fleet from the installation default', async () => {
@@ -69,6 +96,7 @@ describe("reading the caller's fleet's limits", () => {
     expect(await readLimits(argo)).toEqual({
       ships: { limit: null, count: 1 },
       dailyMessages: { limit: null, count: 0, resetsAt: new Date('2026-10-05T00:00:00.000Z') },
+      mediaStorage: { limit: null, used: 0 },
       retention: { days: null, isSetForFleet: true, keptFrom },
     });
     await core.fleets.setLimitSettings(fleetId, defaults);

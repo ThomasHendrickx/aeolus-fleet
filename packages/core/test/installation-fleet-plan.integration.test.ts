@@ -2,12 +2,14 @@ import { idSchema, type FleetId } from '@aeolus-fleet/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createPrismaClientTellingStatements } from '../src/adapters/prisma/client.js';
-import { createPrismaShipRepository } from '../src/adapters/prisma/registry.js';
+import { limitSettingsOf } from '../src/adapters/prisma/fleet-limit-settings.js';
+import { createPrismaFleetRepository, createPrismaShipRepository } from '../src/adapters/prisma/registry.js';
 import { createPrismaFleetLimitReads } from '../src/adapters/prisma/installation.js';
 import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 import { Prisma } from '../src/adapters/prisma/generated/client.js';
 import { installationFleetsStatement } from '../src/adapters/prisma/installation.js';
 import { messageWindow } from '../src/domain/registry/installation-fleet.js';
+import { FOLLOWING_DEFAULTS } from '../src/domain/registry/limits.js';
 import { OPERATOR } from './support/core-fixtures.js';
 import { createPostgresCore, type PostgresCore } from './support/postgres-core.js';
 import { unwrap } from '../src/testing/result.js';
@@ -66,6 +68,33 @@ describe('an installation fleet on a fleet with a long history (#1126)', () => {
        const plan = await assertIndexedPlan(core.prisma, statement);
        expect(plan).toContain('Index');
        expect(plan).toContain('fleet_id');
+     }
+   } finally {
+     await client.$disconnect();
+   }
+ });
+
+ it("reads a fleet's media storage limit and its media bytes by their keys", async () => {
+   // Given a fleet with a media storage limit of its own, past what a 32 bit column holds, and a client recording the statements.
+   const fiveGigabytes = 5 * 1024 ** 3;
+   const statements: { query: string; params: string }[] = [];
+   const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => statements.push({ query, params }));
+   try {
+     await createPrismaFleetRepository(core.prisma).setLimitSettings(fleetId, { ...FOLLOWING_DEFAULTS, mediaStorage: { kind: 'fleet', limit: fiveGigabytes } });
+
+     // When a put's limit check and the fleet's limits read them.
+     const settings = await createPrismaFleetRepository(client).limitSettings(fleetId);
+     const used = await createPrismaFleetLimitReads(client).mediaBytes(fleetId);
+
+     // Then the limit is the fleet's own, no byte is used yet, and each read finds its one row by its key.
+     const row = await core.prisma.fleet.findUniqueOrThrow({ where: { id: fleetId } });
+     expect(settings).toEqual(limitSettingsOf(row));
+     expect(settings?.mediaStorage).toEqual({ kind: 'fleet', limit: fiveGigabytes });
+     expect(used).toBe(0);
+     expect(statements).toHaveLength(2);
+     for (const statement of statements) {
+       const plan = await assertIndexedPlan(core.prisma, statement);
+       expect(plan).not.toContain('Seq Scan on media_usage');
      }
    } finally {
      await client.$disconnect();

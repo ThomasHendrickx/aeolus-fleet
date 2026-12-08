@@ -12,6 +12,7 @@ describe("reading the installation's settings", () => {
       defaultDailyMessageLimit: null,
       defaultSchedulesPerShipLimit: null,
       defaultMinimumScheduleInterval: null,
+      defaultMediaStorageLimit: null,
       defaultRetentionDays: null,
       fleetCap: null,
     });
