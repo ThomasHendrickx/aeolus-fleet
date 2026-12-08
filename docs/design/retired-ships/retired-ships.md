@@ -176,7 +176,7 @@ The remnant's page (D8)
 18. Given a removed ship within read reach, when a reader calls `fleet.ship` with its id, then it answers its id, name, type, kind, status retired, its commission, retire and removed dates, no scopes, and no owner, note, statement, labels or crew.
 19. Given a timeline entry naming a removed ship, when argo opens its link, then the ship page says the ship was retired and removed, with both dates, offers no action, and shows the kept history that names it.
 20. Given a removed ship outside the reader's read reach, when the reader calls `fleet.ship`, then it is refused as today.
-21. Given a removed ship whose messages are all pruned, when argo opens its Messages tab, then it says "No messages kept" with the line saying from when the fleet keeps its history.
+21. Given a removed ship whose messages are all pruned, when argo opens its page, then its Timeline says "No messages kept" under the events it still keeps, with the line saying from when the fleet keeps its history.
 
 ## 7. Screens and their mockups (approved by Thomas, 30 Oct)
 
