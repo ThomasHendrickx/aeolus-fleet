@@ -6,7 +6,7 @@ import { useState } from 'react';
 
 import { showToast } from '@aeolus-fleet/ui';
 import { LoadMore } from '../../../../components/molecules/load-more';
-import { NeedsAttentionList } from '../../../../components/organisms/needs-attention-list';
+import { NeedsAttentionList } from '../../../../features/ship/ui/organisms/needs-attention-list';
 import { useAccess } from '../../../../lib/access';
 import { deliveryWithId, DISMISSED_TOAST, resentToast, useDismissDelivery, useNeedsAttention, useResendDelivery } from '../../../../lib/needs-attention';
 import { useNow } from '../../../../lib/now';
