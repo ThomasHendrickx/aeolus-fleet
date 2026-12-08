@@ -57,7 +57,8 @@ export const PickingAKind: Story = {
     await userEvent.click(within(canvasElement).getByTestId('ship-timeline-show'));
     await userEvent.click(await page.findByRole('option', { name: /Tool calls/ }));
     await expect(args.onCategoriesChange).toHaveBeenLastCalledWith(['tools']);
-    await expect(page.getByRole('option', { name: /Turns/ })).toBeVisible();
+    // The menu fades in: the check waits for it instead of reading one instant.
+    await waitFor(() => expect(page.getByRole('option', { name: /Turns/ })).toBeVisible());
     await userEvent.keyboard('{Escape}');
   },
 };
