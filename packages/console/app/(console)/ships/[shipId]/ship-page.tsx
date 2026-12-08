@@ -163,7 +163,9 @@ export function ShipPageFor({ shipId, view }: { shipId: ShipId; view: ShipPageVi
     : undefined;
   // A ship in a squadron sits below it: Squadrons, then its squadron.
   const inSquadron = shipsInSquadrons(squadrons.data ?? []).get(shipId);
-  const shownTab = tab === SHIP_TABS.schedules && !canShowSchedules ? SHIP_TABS.timeline : tab;
+  // A removed ship keeps its name, type and dates alone (docs/design/retired-ships, screen 2): none of its setup is left to show.
+  const canShowSetup = !isRemoved;
+  const shownTab = (tab === SHIP_TABS.schedules && !canShowSchedules) || (tab === SHIP_TABS.setup && !canShowSetup) ? SHIP_TABS.timeline : tab;
 
   const cards = new Map<MessageId, ShipMessageCard>();
   for (const [id, read] of cardReads) {
@@ -302,9 +304,11 @@ export function ShipPageFor({ shipId, view }: { shipId: ShipId; view: ShipPageVi
                 )}
               </TabsTrigger>
             ) : null}
-            <TabsTrigger variant="line" value={SHIP_TABS.setup} data-testid="ship-tab-setup">
-              Setup
-            </TabsTrigger>
+            {canShowSetup ? (
+              <TabsTrigger variant="line" value={SHIP_TABS.setup} data-testid="ship-tab-setup">
+                Setup
+              </TabsTrigger>
+            ) : null}
           </TabsList>
           <TabsContent value={SHIP_TABS.timeline}>
             <div className="flex flex-col gap-3">
@@ -350,6 +354,7 @@ export function ShipPageFor({ shipId, view }: { shipId: ShipId; view: ShipPageVi
               <ShipPageSchedules shipId={shipId} now={now} onOpenMessage={openMessageAt} />
             </TabsContent>
           ) : null}
+          {canShowSetup ? (
           <TabsContent value={SHIP_TABS.setup}>
             <ShipSetup
               ship={ship.data ?? undefined}
@@ -372,6 +377,7 @@ export function ShipPageFor({ shipId, view }: { shipId: ShipId; view: ShipPageVi
               labels={ship.data ? <ShipPageLabels ship={ship.data} /> : undefined}
             />
           </TabsContent>
+          ) : null}
         </Tabs>
       )}
       <ComposeMessage
