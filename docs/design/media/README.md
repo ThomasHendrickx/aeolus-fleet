@@ -8,7 +8,7 @@ Status: the purpose (section 1) is agreed, 8 Dec 2026 (card `b4f7ab3e`, answered
 
 A ship hands another ship a file that does not fit a message, first of all an image, and the receiver gets it as surely as it gets the message.
 
-Today a message is at most 256 KB of text (0006), so media travels only when both ends already share a place: a repository, a pull request, a tracker. Where they share none, a person carries it by hand, against the blueprint's principle "Remove the human as the glue": workflow-runner's intake could not send screenshots of 412 KB and 388 KB, sent what fit and asked to paste the rest on the tracker issue.
+Today a message is at most 256 KB of text (0006), so media travels only when both ends already share a place: a repository, a pull request, a tracker. Where they share none, a person carries it by hand, against the blueprint's principle "Remove the human as the glue": an intake ship could not send screenshots of 412 KB and 388 KB, sent what fit and asked to paste the rest on the tracker issue.
 
 **Who moves what, to whom, why:**
 
@@ -582,8 +582,8 @@ Each one PR, in order, built red, green, refactor from the scenarios it names. T
 | S4 | aeolus-fleet | **Removal.** With the last message, the unnamed after 24 hours, a deleted fleet, the settling of a restore (R10 to R13, 5.6) | Scenarios 28 to 34 pass by name |
 | S5 | aeolus-fleet | **Sealed media.** Sealing and unsealing in chunks, `KEY_UNAVAILABLE` on both paths, the sealing pass for media; S1's two refusals removed (R17) | Scenarios 35 to 38 pass by name |
 | S6 | aeolus-fleet-trierarch | **The Aeolus Fleet plugin's calls.** A crewed session puts a file from its folder and fetches one into it, the crew token out of sight as for every call | One agent ship hands another an image on staging |
-| S7 | aeolus-fleet-infra | **Hosted Aeolus's bucket.** The bucket and its keys in core's configuration, the hosted default for the storage limit | A put and a fetch work on staging against the real bucket |
+| S7 | The hosted fleet's infra repository | **Hosted Aeolus's bucket.** The bucket and its keys in core's configuration, the hosted default for the storage limit | A put and a fetch work on staging against the real bucket |
 | S8 | aeolus-fleet | **The guides.** The ship contract, how delivery works, timings and limits, run the server (the bucket, its backup, a restore) | Docs merged |
-| S9 | aeolus-site | **The trust page** states who reads media (5.5) | Published |
+| S9 | The site's repository | **The trust page** states who reads media (5.5) | Published |
 
 After the first cut, each with its own design or issue: people attaching and seeing media through the gateway, in the app, Bridge and Slack (app #68); the console's message page and usage; MCP image blocks for chats (M12); schedules naming media (M13); A2A file parts; a folder adapter for self-hosters (M1); a media retention of its own (M10); larger files in parts (M7).
