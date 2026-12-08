@@ -67,6 +67,7 @@ import { deliveryBatchAction } from '../../src/domain/messaging/delivery-batch-a
 import { createReceiveDeliveries } from '../../src/domain/messaging/receive-deliveries.js';
 import { createReceiveReply } from '../../src/domain/messaging/receive-reply.js';
 import { createResendDelivery } from '../../src/domain/messaging/resend-delivery.js';
+import { createPutMedia } from '../../src/domain/messaging/put-media.js';
 import { createSendMessage } from '../../src/domain/messaging/send-message.js';
 import { createSendFormattedMessage } from '../../src/domain/messaging/send-formatted-message.js';
 import { createOpenMeeting } from '../../src/domain/messaging/open-meeting.js';
@@ -428,6 +429,7 @@ export function messagingUseCases(core: InMemoryCore) {
   const resendDelivery = createResendDelivery({ ...deps, hasher: core.hasher, readReach: readReachOf(core), sealing });
   return {
     sendMessage: createSendMessage({ ...deps, hasher: core.hasher, sealing }),
+    putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues }),
     sendFormattedMessage: createSendFormattedMessage({ ...deps, hasher: core.hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ ...deps, vault: core.keyVault.vault, sealer: sealing.sealer, recoveryKeys: core.recoveryKeys, sealings: core.sealings, featureFlags: core.featureFlagReads }),
     changeCompanyKey: createChangeCompanyKey({ ...deps, vault: core.keyVault.vault, sealer: sealing.sealer, sealings: core.sealings, featureFlags: core.featureFlagReads }),
