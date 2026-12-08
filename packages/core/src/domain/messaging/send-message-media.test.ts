@@ -69,6 +69,8 @@ describe('a send that names media files (decision 0076, scenario 11)', () => {
       { mediaId: board, place: 2 },
     ]);
     expect(core.state.events.filter((event) => event.type === 'MessageAccepted').map((event) => event.details)).toMatchObject([{ media: `${mockup},${board}` }]);
+    // Scenario 39: no event holds a file's name.
+    expect(JSON.stringify(core.state.events)).not.toContain('board.png');
   });
 
   it('marks each file named from the time of its first naming, and keeps that time when it is named again', async () => {
