@@ -123,6 +123,7 @@ Defined in `@aeolus-fleet/common`, checked by core on every call and by the clie
 | Value | What it guards | Set in | Behind |
 | --- | --- | --- | --- |
 | 25 MB (`25 * 1024 * 1024` bytes) | A media file: a put that states more is refused before a byte is read | [rules/media.ts](../packages/common/src/rules/media.ts) `MEDIA_FILE_MAX_BYTES` | [0076](decisions/0076-media.md) |
+| 10 media files | What one message names, each once | [rules/media.ts](../packages/common/src/rules/media.ts) `MEDIA_PER_MESSAGE_MAX` | [0076](decisions/0076-media.md) |
 | 255 characters | A media file's name | [rules/media.ts](../packages/common/src/rules/media.ts) `MEDIA_NAME_MAX_LENGTH` | [0076](decisions/0076-media.md) |
 | 10 s | How long the media store may take to take a connection, and to answer a delete or a read up to its first byte | [s3/s3-media-store.ts](../packages/core/src/adapters/s3/s3-media-store.ts) `DEFAULT_REQUEST_TIMEOUT_MS` | [0076](decisions/0076-media.md) |
 | 30 s | How long a connection to the media store may stand still while a write or a read is under way | [s3/s3-media-store.ts](../packages/core/src/adapters/s3/s3-media-store.ts) `DEFAULT_STALL_TIMEOUT_MS` | [0076](decisions/0076-media.md) |
