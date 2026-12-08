@@ -25,7 +25,7 @@ Rules for every Aeolus app, for cases the Design system page does not show. Name
   Idle carries no tone: `--muted-foreground`. The values are in `packages/ui/src/tokens.css` and only there: an app takes them from `@aeolus-fleet/ui` and keeps no colour of its own for a state. Story: Design/Tones.
 - Status is never colour alone: icon + label always; the live dot always has its word.
 - Alert tone: error → attention; warning or rate limit → waiting; neutral fact → ended; calm notice (signed in elsewhere) → `--muted` panel.
-- `--destructive` fills only the final confirm Button. Destructive menu items and field errors use `--destructive-text`.
+- `--destructive` fills only the final confirm Button. Destructive menu items, field errors and a page button that opens a destructive confirm use `--destructive-text`.
 
 ## Spacing and density
 - `--spacing: 4px`; use only steps on the page: spacing-0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 8, 10, 12.
@@ -60,7 +60,7 @@ Rules for every Aeolus app, for cases the Design system page does not show. Name
 - DropdownMenu: desktop only; phone opens the same items in a bottom Sheet. Items that open a dialog end with "…".
 - Tooltip: extra detail only, never the sole place for information; none on phone.
 - Select: short closed list; an overview filter's Select picks several values. Combobox: search helps (ships, types). Tabs segmented: views of one list. Tabs line: page sections (Squadrons, Blueprints, Templates). Switch: instant setting. Checkbox: multi-select in forms and FleetScopes only.
-- Buttons: max one primary per view (page, Dialog, Sheet); others secondary; tertiary ghost. Destructive variant only for the final confirm of an irreversible action, never in a page toolbar.
+- Buttons: max one primary per view (page, Dialog, Sheet); others secondary; tertiary ghost. Destructive variant only for the final confirm of an irreversible action, never in a page toolbar. A page button that opens such a confirm (Release and Retire in the ship header) is a secondary button with `--destructive-text`, set apart from the page's other actions.
 - Button order: desktop footers right-aligned, Cancel left of the action; phone stacked full width, action on top, Cancel last.
 - AccountMenu is the only home for the signed-in person: identity, this session, Account settings, Theme, Sign out. Future account features go here, never into page chrome. Desktop: Sidebar foot, DropdownMenu opening upwards. Phone: Avatar last in TopBar on every root page, bottom Sheet.
 - Theme switch lives only in AccountMenu: Light, Dark, System (default System).

@@ -2,7 +2,6 @@ import {
   accountIdSchema,
   idSchema,
   type DeliveryHistoryEntry,
-  type ListedMessage,
   type MessageDelivery,
   type MessageDetail,
   type Party,
@@ -160,94 +159,6 @@ export const TIMELINE: TimelineEntry[] = [
     ship: REVIEWER,
     message: null,
     details: { name: 'reviewer-01', type: 'reviewer', kind: 'agent' },
-  }),
-];
-
-function listed(
-  suffix: string,
-  message: Omit<ListedMessage, 'id' | 'delivery' | 'isPayloadUnreadable' | 'isPayloadSealed'> & { state: ListedMessage['delivery']['state']; claimedBy: Party | null; isPulled?: boolean },
-): ListedMessage {
-  const { state, claimedBy, isPulled = false, ...rest } = message;
-  return { id: messageId(suffix), ...rest, isPayloadUnreadable: false, isPayloadSealed: false, delivery: { id: deliveryId(suffix), state, claimedBy, isPulled } };
-}
-
-/** reviewer-01's messages: a question and its answer, and a task from builder-core to its type. */
-export const MESSAGES: ListedMessage[] = [
-  listed('0002', {
-    sender: REVIEWER,
-    recipient: { kind: 'ship', ship: PLANNER },
-    inReplyTo: null,
-    sentAt: minutesAgo(6),
-    contentType: 'text/plain', model: null,
-    preview: 'Which branch should I review first?',
-    state: 'acknowledged',
-    claimedBy: PLANNER,
-  }),
-  listed('0001', {
-    sender: PLANNER,
-    recipient: { kind: 'ship', ship: REVIEWER },
-    inReplyTo: messageId('0002'),
-    sentAt: minutesAgo(5),
-    contentType: 'text/plain', model: null,
-    preview: 'Start with claude/slice-12-ship-page.',
-    state: 'acknowledged',
-    claimedBy: REVIEWER,
-  }),
-  listed('0003', {
-    sender: BUILDER,
-    recipient: { kind: 'type', type: 'reviewer' },
-    inReplyTo: null,
-    sentAt: minutesAgo(30),
-    contentType: 'application/json', model: null,
-    preview: '{"task":"review","repo":"web","pr":321}',
-    state: 'handed',
-    claimedBy: REVIEWER,
-    isPulled: true,
-  }),
-];
-
-/** reviewer-01's messages in a sealed fleet: each payload stored sealed, marked (decision 0068, N1). */
-export const SEALED_MESSAGES: ListedMessage[] = MESSAGES.map((message) => ({ ...message, isPayloadSealed: true }));
-
-/** The same with the company key cut off: no preview, each marked unreadable (scenario 25). */
-export const KEY_NOT_REACHABLE_MESSAGES: ListedMessage[] = SEALED_MESSAGES.map((message) => ({ ...message, preview: '', isPayloadUnreadable: true }));
-
-/** A message reviewer-01's plugin watcher handed to its agent, and one a plain receive handed (pulled). */
-export const HANDED_MESSAGES: ListedMessage[] = [
-  listed('0007', {
-    sender: PLANNER,
-    recipient: { kind: 'ship', ship: REVIEWER },
-    inReplyTo: null,
-    sentAt: minutesAgo(3),
-    contentType: 'text/plain', model: null,
-    preview: 'Review the store entry rename.',
-    state: 'handed',
-    claimedBy: REVIEWER,
-  }),
-  ...MESSAGES.filter((message) => message.delivery.state === 'handed'),
-];
-
-/** A squadron member's check-in at its flagship, and the role the flagship answers with (aeolus-fleet-squadrons' docs/squadrons.md, "Check-in"). */
-export const SQUADRON_MESSAGES: ListedMessage[] = [
-  listed('0004', {
-    sender: REVIEWER,
-    recipient: { kind: 'ship', ship: PLANNER },
-    inReplyTo: null,
-    sentAt: minutesAgo(12),
-    contentType: 'application/vnd.aeolus.squadron.check-in+json', model: 'claude-opus-5-5',
-    preview: '{"squadron":"helix-feature-a1b2c3","model":"claude-opus-5-5"}',
-    state: 'acknowledged',
-    claimedBy: PLANNER,
-  }),
-  listed('0005', {
-    sender: PLANNER,
-    recipient: { kind: 'ship', ship: REVIEWER },
-    inReplyTo: messageId('0004'),
-    sentAt: minutesAgo(11),
-    contentType: 'application/vnd.aeolus.squadron.role+json', model: null,
-    preview: '{"squadron":"helix-feature-a1b2c3","role":"reviewer","template":"reviewer@2","charter":"You review every change before it',
-    state: 'acknowledged',
-    claimedBy: REVIEWER,
   }),
 ];
 

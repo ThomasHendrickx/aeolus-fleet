@@ -22,9 +22,17 @@ import { launchChromium, reserveWebUrl, startWeb, type RunningWeb } from './supp
 
 const INSTALLATION_TOKEN = 'aeolus_installation_test_0123456789abcdef';
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
-/** Renames that fill the timeline past the fold, so its newest entry can sit mid window. */
-const RENAMES = 12;
+/**
+ * Renames that fill the timeline past the fold, so its newest entry can sit mid window and the
+ * visitor can scroll it out of the window. With the events of its commission they are one page of the Timeline.
+ */
+const RENAMES = 18;
 const ANCHOR = 'ship-timeline-entry';
+/**
+ * The step's page: the ship's Timeline with its Show filter on Setup changes, so every rename
+ * is a row of its own. Without a filter the Timeline folds them into one line (docs/design/ship-page).
+ */
+const stepPath = () => `/ships/${shipId}?show=setup`;
 /** How far the visitor scrolls down: past the anchor, so it leaves the top of the window. */
 const VISITOR_SCROLL = 600;
 /**
@@ -66,7 +74,7 @@ beforeAll(async () => {
   await installation().guide.set.mutate({
     guide: {
       audience: 'viewers',
-      steps: [{ path: `/ships/${shipId}`, anchor: ANCHOR, title: 'What happened last', text: 'The newest change sits on top; older ones follow below it.' }],
+      steps: [{ path: stepPath(), anchor: ANCHOR, title: 'What happened last', text: 'The newest change sits on top; older ones follow below it.' }],
     },
   });
 });
@@ -122,7 +130,7 @@ async function boxesOf(locators: Locator[]): Promise<(Box | null)[]> {
 
 /** Opens the step's page and checks its anchor and the entry below it are in sight beside its popover. */
 async function expectAnchorAndNextEntryInSight(page: Page, whenInSight: () => Promise<void> = () => Promise.resolve()): Promise<void> {
-  await page.goto(`/ships/${shipId}`);
+  await page.goto(stepPath());
   const step = page.getByTestId('tour-step');
   await step.getByText('What happened last').waitFor();
   await expect.poll(() => step.getAttribute('data-placement')).toBe('anchored');
@@ -163,7 +171,7 @@ describe('a guide step on a phone', () => {
     const page = await signedInViewer();
     const late = Promise.withResolvers<undefined>();
     await holdBackPartsAboveTimeline(page, () => late.promise);
-    await page.goto(`/ships/${shipId}`);
+    await page.goto(stepPath());
     const step = page.getByTestId('tour-step');
     await step.getByText('What happened last').waitFor();
     await expect.poll(() => step.getAttribute('data-placement')).toBe('anchored');

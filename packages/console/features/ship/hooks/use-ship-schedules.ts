@@ -1,21 +1,22 @@
 'use client';
 
 import { SCHEDULE_STATES, type ShipId } from '@aeolus-fleet/common';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { CONSOLE_PAGE_SIZE, nextCursorOf, pagedListOf } from '../../../lib/paged-list';
 import { useTRPC } from '../../../lib/trpc';
 
 /**
  * A ship's schedules, newest first, in every state, so an ended or cancelled
- * one still shows what it last did (`fleet.schedules`, fleet:manage).
+ * one still shows what it last did (`fleet.schedules`, fleet:manage). Not
+ * read while `isListed` is false: a session that may not list them.
  */
-export function useShipSchedules(shipId: ShipId) {
+export function useShipSchedules(shipId: ShipId, isListed = true) {
   const trpc = useTRPC();
   return pagedListOf(
     useInfiniteQuery(
       trpc.fleet.schedules.infiniteQueryOptions(
-        { shipId, limit: CONSOLE_PAGE_SIZE, states: [...SCHEDULE_STATES] },
+        isListed ? { shipId, limit: CONSOLE_PAGE_SIZE, states: [...SCHEDULE_STATES] } : skipToken,
         { getNextPageParam: nextCursorOf },
       ),
     ),

@@ -153,10 +153,13 @@ export const Failed: Story = {
   },
 };
 
+/** No schedule: the title and what shows here are two lines, never run together. */
 export const Empty: Story = {
   args: { schedules: [] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText(/^No schedules/)).toBeVisible();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { name: 'No schedules' })).toHaveTextContent(/^No schedules$/);
+    await expect(canvas.getByText('Messages this ship schedules show here, with what each last sent.')).toBeVisible();
   },
 };
 

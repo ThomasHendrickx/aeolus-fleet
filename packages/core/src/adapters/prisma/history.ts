@@ -40,6 +40,7 @@ import type { Addressee } from '../../domain/shared/selector.js';
 import { pageOf, type PageQuery } from '../../domain/shared/page.js';
 import type { Db } from './client.js';
 import { Prisma } from './generated/client.js';
+import { openQuestionsStatement } from './messaging.js';
 import { toMessage, toSequencedEvent, toShipReport } from './rows.js';
 
 /** What argo was told is overdue, as the clocks stored it (overdue.ts). */
@@ -178,6 +179,24 @@ export function inboxWithdrawalsStatement(fleetId: FleetId, { shipId, questionId
     ORDER BY d.id ASC
     LIMIT ${limit + 1}`;
 }
+
+/**
+ * The questions the ship asked another ship that wait for their answer, by
+ * message id from after the cursor, one more than the page: the open
+ * questions as a retire selects them (#1632), each with when it was asked and
+ * the name of the ship it asked, looked up by their ids. No payload is read,
+ * so a sealed fleet's are found the same.
+ */
+export function shipOpenQuestionsStatement(fleetId: FleetId, { shipId, cursor, limit }: { shipId: ShipId } & PageQuery<MessageId>): Prisma.Sql {
+  return Prisma.sql`
+    SELECT waiting."messageId", waiting."questionId", waiting."askedShipId", asked.name AS "askedName", asking.created_at AS "askedAt"
+    FROM (${openQuestionsStatement(fleetId, { shipId, ...(cursor === undefined ? {} : { after: cursor }), limit: limit + 1 })}) waiting
+    JOIN messages asking ON asking.fleet_id = ${fleetId} AND asking.id = waiting."messageId"
+    JOIN ships asked ON asked.fleet_id = ${fleetId} AND asked.id = waiting."askedShipId"
+    ORDER BY waiting."messageId" ASC`;
+}
+
+const shipOpenQuestionRows = z.array(z.object({ messageId: idSchema('message'), questionId: z.string(), askedShipId: idSchema('ship'), askedName: z.string(), askedAt: z.date() }));
 
 /** What the inbox reads of a delivery to list it. */
 const INBOX_ROW = { id: true, state: true, readAt: true, message: true } as const;
@@ -380,6 +399,18 @@ export function createPrismaShipHistory(db: Db): ShipHistory {
       });
       const labelTexts = await labelTextsOf(db, { fleetId, messages: found.map(({ message }) => message) });
       return { items: found.map((each) => historyMessageOf(each, { party, labelTexts })), nextCursor: page.nextCursor };
+    },
+
+    openQuestions: async (fleetId, query) => {
+      if (!(await shipExists(db, { fleetId, shipId: query.shipId }))) {
+        return undefined;
+      }
+      const rows = shipOpenQuestionRows.parse(await db.$queryRaw(shipOpenQuestionsStatement(fleetId, query)));
+      const page = pageOf(rows, { limit: query.limit, cursorOf: (row) => row.messageId });
+      return {
+        items: page.items.map(({ messageId, questionId, askedShipId, askedName, askedAt }) => ({ messageId, questionId, asked: { id: askedShipId, name: askedName }, askedAt })),
+        nextCursor: page.nextCursor,
+      };
     },
 
     message: async (fleetId, messageId) => {

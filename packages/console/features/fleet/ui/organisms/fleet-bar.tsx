@@ -10,7 +10,7 @@ import { filterGroupsOf, pickedChips, type LabelContext } from '../../../../lib/
 import { counted } from '../../../../lib/sentence';
 import { activeFilterCount, DEFAULT_FLEET_VIEW, isFiltered, STATE_WORDS, type FleetFilters, type FleetView, type FleetViewMode } from '../../services/fleet-filter';
 import { FilterChips } from '../molecules/filter-chips';
-import { FilterSelect } from '../molecules/filter-select';
+import { FilterSelect } from '../../../../components/molecules/filter-select';
 import { TypeFilter } from '../molecules/type-filter';
 import { ViewSwitch } from '../molecules/view-switch';
 import { LabelFilterButton, PickedLabels } from './label-filter';

@@ -10,7 +10,7 @@ import type { SettingsRow } from '../../../../lib/crew-settings-form';
 import { harnessWord } from '../../../../lib/harness';
 import type { LabelChip as LabelChipData } from '../../../../lib/labels';
 import { machineLabelsText, noMatchWords } from '../../../../lib/machine-labels';
-import { clockTime, fullDateTime, inlineRelativeTime, relativeTime, sinceTime } from '../../../../lib/relative-time';
+import { clockTime, fullDateTime, inlineRelativeTime, shortDateTime, sinceTime } from '../../../../lib/relative-time';
 import { capitalised, OPERATOR_NAME } from '../../../../lib/sentence';
 import { Button, Tooltip, TooltipContent, TooltipTrigger, InlineError, StatusBadge } from '@aeolus-fleet/ui';
 import { LabelChip } from '../../../../components/molecules/label-chip';
@@ -44,8 +44,8 @@ interface CrewRequestCardProps {
   machineLabels?: readonly LabelChipData[];
   /** The login its trierarch reports for it, what it spent on the key, and its key while not ready (aeolus-fleet-trierarch's api keys design, K12). */
   login?: ShipLogin;
-  /** The Usage page filtered to this ship; none without the trierarch plugin. */
-  usageHref?: string;
+  /** How its deliveries reach it (services/ship-way.ts): the Delivery row; none while no session crews it. */
+  deliveryWay?: ReactNode;
   /** Edit the request's settings (decision 3); none without the plugin. */
   onEdit?: () => void;
   busy?: CrewRequestBusy;
@@ -87,16 +87,15 @@ function TrierarchLink({ trierarch, hasTrierarchs }: { trierarch: Party; hasTrie
   );
 }
 
-/** "Requested by you 6 min ago." argo reads "you". */
+/** Who asked for it and when: "you · 6 min ago". argo reads "you". */
 function RequestedBy({ requestedBy, requestedAt, now }: { requestedBy: Party | null; requestedAt: string; now: Date }) {
   const who = requestedBy === null ? null : requestedBy.name === OPERATOR_NAME ? 'you' : requestedBy.name;
   return (
     <span data-testid="crew-request-requested-by">
-      {who === null ? 'Requested ' : `Requested by ${who} `}
+      {who === null ? null : `${who} · `}
       <Time at={requestedAt} now={now}>
-        {relativeTime(new Date(requestedAt), now)}
+        {shortDateTime(new Date(requestedAt))}
       </Time>
-      .
     </span>
   );
 }
@@ -182,30 +181,28 @@ function SessionMeta({ stage, now }: { stage: Extract<CrewRequestStage, { kind: 
 
 const REPOSITORY_ROW_TEST_IDS: Readonly<Record<string, string>> = { 'Main repository': 'crew-request-main-repository', 'Sub-repositories': 'crew-request-sub-repositories' };
 
-/**
- * Repositories as mono chips, each with its branch after a dot when it has
- * one, on a full-width row so a long name never wraps inside a grid cell
- * (docs/design/ship-repositories); none reads as None.
- */
-function RepositoriesRow({ label, repositories }: { label: string; repositories: NonNullable<SettingsRow['repositories']> }) {
+/** One row of the card's list: its label, then its value, which wraps; the label sits above the value on a phone. */
+function Row({ label, testId, children }: { label: string; testId?: string; children: ReactNode }) {
   return (
-    <div className="col-span-full flex min-w-0 flex-col gap-0.5" data-testid={REPOSITORY_ROW_TEST_IDS[label]}>
-      <dt className="text-caption font-medium text-muted-foreground">{label}</dt>
-      <dd className="flex min-w-0 flex-wrap items-center gap-1.5">
-        {repositories.length === 0 ? <span className="text-body text-muted-foreground">None</span> : null}
-        {repositories.map(({ repository, ref }) => (
-          <span
-            key={repository}
-            data-testid="crew-request-repository"
-            className="inline-flex h-5.5 max-w-full min-w-0 items-center rounded-sm border border-border bg-secondary px-1.5 font-mono text-id whitespace-nowrap text-foreground"
-          >
-            <span className="truncate font-medium">{repository}</span>
-            {ref === undefined ? null : <span className="truncate text-muted-foreground">{` · ${ref}`}</span>}
-          </span>
-        ))}
-      </dd>
+    <div data-testid={testId} className="grid min-w-0 grid-cols-[9.375rem_minmax(0,1fr)] gap-x-3 gap-y-0.5 max-sm:grid-cols-1">
+      <dt className="text-body text-muted-foreground">{label}</dt>
+      <dd className="flex min-w-0 flex-wrap items-center gap-1.5 text-body wrap-anywhere">{children}</dd>
     </div>
   );
+}
+
+/** Repositories as mono chips, each with its branch after a dot when it has one (docs/design/ship-repositories). */
+function Repositories({ repositories }: { repositories: NonNullable<SettingsRow['repositories']> }) {
+  return repositories.map(({ repository, ref }) => (
+    <span
+      key={repository}
+      data-testid="crew-request-repository"
+      className="inline-flex h-5.5 max-w-full min-w-0 items-center rounded-sm border border-border bg-secondary px-1.5 font-mono text-id whitespace-nowrap text-foreground"
+    >
+      <span className="truncate font-medium">{repository}</span>
+      {ref === undefined ? null : <span className="truncate text-muted-foreground">{` · ${ref}`}</span>}
+    </span>
+  ));
 }
 
 /** The failed 4.1 check of a rejected answer, as the console words it (docs/design/approval-problems, 4.3). */
@@ -242,85 +239,109 @@ function ApprovalProblemLine({ problem, now }: { problem: ApprovalProblem; now: 
 /** The Approvals row (A6): the open count, then one line per problem, newest first. The outcomes stay API only. */
 function ApprovalsRow({ approvals, now }: { approvals: ApprovalsStatusRead; now: Date }) {
   return (
-    <div className="col-span-full flex min-w-0 flex-col gap-0.5" data-testid="crew-request-approvals">
-      <dt className="text-caption font-medium text-muted-foreground">Approvals</dt>
-      <dd className="flex min-w-0 flex-col gap-1.5">
+    <Row label="Approvals" testId="crew-request-approvals">
+      <span className="flex min-w-0 flex-1 flex-col gap-1.5">
         <span className="text-body tabular-nums">{approvals.open} open</span>
         {approvals.problems.map((problem) => (
           <ApprovalProblemLine key={`${problem.kind}:${problem.firstAt}:${problem.at}:${problem.action}`} problem={problem} now={now} />
         ))}
-      </dd>
-    </div>
+      </span>
+    </Row>
   );
 }
 
-/** A request's settings, as a grid of label and value (canvas CrewRequest, with the plugin). */
-function SettingsGrid({
-  rows,
-  machineLabels = [],
+/** Whether a setting holds nothing: it then reads in the Not set line, never as a row of its own. */
+function isUnset(row: SettingsRow): boolean {
+  return row.repositories === undefined ? row.value === null : row.repositories.length === 0;
+}
+
+/**
+ * The request as a list of label and value (docs/design/ship-page, view 4):
+ * every setting that is set, the guard and the approvals its trierarch
+ * reported, the machine labels it asks for, who requested it and how its
+ * deliveries reach it. The settings that hold nothing read in one line: "Not
+ * set: MCP servers · Squadron · Rule set".
+ */
+function SettingsList({
+  rows = [],
+  machineLabels,
   guard,
   approvals,
+  requestedBy,
+  requestedAt,
+  deliveryWay,
   now,
 }: {
-  rows: readonly SettingsRow[];
+  rows?: readonly SettingsRow[];
   machineLabels?: readonly LabelChipData[];
   guard?: GuardStatus | null;
   approvals?: ApprovalsStatusRead | null;
+  requestedBy: Party | null;
+  requestedAt: string;
+  deliveryWay?: ReactNode;
   now: Date;
 }) {
+  const unset = [...rows.filter(isUnset).map((row) => row.label), ...(rows.length > 0 && machineLabels?.length === 0 ? ['Machine labels'] : [])];
   return (
-    <dl data-testid="crew-request-settings" className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-5 gap-y-3 border-t border-border pt-3">
-      {rows.map((row) =>
-        row.repositories === undefined ? (
-          <div key={row.label} className="flex min-w-0 flex-col gap-0.5">
-            <dt className="text-caption font-medium text-muted-foreground">{row.label}</dt>
-            <dd className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-body font-medium">
-              {row.value === null ? (
-                <span className="font-normal text-muted-foreground">None</span>
+    <>
+      <dl data-testid="crew-request-settings" className="flex min-w-0 flex-col gap-2">
+        {rows
+          .filter((row) => !isUnset(row))
+          .map((row) => (
+            <Row key={row.label} label={row.label} testId={REPOSITORY_ROW_TEST_IDS[row.label]}>
+              {row.repositories === undefined ? (
+                <>
+                  <span className={row.isMono ? 'font-mono text-id' : undefined}>{row.label === 'Harness' && row.value !== null ? harnessWord(row.value) : row.value}</span>
+                  {row.meta === undefined ? null : <span className="text-meta text-muted-foreground">{row.meta}</span>}
+                </>
               ) : (
-                <span className={row.isMono ? 'truncate font-mono text-id' : 'truncate'}>{row.label === 'Harness' ? harnessWord(row.value) : row.value}</span>
+                <Repositories repositories={row.repositories} />
               )}
-              {row.meta === undefined ? null : <span className="text-meta font-normal text-muted-foreground">{row.meta}</span>}
-            </dd>
-          </div>
-        ) : (
-          <RepositoriesRow key={row.label} label={row.label} repositories={row.repositories} />
-        ),
-      )}
-      {guard === undefined || guard === null ? null : <>
-        <div className="col-span-full flex min-w-0 flex-col gap-0.5" data-testid="crew-request-guard">
-          <dt className="text-caption font-medium text-muted-foreground">Guard</dt>
-          <dd className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {guard.sets.length === 0 ? <span className="text-body text-muted-foreground">None</span> : guard.sets.map((set) => (
-              <span key={`${set.repository}:${set.name}`} title={`${set.repository} @ ${set.commit}`}
-                className="inline-flex max-w-full items-center gap-1 rounded border border-input bg-secondary px-1.5 font-mono text-id text-foreground">
-                <span className="min-w-0 break-all">{set.name}</span>
-                <span className="shrink-0 text-muted-foreground"> @ {set.commit.slice(0, 7)}</span>
-                {set.floor ? <span className="rounded border border-input px-1 font-sans text-caption">Floor</span> : null}
-              </span>
-            ))}
-          </dd>
-        </div>
-        <div className="col-span-full flex flex-col gap-0.5" data-testid="crew-request-refusals">
-          <dt className="text-caption font-medium text-muted-foreground">Refusals</dt>
-          <dd className="text-body tabular-nums">{guard.refusals}{guard.refusals === 0 ? null : <span className="text-meta text-muted-foreground">, see session activity</span>}</dd>
-        </div>
-      </>}
-      {approvals === undefined || approvals === null ? null : <ApprovalsRow approvals={approvals} now={now} />}
-      {machineLabels.length === 0 ? null : (
-        <div className="col-span-full flex min-w-0 flex-col gap-0.5" data-testid="crew-request-machine-labels">
-          <dt className="text-caption font-medium text-muted-foreground">Machine labels</dt>
-          <dd className="flex min-w-0 flex-wrap items-center gap-1.5">
+            </Row>
+          ))}
+        {guard === undefined || guard === null ? null : (
+          <>
+            <Row label="Guard" testId="crew-request-guard">
+              {guard.sets.length === 0 ? <span className="text-muted-foreground">None</span> : guard.sets.map((set) => (
+                <span key={`${set.repository}:${set.name}`} title={`${set.repository} @ ${set.commit}`}
+                  className="inline-flex max-w-full items-center gap-1 rounded border border-input bg-secondary px-1.5 font-mono text-id text-foreground">
+                  <span className="min-w-0 break-all">{set.name}</span>
+                  <span className="shrink-0 text-muted-foreground"> @ {set.commit.slice(0, 7)}</span>
+                  {set.floor ? <span className="rounded border border-input px-1 font-sans text-caption">Floor</span> : null}
+                </span>
+              ))}
+            </Row>
+            <Row label="Refusals" testId="crew-request-refusals">
+              <span className="tabular-nums">{guard.refusals}{guard.refusals === 0 ? null : <span className="text-meta text-muted-foreground">, see the Timeline’s tool calls</span>}</span>
+            </Row>
+          </>
+        )}
+        {approvals === undefined || approvals === null ? null : <ApprovalsRow approvals={approvals} now={now} />}
+        {machineLabels === undefined || machineLabels.length === 0 ? null : (
+          <Row label="Machine labels" testId="crew-request-machine-labels">
             {machineLabels.map((chip, index) => (
               <Fragment key={chip.valueId}>
                 {index === 0 ? null : <span className="text-meta text-muted-foreground">and</span>}
                 <LabelChip chip={chip} />
               </Fragment>
             ))}
-          </dd>
-        </div>
+          </Row>
+        )}
+        <Row label="Requested by">
+          <RequestedBy requestedBy={requestedBy} requestedAt={requestedAt} now={now} />
+        </Row>
+        {deliveryWay === undefined ? null : (
+          <Row label="Delivery" testId="crew-request-delivery">
+            {deliveryWay}
+          </Row>
+        )}
+      </dl>
+      {unset.length === 0 ? null : (
+        <p data-testid="crew-request-not-set" className="text-body text-muted-foreground">
+          Not set: {unset.join(' · ')}
+        </p>
       )}
-    </dl>
+    </>
   );
 }
 
@@ -374,21 +395,19 @@ function SpentOnKey({ amount }: { amount: number }) {
 }
 
 function Heading() {
-  return (
-    <span className="inline-flex items-center gap-2">
-      <ListChecks aria-hidden className="size-(--size-icon) text-muted-foreground" />
-      <h2 className="text-section font-semibold">Crew request</h2>
-    </span>
-  );
+  return <h2 className="text-section font-semibold">Crew request</h2>;
 }
 
 /**
- * A ship's crew request on its page (canvas CrewRequest, layout A; #245):
- * between the ship's head and its meta strip, its state, the trierarch that
- * crews it as a link to its machine (to its ship without the Trierarchs section), and its one action, Remove request before a
- * crew and Release once crewed, with Restart on a crashed request. Without a
- * request it offers Request crew, which puts the ship on the operator's to-do
- * to crew by hand. A viewer reads it without actions.
+ * A ship's crew request on its Setup tab (docs/design/ship-page, view 4;
+ * canvas CrewRequest; #245): its state, the trierarch that crews it as a link
+ * to its machine (to its ship without the Trierarchs section), and its
+ * actions: Edit, Remove request before a crew and Release once crewed, with
+ * Restart on a crashed request. Then every setting, who requested it and how
+ * its deliveries reach it, and in one line the settings that hold nothing.
+ * Without a request it offers Request crew, which puts the ship on the
+ * operator's to-do to crew by hand, and still says how the deliveries of a
+ * crewed ship reach it. A viewer reads it without actions.
  */
 export function CrewRequestCard(props: CrewRequestCardProps) {
   const { noMachineMatchesReason } = useConsoleConstants();
@@ -397,8 +416,8 @@ export function CrewRequestCard(props: CrewRequestCardProps) {
 
   if (stage.kind === 'none') {
     return (
-      <section aria-label="Crew request" data-testid="crew-request" className="flex flex-col gap-2.5 rounded-lg border border-border bg-card px-3 py-3">
-        <div className="flex flex-wrap items-center gap-3.5">
+      <section aria-label="Crew request" data-testid="crew-request" className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-3.5 pt-3 pb-3.5">
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
           <Heading />
           <p className="min-w-0 flex-1 text-meta text-muted-foreground">
             {props.hasTrierarchs
@@ -411,6 +430,14 @@ export function CrewRequestCard(props: CrewRequestCardProps) {
             </Button>
           ) : null}
         </div>
+        {/* A ship crewed without a request still says how its deliveries reach it. */}
+        {props.deliveryWay === undefined ? null : (
+          <dl className="flex min-w-0 flex-col gap-2">
+            <Row label="Delivery" testId="crew-request-delivery">
+              {props.deliveryWay}
+            </Row>
+          </dl>
+        )}
         {failed}
       </section>
     );
@@ -418,9 +445,18 @@ export function CrewRequestCard(props: CrewRequestCardProps) {
 
   const action = crewRequestAction(stage);
   const isBusy = busy !== undefined;
+  // What the request means while it stands as it does, in one sentence.
+  const standing =
+    stage.kind === 'needsCrew' && !props.hasTrierarchs
+      ? 'On your Needs crew list. Crew it by hand: get a starting prompt and start a session with it. Crewing it fulfils the request; the request stays until you remove it.'
+      : stage.kind === 'crewedByHand'
+        ? `${stage.crewedBy.name === OPERATOR_NAME ? 'You' : stage.crewedBy.name} crewed it by hand. The request stands: if the lease ends, the ship is back on Needs crew until you crew it again or release it.`
+        : stage.kind === 'assigned' && stage.status !== 'releasing'
+          ? 'The trierarch keeps it crewed until you release it.'
+          : null;
   return (
-    <section aria-label="Crew request" data-testid="crew-request" className="flex flex-col gap-2.5 rounded-lg border border-border bg-card px-3 py-3">
-      <div className="flex flex-wrap items-center gap-3">
+    <section aria-label="Crew request" data-testid="crew-request" className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-card px-3.5 pt-3 pb-3.5">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
         <Heading />
         <span className="inline-flex min-w-0 items-center gap-2" data-testid="crew-request-state">
           {stage.kind === 'assigned' ? <StatusBadge status={stage.status} /> : <StatusBadge status={stage.kind} />}
@@ -456,11 +492,6 @@ export function CrewRequestCard(props: CrewRequestCardProps) {
           </span>
         ) : null}
         <span className="flex-1" />
-        {props.usageHref === undefined ? null : (
-          <Link href={props.usageHref} data-testid="crew-request-usage" className="text-meta font-medium text-primary underline underline-offset-3">
-            Usage
-          </Link>
-        )}
         {stage.kind === 'assigned' && stage.status === 'releasing' ? (
           <span className="text-meta text-muted-foreground">Waiting for {stage.trierarch.name}</span>
         ) : null}
@@ -513,18 +544,13 @@ export function CrewRequestCard(props: CrewRequestCardProps) {
         )
       ) : null}
       {failed}
-      {props.settingsRows === undefined ? null : <SettingsGrid rows={props.settingsRows} machineLabels={props.machineLabels} guard={props.guard} approvals={props.approvals} now={now} />}
+      <SettingsList rows={props.settingsRows} machineLabels={props.machineLabels} guard={props.guard} approvals={props.approvals} requestedBy={requestedBy} requestedAt={stage.requestedAt} deliveryWay={props.deliveryWay} now={now} />
       {stage.kind === 'assigned' && props.login?.spentOnKeyUsd !== undefined ? <SpentOnKey amount={props.login.spentOnKeyUsd} /> : null}
-      <p className="text-meta text-muted-foreground">
-        {stage.kind === 'needsCrew' && !props.hasTrierarchs
-          ? 'On your Needs crew list. Crew it by hand: get a starting prompt and start a session with it. Crewing it fulfils the request; the request stays until you remove it. '
-          : null}
-        {stage.kind === 'crewedByHand'
-          ? `${stage.crewedBy.name === OPERATOR_NAME ? 'You' : stage.crewedBy.name} crewed it by hand. The request stands: if the lease ends, the ship is back on Needs crew until you crew it again or release it. `
-          : null}
-        <RequestedBy requestedBy={requestedBy} requestedAt={stage.requestedAt} now={now} />
-        {stage.kind === 'assigned' && stage.status !== 'releasing' ? ' The trierarch keeps it crewed until you release it.' : null}
-      </p>
+      {standing === null ? null : (
+        <p data-testid="crew-request-standing" className="text-meta text-muted-foreground">
+          {standing}
+        </p>
+      )}
     </section>
   );
 }

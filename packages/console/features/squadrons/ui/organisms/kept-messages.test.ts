@@ -24,7 +24,7 @@ it('shows the Markdown words with the sender, content type and full-message link
   expect(html).toContain('>Check report details</span>');
   expect(html).toContain('>reviewer</span>');
   expect(html).toContain('>text/markdown</span>');
-  expect(html).toContain(`href="/ships/${FLAGSHIP}?tab=messages&amp;message=${MESSAGE}"`);
+  expect(html).toContain(`href="/ships/${FLAGSHIP}?message=${MESSAGE}"`);
 });
 
 it('shows plain text and JSON literally', () => {

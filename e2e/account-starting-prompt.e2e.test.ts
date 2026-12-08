@@ -83,10 +83,11 @@ describe('a person and the agent ship they commissioned', () => {
     // When the account requests crew.
     const caller = { kind: 'account' as const, accountId: accountIdSchema.parse('acc-mathilde'), fleetId, scopes: ['fleet:manage'], groupValues: [], personShipId: ship.ownerShipId === null ? null : idSchema('ship').parse(ship.ownerShipId), throughShipId: null };
     unwrap(await createUseCases({ prisma: database }).requestCrew(caller, { shipId, settings: aCrewSettings() }));
-    await page.reload();
+    await page.goto(`/ships/${shipId}?tab=setup`);
 
-    // Then the request names argo as "you", as the existing line does.
-    await expect.poll(() => page.getByTestId('crew-request-requested-by').textContent()).toContain('Requested by you');
+    // Then the request's Requested by row on the Setup tab names argo as "you".
+    await expect.poll(() => page.getByTestId('crew-request-requested-by').textContent()).toMatch(/^you · /);
+    await page.getByTestId('crew-request').getByText('Requested by', { exact: true }).waitFor();
   });
 
   it('gets a new starting prompt for it from its row, which stops the one shown at commission', async () => {

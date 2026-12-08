@@ -72,8 +72,8 @@ it('opens the crew dialog without writing a request when the plugin reads are sl
   });
 
   try {
-    // When the operator presses Request crew before the plugin answers.
-    await page.goto(`/ships/${shipId}`);
+    // When the operator presses Request crew, on the ship's Setup tab, before the plugin answers.
+    await page.goto(`/ships/${shipId}?tab=setup`);
     const request = page.getByTestId('crew-request-request');
     await request.waitFor();
     const wasEnabled = await request.isEnabled();
@@ -106,7 +106,7 @@ it('writes a manual crew request in one click when the trierarch plugin is off',
   await page.route('**/api/reads/trierarch-plugin-connection', (route) =>
     route.fulfill({ json: { kind: 'answered', data: { state: 'none' } } }),
   );
-  await page.goto(`/ships/${shipId}`);
+  await page.goto(`/ships/${shipId}?tab=setup`);
 
   // When the operator requests crew.
   await page.getByTestId('crew-request-request').click();

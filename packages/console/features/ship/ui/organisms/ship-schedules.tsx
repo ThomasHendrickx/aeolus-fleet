@@ -123,7 +123,8 @@ export function ShipSchedules({ schedules, state, onRetry, more, now, pausingId,
     );
   }
   if (schedules.length === 0 && !more) {
-    return <EmptyState variant="section" icon={<CalendarClock />} title="No schedules" description="Messages this ship schedules appear here, with what each last sent." />;
+    // The title and the text are two lines, never one run-on sentence (docs/design/ship-page).
+    return <EmptyState icon={<CalendarClock />} title="No schedules" description="Messages this ship schedules show here, with what each last sent." />;
   }
   return (
     <div className="flex flex-col gap-3">
