@@ -406,7 +406,8 @@ function Heading() {
  * Restart on a crashed request. Then every setting, who requested it and how
  * its deliveries reach it, and in one line the settings that hold nothing.
  * Without a request it offers Request crew, which puts the ship on the
- * operator's to-do to crew by hand. A viewer reads it without actions.
+ * operator's to-do to crew by hand, and still says how the deliveries of a
+ * crewed ship reach it. A viewer reads it without actions.
  */
 export function CrewRequestCard(props: CrewRequestCardProps) {
   const { noMachineMatchesReason } = useConsoleConstants();
@@ -429,6 +430,14 @@ export function CrewRequestCard(props: CrewRequestCardProps) {
             </Button>
           ) : null}
         </div>
+        {/* A ship crewed without a request still says how its deliveries reach it. */}
+        {props.deliveryWay === undefined ? null : (
+          <dl className="flex min-w-0 flex-col gap-2">
+            <Row label="Delivery" testId="crew-request-delivery">
+              {props.deliveryWay}
+            </Row>
+          </dl>
+        )}
         {failed}
       </section>
     );

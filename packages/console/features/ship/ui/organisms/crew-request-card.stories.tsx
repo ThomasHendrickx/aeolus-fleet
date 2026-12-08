@@ -31,7 +31,21 @@ type Story = StoryObj<typeof meta>;
 const assigned = (status: 'crewing' | 'running' | 'restarting' | 'crashed' | 'releasing', session: { attempt?: number; startedAt?: string } = {}) =>
   ({ kind: 'assigned', requestedAt: minutesAgo(90), trierarch: TRIERARCH, status, attempt: session.attempt ?? 0, startedAt: session.startedAt ?? null }) as const;
 
-export const None: Story = {};
+export const None: Story = {
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByTestId('crew-request-delivery')).toBeNull();
+  },
+};
+/** Crewed without a request: the card still says how its deliveries reach the ship. */
+export const NoneCrewed: Story = {
+  args: { isAwaitingCrew: false, deliveryWay: <ShipWayLines lines={[{ icon: 'pull', tone: 'neutral', text: 'Pull: nobody wakes it' }]} /> },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('region', { name: 'Crew request' })).toHaveTextContent('No crew request.');
+    await expect(canvas.getByTestId('crew-request-delivery')).toHaveTextContent('DeliveryPull: nobody wakes it');
+  },
+};
+export const NoneCrewedPhone: Story = { ...NoneCrewed, globals: { viewport: { value: 'mobile1' } } };
 export const Requesting: Story = { args: { busy: 'request' } };
 export const RequestFailed: Story = { args: { error: { action: 'request', message: 'The server did not answer.' } } };
 export const NeedsCrew: Story = { args: { stage: { kind: 'needsCrew', requestedAt: minutesAgo(25), reason: null } } };
