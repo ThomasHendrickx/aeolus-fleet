@@ -1,0 +1,70 @@
+{
+  "task": "run-aeolus-fleet-2202-fix-01-78ae56-6-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2202",
+  "status": "done",
+  "decision": "approve",
+  "runId": "run_aeolus-fleet_2202_fix_01",
+  "step": 6,
+  "stage": "review",
+  "summary": "Approve: both round-1 items fixed (wordless Markdown first line keeps its text; Not handled test sits beside its component); focused tests, typecheck and lint pass.",
+  "commit": "952a18ecebc57fd6e301d6e6673e9b79b2289e46",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Health stuck-delivery rows display the readable first-line words of a text/markdown message, including headings, bold, inline code and link labels without their Markdown delimiters.",
+      "met": true,
+      "evidence": "features/health/services/health-view.ts previewOf via lib/message-text.ts messagePreviewOf; use-stuck-messages.ts passes contentType. health-view.test.ts asserts the words; message-text.test.ts now keeps a wordless first line (code fence, ---, ***, link definition), so the drilldown link keeps its name (B2 fixed in 9d9223b3d). End to end: QA."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Needs attention list rows (desktop and phone, currently the ship's Not handled section) display the same readable first-line words for Markdown messages.",
+      "met": true,
+      "evidence": "components/organisms/needs-attention-list.tsx Preview; components/organisms/needs-attention-list.test.ts asserts both layouts and controls, now beside the component and run by console:unit (B1 fixed). End to end: QA."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Squadron Kept messages rows display the same readable first-line words for Markdown messages.",
+      "met": true,
+      "evidence": "features/squadrons/ui/organisms/kept-messages.tsx uses messagePreviewOf; kept-messages.test.ts asserts words, sender, content type and flagship link. End to end: QA."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Plain text and JSON retain their literal characters and existing styling; previews remain one line with ellipsis when necessary, and adjacent metadata, controls and full-message opening continue to work.",
+      "met": true,
+      "evidence": "messagePreviewOf returns the raw first line for non-Markdown; message-text.test.ts plain/JSON/empty cases, both row tests keep literal text and the JSON mono class, health-view.test.ts keeps trimming; truncate classes and links unchanged."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Use one content-type-aware conversion rule shared by the three surfaces, reusing existing Markdown parsing rather than three independent delimiter-stripping rules.",
+      "met": true,
+      "evidence": "lib/message-text.ts messagePreviewOf over essenceOf and summaryOf with one fallback; all three surfaces call it, local helpers removed. Check criterion: confirmed by reading the callers; message-text.test.ts covers it."
+    }
+  ],
+  "findings": [],
+  "blocking": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nGenerated Prisma Client (7.10.1)\n\nadded 899 packages in 16s"
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2202_fix_01/review-2.md"
+  ]
+}

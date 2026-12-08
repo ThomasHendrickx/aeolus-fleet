@@ -113,7 +113,7 @@ export default defineConfig({
         test: {
           name: 'console:unit',
           root: 'packages/console',
-          include: ['lib/**/*.test.ts', 'features/**/*.test.ts', 'scripts/**/*.test.ts'],
+          include: ['lib/**/*.test.ts', 'components/**/*.test.ts', 'features/**/*.test.ts', 'scripts/**/*.test.ts'],
         },
       },
       {

@@ -1,0 +1,95 @@
+{
+  "task": "run-aeolus-fleet-2202-fix-01-78ae56-4-review",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2202",
+  "status": "done",
+  "decision": "changes",
+  "runId": "run_aeolus-fleet_2202_fix_01",
+  "step": 4,
+  "stage": "review",
+  "summary": "Request changes: a Markdown first line with no words gives an empty preview (Health link loses its name), and the Not handled test was left in the ship feature.",
+  "commit": "1425d36a6a6fe3937e29ada95945fdfe0f387ccb",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Health stuck-delivery rows display the readable first-line words of a text/markdown message, including headings, bold, inline code and link labels without their Markdown delimiters.",
+      "met": false,
+      "evidence": "health-view.ts previewOf via messagePreviewOf, health-view.test.ts covers the words; but a code-fence, thematic-break or definition first line gives an empty preview and the drilldown-open link loses its text and accessible name (B2)."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Needs attention list rows (desktop and phone, currently the ship's Not handled section) display the same readable first-line words for Markdown messages.",
+      "met": true,
+      "evidence": "components/organisms/needs-attention-list.tsx Preview; needs-attention-list.test.ts asserts both layouts (its placement is B1)."
+    },
+    {
+      "id": "AC3",
+      "criterion": "Squadron Kept messages rows display the same readable first-line words for Markdown messages.",
+      "met": true,
+      "evidence": "kept-messages.tsx uses messagePreviewOf; kept-messages.test.ts asserts words, sender, content type and link."
+    },
+    {
+      "id": "AC4",
+      "criterion": "Plain text and JSON retain their literal characters and existing styling; previews remain one line with ellipsis when necessary, and adjacent metadata, controls and full-message opening continue to work.",
+      "met": true,
+      "evidence": "message-text.test.ts plain/JSON/empty cases, both row tests keep literal text and JSON mono class, health-view.test.ts keeps trimming; truncate classes unchanged."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Use one content-type-aware conversion rule shared by the three surfaces, reusing existing Markdown parsing rather than three independent delimiter-stripping rules.",
+      "met": true,
+      "evidence": "lib/message-text.ts messagePreviewOf over essenceOf and summaryOf; all three surfaces call it; local helpers removed."
+    }
+  ],
+  "findings": [],
+  "blocking": [
+    {
+      "id": "B1",
+      "file": "packages/console/features/ship/ui/organisms/needs-attention-list.test.ts",
+      "finding": "Test of the shared NeedsAttentionList left in the ship feature after de102e513 moved the component back to components/organisms (web tests sit alongside, aeolus-fleet-testing). Move the cases beside the component: play cases in needs-attention-list.stories.tsx, or components/organisms/needs-attention-list.test.ts with components/**/*.test.ts added to the console:unit include."
+    },
+    {
+      "id": "B2",
+      "file": "packages/console/lib/message-text.ts",
+      "finding": "messagePreviewOf returns an empty string for a Markdown first line with no words (code fence, ---, ***, link definition), where rows showed the line before; Health's drilldown-open link then has no text or accessible name and the checkbox reads 'Select delivery:  from X'. Fall back to the trimmed first line when the summary is empty but the line is not blank, with a message-text.test.ts case for a code-fence first line."
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nGenerated Prisma Client (7.10.1)\n\nadded 899 packages in 55s"
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "lessons": [
+    {
+      "text": "When a send-back reverts a component relocation, move its new tests back too: a test left in the feature folder no longer sits beside what it tests.",
+      "paths": [
+        "packages/console/features/ship/ui/organisms/needs-attention-list.test.ts"
+      ]
+    },
+    {
+      "text": "Reducing Markdown to its words can yield an empty string (code fence, thematic break, definition first line); a preview that names a link or control needs a non-empty fallback.",
+      "paths": [
+        "packages/console/lib/message-text.ts"
+      ]
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2202_fix_01/review-1.md"
+  ]
+}
