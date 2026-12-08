@@ -1,4 +1,4 @@
-import { idSchema } from '@aeolus-fleet/common';
+import { idSchema, type FleetId } from '@aeolus-fleet/common';
 import { z } from 'zod';
 
 import type { MediaFile } from '../../domain/messaging/media-file.js';
@@ -10,7 +10,7 @@ const mediaFileRow = z.object({
   fleetId: idSchema('fleet'),
   shipId: idSchema('ship'),
   idempotencyKey: z.string(),
-  state: z.enum(['inProgress', 'stored']),
+  state: z.enum(['inProgress', 'stored', 'removed']),
   contentType: z.string(),
   name: z.string().nullable(),
   bytes: z.number().int(),
@@ -22,6 +22,13 @@ const mediaFileRow = z.object({
 
 function toMediaFile(row: unknown): MediaFile {
   return mediaFileRow.parse(row);
+}
+
+/** The fleet's media files whose ids a statement answered, oldest put first. */
+async function filesOf(db: Db, { fleetId, found }: { fleetId: FleetId; found: unknown[] }): Promise<MediaFile[]> {
+  const ids = z.array(z.object({ id: idSchema('media') })).parse(found).map((row) => row.id);
+  const rows = await db.mediaFile.findMany({ where: { fleetId, id: { in: ids } }, orderBy: [{ startedAt: 'asc' }, { id: 'asc' }] });
+  return rows.map(toMediaFile);
 }
 
 /** The media files on Postgres (decision 0076), each statement within one fleet and through an index. */
@@ -40,6 +47,38 @@ export function createPrismaMediaFileRepository(db: Db): MediaFileRepository {
     },
     removeInProgress: async (fleetId, mediaId) => {
       await db.mediaFile.deleteMany({ where: { fleetId, id: mediaId, state: 'inProgress' } });
+    },
+    findForUpdate: async (fleetId, mediaId) => {
+      await db.$queryRaw`SELECT 1 FROM media_files WHERE fleet_id = ${fleetId} AND id = ${mediaId} FOR UPDATE`;
+      const row = await db.mediaFile.findUnique({ where: { fleetId_id: { fleetId, id: mediaId } } });
+      return row === null ? undefined : toMediaFile(row);
+    },
+    fleetsWithMediaToRemove: async (startedBefore) => {
+      // Across the installation, as the pass looks for its work: through media_files_unfinished_idx, which holds no stored file.
+      const rows: unknown[] = await db.$queryRaw`
+        SELECT DISTINCT fleet_id AS "fleetId" FROM media_files
+        WHERE state <> 'stored'::media_file_state AND (state = 'removed'::media_file_state OR started_at < ${startedBefore})`;
+      return z.array(z.object({ fleetId: idSchema('fleet') })).parse(rows).map((row) => row.fleetId);
+    },
+    takePutsInProgress: async (fleetId, { startedBefore, limit }) => {
+      // SKIP LOCKED: a put committing now holds its row, and another server's pass holds the ones it takes.
+      const held: unknown[] = await db.$queryRaw`
+        SELECT id FROM media_files
+        WHERE fleet_id = ${fleetId} AND state = 'inProgress'::media_file_state AND started_at < ${startedBefore}
+        ORDER BY started_at, id LIMIT ${limit}
+        FOR UPDATE SKIP LOCKED`;
+      return filesOf(db, { fleetId, found: held });
+    },
+    findRemoved: async (fleetId, limit) => {
+      // The state as a literal, so the planner sees media_files_unfinished_idx holds every row asked for.
+      const found: unknown[] = await db.$queryRaw`
+        SELECT id FROM media_files
+        WHERE fleet_id = ${fleetId} AND state = 'removed'::media_file_state
+        ORDER BY started_at, id LIMIT ${limit}`;
+      return filesOf(db, { fleetId, found });
+    },
+    deleteRemoved: async (fleetId, mediaIds) => {
+      await db.mediaFile.deleteMany({ where: { fleetId, id: { in: [...mediaIds] }, state: 'removed' } });
     },
   };
 }

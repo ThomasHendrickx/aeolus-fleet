@@ -84,7 +84,8 @@ interface PutMediaDeps {
  *
  * A put that fails stores no media file: a body that is not its stated
  * length and a store that does not answer leave the put in progress to the
- * pass that removes it. Of two puts that together pass the limit the first
+ * pass that removes it. A put slower than that pass's hour finds its put in
+ * progress removed, stores nothing and removes its own object. Of two puts that together pass the limit the first
  * to commit is stored; the other is refused, and removes its own object. Of
  * two puts with one key at once the first to commit wins; the other answers
  * it as a repeat does, storing nothing more, and removes its own object.
@@ -154,8 +155,12 @@ async function transferred(
   }
   const checkValue = running.end();
 
-  const committed = await deps.uow.run(async (tx): Promise<Result<{ stored: MediaFile } | { winner: MediaFile }, DomainError<'MEDIA_NOT_AVAILABLE' | 'MEDIA_STORAGE_LIMIT'>>> => {
+  const committed = await deps.uow.run(async (tx): Promise<Result<{ stored: MediaFile } | { winner: MediaFile }, DomainError<'MEDIA_NOT_AVAILABLE' | 'MEDIA_STORAGE_LIMIT' | 'MEDIA_STORE_UNAVAILABLE'>>> => {
     const usage = await tx.mediaUsage.findForUpdate(fleetId);
+    // Held from here, so the pass that removes old puts in progress skips it; one it took first is no longer in progress.
+    if ((await tx.mediaFiles.findForUpdate(fleetId, put.id))?.state !== 'inProgress') {
+      return refuse('MEDIA_STORE_UNAVAILABLE', 'The put took longer than 1 hour, so what it sent was removed: nothing is stored, put it again with the same idempotency key');
+    }
     // Read after the usage is held, which turning sealing on holds too: the one that commits second sees the other.
     const open = await notSealed(tx, fleetId);
     if (!open.isOk) {

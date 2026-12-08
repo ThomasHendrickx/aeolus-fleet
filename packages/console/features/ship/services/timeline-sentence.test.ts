@@ -153,6 +153,10 @@ describe('timelineSentence', () => {
     expect(onScoutsPage(anEntry('MediaStored', { actor: scout }))).toEqual({ sentence: 'Media file put', tone: 'ended', icon: 'sent' });
   });
 
+  it('says the maintenance pass removed media never used (decision 0076)', () => {
+    expect(onScoutsPage(anEntry('MediaRemoved'))).toEqual({ sentence: 'Unused media removed', tone: 'ended', icon: 'fleet' });
+  });
+
   it('says the fleet moved its data keys to a new company key', () => {
     expect(onScoutsPage(anEntry('FleetCompanyKeyChanged'))).toEqual({ sentence: 'Company key changed', tone: 'ended', icon: 'fleet' });
   });

@@ -6,7 +6,7 @@ import type { ScheduleTimer } from './schedule-timer.js';
 import type { UseCases } from './wiring.js';
 
 type MaintenanceUseCases = Pick<UseCases,
-  'tellOverdueDeliveries' | 'closeHealthSnapshots' | 'removeDeletedFleets' | 'pruneHistory' | 'expireJourneyActivity' | 'sealStoredPayloads' | 'rotateDataKeys' | 'sendDueSchedules' | 'endDueMeetings'
+  'tellOverdueDeliveries' | 'closeHealthSnapshots' | 'removeDeletedFleets' | 'pruneHistory' | 'removeUnusedMedia' | 'expireJourneyActivity' | 'sealStoredPayloads' | 'rotateDataKeys' | 'sendDueSchedules' | 'endDueMeetings'
 >;
 
 /** The app's periodic maintenance, with the same task boundaries in memory and in production. */
@@ -20,7 +20,8 @@ export function startMaintenancePass(options: {
 }): RepeatingPass {
   const { useCases, scheduleTimer, scheduleSendFailed } = options;
   // One pass, every 30 seconds: the clocks, then the stuck snapshot's close,
-  // then the removal of deleted fleets (decision 0020), then the pruning of finished history (decision 0066), then the sealing of
+  // then the removal of deleted fleets (decision 0020), then the pruning of finished history (decision 0066), then the removal of
+  // media never used (decision 0076), then the sealing of
   // what a sealing fleet stored plain and the data keys by age (decision
   // 0068), then whatever
   // schedule is due that a lost timer missed (decision 0062, S14).
@@ -37,6 +38,9 @@ export function startMaintenancePass(options: {
         }),
         pruneHistory: () => useCases.pruneHistory((fleetId, error) => {
           options.log.warn({ ...failureForLog(error), fleetId }, 'the pruning pass failed for a fleet: pruning it again next hour');
+        }),
+        removeUnusedMedia: () => useCases.removeUnusedMedia((fleetId, error) => {
+          options.log.warn({ ...failureForLog(error), fleetId }, 'the removal of unused media failed for a fleet: removing it again next pass');
         }),
         expireJourneyActivity: () => useCases.expireJourneyActivity(),
         sealStoredPayloads: () => useCases.sealStoredPayloads((fleetId, error) => {

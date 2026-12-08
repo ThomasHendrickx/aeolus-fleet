@@ -114,6 +114,8 @@ import { createSendMessage, type SendMessage } from './domain/messaging/send-mes
 import { createPutMedia, type PutMedia } from './domain/messaging/put-media.js';
 import type { MediaStore } from './domain/messaging/media-store.js';
 import { DEFAULT_MEDIA_TRANSFERS_AT_ONCE, mediaTransfers } from './domain/messaging/media-transfers.js';
+import { createRemoveUnusedMedia, type RemoveUnusedMedia } from './domain/messaging/remove-unused-media.js';
+import { createPrismaMediaFileRepository } from './adapters/prisma/media.js';
 import { sha256MediaCheckValues } from './adapters/crypto/media-check-values.js';
 import { createSendFormattedMessage, type SendFormattedMessage } from './domain/messaging/send-formatted-message.js';
 import { createTurnOnSealing, type TurnOnSealing } from './domain/messaging/turn-on-sealing.js';
@@ -332,6 +334,7 @@ export interface UseCases {
   deregister: Deregister;
   sendMessage: SendMessage;
   putMedia: PutMedia;
+  removeUnusedMedia: RemoveUnusedMedia;
   sendFormattedMessage: SendFormattedMessage;
   turnOnSealing: TurnOnSealing;
   changeCompanyKey: ChangeCompanyKey;
@@ -626,6 +629,7 @@ export function createUseCases(options: {
     reportLog: createReadReportLog({ leases: createPrismaLeaseRepository(prisma) }),
     deregister: createDeregister({ uow, clock, ids }),
     sendMessage: createSendMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
+    removeUnusedMedia: createRemoveUnusedMedia({ uow, clock, ids, store: options.mediaStore, mediaFiles: createPrismaMediaFileRepository(prisma) }),
     putMedia: createPutMedia({ uow, clock, ids, store: options.mediaStore, checkValues: sha256MediaCheckValues, transfers: mediaTransfers(options.mediaTransfersAtOnce ?? DEFAULT_MEDIA_TRANSFERS_AT_ONCE) }),
     sendFormattedMessage: createSendFormattedMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ uow, clock, ids, vault: keyVault, sealer: aesGcmPayloadSealer, recoveryKeys: ageRecoveryKeys, sealings, featureFlags }),

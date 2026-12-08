@@ -574,6 +574,30 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
         state.mediaFiles.splice(0, state.mediaFiles.length, ...kept);
         return Promise.resolve();
       },
+      findForUpdate: (fleetId, mediaId) => Promise.resolve(structuredClone(state.mediaFiles.find((held) => held.fleetId === fleetId && held.id === mediaId))),
+      fleetsWithMediaToRemove: (startedBefore) =>
+        Promise.resolve([
+          ...new Set(
+            state.mediaFiles
+              .filter((held) => held.state === 'removed' || (held.state === 'inProgress' && held.startedAt.getTime() < startedBefore.getTime()))
+              .map((held) => held.fleetId),
+          ),
+        ]),
+      takePutsInProgress: (fleetId, { startedBefore, limit }) =>
+        Promise.resolve(
+          structuredClone(
+            state.mediaFiles
+              .filter((held) => held.fleetId === fleetId && held.state === 'inProgress' && held.startedAt.getTime() < startedBefore.getTime())
+              .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
+              .slice(0, limit),
+          ),
+        ),
+      findRemoved: (fleetId, limit) => Promise.resolve(structuredClone(state.mediaFiles.filter((held) => held.fleetId === fleetId && held.state === 'removed').slice(0, limit))),
+      deleteRemoved: (fleetId, mediaIds) => {
+        const kept = state.mediaFiles.filter((held) => held.fleetId !== fleetId || held.state !== 'removed' || !mediaIds.includes(held.id));
+        state.mediaFiles.splice(0, state.mediaFiles.length, ...kept);
+        return Promise.resolve();
+      },
     },
     mediaUsage: {
       find: (fleetId) => {

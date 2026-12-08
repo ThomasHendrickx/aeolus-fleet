@@ -954,6 +954,7 @@ model Message {
 enum MediaFileState {
   inProgress
   stored
+  removed
 
   @@map("media_file_state")
 }
@@ -961,7 +962,7 @@ enum MediaFileState {
 /// A media file a ship put in its fleet (decision 0076). Ids start with med_.
 /// In progress, the media store may hold its object in part or whole and
 /// nothing counts it; stored, the store holds every byte and the fleet's
-/// media usage counts it.
+/// media usage counts it; removed, its object is deleted next, then its row.
 model MediaFile {
   id             String         @id
   fleetId        String         @map("fleet_id")
@@ -987,6 +988,8 @@ model MediaFile {
   /// One stored media file per ship and idempotency key, beside that key's puts in progress: of two puts at once the first to commit wins.
   @@unique([fleetId, shipId, idempotencyKey], map: "media_files_stored_key", where: raw("(state = 'stored'::media_file_state)"))
   @@index([fleetId, shipId, idempotencyKey])
+  /// What the maintenance pass removes: puts in progress by when they started, and media files marked removed.
+  @@index([fleetId, startedAt], map: "media_files_unfinished_idx", where: raw("(state <> 'stored'::media_file_state)"))
   @@map("media_files")
 }
 

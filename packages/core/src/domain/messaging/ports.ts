@@ -554,6 +554,16 @@ export interface MediaFileRepository {
   save(file: MediaFile): Promise<void>;
   /** Removes a put in progress, once the media store holds nothing of it. */
   removeInProgress(fleetId: FleetId, mediaId: MediaId): Promise<void>;
+  /** The media file, held until the unit of work ends; none once its row is gone. */
+  findForUpdate(fleetId: FleetId, mediaId: MediaId): Promise<MediaFile | undefined>;
+  /** The fleets, across the installation, holding a put in progress started before the time, or a media file marked removed: the ones the pass has work in (R11, R12). */
+  fleetsWithMediaToRemove(startedBefore: Date): Promise<FleetId[]>;
+  /** Up to `limit` of the fleet's puts in progress started before the time, each held until the unit of work ends; one another unit of work holds is skipped, not waited for. */
+  takePutsInProgress(fleetId: FleetId, take: { startedBefore: Date; limit: number }): Promise<MediaFile[]>;
+  /** Up to `limit` of the fleet's media files marked removed, whose objects may still be in the store. */
+  findRemoved(fleetId: FleetId, limit: number): Promise<MediaFile[]>;
+  /** Deletes the rows of media files marked removed, once the store holds none of their objects. */
+  deleteRemoved(fleetId: FleetId, mediaIds: readonly MediaId[]): Promise<void>;
 }
 
 /** A fleet's media usage: its stored media files and their plain bytes (decision 0076, R16). */

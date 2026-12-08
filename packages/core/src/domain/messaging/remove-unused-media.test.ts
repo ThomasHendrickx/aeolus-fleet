@@ -39,7 +39,7 @@ async function aPutWhoseProcessDied(bytes: Uint8Array): Promise<void> {
     ...core.mediaStore.store,
     write: async (object, content) => {
       await core.mediaStore.store.write(object, content);
-      throw new Error('the process died');
+      return Promise.reject(new Error('the process died'));
     },
   };
   const put = createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
