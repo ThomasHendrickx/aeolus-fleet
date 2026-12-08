@@ -1,6 +1,7 @@
 import { CreateBucketCommand, GetObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { createIdGenerator, MEDIA_FILE_MAX_BYTES } from '@aeolus-fleet/common';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { sha256MediaCheckValues } from '../src/adapters/crypto/media-check-values.js';
 import { createPrismaClientTellingStatements, type PrismaClient } from '../src/adapters/prisma/client.js';
@@ -8,6 +9,7 @@ import { createPrismaFleetRemoval } from '../src/adapters/prisma/fleet-removal.j
 import { createPrismaMediaFileRepository } from '../src/adapters/prisma/media.js';
 import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
 import { createS3MediaStore } from '../src/adapters/s3/s3-media-store.js';
+import { createApp } from '../src/app.js';
 import type { MediaStore } from '../src/domain/messaging/media-store.js';
 import { createPutMedia, type MediaToPut } from '../src/domain/messaging/put-media.js';
 import type { ShipCaller } from '../src/domain/shared/caller.js';
@@ -15,7 +17,7 @@ import { newKey } from '../src/testing/keys.js';
 import { refusalOf, unwrap } from '../src/testing/result.js';
 import { createUseCases } from '../src/wiring.js';
 import { assertIndexedPlan } from './support/assert-indexed-plan.js';
-import { agentCaller, operatorCaller } from './support/core-fixtures.js';
+import { agentCaller, FLEET_URL, operatorCaller, secretOf } from './support/core-fixtures.js';
 import { startLocalStack, type StartedLocalStack } from './support/localstack.js';
 import { inChunks, someBytes } from './support/media-bytes.js';
 import { withOperatorLogin } from './support/operator-login.js';
@@ -29,6 +31,7 @@ import { createPostgresCore, type PostgresCore } from './support/postgres-core.j
 const REGION = 'eu-central-1';
 const CREDENTIALS = { accessKeyId: 'test', secretAccessKey: 'test' };
 const KB = 1024;
+const MB = 1024 * KB;
 const MODEL = 'claude-opus-5-5';
 
 class RolledBack extends Error {}
@@ -366,5 +369,32 @@ describe('a put whose last transaction fails (the guarantee: a forced failure st
     expect((await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).map((file) => file.state)).toEqual(['inProgress']);
     expect(await usage()).toEqual([]);
     expect(await mediaEvents()).toEqual([]);
+  });
+});
+
+describe('a put over REST on the whole server (decision 0076, R18)', () => {
+  it('stores a request body larger than a JSON call may be in the bucket, and answers its media id', async () => {
+    const server = createApp({ databaseUrl: core.databaseUrl, publicUrl: FLEET_URL, logger: false, hasMaintenancePass: false, mediaStore: store });
+    try {
+      const address = await server.listen({ host: '127.0.0.1', port: 0 });
+      const { shipId, secret } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'lookout', type: 'reviewer' }));
+      const { crewToken } = unwrap(await core.useCases.claimShip({ shipId, secret: secretOf(secret), location: { kind: 'CLOUD' }, harness: 'claude-code' }));
+      const photo = someBytes(3 * MB);
+
+      const response = await fetch(`${address}/api/v1/ship/putMedia`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${crewToken}`, 'content-type': 'image/jpeg', 'idempotency-key': newKey(), 'aeolus-media-name': 'harbour.jpg' },
+        body: photo,
+      });
+
+      expect(response.status).toBe(200);
+      const { mediaId } = z.object({ mediaId: z.string() }).parse(await response.json());
+      expect(await bytesInBucket(`${scout.fleetId}/${mediaId}/1`)).toEqual(photo);
+      expect(await core.prisma.mediaFile.findMany({ where: { shipId }, select: { id: true, state: true, name: true, contentType: true, bytes: true } })).toEqual([
+        { id: mediaId, state: 'stored', name: 'harbour.jpg', contentType: 'image/jpeg', bytes: 3 * MB },
+      ]);
+    } finally {
+      await server.close();
+    }
   });
 });

@@ -1,0 +1,341 @@
+import { connect } from 'node:net';
+
+import { MEDIA_FILE_MAX_BYTES, type FleetId, type MediaId } from '@aeolus-fleet/common';
+import type { FastifyInstance } from 'fastify';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+
+import { addAgentShip, crewShip, FLEET_URL, historyUseCases, identityUseCases, initialiseFleet, messagingUseCases, registryUseCases } from '../../../test/support/core-fixtures.js';
+import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
+import { someBytes } from '../../../test/support/media-bytes.js';
+import { createPutMedia } from '../../domain/messaging/put-media.js';
+import { buildHttpServer } from '../http/server.js';
+import type { UseCases } from '../trpc/context.js';
+
+// A put at /api/v1/ship/putMedia (decision 0076; the media design, R18),
+// through the HTTP host on the in-memory core: the bytes as the request
+// body, the put's other fields as headers. The whole flow on Postgres and a
+// bucket is in test/media.integration.test.ts.
+
+const KB = 1024;
+const PUT_URL = '/api/v1/ship/putMedia';
+/** Text no log line and no event may hold: a name, and bytes of a file. */
+const NAME = 'client-board-7.png';
+const MARKER = 'bytes-of-the-board-7';
+
+let core: InMemoryCore;
+let fleetId: FleetId;
+let server: FastifyInstance;
+let crewToken: string;
+let keys = 0;
+
+beforeEach(async () => {
+  core = createInMemoryCore('2026-12-08T12:00:00.000Z');
+  ({ fleetId } = await initialiseFleet(core));
+  const { shipId } = addAgentShip(core, { fleetId, name: 'scout' });
+  crewToken = crewShip(core, { fleetId, shipId });
+});
+
+afterEach(async () => {
+  await server.close();
+});
+
+function useCasesOf(overrides: Partial<UseCases> = {}): UseCases {
+  return {
+    ...identityUseCases(core),
+    ...registryUseCases(core),
+    ...messagingUseCases(core),
+    ...historyUseCases(core),
+    ping: () => Promise.resolve({ serverTime: core.clock.now(), fleetCount: 1 }),
+    ...overrides,
+  };
+}
+
+function start(options: { useCases?: UseCases; logLines?: string[] } = {}): void {
+  const { logLines } = options;
+  server = buildHttpServer({
+    fleetUrl: FLEET_URL,
+    useCases: options.useCases ?? useCasesOf(),
+    checkDatabase: () => Promise.resolve(),
+    latestMigration: () => Promise.resolve(null),
+    clock: core.clock,
+    logger: logLines
+      ? {
+          level: 'debug',
+          stream: {
+            write: (line: string) => {
+              logLines.push(line);
+            },
+          },
+        }
+      : false,
+    consoleOrigin: 'https://fleet.example.com',
+  });
+}
+
+function freshKey(): string {
+  keys += 1;
+  return `put-key-${String(keys)}`;
+}
+
+/** A put as curl makes it: the bytes as the body, a PNG named board.png with a key of its own unless the headers say otherwise; a header given as undefined is left out. */
+function put(bytes: Uint8Array, headers: Record<string, string | undefined> = {}) {
+  const all: Record<string, string | undefined> = {
+    authorization: `Bearer ${crewToken}`,
+    'content-type': 'image/png',
+    'idempotency-key': freshKey(),
+    'aeolus-media-name': 'board.png',
+    ...headers,
+  };
+  return server.inject({
+    method: 'POST',
+    url: PUT_URL,
+    headers: Object.fromEntries(Object.entries(all).flatMap(([name, value]) => (value === undefined ? [] : [[name, value]]))),
+    payload: Buffer.from(bytes),
+  });
+}
+
+const putSchema = z.object({ mediaId: z.string().regex(/^med_/) });
+const refusalSchema = z.object({ code: z.string(), message: z.string() });
+
+function mediaIdOf(response: { statusCode: number; body: string; json: () => unknown }): MediaId {
+  expect(response.statusCode, response.body).toBe(200);
+  const { mediaId } = putSchema.parse(response.json());
+  const [stored] = core.state.mediaFiles.filter((file) => file.id === mediaId);
+  if (stored === undefined) {
+    throw new Error(`No media file ${mediaId}`);
+  }
+  return stored.id;
+}
+
+function refusalOf(response: { statusCode: number; json: () => unknown }): { status: number; code: string; message: string } {
+  return { status: response.statusCode, ...refusalSchema.parse(response.json()) };
+}
+
+function storedFiles() {
+  return core.state.mediaFiles.filter((file) => file.state === 'stored');
+}
+
+describe('a put at POST /api/v1/ship/putMedia (decision 0076, R18)', () => {
+  it('stores the body as a media file, its content type, length, name and idempotency key read from the headers, and answers its media id (scenario 1)', async () => {
+    start();
+    const png = someBytes(400 * KB);
+
+    const response = await put(png, { 'idempotency-key': 'board-put-1' });
+
+    const mediaId = mediaIdOf(response);
+    expect(await core.mediaStore.stored({ fleetId, mediaId, number: 1 })).toEqual(png);
+    expect(storedFiles()).toMatchObject([{ id: mediaId, contentType: 'image/png', bytes: 400 * KB, name: 'board.png', idempotencyKey: 'board-put-1' }]);
+  });
+
+  it('reads the name percent-encoded as UTF-8, so a name holds any character', async () => {
+    start();
+    const name = 'schéma 100% – board 板.png';
+
+    const response = await put(someBytes(10), { 'aeolus-media-name': encodeURIComponent(name) });
+
+    mediaIdOf(response);
+    expect(storedFiles().map((file) => file.name)).toEqual([name]);
+  });
+
+  it('takes a put that names no file', async () => {
+    start();
+
+    const response = await put(someBytes(10), { 'aeolus-media-name': undefined });
+
+    mediaIdOf(response);
+    expect(storedFiles().map((file) => file.name)).toEqual([null]);
+  });
+
+  it('refuses a name that is not percent-encoded text as a bad request, storing nothing', async () => {
+    start();
+
+    const response = await put(someBytes(10), { 'aeolus-media-name': 'board%E0%A4%A.png' });
+
+    expect(refusalOf(response)).toMatchObject({ status: 400, code: 'BAD_REQUEST' });
+    expect(refusalOf(response).message).toContain('Aeolus-Media-Name');
+    expect(core.state.mediaFiles).toEqual([]);
+  });
+
+  it.each([
+    { header: 'content-type', field: 'contentType' },
+    { header: 'idempotency-key', field: 'idempotencyKey' },
+  ])('refuses a put without $header as a bad request naming $field, storing nothing', async ({ header, field }) => {
+    start();
+
+    const response = await put(someBytes(10), { [header]: undefined });
+
+    expect(refusalOf(response)).toMatchObject({ status: 400, code: 'BAD_REQUEST' });
+    expect(refusalOf(response).message).toContain(field);
+    expect(core.state.mediaFiles).toEqual([]);
+  });
+
+  it('refuses a put with no crew token UNAUTHORIZED and a ship without messages:send FORBIDDEN, storing nothing', async () => {
+    start();
+    const { shipId } = addAgentShip(core, { fleetId, name: 'listener', scopes: ['messages:receive'] });
+    const listenerToken = crewShip(core, { fleetId, shipId });
+
+    const unknown = await put(someBytes(10), { authorization: undefined });
+    const listener = await put(someBytes(10), { authorization: `Bearer ${listenerToken}` });
+
+    expect(refusalOf(unknown)).toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
+    expect(refusalOf(listener)).toMatchObject({ status: 403, code: 'FORBIDDEN' });
+    expect(core.state.mediaFiles).toEqual([]);
+    expect(await core.mediaStore.keys()).toEqual([]);
+  });
+
+  it('refuses a file of 25 MB and one byte MEDIA_TOO_LARGE, naming both numbers, storing nothing (scenario 2)', async () => {
+    start();
+
+    const response = await put(new Uint8Array(MEDIA_FILE_MAX_BYTES + 1));
+
+    const refusal = refusalOf(response);
+    expect(refusal).toMatchObject({ status: 413, code: 'MEDIA_TOO_LARGE' });
+    expect(refusal.message).toContain('26214400');
+    expect(refusal.message).toContain('26214401');
+    expect(core.state.mediaFiles).toEqual([]);
+    expect(await core.mediaStore.keys()).toEqual([]);
+  });
+
+  it('answers MEDIA_NOT_AVAILABLE on a server with no media store (scenario 5)', async () => {
+    start({ useCases: useCasesOf({ putMedia: createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: undefined, checkValues: core.mediaCheckValues }) }) });
+
+    const response = await put(someBytes(10));
+
+    expect(refusalOf(response)).toMatchObject({ status: 501, code: 'MEDIA_NOT_AVAILABLE' });
+    expect(core.state.mediaFiles).toEqual([]);
+  });
+
+  it('answers MEDIA_STORE_UNAVAILABLE while the store does not answer, and stores one file once the same call comes again (scenario 6)', async () => {
+    start();
+    const png = someBytes(400 * KB);
+    core.mediaStore.goDown();
+
+    const refused = await put(png, { 'idempotency-key': 'board-put-6' });
+
+    expect(refusalOf(refused)).toMatchObject({ status: 503, code: 'MEDIA_STORE_UNAVAILABLE' });
+    expect(storedFiles()).toEqual([]);
+
+    core.mediaStore.comeBack();
+    const mediaId = mediaIdOf(await put(png, { 'idempotency-key': 'board-put-6' }));
+    expect(storedFiles().map((file) => file.id)).toEqual([mediaId]);
+  });
+
+  it('answers the original id for the same bytes, type and name with the same key, and refuses other bytes IDEMPOTENCY_KEY_REUSED (scenario 7)', async () => {
+    start();
+    const png = someBytes(400 * KB);
+    const mediaId = mediaIdOf(await put(png, { 'idempotency-key': 'board-put-7' }));
+
+    const again = await put(png, { 'idempotency-key': 'board-put-7' });
+    const other = await put(someBytes(400 * KB, 2), { 'idempotency-key': 'board-put-7' });
+
+    expect(mediaIdOf(again)).toBe(mediaId);
+    expect(refusalOf(other)).toMatchObject({ status: 409, code: 'IDEMPOTENCY_KEY_REUSED' });
+    expect(storedFiles().map((file) => file.id)).toEqual([mediaId]);
+  });
+});
+
+describe('a put whose client goes away before its body ends (decision 0076, R4)', () => {
+  /** Sends a put that states 1000 bytes and gives 400, then closes the connection; settles once the server finished the request. */
+  async function putCutShort(logLines: string[]): Promise<void> {
+    const address = new URL(await server.listen({ host: '127.0.0.1', port: 0 }));
+    const socket = connect(Number(address.port), address.hostname);
+    socket.write(
+      [
+        `POST ${PUT_URL} HTTP/1.1`,
+        `Host: ${address.host}`,
+        `Authorization: Bearer ${crewToken}`,
+        'Content-Type: image/png',
+        'Content-Length: 1000',
+        'Idempotency-Key: board-put-cut',
+        '',
+        '',
+      ].join('\r\n'),
+    );
+    socket.write(Buffer.alloc(400, 1));
+    await vi.waitFor(() => {
+      expect(core.state.mediaFiles).toHaveLength(1);
+    });
+    socket.destroy();
+    await vi.waitFor(() => {
+      expect(logLines.some((line) => line.includes('request completed') || line.includes('"level":50'))).toBe(true);
+    });
+  }
+
+  it('stores no media file and logs no failure: the body is shorter than stated', async () => {
+    const logLines: string[] = [];
+    start({ logLines });
+
+    await putCutShort(logLines);
+
+    expect(storedFiles()).toEqual([]);
+    expect(await core.mediaStore.keys()).toEqual([]);
+    expect(logLines.filter((line) => line.includes('"level":50'))).toEqual([]);
+  });
+});
+
+describe('what a put leaves in the log and the events (decision 0076, scenario 39)', () => {
+  it('holds no byte of the file and not its name, whether the put is stored or refused', async () => {
+    const logLines: string[] = [];
+    start({ logLines });
+    const bytes = new Uint8Array(Buffer.from(MARKER.repeat(100)));
+
+    mediaIdOf(await put(bytes, { 'aeolus-media-name': NAME }));
+    core.mediaStore.goDown();
+    await put(bytes, { 'aeolus-media-name': NAME });
+    core.mediaStore.comeBack();
+    await put(bytes, { 'aeolus-media-name': NAME, 'idempotency-key': undefined });
+
+    expect(logLines.length).toBeGreaterThan(0);
+    const written = `${logLines.join('\n')}\n${JSON.stringify(core.state.events)}`;
+    expect(written).not.toContain(NAME);
+    expect(written).not.toContain(MARKER);
+    expect(written).not.toContain(Buffer.from(MARKER).toString('base64').slice(0, 16));
+    expect(written).not.toContain(Buffer.from(MARKER).toString('hex'));
+  });
+});
+
+describe('the put in the OpenAPI spec and at the other doors (decision 0076, R18)', () => {
+  it('is a POST of the bytes as the request body, with its other fields as headers, answering the media id', async () => {
+    start();
+
+    const response = await server.inject({ method: 'GET', url: '/api/v1/openapi.json' });
+
+    const operation = z
+      .object({
+        operationId: z.string(),
+        description: z.string(),
+        security: z.array(z.record(z.string(), z.array(z.string()))),
+        parameters: z.array(z.object({ name: z.string(), in: z.string(), required: z.boolean() })),
+        requestBody: z.object({ required: z.boolean(), content: z.record(z.string(), z.unknown()) }),
+        responses: z.object({ '200': z.object({ content: z.object({ 'application/json': z.object({ schema: z.object({ required: z.array(z.string()) }) }) }) }) }),
+      })
+      .parse(z.object({ paths: z.record(z.string(), z.record(z.string(), z.unknown())) }).parse(response.json()).paths['/ship/putMedia']?.post);
+    expect(operation.operationId).toBe('putMedia');
+    expect(operation.security).toEqual([{ crewToken: [] }]);
+    expect(operation.parameters).toEqual([
+      { name: 'Idempotency-Key', in: 'header', required: true },
+      { name: 'Aeolus-Media-Name', in: 'header', required: false },
+    ]);
+    expect(operation.requestBody.required).toBe(true);
+    expect(Object.keys(operation.requestBody.content)).toEqual(['*/*']);
+    expect(operation.responses['200'].content['application/json'].schema.required).toEqual(['mediaId']);
+    expect(operation.description).toContain('Content-Type');
+    expect(operation.description).toContain('Content-Length');
+  });
+
+  it('is refused over /trpc, which carries no bytes: REST alone carries them', async () => {
+    start();
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/trpc/ship.putMedia',
+      headers: { authorization: `Bearer ${crewToken}`, 'content-type': 'application/json' },
+      payload: JSON.stringify({ contentType: 'image/png', length: 10, idempotencyKey: freshKey(), bytes: [1, 2, 3] }),
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body).toContain('/api/v1/ship/putMedia');
+    expect(core.state.mediaFiles).toEqual([]);
+  });
+});
