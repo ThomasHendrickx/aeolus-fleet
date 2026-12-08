@@ -22,7 +22,70 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Closed: Story = {};
+const rectOf = (element: Element) => element.getBoundingClientRect();
+
+/** The Permissions row of the Setup tab (docs/design/ship-page, view 4): each permission held, and Change… on the row itself, at its end. */
+export const Closed: Story = {
+  play: async () => {
+    const row = screen.getByRole('group', { name: 'Permissions' });
+    await expect(screen.getAllByTestId('ship-fleet-scope').map((scope) => scope.textContent)).toEqual(['messages:send', 'messages:receive', 'fleet:read', 'crm:read-leads']);
+    const change = screen.getByRole('button', { name: 'Change permissions' });
+    await expect(change).toHaveTextContent('Change…');
+    // On the row, level with its label and its first permission, at the row's end: never on a line of its own under the row.
+    await expect(row).toContainElement(change);
+    await expect(Math.abs(rectOf(change).top - rectOf(row).top)).toBeLessThan(4);
+    await expect(Math.abs(rectOf(row).right - rectOf(change).right)).toBeLessThan(1);
+    await expect(rectOf(change).bottom).toBeLessThanOrEqual(rectOf(row).bottom);
+    await expect(screen.queryByRole('heading', { name: 'Change permissions' })).toBeNull();
+  },
+};
+export const ClosedDark: Story = { ...Closed, globals: { theme: 'dark' } };
+/** On a phone the label sits above the permissions, Change… stays on their line at the row's end, and nothing scrolls sideways. */
+export const ClosedPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: async () => {
+    const row = screen.getByRole('group', { name: 'Permissions' });
+    const change = screen.getByTestId('ship-permissions-change');
+    const [first] = screen.getAllByTestId('ship-fleet-scope');
+    await expect(row).toContainElement(change);
+    await expect(Math.abs(rectOf(change).top - rectOf(first ?? row).top)).toBeLessThan(4);
+    await expect(Math.abs(rectOf(row).right - rectOf(change).right)).toBeLessThan(1);
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+/** Open, the editor sits under the row at its full width, and Change… leaves the row until it closes. */
+export const EditorUnderItsRow: Story = {
+  play: async () => {
+    await userEvent.click(screen.getByTestId('ship-permissions-change'));
+    const row = screen.getByRole('group', { name: 'Permissions' });
+    const editor = screen.getByRole('heading', { name: 'Change permissions' }).closest('form');
+    await expect(editor).not.toBeNull();
+    await expect(rectOf(editor ?? row).top).toBeGreaterThanOrEqual(rectOf(row).bottom);
+    await expect(Math.round(rectOf(editor ?? row).left)).toBe(Math.round(rectOf(row).left));
+    await expect(Math.round(rectOf(editor ?? row).right)).toBe(Math.round(rectOf(row).right));
+    await expect(screen.queryByTestId('ship-permissions-change')).toBeNull();
+    await expect(screen.getAllByTestId('ship-fleet-scope')).toHaveLength(4);
+    await userEvent.click(screen.getByTestId('ship-permissions-cancel'));
+    await expect(screen.getByTestId('ship-permissions-change')).toBeVisible();
+  },
+};
+export const EditorUnderItsRowPhone: Story = {
+  globals: { viewport: { value: 'mobile1' } },
+  play: async () => {
+    await userEvent.click(screen.getByTestId('ship-permissions-change'));
+    await expect(screen.getByTestId('ship-permissions-save')).toBeVisible();
+    await expect(screen.getByTestId('ship-permissions-cancel')).toBeVisible();
+    await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+  },
+};
+/** A ship that holds no permission says None. */
+export const NoPermissions: Story = {
+  args: { scopes: [] },
+  play: async () => {
+    await expect(screen.getByRole('group', { name: 'Permissions' })).toHaveTextContent(/^PermissionsNoneChange…$/);
+    await expect(screen.queryByTestId('ship-fleet-scope')).toBeNull();
+  },
+};
 export const Editing: Story = {
   play: async () => {
     // Given a live ship with a permission the actor cannot change.
@@ -104,7 +167,28 @@ export const Cancel: Story = {
     });
   },
 };
-export const ReadOnly: Story = { args: { canChange: false } };
+/** Without the permission to change them, or on a retired ship: the permissions held, no Change…. */
+export const ReadOnly: Story = {
+  args: { canChange: false },
+  play: async () => {
+    await expect(screen.getAllByTestId('ship-fleet-scope')).toHaveLength(4);
+    await expect(screen.queryByTestId('ship-permissions-change')).toBeNull();
+    await expect(screen.queryByRole('button')).toBeNull();
+  },
+};
+/** The read of what can be granted failed: the editor says so, with Try again, and Save stays off. */
+export const ReadFailed: Story = {
+  args: { choices: undefined, readError: 'The fleet did not answer. Nothing changed.', onRetry: fn() },
+  play: async ({ args }) => {
+    await userEvent.click(screen.getByTestId('ship-permissions-change'));
+    const alert = screen.getByRole('alert');
+    await expect(alert).toHaveTextContent('Couldn’t read permissions');
+    await expect(alert).toHaveTextContent('The fleet did not answer. Nothing changed.');
+    await expect(screen.getByTestId('ship-permissions-save')).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await expect(args.onRetry).toHaveBeenCalledOnce();
+  },
+};
 export const Reading: Story = { args: { choices: undefined }, play: async () => { await userEvent.click(screen.getByTestId('ship-permissions-change')); } };
 export const Failed: Story = { args: { error: 'Permission change refused. Nothing changed. Try again.' }, play: Editing.play };
 export const Pending: Story = { args: { isPending: true }, play: async () => { await expect(screen.getByTestId('ship-permissions-save')).toHaveTextContent('Saving permissions'); } };
