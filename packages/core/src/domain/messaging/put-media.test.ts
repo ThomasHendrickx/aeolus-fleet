@@ -67,12 +67,13 @@ describe('putting a media file (decision 0076, scenario 1)', () => {
         contentType: 'image/png',
         name: 'board.png',
         bytes: 400 * KB,
-        checkValue: expect.stringMatching(/^[0-9a-f]{64}$/),
+        checkValue: core.state.mediaFiles[0]?.checkValue,
         objectNumber: 1,
         startedAt: new Date(NOW),
         storedAt: new Date(NOW),
       },
     ]);
+    expect(core.state.mediaFiles[0]?.checkValue).toMatch(/^[0-9a-f]{64}$/);
     expect(core.state.mediaUsage).toEqual([{ fleetId, files: 1, bytes: 400 * KB }]);
     expect(core.state.events).toMatchObject([
       { fleetId, type: 'MediaStored', occurredAt: new Date(NOW), actor: { kind: 'ship', shipId: scoutId }, shipId: scoutId, details: { mediaId, bytes: 400 * KB } },
@@ -293,13 +294,13 @@ describe('two puts with one key at once (decision 0076, R5)', () => {
 
 describe('what a put states (decision 0076, R3)', () => {
   it.each([
-    ['a content type that is no media type', { contentType: 'a picture' }, 'INVALID_CONTENT_TYPE'],
-    ['an empty name', { name: '' }, 'INVALID_MEDIA_NAME'],
-    ['a name over 255 characters', { name: 'a'.repeat(256) }, 'INVALID_MEDIA_NAME'],
-    ['a length that is no whole number', { length: 9.5 }, 'INVALID_MEDIA_LENGTH'],
-    ['a length under 0', { length: -1 }, 'INVALID_MEDIA_LENGTH'],
-    ['an empty idempotency key', { idempotencyKey: '' }, 'INVALID_IDEMPOTENCY_KEY'],
-  ] as const)('refuses %s, and stores nothing', async (_what, wrong, kind) => {
+    { what: 'a content type that is no media type', wrong: { contentType: 'a picture' }, kind: 'INVALID_CONTENT_TYPE' },
+    { what: 'an empty name', wrong: { name: '' }, kind: 'INVALID_MEDIA_NAME' },
+    { what: 'a name over 255 characters', wrong: { name: 'a'.repeat(256) }, kind: 'INVALID_MEDIA_NAME' },
+    { what: 'a length that is no whole number', wrong: { length: 9.5 }, kind: 'INVALID_MEDIA_LENGTH' },
+    { what: 'a length under 0', wrong: { length: -1 }, kind: 'INVALID_MEDIA_LENGTH' },
+    { what: 'an empty idempotency key', wrong: { idempotencyKey: '' }, kind: 'INVALID_IDEMPOTENCY_KEY' },
+  ] as const)('refuses $what, and stores nothing', async ({ wrong, kind }) => {
     const refusal = refusalOf(await putMedia(scout, aPut(someBytes(10), wrong)));
 
     expect(refusal.kind).toBe(kind);
