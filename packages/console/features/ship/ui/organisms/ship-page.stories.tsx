@@ -224,6 +224,14 @@ const meta = {
   title: 'Pages/Ship',
   component: ShipPageExample,
   args: { ship: WORKING_SHIP, way: WORKING_WAY, entries: WORKING_TIMELINE, cards: WORKING_CARDS, now: WORKING_NOW, open: [QUESTION_5] },
+  parameters: {
+    viewport: {
+      options: {
+        desktop1440: { name: 'Desktop 1440', styles: { width: '1440px', height: '900px' } },
+        desktop1920: { name: 'Desktop 1920', styles: { width: '1920px', height: '1080px' } },
+      },
+    },
+  },
   decorators: [
     (Story) => (
       <div className="-m-6">
@@ -239,6 +247,13 @@ type Story = StoryObj<typeof meta>;
 /** Nothing of the page is wider than the window: no sideways scroll at any width. */
 async function expectNoSidewaysScroll() {
   await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+}
+
+/** The window is as wide as the story says, where the test run sizes it. */
+async function expectWindowWidth(width: number) {
+  if ('__vitest_browser__' in window) {
+    await expect(window.innerWidth).toBe(width);
+  }
 }
 
 /** View 1: a working ship. Its report in full, the facts line, and the Timeline as one stream with the live line first. */
@@ -257,8 +272,22 @@ export const Working: Story = {
 export const WorkingDark: Story = { ...Working, globals: { theme: 'dark' } };
 export const WorkingPhone: Story = { ...Working, globals: { viewport: { value: 'mobile1' } } };
 export const WorkingPhoneDark: Story = { ...Working, globals: { viewport: { value: 'mobile1' }, theme: 'dark' } };
-export const WorkingDesktop1440: Story = { ...Working, parameters: { viewport: { defaultViewport: 'desktop1440' } } };
-export const WorkingDesktop1920: Story = { ...Working, parameters: { viewport: { defaultViewport: 'desktop1920' } } };
+export const WorkingDesktop1440: Story = {
+  ...Working,
+  globals: { viewport: { value: 'desktop1440' } },
+  play: async (context) => {
+    await expectWindowWidth(1440);
+    await Working.play?.(context);
+  },
+};
+export const WorkingDesktop1920: Story = {
+  ...Working,
+  globals: { viewport: { value: 'desktop1920' } },
+  play: async (context) => {
+    await expectWindowWidth(1920);
+    await Working.play?.(context);
+  },
+};
 
 /** View 2: the Show filter on Tool calls. Every row shows unfolded, with Clear filter. */
 export const Filtered: Story = {
@@ -308,8 +337,22 @@ export const Setup: Story = {
 export const SetupDark: Story = { ...Setup, globals: { theme: 'dark' } };
 export const SetupPhone: Story = { ...Setup, globals: { viewport: { value: 'mobile1' } } };
 export const SetupPhoneDark: Story = { ...Setup, globals: { viewport: { value: 'mobile1' }, theme: 'dark' } };
-export const SetupDesktop1440: Story = { ...Setup, parameters: { viewport: { defaultViewport: 'desktop1440' } } };
-export const SetupDesktop1920: Story = { ...Setup, parameters: { viewport: { defaultViewport: 'desktop1920' } } };
+export const SetupDesktop1440: Story = {
+  ...Setup,
+  globals: { viewport: { value: 'desktop1440' } },
+  play: async (context) => {
+    await expectWindowWidth(1440);
+    await Setup.play?.(context);
+  },
+};
+export const SetupDesktop1920: Story = {
+  ...Setup,
+  globals: { viewport: { value: 'desktop1920' } },
+  play: async (context) => {
+    await expectWindowWidth(1920);
+    await Setup.play?.(context);
+  },
+};
 
 /** The Schedules tab of a ship that scheduled nothing: its count reads 0, muted. */
 export const NoSchedules: Story = {
