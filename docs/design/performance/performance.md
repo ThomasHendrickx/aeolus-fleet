@@ -212,6 +212,7 @@ Every read a console page, the shared header or an installation caller makes. Th
 | `fleet.scopes` | fleet | |
 | `fleet.shipTimeline` | fleet | `{"shipId":"<ship id>","limit":20}` |
 | `fleet.shipMessages` | fleet | `{"shipId":"<ship id>","limit":20}` |
+| `fleet.shipOpenQuestions` | fleet | `{"shipId":"<ship id>","limit":20}` |
 | `fleet.message` | fleet | `{"messageId":"<message id>"}` |
 | `fleet.inbox` | fleet | `{"filter":"open","limit":20}` |
 | `fleet.needsAttention` | fleet | `{"limit":20}` |
