@@ -10,6 +10,7 @@
  */
 import { Readable } from 'node:stream';
 
+import type { FleetId } from '@aeolus-fleet/common';
 import { DeleteObjectCommand, GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
 import type { MediaByteStream, MediaObject, MediaObjectContent, MediaStore, MediaStoreUnavailable } from '../../domain/messaging/media-store.js';
@@ -43,6 +44,29 @@ export interface S3MediaStoreSettings {
   readonly credentials: { readonly accessKeyId: string; readonly secretAccessKey: string };
   readonly requestTimeoutMs?: number | undefined;
   readonly stallTimeoutMs?: number | undefined;
+  /** Where a call the store refused or left unanswered is told, so an operator sees why: none, and it is told nowhere. */
+  readonly log?: MediaStoreLog | undefined;
+}
+
+/** A call the store refused or left unanswered: which call, for which fleet, and the store's own name for the error. Never a key, a name or a byte of a file. */
+export interface MediaStoreLog {
+  warn(fields: { mediaStoreCall: 'write' | 'read' | 'delete'; fleetId: FleetId; mediaStoreError: string }, message: string): void;
+}
+
+const UNAVAILABLE_MESSAGE = 'the media store refused the call or did not answer it: the call is answered MEDIA_STORE_UNAVAILABLE';
+
+/**
+ * The store's own name for an error: the S3 error code a store answered,
+ * such as NoSuchBucket or AccessDenied; the system's code for a connection
+ * that failed, such as ECONNREFUSED; else the error's name, such as
+ * TimeoutError or AbortError. Never its message, which may quote a key.
+ */
+function errorName(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return 'unknown';
+  }
+  const code = 'code' in error ? error.code : undefined;
+  return error.name === 'Error' && typeof code === 'string' ? code : error.name;
 }
 
 function keyOf({ fleetId, mediaId, number }: MediaObject): string {
@@ -142,6 +166,10 @@ export function createS3MediaStore(settings: S3MediaStoreSettings): MediaStore {
     }
   };
 
+  const told = (mediaStoreCall: 'write' | 'read' | 'delete', at: { fleetId: FleetId; error: unknown }): void => {
+    settings.log?.warn({ mediaStoreCall, fleetId: at.fleetId, mediaStoreError: errorName(at.error) }, UNAVAILABLE_MESSAGE);
+  };
+
   const deleteOne = async (object: MediaObject): Promise<void> => {
     await answered((abortSignal) => s3.send(new DeleteObjectCommand({ Bucket: settings.bucket, Key: keyOf(object) }), { abortSignal }));
   };
@@ -153,26 +181,30 @@ export function createS3MediaStore(settings: S3MediaStoreSettings): MediaStore {
         upload.abort();
       });
       const body = Readable.from(feed.bytes, { objectMode: false });
-      let isStored = true;
+      let failure: { error: unknown } | undefined;
       try {
         await s3.send(
           new PutObjectCommand({ Bucket: settings.bucket, Key: keyOf(object), Body: body, ContentLength: content.length }),
           { abortSignal: upload.signal },
         );
-      } catch {
-        isStored = false;
+      } catch (error) {
+        failure = { error };
       } finally {
         // The stream is let go of whatever happened, so its source is closed.
         body.destroy();
       }
-      const failure = feed.failure();
-      if (failure?.kind === 'streamFailed') {
-        throw failure.error;
+      const fed = feed.failure();
+      if (fed?.kind === 'streamFailed') {
+        throw fed.error;
       }
-      if (failure !== undefined) {
+      if (fed !== undefined) {
         return err({ kind: 'mediaLengthNotAsStated' });
       }
-      return isStored ? ok(undefined) : unavailable();
+      if (failure !== undefined) {
+        told('write', { fleetId: object.fleetId, error: failure.error });
+        return unavailable();
+      }
+      return ok(undefined);
     },
 
     read: async (object) => {
@@ -181,7 +213,11 @@ export function createS3MediaStore(settings: S3MediaStoreSettings): MediaStore {
         const answer = await answered((abortSignal) => s3.send(new GetObjectCommand({ Bucket: settings.bucket, Key: keyOf(object) }), { abortSignal }));
         body = answer.Body;
       } catch (error) {
-        return error instanceof NoSuchKey ? err({ kind: 'mediaObjectMissing' }) : unavailable();
+        if (error instanceof NoSuchKey) {
+          return err({ kind: 'mediaObjectMissing' });
+        }
+        told('read', { fleetId: object.fleetId, error });
+        return unavailable();
       }
       if (!(body instanceof Readable)) {
         throw new Error('The media store answered an object without its bytes.');
@@ -195,7 +231,11 @@ export function createS3MediaStore(settings: S3MediaStoreSettings): MediaStore {
         for (let start = 0; start < objects.length; start += DELETES_AT_ONCE) {
           await Promise.all(objects.slice(start, start + DELETES_AT_ONCE).map(deleteOne));
         }
-      } catch {
+      } catch (error) {
+        const [first] = objects;
+        if (first !== undefined) {
+          told('delete', { fleetId: first.fleetId, error });
+        }
         return unavailable();
       }
       return ok(undefined);
