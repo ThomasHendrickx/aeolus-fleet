@@ -13,7 +13,7 @@ const notAHandle = [
 ];
 
 describe('a ship name', () => {
-  it.each(['scout', 'reviewer-2', '42', '-', 'hemmafeaturea1b2c3:planner', ':'])('takes %j: lowercase letters, digits, hyphens and colons', (name) => {
+  it.each(['scout', 'reviewer-2', '42', '-', 'helixfeaturea1b2c3:planner', ':'])('takes %j: lowercase letters, digits, hyphens and colons', (name) => {
     expect(shipName(name)).toEqual({ isOk: true, value: name });
   });
 

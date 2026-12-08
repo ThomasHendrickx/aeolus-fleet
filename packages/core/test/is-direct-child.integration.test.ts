@@ -48,11 +48,6 @@ beforeAll(async () => {
   unwrap(await useCases.setOwner(argo, { shipId: childId, ownerShipId: owner.shipId }));
   unwrap(await useCases.setOwner(argo, { shipId: grandchildId, ownerShipId: childId }));
   await prisma.ship.update({ where: { id: owner.shipId }, data: { scopes: [] } });
-  server = createApp({ databaseUrl, publicUrl: FLEET_URL, logger: false });
-  address = await server.listen({ host: '127.0.0.1', port: 0 });
-  const registered = await server.inject({ method: 'POST', url: '/api/v1/ship/register', payload: { shipId: owner.shipId, secret: secretOf(parent.secret), location: { kind: 'SERVER' } } });
-  expect(registered.statusCode).toBe(200);
-  crewToken = z.object({ crewToken: z.string() }).parse(registered.json()).crewToken;
   const foreignFleet = ids('fleet');
   foreignId = ids('ship');
   await prisma.fleet.create({ data: { id: foreignFleet, name: 'foreign fleet', createdAt: new Date() } });
@@ -62,6 +57,12 @@ beforeAll(async () => {
     SELECT 'shp_' || lpad(i::text, 26, '0'), ${argo.fleetId}, 'ship-' || i, 'agent', now(), 'agent', '{}'
     FROM generate_series(1, ${SHIPS}::int) i`;
   await prisma.$executeRaw`ANALYZE`;
+  // Seed and analyze before app construction starts background database maintenance.
+  server = createApp({ databaseUrl, publicUrl: FLEET_URL, logger: false });
+  address = await server.listen({ host: '127.0.0.1', port: 0 });
+  const registered = await server.inject({ method: 'POST', url: '/api/v1/ship/register', payload: { shipId: owner.shipId, secret: secretOf(parent.secret), location: { kind: 'SERVER' } } });
+  expect(registered.statusCode).toBe(200);
+  crewToken = z.object({ crewToken: z.string() }).parse(registered.json()).crewToken;
 });
 
 afterAll(async () => {

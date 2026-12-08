@@ -99,7 +99,7 @@ describe('feature flags through the installation API on Postgres (decision 0069)
   });
 
   it('creates a fleet with sealing on, turns it off and on again, each change with its event, and get and list answer it', async () => {
-    const fleet = await aFleet('hemma', ['sealing']);
+    const fleet = await aFleet('helix', ['sealing']);
     expect(await flagRows(fleet.fleetId)).toEqual(['sealing']);
 
     await expect(installation().fleets.setFeatureFlag.mutate({ fleetId: fleet.fleetId, flag: 'sealing', isOn: false })).resolves.toEqual({ flag: 'sealing', isOn: false, canTurnOff: true });

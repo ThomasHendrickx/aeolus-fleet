@@ -185,9 +185,9 @@ export const NotFound: Story = { args: { ship: undefined, shipId: UNKNOWN_SHIP_I
 export const Phone: Story = { globals: { viewport: { value: 'mobile1' } } };
 
 const LABEL_CHIPS = [
-  { labelId: 'lbl_project', valueId: 'lbv_project_hemma', key: 'project', value: 'hemma', mark: 'none', ownerName: 'argo' },
+  { labelId: 'lbl_project', valueId: 'lbv_project_helix', key: 'project', value: 'helix', mark: 'none', ownerName: 'argo' },
   { labelId: 'lbl_area', valueId: 'lbv_area_backend', key: 'area', value: 'backend', mark: 'none', ownerName: 'argo' },
-  { labelId: 'lbl_blueprint', valueId: 'lbv_blueprint_hemma-feature', key: 'blueprint', value: 'hemma-feature', mark: 'squadrons', ownerName: 'squadrons' },
+  { labelId: 'lbl_blueprint', valueId: 'lbv_blueprint_helix-feature', key: 'blueprint', value: 'helix-feature', mark: 'squadrons', ownerName: 'squadrons' },
 ] as const;
 
 /** With labels (#102): at the foot of the meta strip, two shown, then "+1". */
@@ -197,7 +197,7 @@ export const WithoutLabels: Story = { args: { labels: <ShipLabels chips={[]} /> 
 /** On phone, the labels row stacks under its title. */
 export const WithLabelsPhone: Story = { args: { labels: <ShipLabels chips={LABEL_CHIPS} /> }, globals: { viewport: { value: 'mobile1' } } };
 
-const ARGO_LABELS = { labels: [carried(PROJECT, 'hemma'), carried(AREA, 'frontend')] };
+const ARGO_LABELS = { labels: [carried(PROJECT, 'helix'), carried(AREA, 'frontend')] };
 const LABEL_CONTEXT = labelContext(labelledFleet());
 
 /** argo's own ship takes argo's labels as any ship does (decision 0031): yours to change or remove, and Add label. */

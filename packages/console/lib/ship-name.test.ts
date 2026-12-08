@@ -55,7 +55,7 @@ describe('typeHint', () => {
 
 describe('asHandle', () => {
   it('turns typed uppercase into lowercase, keeping colons, digits and hyphens', () => {
-    expect(asHandle('HemmaFeatureA1B2C3:Planner-2')).toBe('hemmafeaturea1b2c3:planner-2');
+    expect(asHandle('HelixFeatureA1B2C3:Planner-2')).toBe('helixfeaturea1b2c3:planner-2');
   });
 });
 

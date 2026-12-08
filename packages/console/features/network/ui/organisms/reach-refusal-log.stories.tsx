@@ -14,7 +14,7 @@ function aShip(name: string, ship: { suffix: string; labels?: RefusedShip['label
 }
 
 const SCOUT = aShip('scout-1', { suffix: '01' });
-const HEMMA_API = aShip('hemma-api', { suffix: '02', labels: [carried(PROJECT, 'hemma'), carried(AREA, 'backend'), carried(BLUEPRINT, 'hemma-feature')] });
+const HELIX_API = aShip('helix-api', { suffix: '02', labels: [carried(PROJECT, 'helix'), carried(AREA, 'backend'), carried(BLUEPRINT, 'helix-feature')] });
 const WEBSITE = aShip('website-editor', { suffix: '03', labels: [carried(PROJECT, 'website'), carried(OS, 'linux')] });
 const REVIEWER_1 = aShip('reviewer-1', { suffix: '04', labels: [carried(AREA, 'review')] });
 const REVIEWER_2 = aShip('reviewer-2', { suffix: '05', labels: [carried(AREA, 'review'), carried(PROJECT, 'aeolus')] });
@@ -31,7 +31,7 @@ function aRefusal(suffix: string, refusal: Partial<ReachRefusal> & { minutesAgo:
     at: new Date(NOW.getTime() - minutesAgo * 60_000).toISOString(),
     sender: sending(WEBSITE),
     askedBy: null,
-    recipient: { kind: 'ship', ship: HEMMA_API },
+    recipient: { kind: 'ship', ship: HELIX_API },
     verb: 'send',
     settingsVersion: 7,
     ...rest,
@@ -66,9 +66,9 @@ export const Refusals: Story = {
   play: async ({ canvasElement }) => {
     const refusals = within(canvasElement).getAllByTestId('network-refusal');
     await expect(refusals.map((refusal) => refusal.querySelector('p')?.textContent)).toEqual([
-      'website-editor tried to message hemma-api.',
+      'website-editor tried to message helix-api.',
       'scout-1 tried to message the type reviewer: reviewer-1 and reviewer-2.',
-      'scout-1 tried to message hemma-api.',
+      'scout-1 tried to message helix-api.',
     ]);
   },
 };
@@ -99,12 +99,12 @@ export const ByAnAccount: Story = {
       aRefusal('08', {
         minutesAgo: 3,
         verb: 'manage',
-        sender: { kind: 'account', accountId: accountIdSchema.parse('acc-mathilde'), labels: [carried(PROJECT, 'hemma')], personShip: null },
+        sender: { kind: 'account', accountId: accountIdSchema.parse('acc-mathilde'), labels: [carried(PROJECT, 'helix')], personShip: null },
       }),
     ],
   },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText('Account acc-mathilde tried to reach hemma-api.')).toBeVisible();
+    await expect(within(canvasElement).getByText('Account acc-mathilde tried to reach helix-api.')).toBeVisible();
   },
 };
 

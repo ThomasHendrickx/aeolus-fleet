@@ -154,7 +154,7 @@ The stack mirrors your other projects (Next.js, tRPC, Prisma), with the few addi
 | REST for ships | Generated from the ship procedures, with an OpenAPI spec | For ships that are not TypeScript or not MCP-capable |
 | MCP | Official MCP TypeScript SDK, streamable HTTP, tools mapped onto the same procedures. Ship identity per conversation through the crew token argument, never through the connection | Mounted in the server process |
 | Server host | Fastify with the tRPC adapter and WebSocket support | Mature tRPC integration, including subscriptions over WebSocket |
-| Web app | Next.js (App Router), React, shadcn/ui on Base UI, tRPC client with TanStack Query | Same pattern as Hemma; talks only to the server's router |
+| Web app | Next.js (App Router), React, shadcn/ui on Base UI, tRPC client with TanStack Query | Talks only to the server's router |
 | Database access | Prisma with Prisma Migrate | The row-locking claim query and `LISTEN/NOTIFY` are written as typed raw SQL inside the Postgres adapter; the core never sees them |
 | Queue | Own tables with row locks | Deliveries are domain objects with their own states and history; no job library |
 | Validation | Zod schemas in `common` | One schema per message shape for tRPC, REST, MCP and web forms |
@@ -280,7 +280,7 @@ The parts below, plus the gateway in its own repository (decision 0049). The pac
 Layers, not folders (the code shows the folders):
 
 - `core/src/domain`: domain, use cases, ports, per context (`registry`, `messaging`, `identity`, `shared`). Other contexts import a context only through its `public.ts`.
-- `core/src/adapters`: everything that touches a technology, one folder each (Prisma, tRPC, HTTP, CLI, crypto, KMS, telemetry, REST, MCP). Depends on `src/domain`, never the reverse. REST and MCP go through the tRPC router.
+- `core/src/adapters`: everything that touches a technology, one folder each (Prisma, tRPC, HTTP, CLI, crypto, KMS, S3, telemetry, REST, MCP). Depends on `src/domain`, never the reverse. REST and MCP go through the tRPC router.
 - Composition: the server's entry points build the adapters and inject them into the use cases.
 - `console`: reaches the server only through the tRPC router and imports only its type. Shared code (`components/`, `lib/`) never imports a feature, and no feature imports another.
 - Every repository call takes a fleet scope (exception: decision 0007).

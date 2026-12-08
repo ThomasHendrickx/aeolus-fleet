@@ -17,12 +17,12 @@ let argo: ShipCaller;
 let argoId: ShipId;
 let scoutId: ShipId;
 
-const settings = { harness: 'claude-code', workspace: { kind: 'repositories', main: { repository: 'hemma' }, subRepositories: [] }, options: {} };
+const settings = { harness: 'claude-code', workspace: { kind: 'repositories', main: { repository: 'helix' }, subRepositories: [] }, options: {} };
 
 /** A workspace of a main repository and its sub-repositories, each named `r-000` on, three digits. */
 function withSubRepositories(count: number) {
   const subRepositories = Array.from({ length: count }, (_, index) => ({ repository: `r-${String(index).padStart(3, '0')}` }));
-  return { ...settings, workspace: { kind: 'repositories', main: { repository: 'hemma' }, subRepositories } };
+  return { ...settings, workspace: { kind: 'repositories', main: { repository: 'helix' }, subRepositories } };
 }
 
 beforeEach(async () => {
@@ -236,7 +236,7 @@ describe('a crew request refused', () => {
   });
 
   it('refuses a repository named twice among the sub-repositories, naming the field', async () => {
-    const workspace: TrierarchWorkspace = { kind: 'repositories', main: { repository: 'hemma' }, subRepositories: [{ repository: 'skills' }, { repository: 'skills', ref: 'next' }] };
+    const workspace: TrierarchWorkspace = { kind: 'repositories', main: { repository: 'helix' }, subRepositories: [{ repository: 'skills' }, { repository: 'skills', ref: 'next' }] };
 
     await expectRefused(
       { shipId: scoutId, settings: { ...settings, workspace } },
@@ -245,16 +245,16 @@ describe('a crew request refused', () => {
   });
 
   it('refuses the main repository among the sub-repositories, naming the field', async () => {
-    const workspace = { kind: 'repositories', main: { repository: 'hemma' }, subRepositories: [{ repository: 'hemma', ref: 'next' }] };
+    const workspace = { kind: 'repositories', main: { repository: 'helix' }, subRepositories: [{ repository: 'helix', ref: 'next' }] };
 
     await expectRefused(
       { shipId: scoutId, settings: { ...settings, workspace } },
-      { kind: 'CREW_REQUEST_SETTINGS_INVALID', message: 'settings are not valid crew settings: workspace.subRepositories.0.repository: hemma is the main repository, never a sub-repository' },
+      { kind: 'CREW_REQUEST_SETTINGS_INVALID', message: 'settings are not valid crew settings: workspace.subRepositories.0.repository: helix is the main repository, never a sub-repository' },
     );
   });
 
   it('refuses a worktree workspace, the shape a main repository and its sub-repositories replaced', async () => {
-    await expectRefused({ shipId: scoutId, settings: { ...settings, workspace: { kind: 'worktree', repository: 'hemma' } } }, { kind: 'CREW_REQUEST_SETTINGS_INVALID' });
+    await expectRefused({ shipId: scoutId, settings: { ...settings, workspace: { kind: 'worktree', repository: 'helix' } } }, { kind: 'CREW_REQUEST_SETTINGS_INVALID' });
   });
 
   it('refuses settings without a workspace (#809)', async () => {

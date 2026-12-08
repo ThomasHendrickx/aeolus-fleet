@@ -412,8 +412,8 @@ export const SquadronsOn: Story = {
 /** What each story ship carries, by name (canvas Labels, LbOverview). */
 const CARRIED: Readonly<Record<string, ListedShip['labels']>> = {
   'builder-core': [carried(PROJECT, 'aeolus'), carried(AREA, 'backend'), carried(OS, 'macos'), carried(BLUEPRINT, 'aeolus-review')],
-  'builder-web': [carried(PROJECT, 'hemma'), carried(AREA, 'frontend')],
-  planner: [carried(PROJECT, 'hemma')],
+  'builder-web': [carried(PROJECT, 'helix'), carried(AREA, 'frontend')],
+  planner: [carried(PROJECT, 'helix')],
   'release-captain': [carried(COST, 'low')],
   'reviewer-01': [carried(PROJECT, 'aeolus'), carried(AREA, 'review'), carried(OS, 'linux')],
 };

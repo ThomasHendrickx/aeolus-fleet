@@ -107,11 +107,11 @@ describe('paletteItemsOf', () => {
 
   it('finds a squadron by its blueprint, in its own group', () => {
     const items = paletteItemsOf([], {
-      squadrons: [{ id: 'team-a1b2c3', state: 'forming', blueprint: { repository: 'r', name: 'hemma', version: 1, commit: 'c' } }],
+      squadrons: [{ id: 'team-a1b2c3', state: 'forming', blueprint: { repository: 'r', name: 'helix', version: 1, commit: 'c' } }],
       blueprints: [],
     });
 
-    expect(paletteGroups(items, 'hemma').map((group) => [group.key, group.items.length])).toEqual([['squadrons', 1]]);
+    expect(paletteGroups(items, 'helix').map((group) => [group.key, group.items.length])).toEqual([['squadrons', 1]]);
   });
 });
 
@@ -119,7 +119,7 @@ describe("a squadron's actions in the palette", () => {
   const items = paletteItemsOf([], {
     squadrons: [
       { id: 'aeolus-a1b2c3', state: 'sailing', blueprint: { repository: 'r', name: 'aeolus', version: 3, commit: 'c' } },
-      { id: 'hemma-k9m4p2', state: 'forming', blueprint: { repository: 'r', name: 'hemma', version: 2, commit: 'c' } },
+      { id: 'helix-k9m4p2', state: 'forming', blueprint: { repository: 'r', name: 'helix', version: 2, commit: 'c' } },
     ],
     blueprints: [],
   });
@@ -138,7 +138,7 @@ describe("a squadron's actions in the palette", () => {
   });
 
   it('offers none for a squadron that is not Sailing', () => {
-    expect(paletteGroups(items, 'hemma').find((group) => group.key === 'actions')).toBeUndefined();
+    expect(paletteGroups(items, 'helix').find((group) => group.key === 'actions')).toBeUndefined();
   });
 
   it('offers none to a session that may not manage the fleet', () => {

@@ -15,7 +15,7 @@ const meta = {
     state: 'ready',
     offers: OFFERS,
     enabledModels: [],
-    squadrons: ['hemma-feature-63p5sx'],
+    squadrons: ['helix-feature-63p5sx'],
     machineLabels: MACHINE_LABELS,
     isPending: false,
     isOpen: true,
@@ -41,7 +41,7 @@ export const Loading: Story = { args: { state: 'loading' } };
 export const Unreachable: Story = { args: { state: 'unreachable' } };
 export const NoRoom: Story = { args: { check: { kind: 'noRoom', reason: 'no trierarch with room: all 1 that fit are full' } } };
 export const Refused: Story = {
-  args: { check: { kind: 'refused', field: 'workspace', reason: 'no trierarch offering claude-code has repository hemma' }, refusedAt: new Date('2026-10-07T13:32:05Z') },
+  args: { check: { kind: 'refused', field: 'workspace', reason: 'no trierarch offering claude-code has repository helix' }, refusedAt: new Date('2026-10-07T13:32:05Z') },
 };
 export const NoMachines: Story = { args: { offers: [] } };
 export const Requesting: Story = { args: { check: { kind: 'fits' }, isPending: true } };
@@ -59,7 +59,7 @@ const withSubRepositories = (...subRepositories: string[]) => ({ ...SETTINGS, wo
 
 /** A held sub-repository no machine offers: Save is off and the footer names it (docs/design/ship-repositories, board 6). */
 export const SubRepositoryNotOffered: Story = {
-  args: { mode: 'edit', heldSettings: withSubRepositories('hemma', 'aeolus-website'), check: { kind: 'fits' } },
+  args: { mode: 'edit', heldSettings: withSubRepositories('helix', 'aeolus-website'), check: { kind: 'fits' } },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
     await expect(page.getByTestId('request-crew-note')).toHaveTextContent('No machine offers aeolus-website.');
@@ -68,7 +68,7 @@ export const SubRepositoryNotOffered: Story = {
 };
 /** The main repository among the sub-repositories: Save is off and the footer says a repository is named twice (board 7). */
 export const RepositoryNamedTwice: Story = {
-  args: { mode: 'edit', heldSettings: withSubRepositories('hemma', 'aeolus-fleet'), check: { kind: 'fits' } },
+  args: { mode: 'edit', heldSettings: withSubRepositories('helix', 'aeolus-fleet'), check: { kind: 'fits' } },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
     await expect(page.getByTestId('request-crew-note')).toHaveTextContent('A repository is named twice.');
@@ -77,24 +77,24 @@ export const RepositoryNamedTwice: Story = {
 };
 /** Saving settings with sub-repositories: every field off, no × (board 11). */
 export const SavingSubRepositories: Story = {
-  args: { mode: 'edit', heldSettings: withSubRepositories('hemma'), check: { kind: 'fits' }, isPending: true },
+  args: { mode: 'edit', heldSettings: withSubRepositories('helix'), check: { kind: 'fits' }, isPending: true },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
     await expect(page.getByTestId('request-crew-submit')).toHaveTextContent('Saving');
-    await expect(page.queryByRole('button', { name: 'Remove hemma' })).toBeNull();
+    await expect(page.queryByRole('button', { name: 'Remove helix' })).toBeNull();
   },
 };
 /** Refused by the plugin for a sub-repository: the banner and footer as before, the reason under that row (board 12). */
 export const RefusedSubRepository: Story = {
   args: {
     mode: 'edit',
-    heldSettings: withSubRepositories('hemma'),
-    check: { kind: 'refused', field: 'workspace', reason: 'no trierarch offering claude-code has repository hemma' },
+    heldSettings: withSubRepositories('helix'),
+    check: { kind: 'refused', field: 'workspace', reason: 'no trierarch offering claude-code has repository helix' },
     refusedAt: new Date('2026-10-07T13:32:05Z'),
   },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
-    await expect(page.getByTestId('crew-settings-sub-repository-row')).toHaveTextContent('no trierarch offering claude-code has repository hemma');
+    await expect(page.getByTestId('crew-settings-sub-repository-row')).toHaveTextContent('no trierarch offering claude-code has repository helix');
     await expect(page.getByTestId('request-crew-note')).toHaveTextContent('Nothing was requested.');
   },
 };

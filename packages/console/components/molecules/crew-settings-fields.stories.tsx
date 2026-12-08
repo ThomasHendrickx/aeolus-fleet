@@ -9,7 +9,7 @@ import { CrewSettingsFields } from './crew-settings-fields';
 const OFFERS: HarnessOffer[] = [
   {
     harness: 'claude-code',
-    repositories: ['aeolus-fleet', 'aeolus-fleet-trierarch', 'skills', 'hemma'],
+    repositories: ['aeolus-fleet', 'aeolus-fleet-trierarch', 'skills', 'helix'],
     folders: ['notes'],
     options: [{ name: 'model', values: ['claude-opus-5-5', 'claude-sonnet-5'], defaultValue: 'claude-opus-5-5' }],
     mcpServers: ['company-graph', 'jira'],
@@ -51,7 +51,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Plain: Story = {};
-export const WithSquadrons: Story = { args: { squadrons: ['hemma-feature-63p5sx'] } };
+export const WithSquadrons: Story = { args: { squadrons: ['helix-feature-63p5sx'] } };
 
 /** A new request: the first repository as main, at its default branch, none added (board 1 and 9). */
 export const NoSubRepositories: Story = {
@@ -78,11 +78,11 @@ export const OneSubRepository: Story = {
 
 /** Several sub-repositories, branches on some (board 3). */
 export const SeveralSubRepositories: Story = {
-  args: { workspace: repositories({ repository: 'aeolus-fleet', ref: 'design/ship-folder' }, { repository: 'aeolus-fleet-trierarch', ref: 'release/0.9' }, 'skills', 'hemma') },
+  args: { workspace: repositories({ repository: 'aeolus-fleet', ref: 'design/ship-folder' }, { repository: 'aeolus-fleet-trierarch', ref: 'release/0.9' }, 'skills', 'helix') },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('crew-settings-branch')).toHaveValue('design/ship-folder');
-    await expect(canvas.getAllByTestId('crew-settings-sub-repository').map((row) => row.textContent)).toEqual(['aeolus-fleet-trierarch', 'skills', 'hemma']);
+    await expect(canvas.getAllByTestId('crew-settings-sub-repository').map((row) => row.textContent)).toEqual(['aeolus-fleet-trierarch', 'skills', 'helix']);
     await expect(canvas.getByRole('textbox', { name: 'Branch of aeolus-fleet-trierarch' })).toHaveValue('release/0.9');
   },
 };
@@ -93,9 +93,9 @@ export const AddsASubRepository: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(page.getByTestId('crew-settings-sub-repositories-add'));
-    await expect((await page.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['aeolus-fleet-trierarch', 'hemma']);
-    await userEvent.click(page.getByRole('menuitem', { name: 'hemma' }));
-    await expect(page.getAllByTestId('crew-settings-sub-repository').map((row) => row.textContent)).toEqual(['skills', 'hemma']);
+    await expect((await page.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['aeolus-fleet-trierarch', 'helix']);
+    await userEvent.click(page.getByRole('menuitem', { name: 'helix' }));
+    await expect(page.getAllByTestId('crew-settings-sub-repository').map((row) => row.textContent)).toEqual(['skills', 'helix']);
   },
 };
 
@@ -122,7 +122,7 @@ export const RemovesASubRepository: Story = {
 
 /** Every offered repository added: Add sub-repository stays, off, and says why on focus, as Add server does (board 5). */
 export const EveryOfferedAdded: Story = {
-  args: { workspace: repositories('aeolus-fleet', 'aeolus-fleet-trierarch', 'skills', 'hemma') },
+  args: { workspace: repositories('aeolus-fleet', 'aeolus-fleet-trierarch', 'skills', 'helix') },
   play: async ({ canvasElement }) => {
     const add = within(canvasElement).getByTestId('crew-settings-sub-repositories-add');
     await expect(add).toHaveAttribute('aria-disabled', 'true');
@@ -158,7 +158,7 @@ export const MainNotOffered: Story = {
 
 /** Workspace changed to a repository already a sub-repository: the row says it is the main one, nothing fixed silently (board 7). */
 export const Duplicate: Story = {
-  args: { workspace: repositories('hemma', 'skills', 'aeolus-fleet') },
+  args: { workspace: repositories('helix', 'skills', 'aeolus-fleet') },
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(page.getByTestId('crew-settings-workspace'));
@@ -182,7 +182,7 @@ export const FolderPicked: Story = {
 
 /** Saving: every field off and no × (board 11). */
 export const Saving: Story = {
-  args: { workspace: repositories({ repository: 'aeolus-fleet', ref: 'design/ship-folder' }, { repository: 'aeolus-fleet-trierarch', ref: 'release/0.9' }, 'skills', 'hemma'), isDisabled: true },
+  args: { workspace: repositories({ repository: 'aeolus-fleet', ref: 'design/ship-folder' }, { repository: 'aeolus-fleet-trierarch', ref: 'release/0.9' }, 'skills', 'helix'), isDisabled: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('crew-settings-branch')).toBeDisabled();

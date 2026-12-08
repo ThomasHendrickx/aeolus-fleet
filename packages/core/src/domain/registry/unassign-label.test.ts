@@ -26,11 +26,11 @@ beforeEach(async () => {
   pluginId = plugin.shipId;
   ({ shipId: builderId } = unwrap(await registry.commissionShip(plugin, { idempotencyKey: newKey(), name: 'builder', type: 'implementer' })));
   unwrap(await registry.defineLabel(plugin, { key: 'os', values: ['macos', 'linux'] }));
-  unwrap(await registry.defineLabel(plugin, { key: 'project', values: ['hemma'] }));
+  unwrap(await registry.defineLabel(plugin, { key: 'project', values: ['helix'] }));
   macos = valueIdOf(core, { key: 'os', value: 'macos' });
   unwrap(await registry.assignLabel(plugin, { shipId: builderId, valueId: macos }));
   unwrap(await registry.assignLabel(plugin, { shipId: builderId, valueId: valueIdOf(core, { key: 'os', value: 'linux' }) }));
-  unwrap(await registry.assignLabel(plugin, { shipId: builderId, valueId: valueIdOf(core, { key: 'project', value: 'hemma' }) }));
+  unwrap(await registry.assignLabel(plugin, { shipId: builderId, valueId: valueIdOf(core, { key: 'project', value: 'helix' }) }));
   core.clock.advance(60_000);
   core.state.events.length = 0;
 });
@@ -39,7 +39,7 @@ describe('unassigning a label', () => {
   it('lets its owner take one value off a ship, which keeps its other values', async () => {
     await expect(registry.unassignLabel(plugin, { shipId: builderId, valueId: macos })).resolves.toEqual({ isOk: true, value: undefined });
 
-    expect(carriedText(core, builderId)).toEqual(['os=linux', 'project=hemma']);
+    expect(carriedText(core, builderId)).toEqual(['os=linux', 'project=helix']);
   });
 
   it('writes LabelUnassigned, caused by the owner, naming the ship, with the label and the value it carried, ids and text', async () => {
@@ -71,7 +71,7 @@ describe('unassigning a label', () => {
       isOk: false,
       error: { kind: 'NOT_THE_LABEL_OWNER', message: 'The label os is owned by trierarch-plugin: only its owner unassigns it' },
     });
-    expect(carriedText(core, builderId)).toEqual(['os=linux', 'os=macos', 'project=hemma']);
+    expect(carriedText(core, builderId)).toEqual(['os=linux', 'os=macos', 'project=helix']);
   });
 
   it('refuses a ship it neither is nor commissioned, which keeps the value it carries from before (decision 0046)', async () => {
@@ -89,7 +89,7 @@ describe('unassigning a label', () => {
   it("lets argo, which holds labels:any, take another owner's value off a ship (decision 0053)", async () => {
     unwrap(await registry.unassignLabel(argo, { shipId: builderId, valueId: macos }));
 
-    expect(carriedText(core, builderId)).toEqual(['os=linux', 'project=hemma']);
+    expect(carriedText(core, builderId)).toEqual(['os=linux', 'project=helix']);
   });
 
   it('lets argo take a value of a label argo owns off any ship (decision 0046)', async () => {

@@ -118,6 +118,14 @@ Defined in `@aeolus-fleet/common`, checked by core on every call and by the clie
 | 5 s | A call to the installation's KMS | [kms/aws-kms-key-vault.ts](../packages/core/src/adapters/kms/aws-kms-key-vault.ts) `DEFAULT_REQUEST_TIMEOUT_MS` | [0068](decisions/0068-sealed-fleets.md) |
 | 30 s | A call to a company key during recovery | [kms/company-key-vault.ts](../packages/core/src/adapters/kms/company-key-vault.ts) `RECOVERY_REQUEST_TIMEOUT_MS` | [0068](decisions/0068-sealed-fleets.md) |
 
+### Media
+
+| Value | What it guards | Set in | Behind |
+| --- | --- | --- | --- |
+| 10 s | How long the media store may take to take a connection, and to answer a delete or a read up to its first byte | [s3/s3-media-store.ts](../packages/core/src/adapters/s3/s3-media-store.ts) `DEFAULT_REQUEST_TIMEOUT_MS` | [0076](decisions/0076-media.md) |
+| 30 s | How long a connection to the media store may stand still while a write or a read is under way | [s3/s3-media-store.ts](../packages/core/src/adapters/s3/s3-media-store.ts) `DEFAULT_STALL_TIMEOUT_MS` | [0076](decisions/0076-media.md) |
+| 8 objects | The objects one delete removes from the media store at a time | [s3/s3-media-store.ts](../packages/core/src/adapters/s3/s3-media-store.ts) `DELETES_AT_ONCE` | [0076](decisions/0076-media.md) |
+
 ### Reads
 
 | Value | What it guards | Set in | Behind |

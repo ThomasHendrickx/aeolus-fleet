@@ -26,20 +26,20 @@ describe('installationFleetsCreateInputSchema with a viewer ship', () => {
 
 describe('installationFleetsCreateInputSchema', () => {
   it('takes a request id, a fleet name and the operator email, dropping whitespace around the email', () => {
-    expect(installationFleetsCreateInputSchema.parse({ requestId: 'signup-42', name: 'hemma', operatorEmail: ' thomas@example.com ' })).toEqual({
+    expect(installationFleetsCreateInputSchema.parse({ requestId: 'signup-42', name: 'helix', operatorEmail: ' thomas@example.com ' })).toEqual({
       requestId: 'signup-42',
-      name: 'hemma',
+      name: 'helix',
       operatorEmail: 'thomas@example.com',
     });
   });
 
   it.each([
-    ['a missing request id', { name: 'hemma', operatorEmail: 'thomas@example.com' }],
-    ['an empty request id', { requestId: '', name: 'hemma', operatorEmail: 'thomas@example.com' }],
-    ['a request id over 256 characters', { requestId: 'r'.repeat(257), name: 'hemma', operatorEmail: 'thomas@example.com' }],
-    ['a missing email', { requestId: 'signup-42', name: 'hemma' }],
-    ['an email over 254 characters', { requestId: 'signup-42', name: 'hemma', operatorEmail: `${'a'.repeat(243)}@example.com` }],
-    ['a password: hosted operators have none', { requestId: 'signup-42', name: 'hemma', operatorEmail: 'thomas@example.com', password: 'secret' }],
+    ['a missing request id', { name: 'helix', operatorEmail: 'thomas@example.com' }],
+    ['an empty request id', { requestId: '', name: 'helix', operatorEmail: 'thomas@example.com' }],
+    ['a request id over 256 characters', { requestId: 'r'.repeat(257), name: 'helix', operatorEmail: 'thomas@example.com' }],
+    ['a missing email', { requestId: 'signup-42', name: 'helix' }],
+    ['an email over 254 characters', { requestId: 'signup-42', name: 'helix', operatorEmail: `${'a'.repeat(243)}@example.com` }],
+    ['a password: hosted operators have none', { requestId: 'signup-42', name: 'helix', operatorEmail: 'thomas@example.com', password: 'secret' }],
   ])('refuses %s', (_case, input) => {
     expect(installationFleetsCreateInputSchema.safeParse(input).success).toBe(false);
   });
@@ -56,7 +56,7 @@ describe('installationFleetsCreateOutputSchema', () => {
 describe('installationFleetSchema', () => {
   const fleet = {
     fleetId: newId('fleet'),
-    name: 'hemma',
+    name: 'helix',
     operatorEmail: 'thomas@example.com',
     createdAt: '2026-10-04T12:00:00.000Z',
     shipCount: 3,

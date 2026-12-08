@@ -29,11 +29,11 @@ function aLabel(definition: { key: string; values: string[]; shipCounts?: { labe
   };
 }
 
-// builder carries project=hemma and writer project=aeolus; the retired ship's project=hemma is not counted.
-const PROJECT = aLabel({ key: 'project', values: ['aeolus', 'hemma'], shipCounts: { label: 2, values: [1, 1] } }, ARGO);
+// builder carries project=helix and writer project=aeolus; the retired ship's project=helix is not counted.
+const PROJECT = aLabel({ key: 'project', values: ['aeolus', 'helix'], shipCounts: { label: 2, values: [1, 1] } }, ARGO);
 const AREA = aLabel({ key: 'area', values: ['backend', 'docs'] }, ARGO);
 const OS = aLabel({ key: 'os', values: ['macos', 'linux'] }, PLUGIN);
-const BLUEPRINT = aLabel({ key: 'blueprint', values: ['hemma-feature'] }, SQUADRONS);
+const BLUEPRINT = aLabel({ key: 'blueprint', values: ['helix-feature'] }, SQUADRONS);
 const COST = aLabel({ key: 'cost', values: ['low'] }, ORCHESTRATOR);
 const LABELS = [PROJECT, AREA, OS, BLUEPRINT, COST];
 
@@ -60,7 +60,7 @@ describe('chipsOf', () => {
 
     expect(chipsOf(BUILDER, context).map((chip) => [`${chip.key}=${chip.value}`, chip.mark])).toEqual([
       ['area=backend', 'none'],
-      ['project=hemma', 'none'],
+      ['project=helix', 'none'],
       ['os=macos', 'trierarch-plugin'],
     ]);
   });
@@ -87,7 +87,7 @@ describe('chipsOf', () => {
 
 describe('chipTitleOf', () => {
   it('names you as the owner of your own label', () => {
-    expect(chipTitleOf({ key: 'project', value: 'hemma', mark: 'none', ownerName: 'argo' })).toBe('project: hemma, by you');
+    expect(chipTitleOf({ key: 'project', value: 'helix', mark: 'none', ownerName: 'argo' })).toBe('project: helix, by you');
   });
 
   it('names the owner of another ship’s label', () => {
@@ -147,7 +147,7 @@ describe('filterGroupsOf', () => {
 
     expect(yours?.keys.find((key) => key.key === 'project')?.values.map((value) => [value.value, value.shipCount])).toEqual([
       ['aeolus', 1],
-      ['hemma', 1],
+      ['helix', 1],
     ]);
   });
 
@@ -165,7 +165,7 @@ describe('pickedChips', () => {
   it('names each value picked, in the order picked', () => {
     const context = labelContextOf(LABELS, { ships: SHIPS, isOperator: true });
 
-    expect(pickedChips([valueId(PROJECT, 1), valueId(AREA, 0)], context).map((chip) => `${chip.key}=${chip.value}`)).toEqual(['project=hemma', 'area=backend']);
+    expect(pickedChips([valueId(PROJECT, 1), valueId(AREA, 0)], context).map((chip) => `${chip.key}=${chip.value}`)).toEqual(['project=helix', 'area=backend']);
   });
 
   it('leaves out a value no label has any more', () => {
@@ -193,17 +193,17 @@ describe('labelRowsOf', () => {
       shipCount: 2,
       values: [
         { value: 'aeolus', shipCount: 1 },
-        { value: 'hemma', shipCount: 1 },
+        { value: 'helix', shipCount: 1 },
       ],
     });
   });
 });
 
 describe('matchesLabelQuery', () => {
-  const row = { key: 'project', values: [{ valueId: valueId(PROJECT, 1), value: 'hemma', shipCount: 1 }] };
+  const row = { key: 'project', values: [{ valueId: valueId(PROJECT, 1), value: 'helix', shipCount: 1 }] };
 
   it('matches the key or a value, ignoring case', () => {
-    expect([matchesLabelQuery(row, 'PROJ'), matchesLabelQuery(row, 'hem'), matchesLabelQuery(row, ' ')]).toEqual([true, true, true]);
+    expect([matchesLabelQuery(row, 'PROJ'), matchesLabelQuery(row, 'hel'), matchesLabelQuery(row, ' ')]).toEqual([true, true, true]);
   });
 
   it('misses text in neither', () => {
@@ -283,7 +283,7 @@ describe('retiredLabelsOf', () => {
   const context = labelContextOf(LABELS, { ships: SHIPS, isOperator: true });
 
   it('names the values a ship carries', () => {
-    expect(retiredLabelsOf(BUILDER, context)).toEqual({ carried: ['os=macos', 'project=hemma', 'area=backend'] });
+    expect(retiredLabelsOf(BUILDER, context)).toEqual({ carried: ['os=macos', 'project=helix', 'area=backend'] });
   });
 
   it('counts the ships that carry each label an owner owns, as fleet.labels counts them', () => {

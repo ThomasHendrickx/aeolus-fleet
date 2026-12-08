@@ -71,13 +71,13 @@ describe('withWorkspaces', () => {
     const writer = spot('docs-writer');
     const settings = new Map<string, CrewSettings | null>([
       [builder.shipId, { harness: 'claude-code', workspace: { kind: 'repositories', main: { repository: 'aeolus-fleet' }, subRepositories: [] }, options: {} }],
-      [triage.shipId, { harness: 'claude-code', workspace: { kind: 'repositories', main: { repository: 'aeolus-fleet', ref: 'main' }, subRepositories: [{ repository: 'skills', ref: 'v1' }, { repository: 'hemma' }] }, options: {} }],
+      [triage.shipId, { harness: 'claude-code', workspace: { kind: 'repositories', main: { repository: 'aeolus-fleet', ref: 'main' }, subRepositories: [{ repository: 'skills', ref: 'v1' }, { repository: 'helix' }] }, options: {} }],
       [writer.shipId, { harness: 'claude-code', workspace: { kind: 'folder', name: 'notes' }, options: {} }],
     ]);
 
     expect(withWorkspaces([builder, triage, writer], settings).map((each) => each.workspace)).toEqual([
       { kind: 'repositories', main: 'aeolus-fleet', subRepositories: [] },
-      { kind: 'repositories', main: 'aeolus-fleet', subRepositories: ['skills', 'hemma'] },
+      { kind: 'repositories', main: 'aeolus-fleet', subRepositories: ['skills', 'helix'] },
       { kind: 'folder', name: 'notes' },
     ]);
   });

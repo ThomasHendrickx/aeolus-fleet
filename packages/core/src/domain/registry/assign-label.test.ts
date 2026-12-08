@@ -165,7 +165,7 @@ describe('assigning a label', () => {
   });
 
   describe('at the most labels a ship carries', () => {
-    let hemma: LabelValueId;
+    let helix: LabelValueId;
 
     beforeEach(async () => {
       const values = Array.from({ length: 19 }, (_, index) => `v${String(index)}`);
@@ -173,8 +173,8 @@ describe('assigning a label', () => {
       for (const value of values) {
         unwrap(await registry.assignLabel(plugin, { shipId: builderId, valueId: valueIdOf(core, { key: 'many', value }) }));
       }
-      unwrap(await registry.defineLabel(plugin, { key: 'project', values: ['hemma'] }));
-      hemma = valueIdOf(core, { key: 'project', value: 'hemma' });
+      unwrap(await registry.defineLabel(plugin, { key: 'project', values: ['helix'] }));
+      helix = valueIdOf(core, { key: 'project', value: 'helix' });
     });
 
     it('takes a twentieth value', async () => {
@@ -186,7 +186,7 @@ describe('assigning a label', () => {
     it('refuses a twenty-first, naming the limits decision', async () => {
       unwrap(await registry.assignLabel(plugin, { shipId: builderId, valueId: macos }));
 
-      const refused = refusalOf(await registry.assignLabel(plugin, { shipId: builderId, valueId: hemma }));
+      const refused = refusalOf(await registry.assignLabel(plugin, { shipId: builderId, valueId: helix }));
 
       expect(refused.kind).toBe('SHIP_LABEL_LIMIT_REACHED');
       expect(refused.message).toContain('decision 0031');
