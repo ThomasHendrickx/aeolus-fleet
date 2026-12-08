@@ -144,7 +144,7 @@ A fixed limit in core, as 256 KB is for a payload: it protects the server that c
 
 **Pick 2.** It covers every image and document without the machinery large video needs (L13, L14).
 
-**Answer:** open.
+**Answer:** 2 (8 Dec, card `e997d136`, through orchestrator-1).
 
 ### M8 Which types
 
@@ -153,7 +153,7 @@ A fixed limit in core, as 256 KB is for a payload: it protects the server that c
 
 **Pick 1.** Core stays content-blind, as for payloads (L5); images first is what the clients build.
 
-**Answer:** open.
+**Answer:** 1 (8 Dec, card `3b3d9425`, through orchestrator-1).
 
 ### M9 A fleet's storage limit
 
