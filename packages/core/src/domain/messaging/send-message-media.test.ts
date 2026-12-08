@@ -1,7 +1,7 @@
 import type { FleetId, MediaId, MessageId, ShipId } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { agentCaller, crewAboard, hostedFleet, initialiseFleet, messagingUseCases, operatorCaller, registryUseCases, SESSION_MODEL } from '../../../test/support/core-fixtures.js';
+import { agentCaller, crewAboard, hostedFleet, historyUseCases, initialiseFleet, messagingUseCases, operatorCaller, registryUseCases, SESSION_MODEL } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { valueIdOf } from '../../../test/support/label-fixtures.js';
 import { inChunks, someBytes } from '../../../test/support/media-bytes.js';
@@ -289,6 +289,7 @@ describe('a question and a step naming media (decision 0076, R6, scenario 18)', 
     const payload = core.state.messages.find((held) => held.id === messageId)?.payload;
     expect(typeof payload === 'string' ? JSON.parse(payload) : payload).toEqual(question);
     expect(namesOf(messageId)).toEqual([{ mediaId: mockup, place: 1 }]);
+    expect(unwrap(await historyUseCases(core).readMessage(argo, { messageId }))).toMatchObject({ media: [{ id: mockup, name: 'board.png', contentType: 'image/png', bytes: 10 }] });
     expect(core.state.events.find((event) => event.type === 'MessageAccepted' && event.messageId === messageId)?.details).toMatchObject({ media: mockup });
   });
 
