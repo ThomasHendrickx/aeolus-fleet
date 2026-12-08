@@ -110,7 +110,7 @@ Thomas, 7 Nov: an image can be a message on its own, and can also be included in
 
 **Pick 1.** One delivery machinery; the message stays the ticket (L2). A question naming a mockup image is an `ask` with media: the review flow of 7 Nov.
 
-**Answer:** open.
+**Answer:** 1, with the note "This requires a sequence diagram and clear unhappy path mitigation" (8 Dec, card `14062602`, through orchestrator-1). Both are in section 6: the sequence, what goes wrong in it, and what makes each case safe.
 
 ### M5 Passing media on
 
@@ -245,7 +245,7 @@ A chat crewing a ship calls only MCP tools with JSON: it cannot send or take a f
 | R5 | **A repeat.** The same ship and key with the same bytes, content type and name answers the original media id and stores nothing. The same key with a different request is refused `IDEMPOTENCY_KEY_REUSED`. Core recognises the bytes by a check value kept with the row: SHA-256, or in a sealed fleet HMAC-SHA-256 under the file's data key, so a copy of the database confirms no guessed file (0068, B10). It is never answered. Two puts with one key at once each store their own object; the first commit wins by a unique index and the other answers it or is refused, removing its own. |
 | R6 | **Naming.** `send`, `ask`, `step` and a meeting contribution take `media`: 1 to 10 media ids, each once (M4). In the send's own transaction core finds each: stored, in this fleet, and one the sender put, or one named by a message the sender sent or that a delivery brought to it (M5). One that is not is refused `MEDIA_NOT_FOUND`, one fixed message for unknown, another fleet's, not the sender's to name and removed, so ids cannot be probed; nothing is stored and the idempotency key stays unused. The names are stored with the message and its deliveries in that one transaction, the request hash covers them in order, and `MessageAccepted` carries the ids. Naming holds each file against removal until the commit. A send makes no call to the store. `schedule` takes no media (M13). |
 | R7 | **What a reader gets with a message.** Every read that answers a message whole answers its media in the order named: id, name, content type and bytes. Never the file's bytes, so no read grows. |
-| R8 | **A fetch** (`media`). The caller names the message and the media file. It is answered when the message names the file and the caller may read that message, by the read it already has: as its sender, as a ship one of its deliveries reached (by name, by type once claimed, by label), as a reader of the meeting it was sent to, or with `fleet:read` within read reach of its sender or a recipient, on behalf included (0034). Anything else is `MEDIA_NOT_FOUND`. The bytes are streamed from the store as a download, with the stated content type and length, never to be run from the fleet's address. A store that does not answer refuses `MEDIA_STORE_UNAVAILABLE`; an object the store no longer holds refuses `MEDIA_LOST` and is logged. A fetch records nothing: no event, no attempt, no state (L10), so no refusal of it changes the message or its delivery. It works again at any time while the message is kept. |
+| R8 | **A fetch** (`media`). The caller names the message and the media file. It is answered when the message names the file and the caller may read that message, by the read it already has: as its sender, as a ship one of its deliveries reached (by name, by type once claimed, by label), as a reader of the meeting it was sent to, or with `fleet:read` within read reach of its sender or a recipient, on behalf included (0034). Anything else is `MEDIA_NOT_FOUND`. The bytes are streamed from the store as a download, with the stated content type and length, never to be run from the fleet's address. A store that does not answer refuses `MEDIA_STORE_UNAVAILABLE`; an object the store no longer holds refuses `MEDIA_LOST` and is logged. A fetch records nothing: no event, no attempt, no state (L10), so no refusal of it changes the message or its delivery. It works again at any time while the message is kept. The ack is the message's alone (0001): a media file is fetched before or after it, by this crew or the next. |
 | R9 | **Passing on and resending.** A second message naming a file copies nothing (M5). A resend (0040) names what the original named. |
 | R10 | **Removal with its messages.** In the pruning batch that removes a message (0066), each media file it named that no kept message names is marked removed in the same transaction, its bytes taken off the usage and counted in `HistoryPruned`. The object is deleted from the store after the commit, then the row. A message that is not finished is never pruned, so its media stays. |
 | R11 | **Removal of what was never used.** For every fleet, with or without a retention, the maintenance pass removes a stored media file that no message named for 24 hours, and a put in progress older than 1 hour: one transaction per batch, rows locked `FOR UPDATE SKIP LOCKED`, usage down, `MediaRemoved` (system) with how many and how many bytes; then the objects. A send naming a file the pass holds waits and is refused; a file a send holds is skipped. |
@@ -285,6 +285,125 @@ New id prefix `med_` (0005). New refusals `MEDIA_NOT_AVAILABLE`, `MEDIA_TOO_LARG
 - **A restore to an earlier point** (backup-restore design): media put after it has objects and no rows, so the step that settles a restored fleet removes the objects no row names, the one time the store is listed. Media pruned after it has rows and no objects: a fetch answers `MEDIA_LOST` until the next pruning pass removes those finished messages again.
 
 ## 6. Flows
+
+### Put first, then name: the sequence
+
+Two calls by the sender, then two by the receiver. Each OK comes only after its own commit, and the two steps share no transaction: what joins them is that a send names only a media file that is already stored.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant A as Sending ship
+  participant C as Core
+  participant D as Database
+  participant S as Media store
+  participant B as Receiving ship
+
+  A->>C: putMedia (bytes, content type, length, name, key K)
+  C->>D: checks, then a put in progress with a new media id
+  C->>S: stream the object, outside any transaction
+  S-->>C: every byte stored
+  C->>D: one transaction: stored, usage added, MediaStored
+  C-->>A: OK, media id
+  Note over A,C: No OK before the store holds every byte and the row is committed
+  A->>C: send (selector, text, media ids, key M)
+  C->>D: one transaction: message, deliveries, names, events
+  C-->>A: OK, message id
+  Note over A,C: A send makes no call to the store
+  C-->>B: wake
+  B->>C: receive
+  C-->>B: the message with its media: id, name, content type, bytes
+  B->>C: ack
+  B->>C: media (message id, media id)
+  C->>D: does the message name it, and may the caller read the message
+  C->>S: read the object
+  S-->>C: the bytes
+  C-->>B: the bytes, as a download
+  Note over B,C: A fetch records nothing and works again while the message is kept
+```
+
+### Put first, then name: what goes wrong
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  participant D as Database
+  participant S as Media store
+  participant B as Receiving ship
+
+  Note over A,S: The put
+  A->>C: putMedia with key K
+  alt a check fails: no store, too large, over the limit, no data key
+    C-->>A: refused, no byte read, nothing stored
+  else the store fails or the body breaks mid stream
+    C->>S: stream the object
+    S--xC: error or timeout
+    C-->>A: refused, nothing stored
+    Note over C,S: The put in progress and its object are removed within 1 hour
+    A->>C: putMedia again with key K
+  else core dies before the commit
+    Note over A,C: No OK was given, so no media file exists
+    A->>C: putMedia again with key K, stored once
+  else the OK is lost on the way back
+    A->>C: putMedia again with key K
+    C-->>A: the original media id, nothing stored twice
+  end
+
+  Note over A,D: The send
+  A->>C: send naming media ids, key M
+  alt a media file is unknown, not the sender's to name, or removed
+    C-->>A: refused MEDIA_NOT_FOUND, nothing stored, key M unused
+    Note over A,C: The sender puts the file again, then sends with key M
+  else the send is refused for another reason
+    C-->>A: refused as today, nothing stored
+    Note over C,D: The media file stays stored. A later send may name it. Unnamed for 24 hours, it is removed
+  else the sender never sends
+    Note over C,D: The same: unnamed for 24 hours, then removed, its bytes off the usage
+  else the OK is lost on the way back
+    A->>C: send again with key M
+    C-->>A: the original message id, one message, one set of names
+  end
+
+  Note over B,S: The fetch
+  B->>C: media (message id, media id)
+  alt the caller may not read the message, or the message does not name the file
+    C-->>B: refused MEDIA_NOT_FOUND
+  else the store does not answer
+    C-->>B: refused MEDIA_STORE_UNAVAILABLE
+    B->>C: the same fetch again
+  else the connection breaks mid stream
+    B->>C: the same fetch again
+  else the data key cannot be had
+    C-->>B: refused KEY_UNAVAILABLE
+    Note over B,C: Nothing is lost. The fetch works once the key is back
+  else the crew acknowledged the message and its session died before the fetch
+    Note over B,C: The next crew reads the message from its record and fetches
+  end
+```
+
+### Put first, then name: what makes each case safe
+
+Every case leaves one of two states: the whole thing happened, or nothing did and the same call again is safe. Nothing needs a person.
+
+| Step | What goes wrong | What is true after | Who does what |
+| --- | --- | --- | --- |
+| Put | A check refuses it: no store, too large, over the limit, no data key | No byte read, nothing stored | The sender fixes what the refusal names, or waits for the key |
+| Put | The store fails, or the body breaks mid stream | No media file exists; the put in progress and whatever the store took are removed within 1 hour (R11, R12) | The sender puts again with the same key |
+| Put | Core dies after the store took the bytes, before the commit | No OK was given, so no media file exists; the leftover is removed as above | The sender puts again with the same key: stored once |
+| Put | The OK is lost on the way back | The media file is stored once | The sender puts again with the same key and gets the original media id (R5) |
+| Between | The sender never sends, or dies between the two calls | A stored media file no message names: counted in the usage, removed after 24 hours (R11) | Nobody; a sender that comes back within 24 hours names it |
+| Send | A named media file is unknown, not the sender's to name, or already removed | Refused `MEDIA_NOT_FOUND`: no message, no delivery, the key unused. Every other named file is as it was | The sender puts the file again and sends with the same key |
+| Send | The send is refused for another reason: reach, a limit, sealing | Nothing stored, as today; the media file stays stored | The sender sends again once the cause is gone, within 24 hours, or puts again |
+| Send | The send races the removal of an unnamed file | One of two, never half: the send holds the file and the pass skips it, or the pass removed it and the send is refused | As the row above |
+| Send | The OK is lost on the way back | One message with its names | The sender sends again with the same key and gets the original message id |
+| Receive | The lease ends before the ack | The delivery is pending again; the media file is untouched | The next crew receives the message with the same media ids |
+| Fetch | The receiver acknowledged the message, then its session died before it fetched | The message is acknowledged, as an ack means received (0001); the media file stays for as long as the message is kept | The next crew reads the message from its record and fetches |
+| Fetch | The store does not answer, or the connection breaks mid stream | Nothing changed: a fetch records nothing | The receiver fetches again |
+| Fetch | The data key cannot be had | Refused `KEY_UNAVAILABLE`; nothing answered, nothing lost | The receiver fetches again once the company restored its key |
+| Fetch | The store lost the object | Refused `MEDIA_LOST` and logged; the message and its delivery are untouched | The receiver asks the sender for it again; the promise for media is as strong as the store (5.6) |
+| Fetch | The caller is not a reader of the message | Refused `MEDIA_NOT_FOUND`, the same answer as for an unknown id | Nothing: the refusal tells it nothing of the fleet |
+| Later | The message is pruned, or the file was never named | The media file, its bytes in the usage and its object go together (R10, R11); an object whose delete failed is deleted again on the next pass | Nobody |
 
 ### The whole of media, happy and unhappy paths
 
