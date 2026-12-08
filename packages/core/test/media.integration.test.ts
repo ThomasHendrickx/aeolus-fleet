@@ -4,7 +4,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 
 import { CreateBucketCommand, GetObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
-import { createIdGenerator, idSchema, MEDIA_FILE_MAX_BYTES } from '@aeolus-fleet/common';
+import { createIdGenerator, idSchema, MEDIA_FILE_MAX_BYTES, type MediaMetadata } from '@aeolus-fleet/common';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -22,6 +22,13 @@ import { createPutMedia, type MediaToPut } from '../src/domain/messaging/put-med
 import { UNDELIVERABLE_AT_ATTEMPT } from '../src/domain/messaging/delivery.js';
 import { createResendDelivery } from '../src/domain/messaging/resend-delivery.js';
 import { createSendMessage } from '../src/domain/messaging/send-message.js';
+import { createReceiveDeliveries } from '../src/domain/messaging/receive-deliveries.js';
+import { createPushReceiveDeliveries } from '../src/domain/messaging/push-receive-deliveries.js';
+import { createReadRecord } from '../src/domain/messaging/read-record.js';
+import { createReadExchange } from '../src/domain/messaging/read-exchange.js';
+import { createReadMeeting } from '../src/domain/messaging/read-meeting.js';
+import { readCall } from '../src/domain/messaging/call-round.js';
+import { heldForList } from '../src/domain/messaging/data-keys.js';
 import { createReadReachOf } from '../src/domain/registry/read-reach.js';
 import { createTurnOnSealing } from '../src/domain/messaging/turn-on-sealing.js';
 import { aesGcmPayloadSealer } from '../src/adapters/crypto/payload-sealer.js';
@@ -663,16 +670,40 @@ describe('a send that names media on Postgres (decision 0076, R6, scenarios 11 a
       expect(names.get(first)).toEqual(metadata);
       expect(names.get(second)).toEqual(metadata.slice(1));
       expect(statements).toHaveLength(1);
-      const [statement] = statements;
-      if (statement === undefined) return;
-      expect(statement.query).toContain('fleet_id');
-      expect(await assertIndexedPlan(core.prisma, statement)).not.toContain('Seq Scan');
+      const uow = createPrismaUnitOfWork(client);
+      const deps = { uow, clock: core.clock, ids: createIdGenerator(), sealing: unsealedFleetsOnly };
+      const readMedia = (items: readonly { messageId: string; media?: MediaMetadata[] }[]) => {
+        expect(items.find((item) => item.messageId === first)?.media).toEqual(metadata);
+        expect(items.find((item) => item.messageId === second)?.media).toEqual(metadata.slice(1));
+      };
+      readMedia(unwrap(await createReceiveDeliveries(deps)(lookout, { max: 2 })).deliveries);
+      readMedia(unwrap(await createReadRecord(deps)(lookout, { limit: 20 })).items);
+      readMedia(unwrap(await createReadExchange(deps)(lookout, { otherShipId: author.shipId, limit: 20 })).items);
+      readMedia(unwrap(await createPushReceiveDeliveries(deps)(lookout, { max: 2 })).deliveries);
+
+      const { meetingId } = unwrap(await core.useCases.openMeeting(author, { ships: [{ shipId: lookout.shipId }], idempotencyKey: newKey(), model: MODEL }));
+      const { callId } = unwrap(await core.useCases.openCall(author, { meetingId, question: 'Which board?', excludedShipIds: [author.shipId], idempotencyKey: newKey(), model: MODEL }));
+      const { messageId: answerId } = unwrap(await core.useCases.sendMessage(lookout, { selector: { kind: 'meeting', meetingId }, callId, payload: 'This one', media: [board], idempotencyKey: newKey(), model: MODEL }));
+      const meeting = unwrap(await createReadMeeting(deps)(author, { meetingId, limit: 20 }));
+      expect(meeting.contributions.items.find((item) => item.messageId === answerId)?.media).toEqual(metadata.slice(1));
+      expect(meeting.call?.answers.find((item) => item.messageId === answerId)?.media).toEqual(metadata.slice(1));
+      const held = await heldForList({ fleetId: author.fleetId, sealing: unsealedFleetsOnly }, []);
+      const round = unwrap(await uow.run(async (tx) => {
+        const call = await tx.meetings.findCall(author.fleetId, { meetingId, callId });
+        if (call === undefined) throw new Error('The call was not stored');
+        return readCall({ tx, held }, call);
+      }));
+      expect(round.answers.find((item) => item.messageId === answerId)?.media).toEqual(metadata.slice(1));
+
+      // One statement per delivery page or exchange, one each for a meeting's contributions and answers, and one for the round itself.
+      expect(statements).toHaveLength(8);
+      for (const statement of statements) {
+        expect(statement.query).toContain('fleet_id');
+        expect(await assertIndexedPlan(core.prisma, statement)).not.toContain('Seq Scan');
+      }
     } finally {
       await client.$disconnect();
     }
-    const received = unwrap(await core.useCases.receiveDeliveries(lookout, { max: 2 }));
-    expect(received.deliveries.find((delivery) => delivery.messageId === first)?.media).toEqual(metadata);
-    expect(received.deliveries.find((delivery) => delivery.messageId === second)?.media).toEqual(metadata.slice(1));
   });
 
   it('resends an undeliverable delivery naming what the original named, reading and writing the names through their indexes (R9)', async () => {
