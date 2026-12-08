@@ -137,15 +137,25 @@ describe('the approved trierarch-kind screens', () => {
       const doesHarbourFit = await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth');
       await tileOf(page, 'mac-studio').click();
       await page.getByRole('heading', { name: 'mac-studio', exact: true }).waitFor();
-      viewports.push({
-        width,
-        doesHarbourFit,
+      // The header holds its kind, type and Ping; its crew request and how its deliveries reach it are on the Setup tab.
+      const header = {
         doDetailsFit: await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'),
         kind: await page.getByText('Kind: Trierarch', { exact: true }).innerText(),
         type: await page.getByText('trierarch', { exact: true }).count(),
-        crewRequest: await page.getByRole('region', { name: 'Crew request', exact: true }).filter({ hasText: 'No crew request.' }).count(),
         ping: await page.getByRole('button', { name: 'Ping', exact: true }).count(),
-        delivery: await page.getByText('Delivery', { exact: true }).count(),
+      };
+      await page.getByTestId('ship-tab-setup').click();
+      const crewRequest = page.getByRole('region', { name: 'Crew request', exact: true });
+      await crewRequest.waitFor();
+      viewports.push({
+        width,
+        doesHarbourFit,
+        doDetailsFit: header.doDetailsFit && (await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')),
+        kind: header.kind,
+        type: header.type,
+        crewRequest: await crewRequest.filter({ hasText: 'No crew request.' }).count(),
+        ping: header.ping,
+        delivery: await crewRequest.getByText('Delivery', { exact: true }).count(),
       });
       if (width === 1440) await capture(page, { screen: 'details', theme });
       await page.goto('/');
