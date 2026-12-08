@@ -123,6 +123,8 @@ const ERROR_CODES: Record<DomainErrorKind, TRPCError['code']> = {
   // The server has no media store: it takes no media, and nothing else changes (decision 0076).
   MEDIA_NOT_AVAILABLE: 'NOT_IMPLEMENTED',
   MEDIA_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
+  // The fleet's media storage limit, as its other limits (decision 0076).
+  MEDIA_STORAGE_LIMIT: 'FORBIDDEN',
   // The media store refused or did not answer: nothing was stored, and the same call again may pass (decision 0076).
   MEDIA_STORE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
   MEDIA_LENGTH_MISMATCH: 'BAD_REQUEST',
@@ -293,6 +295,7 @@ const SHIP_REFUSAL_CODES = [
   'PLUGIN_NOT_FOUND',
   'MEDIA_NOT_AVAILABLE',
   'MEDIA_TOO_LARGE',
+  'MEDIA_STORAGE_LIMIT',
   'MEDIA_STORE_UNAVAILABLE',
 ] as const satisfies readonly DomainErrorKind[];
 

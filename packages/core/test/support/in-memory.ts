@@ -576,6 +576,10 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
       },
     },
     mediaUsage: {
+      find: (fleetId) => {
+        const usage = state.mediaUsage.find((held) => held.fleetId === fleetId);
+        return Promise.resolve({ files: usage?.files ?? 0, bytes: usage?.bytes ?? 0 });
+      },
       findForUpdate: (fleetId) => {
         const usage = state.mediaUsage.find((held) => held.fleetId === fleetId);
         return Promise.resolve({ files: usage?.files ?? 0, bytes: usage?.bytes ?? 0 });
