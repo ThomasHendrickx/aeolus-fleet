@@ -160,6 +160,22 @@ describe('sendInputSchema', () => {
     expect(sendInputSchema.parse(input)).toEqual(input);
   });
 
+  it('takes 1 to 10 media ids, in their order (decision 0076, R6)', () => {
+    const ten = Array.from({ length: 10 }, () => newId('media'));
+
+    expect(sendInputSchema.parse({ ...input, media: ten }).media).toEqual(ten);
+  });
+
+  it('refuses 11 media ids, one id twice and an empty list, naming the field (decision 0076, scenario 14)', () => {
+    const one = newId('media');
+    for (const media of [Array.from({ length: 11 }, () => newId('media')), [one, one], []]) {
+      const parsed = sendInputSchema.safeParse({ ...input, media });
+
+      expect(parsed.success).toBe(false);
+      expect(parsed.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['media']);
+    }
+  });
+
   it('accepts any media type as the content type, as sent', () => {
     const contentType = 'application/vnd.aeolus.review+json; version=2';
 

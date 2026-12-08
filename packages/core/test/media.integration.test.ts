@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { sha256MediaCheckValues } from '../src/adapters/crypto/media-check-values.js';
 import { createPrismaClientTellingStatements, type PrismaClient } from '../src/adapters/prisma/client.js';
 import { createPrismaFleetRemoval } from '../src/adapters/prisma/fleet-removal.js';
+import { createPrismaHistoryPruner } from '../src/adapters/prisma/history-pruner.js';
 import { createPrismaMediaFileRepository } from '../src/adapters/prisma/media.js';
 import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
 import { createS3MediaStore } from '../src/adapters/s3/s3-media-store.js';
@@ -18,12 +19,14 @@ import { createApp } from '../src/app.js';
 import type { MediaStore } from '../src/domain/messaging/media-store.js';
 import { DEFAULT_MEDIA_TRANSFERS_AT_ONCE, mediaTransfers } from '../src/domain/messaging/media-transfers.js';
 import { createPutMedia, type MediaToPut } from '../src/domain/messaging/put-media.js';
+import { createSendMessage } from '../src/domain/messaging/send-message.js';
 import { createTurnOnSealing } from '../src/domain/messaging/turn-on-sealing.js';
 import { aesGcmPayloadSealer } from '../src/adapters/crypto/payload-sealer.js';
+import { sha256Hasher } from '../src/adapters/crypto/secrets.js';
 import { ageRecoveryKeys } from '../src/adapters/crypto/age-recovery-keys.js';
 import { createPrismaFleetSealingRepository } from '../src/adapters/prisma/sealings.js';
 import { createPrismaFeatureFlagRepository } from '../src/adapters/prisma/feature-flags.js';
-import type { ShipCaller } from '../src/domain/shared/caller.js';
+import type { Crew, ShipCaller } from '../src/domain/shared/caller.js';
 import { newKey } from '../src/testing/keys.js';
 import { refusalOf, unwrap } from '../src/testing/result.js';
 import { createUseCases } from '../src/wiring.js';
@@ -35,6 +38,7 @@ import { inChunks, someBytes } from './support/media-bytes.js';
 import { withOperatorLogin } from './support/operator-login.js';
 import { startOutageRelay, type OutageRelay } from './support/outage-relay.js';
 import { createPostgresCore, type PostgresCore } from './support/postgres-core.js';
+import { unsealedFleetsOnly } from './support/sealing.js';
 
 // A put on a real Postgres and a LocalStack bucket (decision 0076; the media
 // design, R3 to R5 and R20): the media file, the fleet's usage and
@@ -155,6 +159,7 @@ describe('a put on Postgres and a LocalStack bucket (decision 0076, scenario 1)'
       objectNumber: 1,
       startedAt: core.clock.now(),
       storedAt: core.clock.now(),
+      firstNamedAt: null,
     });
     expect(checkValue).toMatch(/^[0-9a-f]{64}$/);
     expect(await usage()).toEqual([{ files: 1, bytes: 400 * KB }]);
@@ -374,7 +379,7 @@ describe('the media tables (decision 0076)', () => {
   async function mediaStatements(run: (client: PrismaClient) => Promise<unknown>) {
     const statements: { query: string; params: string }[] = [];
     const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
-      if (query.includes('media_files') || query.includes('media_usage')) {
+      if (query.includes('media_files') || query.includes('media_usage') || query.includes('message_media')) {
         statements.push({ query, params });
       }
     });
@@ -448,7 +453,8 @@ describe('the media tables (decision 0076)', () => {
   });
 
   it('go with their fleet in the removal batches, each statement finding its rows by the fleet', async () => {
-    unwrap(await core.useCases.putMedia(scout, aPut(someBytes(10))));
+    const { mediaId } = unwrap(await core.useCases.putMedia(scout, aPut(someBytes(10))));
+    unwrap(await core.useCases.sendMessage(scout, { selector: { kind: 'ship', name: 'argo' }, payload: '', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
     const ofFleet = { where: { fleetId: scout.fleetId } };
 
     // Rolled back: the batches before the media tables take the fleet's other records first.
@@ -456,6 +462,9 @@ describe('the media tables (decision 0076)', () => {
       await expect(
         client.$transaction(async (tx) => {
           const removal = createPrismaFleetRemoval(tx);
+          while ((await removal.removeHistoryBatch(scout.fleetId, 500)) === 'more') {
+            // The fleet's history goes first, the media files' names with it.
+          }
           while ((await tx.mediaFile.count(ofFleet)) + (await tx.mediaUsage.count(ofFleet)) > 0) {
             await removal.removeRecordsBatch(scout.fleetId, 500);
           }
@@ -470,6 +479,7 @@ describe('the media tables (decision 0076)', () => {
     const removals = statements.filter((statement) => statement.query.includes('DELETE'));
     expect(removals.some((removal) => removal.query.includes('media_files'))).toBe(true);
     expect(removals.some((removal) => removal.query.includes('media_usage'))).toBe(true);
+    expect(removals.some((removal) => removal.query.includes('message_media'))).toBe(true);
     for (const plan of await plansWithinFleet(removals)) {
       expect(plan).toContain(`"Index Cond": "(fleet_id = '${scout.fleetId}'::text)"`);
     }
@@ -569,6 +579,101 @@ describe('a put whose process is killed after the bucket took its bytes (decisio
     expect(await core.prisma.event.findMany({ where: { fleetId: scout.fleetId, type: 'MediaRemoved' }, select: { actorKind: true, details: true } })).toEqual([
       { actorKind: 'system', details: { files: 1, bytes: 400 * KB } },
     ]);
+  });
+});
+
+describe('a send that names media on Postgres (decision 0076, R6, scenarios 11 and 16)', () => {
+  async function crewed(name: string, type: string): Promise<Crew> {
+    const { shipId, secret } = unwrap(await core.useCases.commissionShip(argo, { name, type, idempotencyKey: newKey() }));
+    const { crewToken } = unwrap(await core.useCases.claimShip({ shipId, secret: secretOf(secret), location: { kind: 'CLOUD' }, harness: 'claude-code' }));
+    return unwrap(await core.useCases.authenticate.byCrewToken(crewToken));
+  }
+
+  async function names() {
+    return core.prisma.messageMedia.findMany({ where: { fleetId: scout.fleetId }, orderBy: [{ messageId: 'asc' }, { place: 'asc' }], select: { messageId: true, mediaId: true, place: true } });
+  }
+
+  it('stores the names with the message, marks each file named, and lets a ship that received it by its type pass it on', async () => {
+    const author = await crewed('author', 'reviewer');
+    const lookout = await crewed('lookout', 'lookout');
+    const { mediaId } = unwrap(await core.useCases.putMedia(author, aPut(someBytes(10))));
+
+    const { messageId: first } = unwrap(await core.useCases.sendMessage(author, { selector: { kind: 'type', type: 'lookout' }, payload: '', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
+    expect(refusalOf(await core.useCases.sendMessage(lookout, { selector: { kind: 'ship', name: 'argo' }, payload: 'see', model: MODEL, idempotencyKey: newKey(), media: [mediaId] })).kind).toBe('MEDIA_NOT_FOUND');
+    unwrap(await core.useCases.receiveDeliveries(lookout, {}));
+    const { messageId: second } = unwrap(await core.useCases.sendMessage(lookout, { selector: { kind: 'ship', name: 'argo' }, payload: 'see', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
+
+    expect(await names()).toEqual(
+      [
+        { messageId: first, mediaId, place: 1 },
+        { messageId: second, mediaId, place: 1 },
+      ].sort((a, b) => a.messageId.localeCompare(b.messageId)),
+    );
+    expect(await core.prisma.mediaFile.findMany({ where: { id: mediaId }, select: { firstNamedAt: true } })).toEqual([{ firstNamedAt: core.clock.now() }]);
+    expect(await usage()).toEqual([{ files: 1, bytes: 10 }]);
+  });
+
+  it('finds the files a send names and writes their names through their indexes, each statement within its fleet', async () => {
+    const author = await crewed('author', 'reviewer');
+    const { mediaId } = unwrap(await core.useCases.putMedia(author, aPut(someBytes(10))));
+    unwrap(await core.useCases.sendMessage(author, { selector: { kind: 'ship', name: 'argo' }, payload: '', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
+
+    const statements: { query: string; params: string }[] = [];
+    const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
+      if (query.includes('media_files') || query.includes('message_media')) {
+        statements.push({ query, params });
+      }
+    });
+    try {
+      const sendMessage = createSendMessage({ sealing: unsealedFleetsOnly, uow: createPrismaUnitOfWork(client), clock: core.clock, ids: createIdGenerator(), hasher: sha256Hasher });
+      unwrap(await sendMessage(author, { selector: { kind: 'ship', name: 'argo' }, payload: 'again', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
+    } finally {
+      await client.$disconnect();
+    }
+
+    expect(statements.length).toBeGreaterThan(0);
+    for (const statement of statements) {
+      expect(statement.query).toContain('fleet_id');
+      expect(await assertIndexedPlan(core.prisma, statement)).not.toContain('Seq Scan');
+    }
+  });
+
+  it("let a pruned message's names go with it by its key, the media file staying", async () => {
+    const author = await crewed('author', 'reviewer');
+    const { mediaId } = unwrap(await core.useCases.putMedia(author, aPut(someBytes(10))));
+    const { messageId } = unwrap(await core.useCases.sendMessage(author, { selector: { kind: 'ship', name: 'argo' }, payload: '', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
+
+    const statements: { query: string; params: string }[] = [];
+    const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
+      if (query.includes('message_media')) {
+        statements.push({ query, params });
+      }
+    });
+    try {
+      await client.$transaction((tx) =>
+        createPrismaHistoryPruner(tx).go(scout.fleetId, {
+          messageIds: [messageId],
+          meetingEventIds: [],
+          shipIds: [],
+          removedAt: core.clock.now(),
+          eventIds: [],
+          leaseIds: [],
+          credentialIds: [],
+          consoleSessionIds: [],
+          signInTicketHashes: [],
+          reachRefusalIds: [],
+        }),
+      );
+    } finally {
+      await client.$disconnect();
+    }
+
+    expect(await names()).toEqual([]);
+    expect(await core.prisma.mediaFile.count({ where: { id: mediaId, state: 'stored' } })).toBe(1);
+    expect(statements).toHaveLength(1);
+    for (const statement of statements) {
+      expect(await assertIndexedPlan(core.prisma, statement)).not.toContain('Seq Scan');
+    }
   });
 });
 

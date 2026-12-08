@@ -190,6 +190,7 @@ describe('initialise fleet', () => {
       lockedMessages: [],
       mediaFiles: [],
       mediaUsage: [],
+      messageMedia: [],
       prunedEventSeqs: [],
       prunedExchanges: [],
       fleetSealings: [],

@@ -286,6 +286,26 @@ describe('a put at POST /api/v1/ship/putMedia (decision 0076, R18)', () => {
   });
 });
 
+describe('a send naming media at POST /api/v1/ship/send (decision 0076, R6, R18)', () => {
+  it('names a file the ship put, and answers a file it may not name MEDIA_NOT_FOUND by its code (404)', async () => {
+    start();
+    const mediaId = mediaIdOf(await put(someBytes(10)));
+    const send = (media: string[]) =>
+      server.inject({
+        method: 'POST',
+        url: '/api/v1/ship/send',
+        headers: { authorization: `Bearer ${crewToken}`, 'content-type': 'application/json' },
+        payload: { selector: { kind: 'ship', name: 'argo' }, payload: '', model: 'claude-opus-5-5', idempotencyKey: freshKey(), media },
+      });
+
+    const named = await send([mediaId]);
+    const refused = await send(['med_01m9b0d2f1v5nndyp9ft549m90']);
+
+    expect(named.statusCode, named.body).toBe(200);
+    expect(refusalOf(refused)).toMatchObject({ status: 404, code: 'MEDIA_NOT_FOUND' });
+  });
+});
+
 describe('a put whose client goes away before its body ends (decision 0076, R4)', () => {
   /** Sends a put that states 1000 bytes and gives 400, then closes the connection once the put is in progress. */
   async function putCutShort(): Promise<void> {

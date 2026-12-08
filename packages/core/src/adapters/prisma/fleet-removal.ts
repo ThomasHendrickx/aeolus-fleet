@@ -6,7 +6,7 @@ import { Prisma } from './generated/client.js';
 
 /** Tables whose rows grow with the fleet's history and go by their fleet id, children first; a batch takes the first not yet empty. */
 const BY_FLEET = ['health_snapshot_deliveries', 'health_snapshots'] as const;
-const THEN_BY_FLEET = ['overdue_deliveries', 'exchanges', 'pruned_exchanges'] as const;
+const THEN_BY_FLEET = ['overdue_deliveries', 'exchanges', 'pruned_exchanges', 'message_media'] as const;
 
 /** The fleet's other records, children first, after its history: each in batches too, so no step grows with the fleet (the fleet row and its request go last). */
 const RECORDS = [
