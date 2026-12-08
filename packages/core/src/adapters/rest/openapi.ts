@@ -5,7 +5,7 @@
  * Schema of what it takes and answers. JSON Schema 2020-12 is OpenAPI 3.1's
  * own dialect, so the schemas go in as the router's parsers produce them.
  */
-import type { ShipCall, ShipStream } from '../trpc/ship-contract.js';
+import type { ShipCall, ShipPut, ShipStream } from '../trpc/ship-contract.js';
 import { SHIP_PROTOCOL } from '../trpc/ship-protocol.js';
 
 /** The API's title, in the spec and on its page at `/api/v1/docs`. */
@@ -14,6 +14,9 @@ export const API_TITLE = 'Aeolus ship API';
 const JSON_MEDIA_TYPE = 'application/json';
 
 const EVENT_STREAM_MEDIA_TYPE = 'text/event-stream';
+
+/** Any media type: what a put's body is. */
+const ANY_MEDIA_TYPE = '*/*';
 
 const ERROR_SCHEMA = {
   type: 'object',
@@ -56,6 +59,31 @@ function operationOf(call: ShipCall): Record<string, unknown> {
   };
 }
 
+/** A put as an OpenAPI operation: a POST for the crew token, the bytes of any media type as its body and its other fields as headers. */
+function putOperationOf(put: ShipPut): Record<string, unknown> {
+  return {
+    operationId: put.name,
+    description: put.description,
+    security: [{ crewToken: [] }],
+    parameters: put.headers.map((header) => ({
+      name: header.name,
+      in: 'header',
+      required: header.isRequired,
+      description: header.description,
+      schema: { type: 'string' },
+    })),
+    requestBody: {
+      required: true,
+      description: 'The bytes of the file, as they are. Content-Type states their content type and Content-Length their exact length.',
+      content: { [ANY_MEDIA_TYPE]: { schema: {} } },
+    },
+    responses: {
+      '200': { description: 'Stored.', content: { [JSON_MEDIA_TYPE]: { schema: put.output } } },
+      default: { description: 'Refused or failed: nothing is stored.', content: { [JSON_MEDIA_TYPE]: { schema: { $ref: '#/components/schemas/Error' } } } },
+    },
+  };
+}
+
 /** A ship stream as an OpenAPI operation: a GET for the crew token, answering server-sent events. */
 function streamOperationOf(stream: ShipStream): Record<string, unknown> {
   return {
@@ -80,14 +108,15 @@ function streamOperationOf(stream: ShipStream): Record<string, unknown> {
   };
 }
 
-/** The document for the given ship calls, a query without input as GET and the others as POST with a JSON body, then the streams, each a GET. */
-export function openApiDocument(calls: readonly ShipCall[], streams: readonly ShipStream[]): Record<string, unknown> {
+/** The document for the given ship calls, a query without input as GET and the others as POST with a JSON body, then the puts, each a POST of bytes, then the streams, each a GET. */
+export function openApiDocument({ calls, puts, streams }: { calls: readonly ShipCall[]; puts: readonly ShipPut[]; streams: readonly ShipStream[] }): Record<string, unknown> {
   return {
     openapi: '3.1.1',
     info: { title: API_TITLE, version: '1', description: API_DESCRIPTION },
     servers: [{ url: '/api/v1' }],
     paths: Object.fromEntries([
       ...calls.map((call) => [call.route, { [call.method.toLowerCase()]: operationOf(call) }]),
+      ...puts.map((put) => [put.route, { post: putOperationOf(put) }]),
       ...streams.map((stream) => [stream.route, { get: streamOperationOf(stream) }]),
     ]),
     components: {

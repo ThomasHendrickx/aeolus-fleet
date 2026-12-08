@@ -5,10 +5,9 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { addAgentShip, crewShip, FLEET_URL, historyUseCases, identityUseCases, initialiseFleet, messagingUseCases, registryUseCases } from '../../../test/support/core-fixtures.js';
+import { addAgentShip, crewShip, FLEET_URL, historyUseCases, identityUseCases, initialiseFleet, messagingUseCases, putMediaWithoutStore, registryUseCases } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { someBytes } from '../../../test/support/media-bytes.js';
-import { createPutMedia } from '../../domain/messaging/put-media.js';
 import { buildHttpServer } from '../http/server.js';
 import type { UseCases } from '../trpc/context.js';
 
@@ -198,7 +197,7 @@ describe('a put at POST /api/v1/ship/putMedia (decision 0076, R18)', () => {
   });
 
   it('answers MEDIA_NOT_AVAILABLE on a server with no media store (scenario 5)', async () => {
-    start({ useCases: useCasesOf({ putMedia: createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: undefined, checkValues: core.mediaCheckValues }) }) });
+    start({ useCases: useCasesOf({ putMedia: putMediaWithoutStore(core) }) });
 
     const response = await put(someBytes(10));
 
@@ -236,8 +235,8 @@ describe('a put at POST /api/v1/ship/putMedia (decision 0076, R18)', () => {
 });
 
 describe('a put whose client goes away before its body ends (decision 0076, R4)', () => {
-  /** Sends a put that states 1000 bytes and gives 400, then closes the connection; settles once the server finished the request. */
-  async function putCutShort(logLines: string[]): Promise<void> {
+  /** Sends a put that states 1000 bytes and gives 400, then closes the connection once the put is in progress. */
+  async function putCutShort(): Promise<void> {
     const address = new URL(await server.listen({ host: '127.0.0.1', port: 0 }));
     const socket = connect(Number(address.port), address.hostname);
     socket.write(
@@ -257,17 +256,28 @@ describe('a put whose client goes away before its body ends (decision 0076, R4)'
       expect(core.state.mediaFiles).toHaveLength(1);
     });
     socket.destroy();
-    await vi.waitFor(() => {
-      expect(logLines.some((line) => line.includes('request completed') || line.includes('"level":50'))).toBe(true);
-    });
   }
 
-  it('stores no media file and logs no failure: the body is shorter than stated', async () => {
+  it('stores no media file and logs no failure: the put is refused as a body shorter than stated', async () => {
     const logLines: string[] = [];
-    start({ logLines });
+    const { putMedia } = messagingUseCases(core);
+    const answered = Promise.withResolvers<Awaited<ReturnType<UseCases['putMedia']>>>();
+    start({
+      logLines,
+      useCases: useCasesOf({
+        putMedia: (caller, input) => {
+          const answer = putMedia(caller, input);
+          answered.resolve(answer);
+          return answer;
+        },
+      }),
+    });
 
-    await putCutShort(logLines);
+    await putCutShort();
+    const answer = await answered.promise;
+    await server.close();
 
+    expect(answer.isOk).toBe(false);
     expect(storedFiles()).toEqual([]);
     expect(await core.mediaStore.keys()).toEqual([]);
     expect(logLines.filter((line) => line.includes('"level":50'))).toEqual([]);

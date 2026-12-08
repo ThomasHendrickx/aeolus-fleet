@@ -41,6 +41,7 @@ import type { ReplyToMessage } from '../../domain/messaging/reply-to-message.js'
 import type { PingShip } from '../../domain/messaging/ping-ship.js';
 import type { ResendDelivery } from '../../domain/messaging/resend-delivery.js';
 import type { SendMessage } from '../../domain/messaging/send-message.js';
+import type { PutMedia } from '../../domain/messaging/put-media.js';
 import type { SendFormattedMessage } from '../../domain/messaging/send-formatted-message.js';
 import type { OpenMeeting } from '../../domain/messaging/open-meeting.js';
 import type { ScheduleMessage } from '../../domain/messaging/schedule-message.js';
@@ -278,6 +279,7 @@ export interface UseCases {
   findLabelValue: FindLabelValue;
   deregister: Deregister;
   sendMessage: SendMessage;
+  putMedia: PutMedia;
   sendFormattedMessage: SendFormattedMessage;
   openCall: OpenCall;
   closeCall: CloseCall;

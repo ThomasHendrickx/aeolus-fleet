@@ -195,18 +195,89 @@ function callOf(procedure: Procedure, at: { name: string; route: string; path: s
   };
 }
 
+/** The ship procedure that takes a file's bytes, which no JSON carries: REST offers it as MEDIA_PUT, no door as a call. */
+const PUT_PROCEDURE = 'putMedia';
+
 /**
- * Every procedure under `ship`, in the router's order, then the fleet actions.
- * Built once: the router never changes while the server runs.
+ * Every procedure under `ship` a door offers as a call, in the router's
+ * order, then the fleet actions. Built once: the router never changes while
+ * the server runs.
  */
 export const SHIP_CALLS: readonly ShipCall[] = [
-  ...Object.entries(appRouter.ship).filter(([, procedure]) => procedure._def.type !== 'subscription').map(([name, procedure]) =>
+  ...Object.entries(appRouter.ship).filter(([name, procedure]) => procedure._def.type !== 'subscription' && name !== PUT_PROCEDURE).map(([name, procedure]) =>
     callOf(procedure, { name, route: `/ship/${name}`, path: `ship.${name}`, credential: name === 'register' ? 'secret' : 'crewToken' }),
   ),
   ...FLEET_ACTIONS.map((name) =>
     callOf(appRouter.fleet[name], { name: `fleet_${name}`, route: `/fleet/${name}`, path: `fleet.${name}`, credential: 'crewToken' }),
   ),
 ];
+
+/** A field of a put that travels in a request header of its own. */
+export interface ShipPutHeader {
+  /** The header's name, as the spec shows it. */
+  name: string;
+  /** The field of the procedure's input its value goes to. */
+  field: string;
+  isRequired: boolean;
+  /** Whether its value is percent-encoded UTF-8, so it holds any character a header cannot. */
+  isPercentEncoded: boolean;
+  description: string;
+}
+
+/**
+ * A put of the ship contract as REST offers it (decision 0076; the media
+ * design, R18): a POST for the crew token, the file's bytes as the request
+ * body. The body's own headers state its content type and its length; the
+ * put's other fields travel in headers of their own. REST alone offers it:
+ * no other door carries bytes.
+ */
+export interface ShipPut {
+  /** The name it is called by, as a call's. */
+  name: string;
+  /** Where REST serves it, under `/api/v1`. */
+  route: string;
+  /** The procedure's path in the router. */
+  path: string;
+  type: 'mutation';
+  /** What it does and its rules, from the procedure's meta. */
+  description: string;
+  /** How to call it, said after an input that does not parse. */
+  example: string;
+  /** The fields of the procedure's input that the body's own headers state. */
+  body: { contentType: string; length: string; bytes: string };
+  headers: readonly ShipPutHeader[];
+  /** What it answers. */
+  output: JsonSchema;
+}
+
+/** The put of a media file: `ship.putMedia` at `POST /api/v1/ship/putMedia`. */
+export const MEDIA_PUT: ShipPut = {
+  name: PUT_PROCEDURE,
+  route: `/ship/${PUT_PROCEDURE}`,
+  path: `ship.${PUT_PROCEDURE}`,
+  type: 'mutation',
+  description: metaSchema.parse(appRouter.ship.putMedia._def.meta).description,
+  example: `POST /api/v1/ship/${PUT_PROCEDURE} with the bytes of the file as the request body and the headers Content-Type: image/png, Idempotency-Key: <a new key> and, to name the file, Aeolus-Media-Name: board.png`,
+  body: { contentType: 'contentType', length: 'length', bytes: 'bytes' },
+  headers: [
+    {
+      name: 'Idempotency-Key',
+      field: 'idempotencyKey',
+      isRequired: true,
+      isPercentEncoded: false,
+      description: 'A new unique string for every file; the same one only to put the same file again after an error or a lost answer.',
+    },
+    {
+      name: 'Aeolus-Media-Name',
+      field: 'name',
+      isRequired: false,
+      isPercentEncoded: true,
+      description: 'The name of the file, at most 255 characters, percent-encoded as UTF-8.',
+    },
+  ],
+  // The output parser is on the procedure at runtime, though tRPC's types leave it out.
+  output: outputSchemaOf(zodParser('output' in appRouter.ship.putMedia._def ? appRouter.ship.putMedia._def.output : undefined)),
+};
 
 /** A stream of the ship contract as REST offers it: server-sent events at a GET route, for the crew token. */
 export interface ShipStream {
@@ -382,7 +453,7 @@ export function unexpectedFailure(thrown: unknown, request: { log: FailureLog; r
  * failed, with the request's id, as the router's error formatter does for
  * `/trpc`.
  */
-function refusalOf(error: TRPCError, at: { call: ShipCall; requestId: string }): ShipCallRefusal {
+function refusalOf(error: TRPCError, at: { call: CalledProcedure; requestId: string }): ShipCallRefusal {
   const { call, requestId } = at;
   const httpStatus = getHTTPStatusCodeFromError(error);
   if (error.code === 'INTERNAL_SERVER_ERROR') {
@@ -394,19 +465,23 @@ function refusalOf(error: TRPCError, at: { call: ShipCall; requestId: string }):
 }
 
 /** Input that does not parse: one line per problem and field, then how the call takes it when it has an example. */
-function inputRefusalOf(error: z.ZodError, call: ShipCall): string {
+function inputRefusalOf(error: z.ZodError, call: CalledProcedure): string {
   const problems = z.prettifyError(error);
   return call.example === undefined ? problems : `${problems}\nCall ${call.name} like this: ${call.example}`;
 }
 
+/** What calling a procedure through the router takes of a call or a put. */
+type CalledProcedure = Pick<ShipCall, 'name' | 'path' | 'type' | 'example'>;
+
 /**
  * Calls the procedure with the raw input, as the context's caller. The
  * credentials in the context are the door's: a bearer crew token for REST, the
- * `crewToken` argument for MCP. A server failure goes to the log whole, as
+ * `crewToken` argument for MCP. A put is called the same way, its input
+ * holding the body as a stream. A server failure goes to the log whole, as
  * `/trpc` logs it; the caller learns only that it failed.
  */
 export async function callShip(
-  call: ShipCall,
+  call: CalledProcedure,
   request: { ctx: Context; input: unknown; log: FailureLog },
 ): Promise<ShipCallResult> {
   const { ctx, input, log } = request;
