@@ -356,6 +356,22 @@ describe('a repeat of a put (decision 0076, scenario 7)', () => {
     expect(core.state.mediaUsage).toEqual([{ fleetId, files: 1, bytes: 400 * KB }]);
   });
 
+  it('answers the original id though the fleet is at its storage limit, and refuses other bytes IDEMPOTENCY_KEY_REUSED: a repeat stores nothing, so the limit has nothing to refuse', async () => {
+    // Given the stored media file fills its fleet's storage limit exactly.
+    withInstallationSettings(core, { defaultMediaStorageLimit: 400 * KB });
+
+    // When its ship puts the same bytes, type and name with the same key, and other bytes with it.
+    const again = await put(scout, aPut(png, { idempotencyKey: original.idempotencyKey }));
+    const others = refusalOf(await putMedia(scout, aPut(someBytes(400 * KB, 2), { idempotencyKey: original.idempotencyKey })));
+
+    // Then the same put answers the original id, the other is told its key is used, and the usage is unchanged.
+    expect(again).toBe(originalId);
+    expect(others.kind).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect(core.state.mediaUsage).toEqual([{ fleetId, files: 1, bytes: 400 * KB }]);
+    // And a put with a key of its own is refused at the limit, as before.
+    expect(refusalOf(await putMedia(scout, aPut(someBytes(1)))).kind).toBe('MEDIA_STORAGE_LIMIT');
+  });
+
   it("takes another ship's put with the same key as a put of its own", async () => {
     const { shipId: plannerId } = unwrap(await registryUseCases(core).commissionShip(argo, { idempotencyKey: newKey(), name: 'planner', type: 'planner' }));
 
