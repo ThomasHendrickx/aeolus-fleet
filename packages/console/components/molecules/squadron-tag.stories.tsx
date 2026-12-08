@@ -9,4 +9,4 @@ type Story = StoryObj<typeof meta>;
 
 export const Squadron: Story = { args: { squadronId: 'aeolus-a1b2c3' } };
 export const SquadronAndRole: Story = { args: { squadronId: 'aeolus-a1b2c3', role: 'tester' } };
-export const SmallInRows: Story = { args: { squadronId: 'hemma-feature-k9m4p2', role: 'implementer', size: 'sm' } };
+export const SmallInRows: Story = { args: { squadronId: 'helix-feature-k9m4p2', role: 'implementer', size: 'sm' } };

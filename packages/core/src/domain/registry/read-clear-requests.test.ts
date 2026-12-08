@@ -25,7 +25,7 @@ beforeEach(async () => {
   macStudio = await shipWithScopes({ registry, argo }, { name: 'mac-studio', type: 'trierarch', scopes: ['crew:run'] });
   ({ shipId: scoutId } = unwrap(await registry.commissionShip(argo, { idempotencyKey: newKey(), name: 'scout', type: 'reviewer' })));
   unwrap(await registry.requestWorktreeClear(argo, { trierarchShipId: macHost1.shipId, shipId: scoutId, repository: 'aeolus-fleet' }));
-  unwrap(await registry.requestWorktreeClear(argo, { trierarchShipId: macStudio.shipId, shipId: scoutId, repository: 'hemma' }));
+  unwrap(await registry.requestWorktreeClear(argo, { trierarchShipId: macStudio.shipId, shipId: scoutId, repository: 'helix' }));
 });
 
 describe('reading the pending clear requests (decision 0032)', () => {
@@ -35,7 +35,7 @@ describe('reading the pending clear requests (decision 0032)', () => {
     expect(read.map(({ trierarchShipId, repository }) => [trierarchShipId, repository])).toEqual(
       [
         [macHost1.shipId, 'aeolus-fleet'],
-        [macStudio.shipId, 'hemma'],
+        [macStudio.shipId, 'helix'],
       ].sort(([first = ''], [second = '']) => first.localeCompare(second)),
     );
     expect(read[0]).toMatchObject({ shipId: scoutId, requestedBy: argo.shipId, requestedAt: core.clock.now() });

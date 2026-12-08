@@ -54,10 +54,10 @@ export const RunningHereRepositories: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getAllByTestId('machine-spot-workspace').map((line) => line.textContent)).toEqual([
-      'Workspace: aeolus-fleet · main repository · sub-repositories aeolus-fleet-trierarch, skills, hemma',
+      'Workspace: aeolus-fleet · main repository · sub-repositories aeolus-fleet-trierarch, skills, helix',
       'Workspace: website · folder, as it is',
       'Workspace: aeolus-fleet · main repository · sub-repository skills',
-      'Workspace: hemma · main repository',
+      'Workspace: helix · main repository',
     ]);
   },
 };

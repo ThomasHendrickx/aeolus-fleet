@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { activeFilterCount, activeFilterLabels, DEFAULT_FLEET_VIEW, fleetViewParams, isFiltered, urlParamsOf, type FleetView } from './fleet-filter';
 import { readFleetView } from './read-fleet-view';
 
-const HEMMA = idSchema('labelValue').parse('lbv_01m3tbfspe96yf1rnr4ank9h1a');
+const HELIX = idSchema('labelValue').parse('lbv_01m3tbfspe96yf1rnr4ank9h1a');
 const BACKEND = idSchema('labelValue').parse('lbv_01m3tbfspe96yf1rnr4ank9h4a');
 
 function view(changes: Partial<FleetView['filters']> & { query?: string; mode?: FleetView['mode'] }): FleetView {
@@ -23,7 +23,7 @@ describe('the view in the address', () => {
   });
 
   it('keeps every filter when the view switches to the list', () => {
-    const cards = view({ state: ['alert', 'blocked'], type: ['builder'], labelValueIds: [HEMMA], query: 'er' });
+    const cards = view({ state: ['alert', 'blocked'], type: ['builder'], labelValueIds: [HELIX], query: 'er' });
 
     const list = readFleetView(fleetViewParams({ ...cards, mode: 'list' }));
 
@@ -31,7 +31,7 @@ describe('the view in the address', () => {
   });
 
   it('reads back several values picked in every filter, in the order picked', () => {
-    const written = view({ state: ['working', 'alert'], type: ['reviewer', 'builder'], labelValueIds: [BACKEND, HEMMA], mode: 'list' });
+    const written = view({ state: ['working', 'alert'], type: ['reviewer', 'builder'], labelValueIds: [BACKEND, HELIX], mode: 'list' });
     expect(readFleetView(fleetViewParams(written))).toEqual(written);
   });
 
@@ -41,7 +41,7 @@ describe('the view in the address', () => {
   });
 
   it('leaves out a state, a view or a label it does not know, keeping the rest', () => {
-    expect(readFleetView(new URLSearchParams('view=grid&state=sailing&state=idle&label=hemma&label=' + HEMMA))).toEqual(view({ state: ['idle'], labelValueIds: [HEMMA] }));
+    expect(readFleetView(new URLSearchParams('view=grid&state=sailing&state=idle&label=helix&label=' + HELIX))).toEqual(view({ state: ['idle'], labelValueIds: [HELIX] }));
   });
 
   it('reads a value repeated in the address once', () => {
@@ -53,13 +53,13 @@ describe('the view in the address', () => {
   });
 
   it('keeps every value of a repeated parameter from the page’s search params', () => {
-    expect(urlParamsOf({ q: 'hemma', label: ['lbv_a', 'lbv_b'], view: undefined }).toString()).toBe('q=hemma&label=lbv_a&label=lbv_b');
+    expect(urlParamsOf({ q: 'helix', label: ['lbv_a', 'lbv_b'], view: undefined }).toString()).toBe('q=helix&label=lbv_a&label=lbv_b');
   });
 });
 
 describe('the filters in force', () => {
   it('counts a filter with several values once, and each label value picked', () => {
-    expect(activeFilterCount(view({ state: ['alert', 'blocked'], type: ['builder'], labelValueIds: [HEMMA, BACKEND] }).filters)).toBe(4);
+    expect(activeFilterCount(view({ state: ['alert', 'blocked'], type: ['builder'], labelValueIds: [HELIX, BACKEND] }).filters)).toBe(4);
   });
 
   it('names each in words for the phone’s chips, in the order of the controls', () => {

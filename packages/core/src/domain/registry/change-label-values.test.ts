@@ -104,7 +104,7 @@ describe("changing a label's values", () => {
   });
 
   it('refuses a label the fleet does not have', async () => {
-    await expect(registry.changeLabelValues(plugin, { labelId: core.ids('label'), values: ['hemma'] })).resolves.toMatchObject({
+    await expect(registry.changeLabelValues(plugin, { labelId: core.ids('label'), values: ['helix'] })).resolves.toMatchObject({
       isOk: false,
       error: { kind: 'LABEL_NOT_FOUND' },
     });

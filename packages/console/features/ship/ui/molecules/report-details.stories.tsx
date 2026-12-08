@@ -8,7 +8,7 @@ const meta = {
   args: {
     details: {
       ships: { shp_01m48n6pw8xdyh82tg8qqe933n: { state: 'running' }, shp_01m3tbbbhxep52f5yd1kd4vjrc: { state: 'crashed', restarts: 5 } },
-      kept: ['hemma-planner'],
+      kept: ['helix-planner'],
     },
     bytes: 155,
     version: 7,

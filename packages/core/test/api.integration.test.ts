@@ -2060,16 +2060,16 @@ describe('fleet.ping and ship.pong at the API', () => {
 describe('ship names and types with a colon at the API', () => {
   it('commission, send by name and by type over REST, and rename a ship whose name and type hold a colon', async () => {
     const asArgo = await signedInArgo();
-    const { shipId, prompt } = await asArgo.fleet.commission.mutate({ idempotencyKey: newKey(), owner: ownerId, name: 'hemma-a1b2:planner', type: 'hemma:planner' });
+    const { shipId, prompt } = await asArgo.fleet.commission.mutate({ idempotencyKey: newKey(), owner: ownerId, name: 'helix-a1b2:planner', type: 'helix:planner' });
     const { crewToken } = await client().ship.register.mutate({ shipId, secret: secretIn(prompt), location: { kind: 'CLOUD' }, harness: 'claude-code' });
     await asArgo.ship.send.mutate({
-      selector: { kind: 'ship', name: 'hemma-a1b2:planner' },
+      selector: { kind: 'ship', name: 'helix-a1b2:planner' },
       payload: 'By name',
       contentType: 'text/plain',
       idempotencyKey: `key-${newId('message')}`,
     });
     await asArgo.ship.send.mutate({
-      selector: { kind: 'type', type: 'hemma:planner' },
+      selector: { kind: 'type', type: 'helix:planner' },
       payload: 'By type',
       contentType: 'text/plain',
       idempotencyKey: `key-${newId('message')}`,
@@ -2080,14 +2080,14 @@ describe('ship names and types with a colon at the API', () => {
       headers: { 'content-type': 'application/json', authorization: `Bearer ${crewToken}` },
       body: JSON.stringify({ max: 10 }),
     });
-    await asArgo.fleet.rename.mutate({ shipId, name: 'hemma-a1b2:lookout' });
+    await asArgo.fleet.rename.mutate({ shipId, name: 'helix-a1b2:lookout' });
 
     const { deliveries } = z
       .object({ deliveries: z.array(z.object({ payload: z.string() })) })
       .parse(await received.json());
     expect(deliveries.map((delivery) => delivery.payload).sort()).toEqual(['By name', 'By type']);
     const listed = wholeShips((await asArgo.fleet.list.query()).items);
-    expect(listed.find((ship) => ship.id === shipId)).toMatchObject({ name: 'hemma-a1b2:lookout', type: 'hemma:planner' });
+    expect(listed.find((ship) => ship.id === shipId)).toMatchObject({ name: 'helix-a1b2:lookout', type: 'helix:planner' });
   });
 });
 
@@ -2402,14 +2402,14 @@ describe('labels at the API', () => {
     const asLabeller = await labeller();
     const definer = client({ authorization: `Bearer ${await crewedShip(['messages:send', 'messages:receive', 'labels:define'])}` });
     const { shipId } = await commissionedBy(asLabeller, await agentShip());
-    const project = await asLabeller.fleet.defineLabel.mutate({ key: 'api-project', values: ['hemma'] });
+    const project = await asLabeller.fleet.defineLabel.mutate({ key: 'api-project', values: ['helix'] });
     const other = await definer.fleet.defineLabel.mutate({ key: 'api-unassignable', values: ['x'] });
-    const hemma = project.values[0]?.id ?? newId('labelValue');
+    const helix = project.values[0]?.id ?? newId('labelValue');
     const x = other.values[0]?.id ?? newId('labelValue');
 
-    await expect(asLabeller.fleet.assignLabel.mutate({ shipId, valueId: hemma })).resolves.toEqual({});
-    await expect(asLabeller.fleet.ship.query({ shipId })).resolves.toMatchObject({ labels: [{ labelId: project.labelId, key: 'api-project', valueId: hemma, value: 'hemma' }] });
-    await expect(asLabeller.fleet.unassignLabel.mutate({ shipId, valueId: hemma })).resolves.toEqual({});
+    await expect(asLabeller.fleet.assignLabel.mutate({ shipId, valueId: helix })).resolves.toEqual({});
+    await expect(asLabeller.fleet.ship.query({ shipId })).resolves.toMatchObject({ labels: [{ labelId: project.labelId, key: 'api-project', valueId: helix, value: 'helix' }] });
+    await expect(asLabeller.fleet.unassignLabel.mutate({ shipId, valueId: helix })).resolves.toEqual({});
     await expect(codeOf(definer.fleet.assignLabel.mutate({ shipId, valueId: x }))).resolves.toBe('FORBIDDEN');
     await expect(codeOf(definer.fleet.unassignLabel.mutate({ shipId, valueId: x }))).resolves.toBe('FORBIDDEN');
   });
