@@ -31,6 +31,10 @@ const turn = (clock: string, state: 'busy' | 'idle') => anEvent({ type: 'TurnRep
 const handled = (clock: string, { from, id }: { from: Party; id: MessageId }) =>
   anEvent({ type: 'DeliveryHandled', clock }, { message: { id, sender: from, recipient: { kind: 'ship', ship: SHIP }, contentType: 'text/markdown', isPing: false, model: null } });
 
+/** A ship takes a message sent to any ship of the type designer: the hand names the ship that took it. */
+const handedToItsType = ({ id, clock, from }: { id: MessageId; clock: string; from: Party }, by: Party = SHIP) =>
+  anEvent({ type: 'DeliveryHanded', clock }, { actor: by, ship: by, message: { id, sender: from, recipient: { kind: 'type', type: 'designer' }, contentType: 'text/markdown', isPing: false, model: 'claude-opus-5-5' } });
+
 const text = (headline: string): MessageText => ({ headline, summary: '', body: [], lineCount: 0, links: [] });
 
 function aCard({ id, clock, from, to, inReplyTo = null }: { id: MessageId; clock: string; from: Party; to: Party; inReplyTo?: MessageId | null }, content: MessageCardContent): ShipMessageCard {
@@ -101,6 +105,29 @@ function exampleCards(): Map<MessageId, ShipMessageCard> {
   ]);
 }
 
+/**
+ * lead-1's message to design-dashboard, which design-dashboard answered and
+ * also took up with alex-person, who replied: one thread with two ships.
+ */
+function aThreadWithTwoShips() {
+  const ids = { top: messageId('thr1'), toLead: messageId('thr2'), toAlex: messageId('thr3'), fromAlex: messageId('thr4') };
+  const entries = [
+    aMessageEvent({ id: ids.top, clock: '00:10:00', from: LEAD, to: SHIP }),
+    turn('00:11:00', 'busy'),
+    aMessageEvent({ id: ids.toLead, clock: '00:12:00', from: SHIP, to: LEAD }),
+    aMessageEvent({ id: ids.toAlex, clock: '00:13:00', from: SHIP, to: ALEX }),
+    aMessageEvent({ id: ids.fromAlex, clock: '00:14:00', from: ALEX, to: SHIP }),
+  ].toReversed();
+  const said = (headline: string): MessageCardContent => ({ kind: 'text', text: text(headline), isCut: false });
+  const cards = new Map([
+    [ids.top, aCard({ id: ids.top, clock: '00:10:00', from: LEAD, to: SHIP }, said('Is the overview a table?'))],
+    [ids.toLead, aCard({ id: ids.toLead, clock: '00:12:00', from: SHIP, to: LEAD, inReplyTo: ids.top }, said('Asking Alex'))],
+    [ids.toAlex, aCard({ id: ids.toAlex, clock: '00:13:00', from: SHIP, to: ALEX, inReplyTo: ids.top }, said('Table or cards for the overview?'))],
+    [ids.fromAlex, aCard({ id: ids.fromAlex, clock: '00:14:00', from: ALEX, to: SHIP, inReplyTo: ids.toAlex }, said('A table'))],
+  ]);
+  return { entries, cards, ids };
+}
+
 /** Each item in a word or two, to read a stream at a glance. */
 function shape(items: readonly StreamItem[]): string[] {
   return items.map((item) => {
@@ -144,7 +171,36 @@ describe('a ship’s Timeline as one stream', () => {
   it('gives a question its answer: the chosen option’s text, the note, who answered and when', () => {
     const stream = timelineStream(exampleEntries(), { shipId: SHIP.id, cards: exampleCards(), isWorking: false });
 
-    expect(stream.messages.get(Q5)?.answer).toEqual({ messageId: A5, by: ALEX, at: at('00:37:05'), option: 4, optionLabel: 'None of these', note: 'A column and a filter' });
+    expect(stream.messages.get(Q5)?.answer).toEqual({ messageId: A5, by: ALEX, at: at('00:37:05'), option: 4, optionLabel: 'None of these', note: 'A column and a filter', isSealed: false, replies: [] });
+  });
+
+  it('keeps a reply to a question’s answer inside the answer, apart from the replies to the question', () => {
+    // Given design-dashboard replied to alex-person's answer itself
+    const onAnswer = messageId('0rpa');
+    const cards = exampleCards();
+    cards.set(onAnswer, aCard({ id: onAnswer, clock: '00:38:50', from: SHIP, to: ALEX, inReplyTo: A5 }, { kind: 'text', text: text('Both it is, thanks'), isCut: false }));
+    const entries = [...exampleEntries(), aMessageEvent({ id: onAnswer, clock: '00:38:50', from: SHIP, to: ALEX })].toSorted((one, other) => other.occurredAt.localeCompare(one.occurredAt));
+
+    const stream = timelineStream(entries, { shipId: SHIP.id, cards, isWorking: false });
+
+    // Then the answer holds its reply, the question its own, and both sit in the question's card
+    const question = stream.messages.get(Q5);
+    expect(question?.answer?.replies.map(({ messageId: id }) => id)).toEqual([onAnswer]);
+    expect(question?.replies.map(({ messageId: id }) => id)).toEqual([R5]);
+    expect(stream.cardOf.get(onAnswer)).toBe(Q5);
+    expect(shape(stream.items)).not.toContain('message 0rpa');
+    const rows = stream.items.flatMap((item) => (item.kind === 'fold' ? item.events : [])).filter(({ reply }) => reply?.parentId === A5);
+    expect(rows.map(({ reply }) => reply?.words)).toEqual(['replied on an answer']);
+  });
+
+  it('marks the answer of a question sealed when its payload is stored sealed', () => {
+    const cards = exampleCards();
+    const answer = cards.get(A5);
+    cards.set(A5, { ...aCard({ id: A5, clock: '00:37:05', from: ALEX, to: SHIP, inReplyTo: Q5 }, answer?.content ?? { kind: 'unreadable' }), sealing: 'sealed' });
+
+    const stream = timelineStream(exampleEntries(), { shipId: SHIP.id, cards, isWorking: false });
+
+    expect(stream.messages.get(Q5)?.answer?.isSealed).toBe(true);
   });
 
   it('says a question without an answer waits for one, and counts it open', () => {
@@ -262,6 +318,48 @@ describe('a ship’s Timeline as one stream', () => {
     expect(shape(stream.items)).toEqual(['event DeliveryHandled', 'message 0chk', 'message 0ans']);
   });
 
+  it('keeps, with a ship chosen, only the replies with that ship inside a card, and their rows', () => {
+    // Given lead-1's message, which design-dashboard answered and also took up with alex-person, who replied
+    seq = 0;
+    const { entries, cards, ids } = aThreadWithTwoShips();
+
+    // When With keeps lead-1
+    const stream = timelineStream(entries, { shipId: SHIP.id, cards, isWorking: false, filter: { categories: new Set(), withShipId: LEAD.id } });
+
+    // Then the card holds the reply to lead-1 alone, and only that reply has a row
+    expect(shape(stream.items)).toEqual(['event reply', 'message thr1']);
+    const [row, card] = stream.items;
+    expect(row?.kind === 'event' ? row.event.reply?.by.name : null).toBe('design-dashboard');
+    expect(card?.kind === 'message' ? card.message.replies.map(({ messageId: id }) => id) : null).toEqual([ids.toLead]);
+    // And the whole thread stays loaded, for when the filter is cleared
+    expect(stream.messages.get(ids.top)?.replies.map(({ messageId: id }) => id)).toEqual([ids.toLead, ids.toAlex]);
+  });
+
+  it('shows, with a ship chosen, a reply with that ship to a message with another as a card of its own, never as a bare row', () => {
+    seq = 0;
+    const { entries, cards, ids } = aThreadWithTwoShips();
+
+    // When With keeps alex-person, whom the message from lead-1 does not name
+    const stream = timelineStream(entries, { shipId: SHIP.id, cards, isWorking: false, filter: { categories: new Set(), withShipId: ALEX.id } });
+
+    // Then the reply to alex-person is a card, alex-person's reply inside it with its row, and lead-1's message is left out
+    expect(shape(stream.items)).toEqual(['event reply', 'message thr3']);
+    const [row, card] = stream.items;
+    expect(row?.kind === 'event' ? [row.event.reply?.by.name, row.event.reply?.parentId] : null).toEqual(['alex-person', ids.toAlex]);
+    expect(card?.kind === 'message' ? card.message.replies.map(({ messageId: id }) => id) : null).toEqual([ids.fromAlex]);
+  });
+
+  it('keeps, with Show and With both on, a matching reply’s card only when messages are shown', () => {
+    seq = 0;
+    const { entries, cards } = aThreadWithTwoShips();
+
+    const turnsOnly = timelineStream(entries, { shipId: SHIP.id, cards, isWorking: false, filter: { categories: new Set(['turns']), withShipId: ALEX.id } });
+    const messagesOnly = timelineStream(entries, { shipId: SHIP.id, cards, isWorking: false, filter: { categories: new Set(['messages']), withShipId: ALEX.id } });
+
+    expect(shape(turnsOnly.items)).toEqual([]);
+    expect(shape(messagesOnly.items)).toEqual(['event reply', 'message thr3']);
+  });
+
   it('shows a reply as a card of its own while the message it answers is not loaded', () => {
     // Given only the reply's page of events
     const cards = exampleCards();
@@ -270,6 +368,124 @@ describe('a ship’s Timeline as one stream', () => {
     const stream = timelineStream(entries, { shipId: SHIP.id, cards, isWorking: false });
 
     expect(shape(stream.items)).toEqual(['message 00r5']);
+  });
+});
+
+describe('a message to its type that the ship took', () => {
+  const TAKEN = messageId('0tkn');
+  const takenCard = (): Map<MessageId, ShipMessageCard> => new Map([[TAKEN, { ...aCard({ id: TAKEN, clock: '00:09:58', from: LEAD, to: SHIP }, { kind: 'text', text: text('Any designer: review the #42 purpose'), isCut: false }), recipient: { kind: 'type', type: 'designer' } }]]);
+
+  it('shows as a card at the hand, the only event of its timeline that names the message, with the hand’s row over it', () => {
+    // Given lead-1 sent any designer a message and design-dashboard took it: no event accepts it for design-dashboard
+    seq = 0;
+    const entries = [turn('00:09:00', 'idle'), handedToItsType({ id: TAKEN, clock: '00:10:00', from: LEAD }), turn('00:10:02', 'busy')].toReversed();
+
+    const stream = timelineStream(entries, { shipId: SHIP.id, cards: takenCard(), isWorking: false });
+
+    // Then the message is a card with what it says, and the hand still shows as the delivery's event
+    expect(shape(stream.items)).toEqual(['fold of 2', 'message 0tkn', 'event TurnReported']);
+    const [fold, card] = stream.items;
+    expect(fold?.kind === 'fold' ? fold.events.map(({ entry }) => entry.type) : null).toEqual(['TurnReported', 'DeliveryHanded']);
+    expect(card?.kind === 'message' ? card.message.card?.content : null).toEqual({ kind: 'text', text: text('Any designer: review the #42 purpose'), isCut: false });
+    expect(stream.counts).toMatchObject({ messages: 1, deliveries: 1 });
+    expect(streamMessageIds(entries, SHIP.id)).toEqual([TAKEN]);
+  });
+
+  it('keeps its card at the first hand when the ship took it once more', () => {
+    seq = 0;
+    const first = handedToItsType({ id: TAKEN, clock: '00:10:00', from: LEAD });
+    const onceMore = { ...handedToItsType({ id: TAKEN, clock: '00:20:00', from: LEAD }), details: { onceMore: true } };
+    const entries = [first, turn('00:15:00', 'idle'), onceMore].toReversed();
+
+    const stream = timelineStream(entries, { shipId: SHIP.id, cards: takenCard(), isWorking: false, filter: { categories: new Set(['messages', 'deliveries']), withShipId: null } });
+
+    expect(stream.items.map((item) => (item.kind === 'event' ? item.event.at : item.kind === 'message' ? `card ${item.message.entry.occurredAt}` : null))).toEqual([at('00:20:00'), at('00:10:00'), `card ${at('00:10:00')}`]);
+  });
+
+  it('keeps its card and its hand with the ship that sent it', () => {
+    seq = 0;
+    const entries = [aMessageEvent({ id: CHECK, clock: '00:08:00', from: ALEX, to: SHIP }), handedToItsType({ id: TAKEN, clock: '00:10:00', from: LEAD })].toReversed();
+
+    const stream = timelineStream(entries, { shipId: SHIP.id, cards: takenCard(), isWorking: false, filter: { categories: new Set(), withShipId: LEAD.id } });
+
+    expect(shape(stream.items)).toEqual(['event DeliveryHanded', 'message 0tkn']);
+    expect(stream.ships.map(({ name }) => name)).toEqual(['alex-person', 'lead-1']);
+  });
+
+  it('shows its reply inside the message it answers when that one is loaded', () => {
+    // Given the message design-dashboard took answers one it sent lead-1
+    seq = 0;
+    const cards = takenCard();
+    const taken = cards.get(TAKEN);
+    cards.set(ANSWERED, aCard({ id: ANSWERED, clock: '00:05:00', from: SHIP, to: LEAD }, { kind: 'text', text: text('Who reviews the #42 purpose?'), isCut: false }));
+    cards.set(TAKEN, { ...aCard({ id: TAKEN, clock: '00:09:58', from: LEAD, to: SHIP, inReplyTo: ANSWERED }, taken?.content ?? { kind: 'unreadable' }), recipient: { kind: 'type', type: 'designer' } });
+    const entries = [aMessageEvent({ id: ANSWERED, clock: '00:05:00', from: SHIP, to: LEAD }), handedToItsType({ id: TAKEN, clock: '00:10:00', from: LEAD })].toReversed();
+
+    const stream = timelineStream(entries, { shipId: SHIP.id, cards, isWorking: false });
+
+    expect(stream.messages.get(ANSWERED)?.replies.map(({ messageId: id }) => id)).toEqual([TAKEN]);
+    expect(shape(stream.items)).toEqual(['fold of 2', 'message 0ans']);
+    const [fold] = stream.items;
+    expect(fold?.kind === 'fold' ? fold.events.map(({ key, reply }) => [key.startsWith('reply-'), reply?.words ?? null]) : null).toEqual([
+      [false, null],
+      [true, 'replied on “Who reviews the #42 purpose?”'],
+    ]);
+  });
+
+  it('shows no card for a hand to another ship, which stays that ship’s event', () => {
+    // Given the timeline of trierarch-1, which caused a hand to design-dashboard
+    seq = 0;
+    const entries = [{ ...handedToItsType({ id: TAKEN, clock: '00:10:00', from: LEAD }), actor: TRIERARCH }];
+
+    const stream = timelineStream(entries, { shipId: TRIERARCH.id, cards: new Map(), isWorking: false });
+
+    expect(shape(stream.items)).toEqual(['event DeliveryHanded']);
+    expect(streamMessageIds(entries, TRIERARCH.id)).toEqual([]);
+  });
+
+  it('shows at the event that accepts it once that one is loaded, as any message', () => {
+    // Given a message design-dashboard sent to its own type and took itself
+    seq = 0;
+    const accept = anEvent({ type: 'MessageAccepted', clock: '00:09:58' }, { ship: null, message: { id: TAKEN, sender: SHIP, recipient: { kind: 'type', type: 'designer' }, contentType: 'text/markdown', isPing: false, model: null } });
+    const entries = [accept, handedToItsType({ id: TAKEN, clock: '00:10:00', from: SHIP })].toReversed();
+
+    const stream = timelineStream(entries, { shipId: SHIP.id, cards: new Map(), isWorking: false });
+
+    expect(shape(stream.items)).toEqual(['event DeliveryHanded', 'message 0tkn']);
+    expect(stream.messages.get(TAKEN)?.entry.type).toBe('MessageAccepted');
+  });
+});
+
+describe('a message to a label', () => {
+  const TO_LABEL = messageId('0tag');
+  const envelope: NonNullable<TimelineEntry['message']> = {
+    id: TO_LABEL,
+    sender: LEAD,
+    recipient: { kind: 'label', values: [{ valueId: idSchema('labelValue').parse('lbv_01m8wexamp1e00000000000001'), key: 'team', value: 'design' }] },
+    contentType: 'text/markdown',
+    isPing: false,
+    model: null,
+  };
+  const toLabel = (clock: string, ship: Party) => anEvent({ type: 'MessageAccepted', clock }, { actor: LEAD, ship, message: envelope });
+
+  it('shows as a card on each ship it went to, at the event that accepted it for that ship; its hand is a row', () => {
+    seq = 0;
+    const entries = [toLabel('00:10:00', SHIP), anEvent({ type: 'DeliveryHanded', clock: '00:10:05' }, { message: envelope })].toReversed();
+
+    const stream = timelineStream(entries, { shipId: SHIP.id, cards: new Map(), isWorking: false });
+
+    expect(shape(stream.items)).toEqual(['event DeliveryHanded', 'message 0tag']);
+    expect(stream.messages.get(TO_LABEL)?.entry.type).toBe('MessageAccepted');
+  });
+
+  it('shows as one card on the page of the ship that sent it, however many ships it went to', () => {
+    seq = 0;
+    const entries = [toLabel('00:10:00', SHIP), toLabel('00:10:00', ALEX)].toReversed();
+
+    const stream = timelineStream(entries, { shipId: LEAD.id, cards: new Map(), isWorking: false });
+
+    expect(shape(stream.items)).toEqual(['message 0tag']);
+    expect(stream.counts.messages).toBe(1);
   });
 });
 
@@ -284,7 +500,7 @@ describe('the messages a Timeline reads a card for', () => {
       aMessageEvent({ id: Q5, clock: '00:28:26', from: SHIP, to: ALEX }, QUESTION_CONTENT_TYPE),
     ];
 
-    expect(streamMessageIds(entries)).toEqual([CHECK, Q5]);
+    expect(streamMessageIds(entries, SHIP.id)).toEqual([CHECK, Q5]);
   });
 });
 

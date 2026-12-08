@@ -112,7 +112,7 @@ export function ShipPageFor({ shipId, view }: { shipId: ShipId; view: ShipPageVi
   const entries = timeline.items ?? [];
   const accountNames = useSignedInAccountNames(entries);
   const ownerNames = useTimelineOwnerNames(entries);
-  const cardReads = useShipMessageCards(streamMessageIds(entries));
+  const cardReads = useShipMessageCards(streamMessageIds(entries, shipId));
   const message = useMessage(messageId);
   // Only a send to a label lists its deliveries; each other message has one, on its way.
   const deliveries = useMessageDeliveries((message.data?.recipient.kind === 'label' || message.data?.recipient.kind === 'meeting') ? message.data.id : undefined);
