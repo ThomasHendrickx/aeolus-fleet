@@ -1,9 +1,31 @@
 import { describe, expect, it } from 'vitest';
 
-import { messageTextOf } from './message-text';
+import { messagePreviewOf, messageTextOf } from './message-text';
 
 const MARKDOWN = 'text/markdown';
 const PLAIN = 'text/plain';
+
+describe('messagePreviewOf', () => {
+  it('shows the words of the Markdown first line, not its marks or the next line', () => {
+    expect(messagePreviewOf({ contentType: MARKDOWN, payload: '# **Check** `report` [details](https://example.com)\nIgnore this line' })).toBe('Check report details');
+  });
+
+  it('recognises Markdown with content type parameters and preserves literal inline code', () => {
+    expect(messagePreviewOf({ contentType: 'Text/Markdown; charset=utf-8', payload: '> *Check* `**literal**`' })).toBe('Check **literal**');
+  });
+
+  it('preserves the literal first line of plain text', () => {
+    expect(messagePreviewOf({ contentType: PLAIN, payload: '  # **Check**  \nNext' })).toBe('  # **Check**  ');
+  });
+
+  it('preserves the literal first line of JSON', () => {
+    expect(messagePreviewOf({ contentType: 'application/json', payload: '{"text":"**Check**"}\n' })).toBe('{"text":"**Check**"}');
+  });
+
+  it('keeps an empty first line empty', () => {
+    expect(messagePreviewOf({ contentType: MARKDOWN, payload: '\n# Next' })).toBe('');
+  });
+});
 
 describe('messageTextOf', () => {
   it('takes the first line as the headline and the rest as the body', () => {
