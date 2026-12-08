@@ -16,14 +16,14 @@ beforeEach(() => {
 describe('getting one fleet of the installation', () => {
   it('describes it as the list does', async () => {
     const { fleetId } = unwrap(
-      await createCreateFleet({ uow: core.uow, clock: core.clock, ids: core.ids, hasher: core.hasher })({ requestId: 'signup-1', name: 'hemma', operatorEmail: 'lena@example.com' }),
+      await createCreateFleet({ uow: core.uow, clock: core.clock, ids: core.ids, hasher: core.hasher })({ requestId: 'signup-1', name: 'helix', operatorEmail: 'lena@example.com' }),
     );
 
     await expect(getFleet({ fleetId })).resolves.toEqual({
       isOk: true,
       value: {
         fleetId,
-        name: 'hemma',
+        name: 'helix',
         operatorEmail: 'lena@example.com',
         createdAt: new Date('2026-10-04T12:00:00.000Z'),
         shipCount: 1,
@@ -61,10 +61,10 @@ describe('getting one fleet of the installation', () => {
 
   it('answers each feature flag on or off for the fleet, and a flag its fleet uses as unable to go off (decision 0069)', async () => {
     const createFleet = createCreateFleet({ uow: core.uow, clock: core.clock, ids: core.ids, hasher: core.hasher });
-    const { fleetId: sealedFleetId } = unwrap(await createFleet({ requestId: 'signup-1', name: 'hemma', operatorEmail: 'lena@example.com', featureFlags: ['sealing'] }));
+    const { fleetId: sealedFleetId } = unwrap(await createFleet({ requestId: 'signup-1', name: 'helix', operatorEmail: 'lena@example.com', featureFlags: ['sealing'] }));
     const { fleetId: offeredFleetId } = unwrap(await createFleet({ requestId: 'signup-2', name: 'northwind', operatorEmail: 'ines@example.com', featureFlags: ['sealing'] }));
     const since = new Date('2026-10-04T12:00:00.000Z');
-    core.state.fleetSealings.push({ fleetId: sealedFleetId, state: 'sealed', since, progress: { toSeal: 0, sealed: 0 }, companyKey: 'arn:aws:kms:eu-west-1:111122223333:key/hemma', recoveryKey: null, keyAvailability: { isAvailable: true, since } });
+    core.state.fleetSealings.push({ fleetId: sealedFleetId, state: 'sealed', since, progress: { toSeal: 0, sealed: 0 }, companyKey: 'arn:aws:kms:eu-west-1:111122223333:key/helix', recoveryKey: null, keyAvailability: { isAvailable: true, since } });
 
     expect(unwrap(await getFleet({ fleetId: sealedFleetId })).featureFlags).toEqual([{ flag: 'sealing', isOn: true, canTurnOff: false }]);
     expect(unwrap(await getFleet({ fleetId: offeredFleetId })).featureFlags).toEqual([{ flag: 'sealing', isOn: true, canTurnOff: true }]);
@@ -72,7 +72,7 @@ describe('getting one fleet of the installation', () => {
 
   it('tells each step it awaited, in order, with the milliseconds it took, so a read that never answers names its step (#1523)', async () => {
     const { fleetId } = unwrap(
-      await createCreateFleet({ uow: core.uow, clock: core.clock, ids: core.ids, hasher: core.hasher })({ requestId: 'signup-1', name: 'hemma', operatorEmail: 'lena@example.com' }),
+      await createCreateFleet({ uow: core.uow, clock: core.clock, ids: core.ids, hasher: core.hasher })({ requestId: 'signup-1', name: 'helix', operatorEmail: 'lena@example.com' }),
     );
     const steps: { step: string; ms: number }[] = [];
 

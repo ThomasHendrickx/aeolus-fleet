@@ -27,7 +27,7 @@ const TWENTY: ListedShip['labels'] = Array.from({ length: 20 }, (_, index) => ({
 const meta = {
   title: 'Organisms/ShipLabelsEdit',
   component: ShipLabelsEdit,
-  args: { ...argsFor([carried(PROJECT, 'hemma'), carried(AREA, 'backend'), carried(BLUEPRINT, 'hemma-feature')]), onAssign: fn(), onUnassign: fn(), onChange: fn() },
+  args: { ...argsFor([carried(PROJECT, 'helix'), carried(AREA, 'backend'), carried(BLUEPRINT, 'helix-feature')]), onAssign: fn(), onUnassign: fn(), onChange: fn() },
 } satisfies Meta<typeof ShipLabelsEdit>;
 
 export default meta;
@@ -36,16 +36,16 @@ type Story = StoryObj<typeof meta>;
 /** Yours, each a menu to change or remove (canvas LbShipFew, LbShipChange), then "+1", and Add label (canvas LbShipAddKey). */
 export const Few: Story = {};
 /** Yours and others' all shown: squadrons' after "by squadrons" (canvas LbShipExpanded). */
-export const Two: Story = { args: argsFor([carried(PROJECT, 'hemma'), carried(OS, 'linux')]) };
+export const Two: Story = { args: argsFor([carried(PROJECT, 'helix'), carried(OS, 'linux')]) };
 /** No labels yet: Add label offers yours (canvas LbShipNone). */
 export const None: Story = { args: argsFor([]) };
 /** A key carried twice: point 13 lets a ship carry several values of one key. */
-export const SeveralOfOneKey: Story = { args: argsFor([carried(PROJECT, 'hemma'), carried(PROJECT, 'aeolus'), carried(COST, 'low')]) };
+export const SeveralOfOneKey: Story = { args: argsFor([carried(PROJECT, 'helix'), carried(PROJECT, 'aeolus'), carried(COST, 'low')]) };
 /** At the limit (canvas LbShipLimit): no Add label, the limit named, "20 of 20". */
 export const AtLimit: Story = { args: argsFor(TWENTY) };
 /** Refused (canvas LbShipRefused): what and why, nothing changed. */
 export const Refused: Story = {
-  args: { ...argsFor(TWENTY.slice(0, 19)), error: { title: 'Couldn’t add cost=high', message: 'hemma-api carries 20 labels, the most a ship carries (decision 0031)' } },
+  args: { ...argsFor(TWENTY.slice(0, 19)), error: { title: 'Couldn’t add cost=high', message: 'helix-api carries 20 labels, the most a ship carries (decision 0031)' } },
 };
 /** While a change is on its way. */
 export const Busy: Story = { args: { isBusy: true } };

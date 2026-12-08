@@ -19,7 +19,7 @@ describe('the analytics events', () => {
   it.each([
     { name: 'page_left' },
     { name: 'ship_commissioned', shipName: 'scout' },
-    { name: 'squadron_formed', roleCount: 3, blueprint: 'hemma-feature' },
+    { name: 'squadron_formed', roleCount: 3, blueprint: 'helix-feature' },
     { name: 'pageview', route: '/ships/shp_01m3tbfspe96yf1rnr4ank9h1a?tab=history' },
     { name: 'pageview', route: 'https://console.example.com/' },
     { name: 'tour_step_reached', step: 0, total: 6 },

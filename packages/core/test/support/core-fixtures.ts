@@ -560,7 +560,7 @@ export function withInstallationSettings(
 export async function hostedFleet(core: InMemoryCore, operatorEmail = 'lena@example.com'): Promise<{ fleetId: FleetId; operatorShipId: ShipId }> {
   const created = await createCreateFleet({ uow: core.uow, clock: core.clock, ids: core.ids, hasher: core.hasher })({
     requestId: `signup-${operatorEmail}`,
-    name: 'hemma',
+    name: 'helix',
     operatorEmail,
   });
   return unwrap(created);

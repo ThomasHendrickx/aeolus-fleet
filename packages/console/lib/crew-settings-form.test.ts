@@ -32,12 +32,12 @@ describe('offersOf', () => {
     const other = aMachine('mb02', {
       details: {
         harnesses: [{ harness: 'claude-code', options: { type: 'object', properties: { model: { enum: ['sonnet', 'haiku'], default: 'sonnet' } } }, flags: [] }],
-        workspaces: { repositories: ['hemma'], folders: [] },
+        workspaces: { repositories: ['helix'], folders: [] },
       },
     });
 
     expect(offersOf([aMachine('mc01'), other], NO_RULE)).toEqual([
-      { harness: 'claude-code', repositories: ['aeolus-fleet', 'hemma'], folders: ['notes'], options: [{ name: 'model', values: ['opus', 'sonnet', 'haiku'], defaultValue: 'opus' }], mcpServers: [] },
+      { harness: 'claude-code', repositories: ['aeolus-fleet', 'helix'], folders: ['notes'], options: [{ name: 'model', values: ['opus', 'sonnet', 'haiku'], defaultValue: 'opus' }], mcpServers: [] },
     ]);
   });
 
@@ -114,7 +114,7 @@ describe('the form values', () => {
 
   it('make crew settings, leaving out an empty first prompt, squadron and machine labels', () => {
     expect(settingsOf(defaultValues(offers))).toEqual({ harness: 'claude-code', workspace: { kind: 'folder', name: 'notes' }, options: { model: 'opus' } });
-    expect(settingsOf({ ...defaultValues(offers), firstPrompt: 'Triage issues', squadron: 'hemma-feature' })).toMatchObject({ firstPrompt: 'Triage issues', squadron: 'hemma-feature' });
+    expect(settingsOf({ ...defaultValues(offers), firstPrompt: 'Triage issues', squadron: 'helix-feature' })).toMatchObject({ firstPrompt: 'Triage issues', squadron: 'helix-feature' });
   });
 
   it('carry the machine labels picked into the settings, and keep them on another harness', () => {
@@ -137,9 +137,9 @@ describe('the form values', () => {
   });
 
   it('fill from the settings a request holds, for Edit; settings that are none start a new form', () => {
-    const held: CrewSettings = { harness: 'codex', workspace: { kind: 'repositories', main: { repository: 'hemma' }, subRepositories: [] }, options: { model: 'gpt-6' }, firstPrompt: 'Go', machineLabels: [LINUX], mcpServers: ['company-graph'] };
+    const held: CrewSettings = { harness: 'codex', workspace: { kind: 'repositories', main: { repository: 'helix' }, subRepositories: [] }, options: { model: 'gpt-6' }, firstPrompt: 'Go', machineLabels: [LINUX], mcpServers: ['company-graph'] };
 
-    expect(valuesOf(held, { offers, enabledModels: NO_RULE })).toEqual({ harness: 'codex', workspace: { kind: 'repositories', main: { repository: 'hemma', ref: '' }, subRepositories: [] }, options: { model: 'gpt-6' }, firstPrompt: 'Go', squadron: '', machineLabels: [LINUX], mcpServers: ['company-graph'] });
+    expect(valuesOf(held, { offers, enabledModels: NO_RULE })).toEqual({ harness: 'codex', workspace: { kind: 'repositories', main: { repository: 'helix', ref: '' }, subRepositories: [] }, options: { model: 'gpt-6' }, firstPrompt: 'Go', squadron: '', machineLabels: [LINUX], mcpServers: ['company-graph'] });
     expect(valuesOf(null, { offers, enabledModels: NO_RULE })).toEqual(defaultValues(offers));
   });
 
@@ -149,7 +149,7 @@ describe('the form values', () => {
 });
 
 describe('a main repository and its sub-repositories in the form (#1761)', () => {
-  const offers = offersOf([aMachine('mc01', { details: { workspaces: { repositories: ['aeolus-fleet', 'aeolus-fleet-trierarch', 'skills', 'hemma'], folders: ['notes'] } } })], NO_RULE);
+  const offers = offersOf([aMachine('mc01', { details: { workspaces: { repositories: ['aeolus-fleet', 'aeolus-fleet-trierarch', 'skills', 'helix'], folders: ['notes'] } } })], NO_RULE);
   const repositories = (main: string, ...subRepositories: string[]) => ({
     kind: 'repositories' as const,
     main: { repository: main, ref: '' },
@@ -196,7 +196,7 @@ describe('a main repository and its sub-repositories in the form (#1761)', () =>
   });
 
   it('Add sub-repository offers what the machines offer for the harness, less the main repository and those added', () => {
-    expect(addableSubRepositories(repositories('aeolus-fleet', 'skills'), offers[0])).toEqual(['aeolus-fleet-trierarch', 'hemma']);
+    expect(addableSubRepositories(repositories('aeolus-fleet', 'skills'), offers[0])).toEqual(['aeolus-fleet-trierarch', 'helix']);
   });
 
   it('settings every machine offers have no problem', () => {

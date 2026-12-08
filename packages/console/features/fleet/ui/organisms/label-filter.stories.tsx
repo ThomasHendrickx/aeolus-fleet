@@ -6,7 +6,7 @@ import { PickedLabels } from './label-filter';
 import { AREA, carried, labelContext, PROJECT } from '../../../../lib/fixtures/labels.fixtures';
 
 const CONTEXT = labelContext([]);
-const PICKED = pickedChips([carried(PROJECT, 'hemma').valueId, carried(AREA, 'backend').valueId], CONTEXT);
+const PICKED = pickedChips([carried(PROJECT, 'helix').valueId, carried(AREA, 'backend').valueId], CONTEXT);
 
 const meta = {
   title: 'Organisms/LabelFilter',
@@ -17,7 +17,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Two values picked (canvas LbOverviewFiltered): "Ships with project=hemma and area=backend", each with ×, Add and Clear labels. */
+/** Two values picked (canvas LbOverviewFiltered): "Ships with project=helix and area=backend", each with ×, Add and Clear labels. */
 export const Picked: Story = {};
 /** Nothing picked: no row. */
 export const NothingPicked: Story = { args: { picked: [] } };

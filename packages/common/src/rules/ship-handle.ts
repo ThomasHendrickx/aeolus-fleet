@@ -1,6 +1,6 @@
 /**
  * A ship's name and its type are handles (docs/blueprint.md, "Ship"). A colon
- * is an ordinary character, so a prefix can group ships (`hemma:planner`); it
+ * is an ordinary character, so a prefix can group ships (`helix:planner`); it
  * carries no meaning for the fleet.
  */
 export const SHIP_HANDLE_MAX_LENGTH = 48;

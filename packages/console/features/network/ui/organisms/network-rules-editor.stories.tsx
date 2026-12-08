@@ -27,7 +27,7 @@ function personShip(): ListedShip {
 const ALICE = personShip();
 const CONTEXT = labelContext([...FLEET, ALICE]);
 const RULES = [
-  { verb: 'send' as const, from: [valueOf(PROJECT, 'hemma')], to: [valueOf(PROJECT, 'hemma')] },
+  { verb: 'send' as const, from: [valueOf(PROJECT, 'helix')], to: [valueOf(PROJECT, 'helix')] },
   { verb: 'send' as const, from: [valueOf(AREA, 'review')], to: [valueOf(PROJECT, 'aeolus'), valueOf(AREA, 'backend')] },
 ];
 

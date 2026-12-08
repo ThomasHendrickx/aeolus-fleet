@@ -102,13 +102,13 @@ describe('labels on Postgres', () => {
 
   it('are read with the fleet: each ship with what it carries, and selected by value ids, combined with AND', async () => {
     const { shipId: testerId } = unwrap(await core.useCases.commissionShip(plugin, { idempotencyKey: newKey(), name: 'tester', type: 'implementer' }));
-    const hemma = unwrap(await core.useCases.defineLabel(plugin, { key: 'project', values: ['hemma'] })).values[0]?.id ?? newId('labelValue');
+    const helix = unwrap(await core.useCases.defineLabel(plugin, { key: 'project', values: ['helix'] })).values[0]?.id ?? newId('labelValue');
     unwrap(await core.useCases.assignLabel(plugin, { shipId: builderId, valueId: macos }));
-    unwrap(await core.useCases.assignLabel(plugin, { shipId: builderId, valueId: hemma }));
+    unwrap(await core.useCases.assignLabel(plugin, { shipId: builderId, valueId: helix }));
     unwrap(await core.useCases.assignLabel(plugin, { shipId: testerId, valueId: macos }));
 
-    await expect(carried()).resolves.toEqual(['builder:os=macos', 'builder:project=hemma', 'tester:os=macos']);
-    expect((await core.useCases.listFleet(argo, { valueIds: [macos, hemma] })).ships.map((ship) => ship.name)).toEqual(['builder']);
+    await expect(carried()).resolves.toEqual(['builder:os=macos', 'builder:project=helix', 'tester:os=macos']);
+    expect((await core.useCases.listFleet(argo, { valueIds: [macos, helix] })).ships.map((ship) => ship.name)).toEqual(['builder']);
     await expect(core.useCases.getShip(argo, { shipId: testerId })).resolves.toMatchObject({ value: { labels: [{ labelId: osId, key: 'os', valueId: macos, value: 'macos' }] } });
   });
 
@@ -130,7 +130,7 @@ describe('labels on Postgres', () => {
 
   it('keep a key once in the fleet when two ships define it at once: one is refused, naming the owner', async () => {
     const defined = await Promise.all([
-      core.useCases.defineLabel(plugin, { key: 'project', values: ['hemma'] }),
+      core.useCases.defineLabel(plugin, { key: 'project', values: ['helix'] }),
       core.useCases.defineLabel(argo, { key: 'project', values: ['aeolus'] }),
     ]);
 

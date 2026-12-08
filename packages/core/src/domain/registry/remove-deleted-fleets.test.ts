@@ -48,7 +48,7 @@ beforeEach(async () => {
   core = createInMemoryCore('2026-10-04T12:00:00.000Z');
   await initialiseFleet(core);
   ({ fleetId: doomed } = unwrap(
-    await createCreateFleet({ uow: core.uow, clock: core.clock, ids: core.ids, hasher: core.hasher })({ requestId: 'signup-1', name: 'hemma', operatorEmail: 'lena@example.com' }),
+    await createCreateFleet({ uow: core.uow, clock: core.clock, ids: core.ids, hasher: core.hasher })({ requestId: 'signup-1', name: 'helix', operatorEmail: 'lena@example.com' }),
   ));
   for (const name of ['scout', 'lookout', 'cook']) {
     const ship = addAgentShip(core, { fleetId: doomed, name });

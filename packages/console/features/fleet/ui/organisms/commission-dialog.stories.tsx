@@ -89,7 +89,7 @@ export const ReadingScopes: Story = { args: { scopeGroups: undefined } };
 export const Phone: Story = { globals: { viewport: { value: 'mobile1' } } };
 
 /** With the trierarch plugin on: Request a crew carries the crew request's settings. */
-export const WithTrierarchPlugin: Story = { args: { crewRequest: { offers: OFFERS, squadrons: ['hemma-feature-63p5sx'], machineLabels: MACHINE_LABELS, onSettingsChange: () => undefined } } };
+export const WithTrierarchPlugin: Story = { args: { crewRequest: { offers: OFFERS, squadrons: ['helix-feature-63p5sx'], machineLabels: MACHINE_LABELS, onSettingsChange: () => undefined } } };
 /** An MCP server picked under Machine labels, from what the machines offer for the harness. */
 export const WithMcpServer: Story = {
   args: WithTrierarchPlugin.args,

@@ -56,12 +56,12 @@ const planner: TemplateVersion = {
 describe('the blueprints to form from', () => {
   it('groups each blueprint with its versions, newest first, in name order', () => {
     const choices = blueprintChoices({
-      blueprints: [blueprint('hemma', 1), blueprint('aeolus', 3), blueprint('hemma', 2)],
+      blueprints: [blueprint('helix', 1), blueprint('aeolus', 3), blueprint('helix', 2)],
     });
 
     expect(choices.map((choice) => [choice.name, choice.versions.map((each) => each.version)])).toEqual([
       ['aeolus', [3]],
-      ['hemma', [2, 1]],
+      ['helix', [2, 1]],
     ]);
   });
 });
@@ -148,10 +148,10 @@ describe('the ships in squadrons', () => {
 
 describe('a blueprint page', () => {
   it('is at its name, with its repository and version in the query', () => {
-    expect(blueprintPath({ repository: 'github.com/acme/templates', name: 'hemma-feature', version: 4 })).toBe(
-      '/squadrons/blueprints/hemma-feature?repository=github.com%2Facme%2Ftemplates&version=4',
+    expect(blueprintPath({ repository: 'github.com/acme/templates', name: 'helix-feature', version: 4 })).toBe(
+      '/squadrons/blueprints/helix-feature?repository=github.com%2Facme%2Ftemplates&version=4',
     );
-    expect(blueprintPath({ repository: 'github.com/acme/templates', name: 'hemma-feature' })).toBe('/squadrons/blueprints/hemma-feature?repository=github.com%2Facme%2Ftemplates');
+    expect(blueprintPath({ repository: 'github.com/acme/templates', name: 'helix-feature' })).toBe('/squadrons/blueprints/helix-feature?repository=github.com%2Facme%2Ftemplates');
   });
 
   it('lists the squadrons formed from the blueprint, any version, and no other', () => {
