@@ -196,6 +196,12 @@ function lineCountOf(body: string): number {
   return body === '' ? 0 : body.split('\n').length;
 }
 
+/** A one-line row shows Markdown's words, but keeps other payloads literal. */
+export function messagePreviewOf({ contentType, payload }: { contentType: string; payload: string }): string {
+  const firstLine = payload.split('\n', 1)[0] ?? '';
+  return essenceOf(contentType) === 'text/markdown' ? summaryOf(firstLine, true) : firstLine;
+}
+
 export function messageTextOf({ contentType, payload }: { contentType: string; payload: string }): MessageText {
   // An alert message shows by its headline and its markdown body (docs/design/monitoring, 4.8, N10).
   const alert = alertTextOf({ contentType, payload });

@@ -24,7 +24,7 @@ function delivery(contentType: string, payload: string): NeedsAttentionDelivery 
 function rowOf(contentType: string, payload: string): string {
   return renderToStaticMarkup(createElement(NeedsAttentionList, {
     deliveries: [delivery(contentType, payload)], state: 'ready', now: NOW,
-    pendingIds: new Set(), onRetry: () => undefined, onOpen: () => undefined,
+    pendingIds: new Set<NeedsAttentionDelivery['deliveryId']>(), onRetry: () => undefined, onOpen: () => undefined,
     onDismiss: () => undefined, onResend: () => undefined,
   }));
 }
