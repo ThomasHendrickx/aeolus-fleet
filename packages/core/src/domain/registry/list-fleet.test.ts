@@ -432,8 +432,8 @@ describe('the labels a ship carries, and selecting ships by them', () => {
     ({ shipId: builderId } = unwrap(await useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'builder', type: 'implementer' })));
     ({ shipId: testerId } = unwrap(await useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'tester', type: 'implementer' })));
     unwrap(await useCases.defineLabel(plugin, { key: 'os', values: ['macos', 'linux'] }));
-    unwrap(await useCases.defineLabel(plugin, { key: 'project', values: ['hemma', 'aeolus'] }));
-    unwrap(await useCases.assignLabel(plugin, { shipId: builderId, valueId: valueIdOf(core, { key: 'project', value: 'hemma' }) }));
+    unwrap(await useCases.defineLabel(plugin, { key: 'project', values: ['helix', 'aeolus'] }));
+    unwrap(await useCases.assignLabel(plugin, { shipId: builderId, valueId: valueIdOf(core, { key: 'project', value: 'helix' }) }));
     unwrap(await useCases.assignLabel(plugin, { shipId: builderId, valueId: valueIdOf(core, { key: 'os', value: 'macos' }) }));
     unwrap(await useCases.assignLabel(plugin, { shipId: testerId, valueId: valueIdOf(core, { key: 'os', value: 'macos' }) }));
     unwrap(await useCases.assignLabel(plugin, { shipId: testerId, valueId: valueIdOf(core, { key: 'os', value: 'linux' }) }));
@@ -449,7 +449,7 @@ describe('the labels a ship carries, and selecting ships by them', () => {
 
     expect(listed.map((ship) => [ship.name, ship.labels.map(({ key, value }) => `${key}=${value}`)])).toEqual([
       ['argo', []],
-      ['builder', ['os=macos', 'project=hemma']],
+      ['builder', ['os=macos', 'project=helix']],
       ['scout', ['os=linux']],
       ['tester', ['os=linux', 'os=macos']],
     ]);
@@ -463,7 +463,7 @@ describe('the labels a ship carries, and selecting ships by them', () => {
   });
 
   it('selects by every value given at once: exact matches, combined with AND', async () => {
-    await expect(namesSelected(['os', 'macos'], ['project', 'hemma'])).resolves.toEqual(['builder']);
+    await expect(namesSelected(['os', 'macos'], ['project', 'helix'])).resolves.toEqual(['builder']);
     await expect(namesSelected(['os', 'macos'], ['os', 'linux'])).resolves.toEqual(['tester']);
   });
 

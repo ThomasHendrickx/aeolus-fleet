@@ -97,7 +97,7 @@ beforeEach(async () => {
   removeDeletedFleets = createRemoveDeletedFleets({ fleets: core.fleets, uow: core.uow, clock: core.clock });
   ({ fleetId: kept } = await initialiseFleet(core));
   ({ fleetId: doomed } = unwrap(
-    await createCreateFleet({ uow: core.uow, clock: core.clock, ids: core.ids, hasher: core.hasher })({ requestId: 'signup-1', name: 'hemma', operatorEmail: 'lena@example.com' }),
+    await createCreateFleet({ uow: core.uow, clock: core.clock, ids: core.ids, hasher: core.hasher })({ requestId: 'signup-1', name: 'helix', operatorEmail: 'lena@example.com' }),
   ));
   // A busy fleet to delete: a crewed ship and a message in flight with it. The kept
   // fleet's operator is signed in, so its console session and argo's lease must stay.
@@ -177,7 +177,7 @@ describe('deleting a fleet for the installation', () => {
   it("answers the fleet's name and operator email, for the server's log", async () => {
     await expect(deleteFleet({ requestId: 'delete-1', fleetId: doomed })).resolves.toEqual({
       isOk: true,
-      value: { isReplay: false, fleetId: doomed, name: 'hemma', operatorEmail: 'lena@example.com' },
+      value: { isReplay: false, fleetId: doomed, name: 'helix', operatorEmail: 'lena@example.com' },
     });
   });
 
@@ -201,7 +201,7 @@ describe('a delete that comes again under its request id', () => {
     await removeDeletedFleets();
 
     expect(core.state.installationRequests.map((request) => Object.keys(request).sort())).toEqual([['at', 'kind', 'requestHash', 'requestId']]);
-    expect(JSON.stringify(core.state.installationRequests)).not.toMatch(/hemma|lena@example\.com/);
+    expect(JSON.stringify(core.state.installationRequests)).not.toMatch(/helix|lena@example\.com/);
   });
 
   it('refuses another fleet, or the request id of a create whose fleet is still there', async () => {

@@ -2,15 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import { messageLine } from './message-line';
 
-const ROLE_PREVIEW = '{"squadron":"hemma-feature-a1b2c3","role":"reviewer","template":"reviewer@2","charter":"You review every change before it';
+const ROLE_PREVIEW = '{"squadron":"helix-feature-a1b2c3","role":"reviewer","template":"reviewer@2","charter":"You review every change before it';
 
 describe('messageLine', () => {
   it.each([
-    { contentType: 'application/vnd.aeolus.squadron.check-in+json', preview: '{"squadron":"hemma-feature-a1b2c3","model":"claude-opus-5-5"}', line: 'Checked in at its flagship' },
+    { contentType: 'application/vnd.aeolus.squadron.check-in+json', preview: '{"squadron":"helix-feature-a1b2c3","model":"claude-opus-5-5"}', line: 'Checked in at its flagship' },
     { contentType: 'application/vnd.aeolus.squadron.role+json', preview: ROLE_PREVIEW, line: 'Given the role: reviewer' },
-    { contentType: 'application/vnd.aeolus.squadron.on-station+json', preview: '{"squadron":"hemma-feature-a1b2c3","role":"reviewer"}', line: 'Took up the role: reviewer' },
-    { contentType: 'application/vnd.aeolus.squadron.stand-down+json', preview: '{"squadron":"hemma-feature-a1b2c3"}', line: 'Asked to stand down' },
-    { contentType: 'application/vnd.aeolus.squadron.stood-down+json', preview: '{"squadron":"hemma-feature-a1b2c3"}', line: 'Stood down' },
+    { contentType: 'application/vnd.aeolus.squadron.on-station+json', preview: '{"squadron":"helix-feature-a1b2c3","role":"reviewer"}', line: 'Took up the role: reviewer' },
+    { contentType: 'application/vnd.aeolus.squadron.stand-down+json', preview: '{"squadron":"helix-feature-a1b2c3"}', line: 'Asked to stand down' },
+    { contentType: 'application/vnd.aeolus.squadron.stood-down+json', preview: '{"squadron":"helix-feature-a1b2c3"}', line: 'Stood down' },
   ])('says the squadron message $contentType in words', ({ contentType, preview, line }) => {
     expect(messageLine({ contentType, preview })).toEqual({ text: line, isCode: false });
   });

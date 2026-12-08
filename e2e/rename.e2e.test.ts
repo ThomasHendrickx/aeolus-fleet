@@ -98,10 +98,10 @@ describe('renaming a ship', () => {
     await page.getByTestId('fleet-ship-rename').click();
     const dialog = page.getByTestId('rename-dialog');
 
-    await dialog.getByTestId('rename-name').fill('Hemma:Deckhand');
+    await dialog.getByTestId('rename-name').fill('Helix:Deckhand');
 
-    await expect(dialog.getByTestId('rename-name').inputValue()).resolves.toBe('hemma:deckhand');
-    await dialog.getByText('hemma:deckhand is available.').waitFor();
+    await expect(dialog.getByTestId('rename-name').inputValue()).resolves.toBe('helix:deckhand');
+    await dialog.getByText('helix:deckhand is available.').waitFor();
   });
 });
 

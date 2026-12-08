@@ -18,7 +18,7 @@ export const NAME_RULE = `Lowercase letters, digits, hyphens and colons, up to $
 
 /**
  * A name or type as the console's fields take it: typed uppercase becomes
- * lowercase, so HemmaFeature reads hemmafeature. Only the console eases this;
+ * lowercase, so HelixFeature reads helixfeature. Only the console eases this;
  * the API rule stays strict and refuses uppercase.
  */
 export function asHandle(typed: string): string {

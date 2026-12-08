@@ -35,6 +35,8 @@ export const ID_PREFIXES = {
   alert: 'alt',
   /** A recorded bounded approval of commission rights (decision 0046). */
   commissionApproval: 'cap',
+  /** A media file a ship put in its fleet (decision 0076). */
+  media: 'med',
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIXES;
@@ -66,6 +68,7 @@ export type ScheduleId = Id<'schedule'>;
 export type DataKeyId = Id<'dataKey'>;
 export type AlertId = Id<'alert'>;
 export type CommissionApprovalId = Id<'commissionApproval'>;
+export type MediaId = Id<'media'>;
 
 /** Crockford base32, lowercase. Leaves out i, l, o and u. */
 const ALPHABET = '0123456789abcdefghjkmnpqrstvwxyz';

@@ -35,7 +35,7 @@ describe('crewRequestSettingsBytes', () => {
 
 describe('crewRequestSettingsSchema', () => {
   it('accepts one JSON object, nested values included', () => {
-    const settings = { harness: 'claude-code', workspace: { repository: 'hemma' }, options: { model: 'opus' }, firstPrompt: null };
+    const settings = { harness: 'claude-code', workspace: { repository: 'helix' }, options: { model: 'opus' }, firstPrompt: null };
 
     expect(crewRequestSettingsSchema.parse(settings)).toEqual(settings);
   });

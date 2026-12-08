@@ -6,7 +6,7 @@ import { LabelChip } from './label-chip';
 const meta = {
   title: 'Molecules/LabelChip',
   component: LabelChip,
-  args: { chip: { key: 'project', value: 'hemma', mark: 'none', ownerName: 'argo' } },
+  args: { chip: { key: 'project', value: 'helix', mark: 'none', ownerName: 'argo' } },
 } satisfies Meta<typeof LabelChip>;
 
 export default meta;
@@ -36,7 +36,7 @@ export const Yours: Story = {
     const chip = chipIn(canvasElement);
     await expect(chip.querySelector('svg')).toBeNull();
     await expect(getComputedStyle(chip).borderStyle).toBe('solid');
-    await expect(untitledChipIn(canvasElement)).toHaveAccessibleName('project: hemma, by you');
+    await expect(untitledChipIn(canvasElement)).toHaveAccessibleName('project: helix, by you');
   },
 };
 /** The trierarch plugin's: a ship wheel; its accessible name names the owner. */
@@ -48,9 +48,9 @@ export const ByTrierarchPlugin: Story = {
 };
 /** Squadrons': boxes; its accessible name names the owner. */
 export const BySquadrons: Story = {
-  args: { chip: { key: 'blueprint', value: 'hemma-feature', mark: 'squadrons', ownerName: 'squadrons' } },
+  args: { chip: { key: 'blueprint', value: 'helix-feature', mark: 'squadrons', ownerName: 'squadrons' } },
   play: async ({ canvasElement }) => {
-    await expect(untitledChipIn(canvasElement)).toHaveAccessibleName('blueprint: hemma-feature, by squadrons');
+    await expect(untitledChipIn(canvasElement)).toHaveAccessibleName('blueprint: helix-feature, by squadrons');
   },
 };
 /** Any other owner's: the ship icon; its accessible name names the owner. */
@@ -74,8 +74,8 @@ export const Gone: Story = {
 export const Removable: Story = {
   args: { onRemove: fn() },
   play: async ({ canvasElement }) => {
-    await expect(untitledChipIn(canvasElement)).toHaveAccessibleName('project: hemma, by you');
-    await expect(within(canvasElement).getByRole('button')).toHaveAccessibleName('Remove project: hemma');
+    await expect(untitledChipIn(canvasElement)).toHaveAccessibleName('project: helix, by you');
+    await expect(within(canvasElement).getByRole('button')).toHaveAccessibleName('Remove project: helix');
   },
 };
 /** A long value truncates within its space. */

@@ -16,7 +16,7 @@ const GROUPS: FilterGroup[] = [
       { labelId: 'lbl_site', key: 'site', mark: 'none', values: values('site', { home: 2, hetzner: 1 }) },
     ],
   },
-  { title: 'On no machine yet', keys: [{ labelId: 'lbl_project', key: 'project', mark: 'none', values: values('project', { aeolus: 0, hemma: 0 }) }] },
+  { title: 'On no machine yet', keys: [{ labelId: 'lbl_project', key: 'project', mark: 'none', values: values('project', { aeolus: 0, helix: 0 }) }] },
 ];
 
 const chip = (key: string, value: string): LabelChip => ({ labelId: `lbl_${key}`, valueId: `lbv_${key}_${value}`, key, value, mark: 'trierarch-plugin', ownerName: 'trierarch-plugin' });

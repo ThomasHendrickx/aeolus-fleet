@@ -15,7 +15,7 @@ describe('an account signing out in the account app while signed in to the conso
   let signOutAccount: SignOutAccount;
   let issueSignInTicket: IssueSignInTicket;
   let redeemSignInTicket: RedeemSignInTicket;
-  let hemma: { fleetId: FleetId; operatorShipId: ShipId };
+  let helix: { fleetId: FleetId; operatorShipId: ShipId };
   let fjord: { fleetId: FleetId; operatorShipId: ShipId };
 
   beforeEach(async () => {
@@ -24,7 +24,7 @@ describe('an account signing out in the account app while signed in to the conso
     issueSignInTicket = createIssueSignInTicket(deps);
     redeemSignInTicket = createRedeemSignInTicket(deps);
     signOutAccount = createSignOutAccount({ uow: core.uow, ids: core.ids, clock: core.clock });
-    hemma = await hostedFleet(core, 'lena@example.com');
+    helix = await hostedFleet(core, 'lena@example.com');
     fjord = await hostedFleet(core, 'priya@example.com');
   });
 
@@ -34,20 +34,20 @@ describe('an account signing out in the account app while signed in to the conso
   }
 
   it("ends its console sign-in as argo in every fleet of the installation, and argo's lease with it", async () => {
-    await signIn(hemma.fleetId, burak);
+    await signIn(helix.fleetId, burak);
     await signIn(fjord.fleetId, burak);
 
     await signOutAccount({ accountId: burak });
 
     expect(core.state.consoleSessions.map(({ fleetId, endReason }) => ({ fleetId, endReason }))).toEqual([
-      { fleetId: hemma.fleetId, endReason: 'signedOut' },
+      { fleetId: helix.fleetId, endReason: 'signedOut' },
       { fleetId: fjord.fleetId, endReason: 'signedOut' },
     ]);
     expect(core.state.leases.filter((lease) => lease.endedAt === null)).toEqual([]);
   });
 
   it("leaves argo's own sign-in and an argo sign-in another account holds alone", async () => {
-    await signIn(hemma.fleetId);
+    await signIn(helix.fleetId);
     await signIn(fjord.fleetId, accountIdSchema.parse('acc-priya'));
 
     await signOutAccount({ accountId: burak });
@@ -57,15 +57,15 @@ describe('an account signing out in the account app while signed in to the conso
   });
 
   it('writes LeaseRevoked by the installation as a sign-out, and returns what argo held in flight', async () => {
-    await signIn(hemma.fleetId, burak);
-    const leaseId = openLeaseOf(core, hemma.operatorShipId);
-    const { deliveryId } = deliveryInFlight(core, { fleetId: hemma.fleetId, shipId: hemma.operatorShipId, leaseId });
+    await signIn(helix.fleetId, burak);
+    const leaseId = openLeaseOf(core, helix.operatorShipId);
+    const { deliveryId } = deliveryInFlight(core, { fleetId: helix.fleetId, shipId: helix.operatorShipId, leaseId });
     core.state.events.length = 0;
 
     await signOutAccount({ accountId: burak });
 
     expect(core.state.events).toEqual([
-      expect.objectContaining({ type: 'LeaseRevoked', fleetId: hemma.fleetId, shipId: hemma.operatorShipId, actor: { kind: 'installation' }, details: { leaseId, reason: 'signedOut', returnedDeliveries: 1 } }),
+      expect.objectContaining({ type: 'LeaseRevoked', fleetId: helix.fleetId, shipId: helix.operatorShipId, actor: { kind: 'installation' }, details: { leaseId, reason: 'signedOut', returnedDeliveries: 1 } }),
       expect.objectContaining({ type: 'DeliveryReturned', deliveryId }),
     ]);
     expect(core.state.deliveries.find((delivery) => delivery.id === deliveryId)).toMatchObject({ state: 'pending' });

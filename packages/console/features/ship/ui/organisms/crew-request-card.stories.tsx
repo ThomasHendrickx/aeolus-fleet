@@ -163,7 +163,7 @@ export const OneSubRepository: Story = { args: { ...RunningWithPlugin.args, sett
 export const SeveralSubRepositories: Story = {
   args: {
     ...RunningWithPlugin.args,
-    settingsRows: withRepositories({ repository: 'aeolus-fleet', ref: 'design/ship-folder' }, [{ repository: 'aeolus-fleet-trierarch', ref: 'release/0.9' }, { repository: 'skills' }, { repository: 'hemma' }]),
+    settingsRows: withRepositories({ repository: 'aeolus-fleet', ref: 'design/ship-folder' }, [{ repository: 'aeolus-fleet-trierarch', ref: 'release/0.9' }, { repository: 'skills' }, { repository: 'helix' }]),
   },
   play: async ({ canvasElement }) => {
     const card = within(canvasElement);
@@ -171,7 +171,7 @@ export const SeveralSubRepositories: Story = {
     await expect(within(card.getByTestId('crew-request-sub-repositories')).getAllByTestId('crew-request-repository').map((chip) => chip.textContent)).toEqual([
       'aeolus-fleet-trierarch · release/0.9',
       'skills',
-      'hemma',
+      'helix',
     ]);
   },
 };

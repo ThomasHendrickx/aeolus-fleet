@@ -20,4 +20,4 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const Deleting: Story = { args: { isPending: true } };
 /** A ship took it meanwhile: the server refuses, naming the ships. */
-export const Refused: Story = { args: { error: 'Ships carry the label cost: hemma-web' } };
+export const Refused: Story = { args: { error: 'Ships carry the label cost: helix-web' } };

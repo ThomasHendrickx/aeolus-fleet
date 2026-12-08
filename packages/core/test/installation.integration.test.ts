@@ -151,7 +151,7 @@ describe('the installation procedures on a server without an installation token'
 
     await expect(codeOf(fleets.list.query())).resolves.toBe('NOT_FOUND');
     await expect(codeOf(fleets.get.query({ fleetId: homeFleet }))).resolves.toBe('NOT_FOUND');
-    await expect(codeOf(fleets.create.mutate({ requestId: newKey(), name: 'hemma', operatorEmail: 'nobody@example.com' }))).resolves.toBe('NOT_FOUND');
+    await expect(codeOf(fleets.create.mutate({ requestId: newKey(), name: 'helix', operatorEmail: 'nobody@example.com' }))).resolves.toBe('NOT_FOUND');
     await expect(codeOf(fleets.delete.mutate({ requestId: newKey(), fleetId: homeFleet }))).resolves.toBe('NOT_FOUND');
     await expect(database.fleet.count()).resolves.toBe(1);
   });
@@ -164,7 +164,7 @@ describe('the installation procedures on a hosting server', () => {
   });
 
   it('create a fleet that works: its argo commissions a ship on Postgres', async () => {
-    const created = await installation().create.mutate({ requestId: newKey(), name: 'hemma', operatorEmail: 'lena@example.com' });
+    const created = await installation().create.mutate({ requestId: newKey(), name: 'helix', operatorEmail: 'lena@example.com' });
 
     const commissioned = unwrap(await core.commissionShip(argoOf(created), { idempotencyKey: newKey(), name: 'scout', type: 'reviewer' }));
 

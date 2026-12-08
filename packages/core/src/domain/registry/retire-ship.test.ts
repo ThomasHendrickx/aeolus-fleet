@@ -192,10 +192,10 @@ describe('the labels of a retired ship', () => {
     ({ shipId: builderId } = unwrap(await registry.commissionShip(plugin, { idempotencyKey: newKey(), name: 'builder', type: 'implementer' })));
     ({ shipId: runnerId } = unwrap(await registry.commissionShip(plugin, { idempotencyKey: newKey(), name: 'runner', type: 'reviewer' })));
     unwrap(await registry.defineLabel(plugin, { key: 'os', values: ['macos', 'linux'] }));
-    unwrap(await registry.defineLabel(plugin, { key: 'project', values: ['hemma'] }));
+    unwrap(await registry.defineLabel(plugin, { key: 'project', values: ['helix'] }));
     unwrap(await registry.assignLabel(plugin, { shipId: builderId, valueId: valueIdOf(core, { key: 'os', value: 'macos' }) }));
     unwrap(await registry.assignLabel(plugin, { shipId: runnerId, valueId: valueIdOf(core, { key: 'os', value: 'linux' }) }));
-    unwrap(await registry.assignLabel(plugin, { shipId: runnerId, valueId: valueIdOf(core, { key: 'project', value: 'hemma' }) }));
+    unwrap(await registry.assignLabel(plugin, { shipId: runnerId, valueId: valueIdOf(core, { key: 'project', value: 'helix' }) }));
     core.clock.advance(60_000);
     core.state.events.length = 0;
   });
@@ -211,7 +211,7 @@ describe('the labels of a retired ship', () => {
     expect(carriedText(core, builderId)).toEqual(['os=macos']);
     expect(eventsOfType('LabelUnassigned').map((event) => [event.actor, event.shipId, event.occurredAt, event.details.key, event.details.value])).toEqual([
       [{ kind: 'ship', shipId: argo.shipId }, runnerId, core.clock.now(), 'os', 'linux'],
-      [{ kind: 'ship', shipId: argo.shipId }, runnerId, core.clock.now(), 'project', 'hemma'],
+      [{ kind: 'ship', shipId: argo.shipId }, runnerId, core.clock.now(), 'project', 'helix'],
     ]);
   });
 
@@ -226,7 +226,7 @@ describe('the labels of a retired ship', () => {
       ['LabelUnassigned', builderId, 'os', 'macos'],
       ['LabelUnassigned', runnerId, 'os', 'linux'],
       ['LabelRetired', pluginId, 'os', null],
-      ['LabelUnassigned', runnerId, 'project', 'hemma'],
+      ['LabelUnassigned', runnerId, 'project', 'helix'],
       ['LabelRetired', pluginId, 'project', null],
     ]);
     expect(eventsOfType('LabelRetired')[0]?.details).toEqual({ labelId: osId, key: 'os' });
@@ -253,7 +253,7 @@ describe('the clear requests of a retired trierarch (decision 0032)', () => {
     const macHost1 = await shipWithScopes({ registry, argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
     const macStudio = await shipWithScopes({ registry, argo }, { name: 'mac-studio', type: 'trierarch', scopes: ['crew:run'] });
     unwrap(await registry.requestWorktreeClear(argo, { trierarchShipId: macHost1.shipId, shipId: scoutId, repository: 'aeolus-fleet' }));
-    unwrap(await registry.requestWorktreeClear(argo, { trierarchShipId: macStudio.shipId, shipId: scoutId, repository: 'hemma' }));
+    unwrap(await registry.requestWorktreeClear(argo, { trierarchShipId: macStudio.shipId, shipId: scoutId, repository: 'helix' }));
 
     unwrap(await registry.retireShip(argo, { shipId: macHost1.shipId }));
 

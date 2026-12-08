@@ -13,6 +13,6 @@ describe('isClearing', () => {
   });
 
   it('is false for a request of another trierarch, ship or repository', () => {
-    expect(isClearing([{ ...worktree, trierarchShipId: newId('ship') }, { ...worktree, shipId: newId('ship') }, { ...worktree, repository: 'hemma' }], worktree)).toBe(false);
+    expect(isClearing([{ ...worktree, trierarchShipId: newId('ship') }, { ...worktree, shipId: newId('ship') }, { ...worktree, repository: 'helix' }], worktree)).toBe(false);
   });
 });

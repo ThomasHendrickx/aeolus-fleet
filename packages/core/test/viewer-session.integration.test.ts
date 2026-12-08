@@ -38,7 +38,7 @@ beforeAll(async () => {
   hosting = createApp({ databaseUrl, publicUrl: FLEET_URL, clock, logger: false, installationToken: INSTALLATION_TOKEN });
   hostingAddress = await hosting.listen({ host: '127.0.0.1', port: 0 });
   ({ fleetId: demoFleet } = await installation().fleets.create.mutate({ requestId: newKey(), name: 'demo', operatorEmail: 'demo@example.com', viewer: true }));
-  ({ fleetId: plainFleet } = await installation().fleets.create.mutate({ requestId: newKey(), name: 'hemma', operatorEmail: 'lena@example.com' }));
+  ({ fleetId: plainFleet } = await installation().fleets.create.mutate({ requestId: newKey(), name: 'helix', operatorEmail: 'lena@example.com' }));
 });
 
 afterAll(async () => {

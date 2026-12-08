@@ -28,7 +28,7 @@ describe('shipHandleSchema', () => {
     expect(shipHandleSchema.parse(handle)).toBe(handle);
   });
 
-  it.each(['hemmafeaturea1b2c3:planner', 'squad:reviewer-2', 'a:b:c', ':'])(
+  it.each(['helixfeaturea1b2c3:planner', 'squad:reviewer-2', 'a:b:c', ':'])(
     'accepts %j: a colon is an ordinary character',
     (handle) => {
       expect(shipHandleSchema.parse(handle)).toBe(handle);
@@ -54,7 +54,7 @@ describe('shipHandleSchema', () => {
     ['an underscore', 'sea_scout'],
     ['a dot', 'sea.scout'],
     ['a letter outside a to z', 'zée'],
-    ['an uppercase letter beside a colon', 'Hemma:planner'],
+    ['an uppercase letter beside a colon', 'Helix:planner'],
   ])('rejects %s', (_label, handle) => {
     expect(shipHandleSchema.safeParse(handle).success).toBe(false);
   });

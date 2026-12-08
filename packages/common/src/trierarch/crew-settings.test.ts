@@ -7,7 +7,7 @@ function documentedSettings(): Record<string, unknown> {
   return {
     harness: 'claude-code',
     workspace: { kind: 'repositories', main: { repository: 'aeolus-fleet', ref: 'main' }, subRepositories: [{ repository: 'skills' }, { repository: 'aeolus-fleet-trierarch', ref: 'design' }] },
-    squadron: 'hemma-feature-a1b2c3',
+    squadron: 'helix-feature-a1b2c3',
     firstPrompt: 'Review the open pull requests.',
     options: { model: 'claude-opus-5-5', effort: 'high' },
   };
