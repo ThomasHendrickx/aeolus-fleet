@@ -110,7 +110,7 @@ Thomas, 7 Nov: an image can be a message on its own, and can also be included in
 
 **Pick 1.** One delivery machinery; the message stays the ticket (L2). A question naming a mockup image is an `ask` with media: the review flow of 7 Nov.
 
-**Answer:** 1, with the note "This requires a sequence diagram and clear unhappy path mitigation" (8 Dec, card `14062602`, through orchestrator-1). Both are in section 6: the sequence, what goes wrong in it, and what makes each case safe.
+**Answer:** 1, with the note "This requires a sequence diagram and clear unhappy path mitigation" (8 Dec, card `14062602`, through orchestrator-1). Both are in section 6: the sequence, then one sequence per alternative flow, each with what is true after and who does what.
 
 ### M5 Passing media on
 
@@ -322,7 +322,112 @@ sequenceDiagram
   Note over B,C: A fetch records nothing and works again while the message is kept
 ```
 
-### Put first, then name: what goes wrong
+### The alternative flows
+
+One sequence per way a put, a send, a fetch or a removal goes otherwise, each with what is true after and who does what. Every one leaves one of two states: the whole thing happened, or nothing did and the same call again is safe. No flow refuses a type: core takes any content type and never opens the bytes (M8, R19). The unhappy paths with no calls of their own (a restored database, a sealed object moved, a file opened in a browser) are in [What goes wrong](#what-goes-wrong).
+
+| Step | Alternative flows |
+| --- | --- |
+| The put | A1 too large; A2 storage limit reached; A3 two puts reach the limit together; A4 no media store; A5 the caller may not put; A6 too many transfers at once; A7 not stored, the store fails; A8 the upload is interrupted; A9 core dies before the commit; A10 the OK is lost; A11 two puts with one key; A12 no data key |
+| Between | A13 stored, and the message never sent |
+| The send | A14 the send is refused for a reason of its own; A15 a named media file is not there; A16 the send races a removal; A17 the OK is lost; A18 the `media` field is refused |
+| The receive and the fetch | A19 the lease ends before the ack; A20 acknowledged, then the session dies; A21 the caller is no reader; A22 the store does not answer; A23 the connection breaks; A24 no data key; A25 the store lost the object |
+| Later | A26 the message is pruned, and a fetch comes after; A27 an object's delete fails; A28 the fleet is deleted |
+
+#### A1 The media file is too large
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  A->>C: putMedia, stated length over 25 MB
+  C-->>A: refused MEDIA_TOO_LARGE, naming size and limit
+  Note over A,C: No byte read, nothing stored
+```
+
+**After:** nothing stored. **Then:** the sender puts a smaller file, or sends a reference to where the file lives, as today (R3, 0006; scenario 2).
+
+#### A2 The fleet's storage limit is reached
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  participant D as Database
+  A->>C: putMedia, stated length N
+  C->>D: the fleet's media bytes used, and its storage limit
+  C-->>A: refused MEDIA_STORAGE_LIMIT, naming used, limit and size
+  Note over A,C: No byte read, nothing stored
+  A->>C: send without media
+  C-->>A: OK, as before
+```
+
+**After:** nothing stored; messages without media go on. **Then:** bytes come free as messages are pruned and unnamed files removed (A13, A26), or whoever runs the installation raises the fleet's limit (R16). A limit of 0 refuses every put (R3, M9; scenarios 3 and 4).
+
+#### A3 Two puts reach the storage limit together
+
+```mermaid
+sequenceDiagram
+  participant A as Ship 1
+  participant E as Ship 2
+  participant C as Core
+  participant D as Database
+  participant S as Media store
+  A->>C: putMedia
+  E->>C: putMedia
+  Note over C,D: Each passes the first check, as each alone fits
+  C->>S: stream both objects
+  C->>D: ship 1's transaction, holding the usage row: within the limit, stored
+  C-->>A: OK, media id
+  C->>D: ship 2's transaction, after it: over the limit, rolled back
+  C-->>E: refused MEDIA_STORAGE_LIMIT
+  Note over C,S: Ship 2's put in progress and its object are removed
+```
+
+**After:** one media file stored, and the usage equals it. **Then:** ship 2 goes on as in A2 (R3, R4; scenario 9).
+
+#### A4 The server has no media store
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  A->>C: putMedia
+  C-->>A: refused MEDIA_NOT_AVAILABLE
+  Note over A,C: No byte read. A send without media works
+```
+
+**After:** nothing stored. **Then:** the sender sends a reference, as today; whoever runs the server gives core a bucket (5.6) (R3; scenario 5).
+
+#### A5 The caller may not put
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  A->>C: putMedia, with no valid crew token or without messages:send
+  C-->>A: refused UNAUTHORIZED or FORBIDDEN
+  Note over A,C: No byte read
+```
+
+**After:** nothing stored. **Then:** a ship puts with the scope it sends with, `messages:send` (R2, M6).
+
+#### A6 The server carries too many transfers at once
+
+```mermaid
+sequenceDiagram
+  participant A as A ship
+  participant C as Core
+  A->>C: putMedia, or media
+  Note over C: The set number of transfers at once is reached
+  C-->>A: refused SERVICE_UNAVAILABLE
+  A->>C: the same call again
+  C-->>A: OK
+```
+
+**After:** nothing stored, nothing changed. **Then:** the caller calls again, as with a busy database (R15).
+
+#### A7 The media file is not stored: the store fails
 
 ```mermaid
 sequenceDiagram
@@ -330,80 +435,387 @@ sequenceDiagram
   participant C as Core
   participant D as Database
   participant S as Media store
-  participant B as Receiving ship
-
-  Note over A,S: The put
   A->>C: putMedia with key K
-  alt a check fails: no store, too large, over the limit, no data key
-    C-->>A: refused, no byte read, nothing stored
-  else the store fails or the body breaks mid stream
-    C->>S: stream the object
-    S--xC: error or timeout
-    C-->>A: refused, nothing stored
-    Note over C,S: The put in progress and its object are removed within 1 hour
-    A->>C: putMedia again with key K
-  else core dies before the commit
-    Note over A,C: No OK was given, so no media file exists
-    A->>C: putMedia again with key K, stored once
-  else the OK is lost on the way back
-    A->>C: putMedia again with key K
-    C-->>A: the original media id, nothing stored twice
-  end
+  C->>D: a put in progress, with a new media id
+  C->>S: stream the object
+  S--xC: error or timeout
+  C-->>A: refused MEDIA_STORE_UNAVAILABLE
+  Note over C,S: No media file exists. The pass removes the put in progress and what the store took, after 1 hour
+  A->>C: putMedia again with key K, once the store answers
+  C-->>A: OK, media id
+```
 
-  Note over A,D: The send
+**After:** no media file, and no OK was given. **Then:** the sender puts again with the same key: stored once. While the store is down every send goes on, also one naming stored media (R4, R11; scenario 6).
+
+#### A8 The upload is interrupted
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  participant D as Database
+  participant S as Media store
+  A->>C: putMedia with key K, stated length N
+  C->>D: a put in progress, with a new media id
+  C->>S: stream the object
+  A--xC: the connection breaks, or the body is shorter or longer than N
+  C-->>A: refused, where the connection still holds
+  Note over C,S: No media file exists. The pass removes the put in progress and what the store took, after 1 hour
+  A->>C: putMedia again with key K
+  C-->>A: OK, media id
+```
+
+**After:** no media file. **Then:** the sender puts again with the same key (R4, R11; scenario 10).
+
+#### A9 Core dies before the commit
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  participant D as Database
+  participant S as Media store
+  A->>C: putMedia with key K
+  C->>D: a put in progress, with a new media id
+  C->>S: stream the object
+  S-->>C: every byte stored
+  Note over C: Core dies before the commit
+  Note over A,C: No OK was given, so no media file exists
+  A->>C: putMedia again with key K
+  C-->>A: OK, media id
+  Note over C,S: The pass removes the first put in progress and its object, after 1 hour
+```
+
+**After:** one media file, from the second call. **Then:** the sender puts again with the same key (R4, R11; scenario 8).
+
+#### A10 The put's OK is lost on the way back
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  participant D as Database
+  A->>C: putMedia with key K
+  C->>D: stored and committed
+  C--xA: the OK is lost
+  A->>C: putMedia again with key K, the same bytes, type and name
+  C->>D: key K is stored, so compare the check value
+  C-->>A: the original media id
+  Note over A,C: Nothing stored twice, the usage unchanged
+```
+
+**After:** one media file. **Then:** the sender goes on with the original id. Other bytes, type or name with key K are refused `IDEMPOTENCY_KEY_REUSED` (R5; scenario 7).
+
+#### A11 Two puts with one key at once
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  participant D as Database
+  participant S as Media store
+  A->>C: putMedia with key K, call 1
+  A->>C: putMedia with key K, call 2
+  C->>S: each call streams its own object
+  C->>D: call 1 commits: stored
+  C->>D: call 2 commits: the unique index refuses it
+  C-->>A: call 1: OK, media id
+  C-->>A: call 2: the same media id, or IDEMPOTENCY_KEY_REUSED when its request differs
+  Note over C,S: Call 2's object is removed
+```
+
+**After:** one media file. **Then:** nobody (R5).
+
+#### A12 A sealed fleet's data key cannot be had, at a put
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  A->>C: putMedia
+  Note over C: Sealed fleet: the current data key cannot be had
+  C-->>A: refused KEY_UNAVAILABLE
+  Note over A,C: Refused before a byte is stored
+```
+
+**After:** nothing stored. **Then:** the sender puts again once the company restored its key (R17; scenario 36).
+
+#### A13 The media file is stored, and the message is never sent
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  participant D as Database
+  participant S as Media store
+  A->>C: putMedia
+  C-->>A: OK, media id
+  Note over A: The sender dies, or never sends
+  Note over C,D: The media file is stored and counts in the fleet's usage
+  C->>D: maintenance pass, after 24 hours unnamed: marked removed, usage down, MediaRemoved
+  C->>S: delete the object
+  C->>D: delete the row
+```
+
+**After:** no row, no object, the bytes off the usage. **Then:** nobody. A sender that comes back within 24 hours names the file; after that its send goes as A15 (R11, R12; scenario 31).
+
+#### A14 The message is not sent: the send is refused for a reason of its own
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  participant D as Database
+  A->>C: putMedia
+  C-->>A: OK, media id
+  A->>C: send naming the media id
+  C-->>A: refused as today: network rules, a limit, sealing, the shape of the request
+  Note over C,D: No message, no delivery, no name. The media file stays stored
+  A->>C: send again, once the cause is gone
+  C-->>A: OK, message id
+```
+
+**After:** nothing of the message stored; the media file as it was. **Then:** the sender sends again once the cause is gone. Past 24 hours unnamed the file is removed (A13), and the sender puts it again (R6, R11).
+
+#### A15 A send names a media file that is not there, or not the sender's to name
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  participant D as Database
   A->>C: send naming media ids, key M
-  alt a media file is unknown, not the sender's to name, or removed
-    C-->>A: refused MEDIA_NOT_FOUND, nothing stored, key M unused
-    Note over A,C: The sender puts the file again, then sends with key M
-  else the send is refused for another reason
-    C-->>A: refused as today, nothing stored
-    Note over C,D: The media file stays stored. A later send may name it. Unnamed for 24 hours, it is removed
-  else the sender never sends
-    Note over C,D: The same: unnamed for 24 hours, then removed, its bytes off the usage
-  else the OK is lost on the way back
-    A->>C: send again with key M
-    C-->>A: the original message id, one message, one set of names
-  end
+  C->>D: each file: stored, in this fleet, the sender's to name
+  C-->>A: refused MEDIA_NOT_FOUND, one fixed message
+  Note over C,D: No message, no delivery, key M unused. Every other named file as it was
+  A->>C: putMedia, the file again
+  C-->>A: OK, a new media id
+  A->>C: send with key M, naming the new id
+  C-->>A: OK, message id
+```
 
-  Note over B,S: The fetch
-  B->>C: media (message id, media id)
-  alt the caller may not read the message, or the message does not name the file
-    C-->>B: refused MEDIA_NOT_FOUND
-  else the store does not answer
-    C-->>B: refused MEDIA_STORE_UNAVAILABLE
-    B->>C: the same fetch again
-  else the connection breaks mid stream
-    B->>C: the same fetch again
-  else the data key cannot be had
-    C-->>B: refused KEY_UNAVAILABLE
-    Note over B,C: Nothing is lost. The fetch works once the key is back
-  else the crew acknowledged the message and its session died before the fetch
-    Note over B,C: The next crew reads the message from its record and fetches
+**After:** the refused send stored nothing. **Then:** the sender puts the file again and sends with the same key. The answer is the same for an unknown id, another fleet's file, one that is not the sender's to name and a removed one, so ids cannot be probed (R6; scenario 13).
+
+#### A16 A send races the removal of an unnamed file
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  participant D as Database
+  alt the send holds the file first
+    A->>C: send naming the media id
+    C->>D: the send's transaction holds the file, and the pass skips it
+    C-->>A: OK, message id
+  else the pass holds the file first
+    C->>D: the pass marks the file removed
+    A->>C: send naming the media id
+    C->>D: the send waits on the row, then finds the file removed
+    C-->>A: refused MEDIA_NOT_FOUND, nothing stored
   end
 ```
 
-### Put first, then name: what makes each case safe
+**After:** one of two, never half: the message with its file kept, or no message and no file. **Then:** a refused sender goes on as in A15 (R6, R11; scenario 32).
 
-Every case leaves one of two states: the whole thing happened, or nothing did and the same call again is safe. Nothing needs a person.
+#### A17 The send's OK is lost on the way back
 
-| Step | What goes wrong | What is true after | Who does what |
-| --- | --- | --- | --- |
-| Put | A check refuses it: no store, too large, over the limit, no data key | No byte read, nothing stored | The sender fixes what the refusal names, or waits for the key |
-| Put | The store fails, or the body breaks mid stream | No media file exists; the put in progress and whatever the store took are removed within 1 hour (R11, R12) | The sender puts again with the same key |
-| Put | Core dies after the store took the bytes, before the commit | No OK was given, so no media file exists; the leftover is removed as above | The sender puts again with the same key: stored once |
-| Put | The OK is lost on the way back | The media file is stored once | The sender puts again with the same key and gets the original media id (R5) |
-| Between | The sender never sends, or dies between the two calls | A stored media file no message names: counted in the usage, removed after 24 hours (R11) | Nobody; a sender that comes back within 24 hours names it |
-| Send | A named media file is unknown, not the sender's to name, or already removed | Refused `MEDIA_NOT_FOUND`: no message, no delivery, the key unused. Every other named file is as it was | The sender puts the file again and sends with the same key |
-| Send | The send is refused for another reason: reach, a limit, sealing | Nothing stored, as today; the media file stays stored | The sender sends again once the cause is gone, within 24 hours, or puts again |
-| Send | The send races the removal of an unnamed file | One of two, never half: the send holds the file and the pass skips it, or the pass removed it and the send is refused | As the row above |
-| Send | The OK is lost on the way back | One message with its names | The sender sends again with the same key and gets the original message id |
-| Receive | The lease ends before the ack | The delivery is pending again; the media file is untouched | The next crew receives the message with the same media ids |
-| Fetch | The receiver acknowledged the message, then its session died before it fetched | The message is acknowledged, as an ack means received (0001); the media file stays for as long as the message is kept | The next crew reads the message from its record and fetches |
-| Fetch | The store does not answer, or the connection breaks mid stream | Nothing changed: a fetch records nothing | The receiver fetches again |
-| Fetch | The data key cannot be had | Refused `KEY_UNAVAILABLE`; nothing answered, nothing lost | The receiver fetches again once the company restored its key |
-| Fetch | The store lost the object | Refused `MEDIA_LOST` and logged; the message and its delivery are untouched | The receiver asks the sender for it again; the promise for media is as strong as the store (5.6) |
-| Fetch | The caller is not a reader of the message | Refused `MEDIA_NOT_FOUND`, the same answer as for an unknown id | Nothing: the refusal tells it nothing of the fleet |
-| Later | The message is pruned, or the file was never named | The media file, its bytes in the usage and its object go together (R10, R11); an object whose delete failed is deleted again on the next pass | Nobody |
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  participant D as Database
+  A->>C: send naming media ids, key M
+  C->>D: one transaction: message, deliveries, names, events
+  C--xA: the OK is lost
+  A->>C: send again with key M
+  C-->>A: the original message id
+```
+
+**After:** one message with one set of names. **Then:** the sender goes on with the original id. Key M naming other media is refused `IDEMPOTENCY_KEY_REUSED` (R6; scenario 15).
+
+#### A18 The media field is refused
+
+```mermaid
+sequenceDiagram
+  participant A as Sending ship
+  participant C as Core
+  A->>C: send naming 11 media ids or one id twice, or schedule naming media
+  C-->>A: refused, naming the field
+  Note over A,C: Nothing stored. The media files as they were
+```
+
+**After:** nothing stored. **Then:** the sender names 1 to 10 files, each once. A schedule carries no media (R6, M13; scenarios 14 and 19).
+
+#### A19 The lease ends before the ack
+
+```mermaid
+sequenceDiagram
+  participant B as Receiving ship, first crew
+  participant N as Receiving ship, next crew
+  participant C as Core
+  participant D as Database
+  B->>C: receive
+  C-->>B: the message with its media ids
+  Note over B: The lease ends before the ack
+  C->>D: the delivery is pending again, its media untouched
+  N->>C: receive
+  C-->>N: the same message with the same media ids
+  N->>C: ack, then media (message id, media id)
+  C-->>N: the bytes
+```
+
+**After:** the delivery handed again; the media file as it was. **Then:** the next crew fetches (R8; scenario 25).
+
+#### A20 The crew acknowledged the message, then its session died before the fetch
+
+```mermaid
+sequenceDiagram
+  participant B as Receiving ship, first crew
+  participant N as Receiving ship, next crew
+  participant C as Core
+  B->>C: receive, then ack
+  Note over B: The session dies before the fetch
+  N->>C: read the message from the ship's record
+  C-->>N: the message with its media ids
+  N->>C: media (message id, media id)
+  C-->>N: the bytes
+```
+
+**After:** the message acknowledged, as an ack means received (0001); the media file kept as long as the message. **Then:** the next crew reads the message from the ship's record and fetches (R8; scenario 26).
+
+#### A21 The receiver cannot fetch: the caller is no reader of the message
+
+```mermaid
+sequenceDiagram
+  participant X as Another ship
+  participant C as Core
+  participant D as Database
+  X->>C: media (message id, media id)
+  C->>D: does the message name the file, and may the caller read the message
+  C-->>X: refused MEDIA_NOT_FOUND
+  Note over X,C: The store is not called
+```
+
+**After:** nothing changed. **Then:** nothing: the answer is the same for an unknown id, another fleet's ship, a ship the message never reached and another message's id, so it tells nothing of the fleet (R8; scenarios 23 and 24).
+
+#### A22 The store does not answer a fetch
+
+```mermaid
+sequenceDiagram
+  participant B as Receiving ship
+  participant C as Core
+  participant S as Media store
+  B->>C: media (message id, media id)
+  C->>S: read the object
+  S--xC: error or timeout
+  C-->>B: refused MEDIA_STORE_UNAVAILABLE
+  B->>C: the same fetch again, once the store answers
+  C-->>B: the bytes
+```
+
+**After:** nothing changed: a fetch records nothing, so the message and its delivery are as they were. **Then:** the receiver fetches again (R8; scenario 27).
+
+#### A23 The connection breaks mid fetch
+
+```mermaid
+sequenceDiagram
+  participant B as Receiving ship
+  participant C as Core
+  B->>C: media (message id, media id)
+  C--xB: the bytes stop before the stated length
+  B->>C: the same fetch again
+  C-->>B: the bytes, whole
+```
+
+**After:** nothing changed. **Then:** the receiver, holding fewer bytes than the stated length, fetches again (R8).
+
+#### A24 A sealed fleet's data key cannot be had, at a fetch
+
+```mermaid
+sequenceDiagram
+  participant B as Receiving ship
+  participant C as Core
+  B->>C: media (message id, media id)
+  Note over C: Sealed fleet: the file's data key cannot be had
+  C-->>B: refused KEY_UNAVAILABLE
+  Note over B,C: Refused before a byte is answered. The delivery as it was
+  B->>C: the same fetch again, once the company restored its key
+  C-->>B: the bytes
+```
+
+**After:** nothing answered, nothing lost. **Then:** the receiver fetches again once the key is back (R17; scenario 36).
+
+#### A25 The store lost the object
+
+```mermaid
+sequenceDiagram
+  participant B as Receiving ship
+  participant C as Core
+  participant S as Media store
+  B->>C: media (message id, media id)
+  C->>S: read the object
+  S-->>C: no such object
+  C-->>B: refused MEDIA_LOST
+  Note over C: Logged
+  Note over B: The receiver asks the sender for the file again
+```
+
+**After:** the message and its delivery untouched; the file's bytes gone. **Then:** the receiver asks the sender for it again. The promise for media is as strong as the store (R8, 5.6).
+
+#### A26 The message is pruned, and a fetch comes after
+
+A media file has no expiry of its own (M10): it goes with the last message that names it, or after 24 hours unnamed (A13).
+
+```mermaid
+sequenceDiagram
+  participant B as Receiving ship
+  participant C as Core
+  participant D as Database
+  participant S as Media store
+  C->>D: pruning pass, one transaction: the finished message past the retention and its names removed, the file no kept message names marked removed, usage down, HistoryPruned
+  C->>S: delete the object
+  C->>D: delete the row
+  B->>C: media (message id, media id)
+  C-->>B: refused MEDIA_NOT_FOUND
+  Note over B,C: The message is gone, so nothing names the file
+```
+
+**After:** the message, its names, the media file and its object are gone together. **Then:** nobody. A message with an open delivery is never pruned, so its media stays; a file a kept message also names stays, and that message's readers fetch it (R10; scenarios 28 to 30).
+
+#### A27 An object's delete fails after its removal committed
+
+```mermaid
+sequenceDiagram
+  participant C as Core
+  participant D as Database
+  participant S as Media store
+  C->>D: removal committed: the row marked removed, usage down
+  C->>S: delete the object
+  S--xC: error or timeout
+  Note over C,D: The row stays, marked removed
+  C->>S: next pass: delete the object again
+  C->>D: delete the row
+```
+
+**After:** no object is left without its row, so the store is never listed to find what to delete. **Then:** nobody (R12; scenario 33).
+
+#### A28 The fleet is deleted
+
+```mermaid
+sequenceDiagram
+  participant A as A ship of the fleet
+  participant C as Core
+  participant D as Database
+  participant S as Media store
+  Note over C,D: The fleet is marked gone
+  A->>C: putMedia, or media
+  C-->>A: refused: a deleted fleet answers no put and no fetch
+  C->>D: removal pass, in batches: the names and the media files
+  C->>S: each batch's objects first
+  C->>D: the fleet's row last
+```
+
+**After:** nothing of the fleet is left in the store or the database. **Then:** nobody (R13; scenario 34).
 
 ### The whole of media, happy and unhappy paths
 
