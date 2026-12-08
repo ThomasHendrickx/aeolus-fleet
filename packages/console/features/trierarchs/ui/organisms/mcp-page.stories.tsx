@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { MINIMAL_VIEWPORTS } from 'storybook/viewport';
 import { Plus } from 'lucide-react';
 import { Badge, Button, ToastCard } from '@aeolus-fleet/ui';
 import { ConsoleFrame } from '../../../../components/organisms/console-frame';
@@ -175,6 +176,7 @@ const meta = {
   parameters: {
     viewport: {
       options: {
+        ...MINIMAL_VIEWPORTS,
         desktop1440: { name: 'Desktop 1440', styles: { width: '1440px', height: '900px' } },
         desktop1920: { name: 'Desktop 1920', styles: { width: '1920px', height: '1080px' } },
       },
