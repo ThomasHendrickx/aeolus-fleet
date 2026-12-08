@@ -1,0 +1,358 @@
+import { CreateBucketCommand, GetObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
+import { createIdGenerator, MEDIA_FILE_MAX_BYTES } from '@aeolus-fleet/common';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { sha256MediaCheckValues } from '../src/adapters/crypto/media-check-values.js';
+import { createPrismaClientTellingStatements, type PrismaClient } from '../src/adapters/prisma/client.js';
+import { createPrismaFleetRemoval } from '../src/adapters/prisma/fleet-removal.js';
+import { createPrismaMediaFileRepository } from '../src/adapters/prisma/media.js';
+import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
+import { createS3MediaStore } from '../src/adapters/s3/s3-media-store.js';
+import type { MediaStore } from '../src/domain/messaging/media-store.js';
+import { createPutMedia, type MediaToPut } from '../src/domain/messaging/put-media.js';
+import type { ShipCaller } from '../src/domain/shared/caller.js';
+import { newKey } from '../src/testing/keys.js';
+import { refusalOf, unwrap } from '../src/testing/result.js';
+import { createUseCases } from '../src/wiring.js';
+import { assertIndexedPlan } from './support/assert-indexed-plan.js';
+import { agentCaller, operatorCaller } from './support/core-fixtures.js';
+import { startLocalStack, type StartedLocalStack } from './support/localstack.js';
+import { inChunks, someBytes } from './support/media-bytes.js';
+import { withOperatorLogin } from './support/operator-login.js';
+import { startOutageRelay, type OutageRelay } from './support/outage-relay.js';
+import { createPostgresCore, type PostgresCore } from './support/postgres-core.js';
+
+// A put on a real Postgres and a LocalStack bucket (decision 0076; the media
+// design, R3 to R5 and R20): the media file, the fleet's usage and
+// MediaStored commit together, after the bucket holds every byte.
+
+const REGION = 'eu-central-1';
+const CREDENTIALS = { accessKeyId: 'test', secretAccessKey: 'test' };
+const KB = 1024;
+const MODEL = 'claude-opus-5-5';
+
+class RolledBack extends Error {}
+
+let localStack: StartedLocalStack;
+let relay: OutageRelay;
+/** Reads the bucket beside core, straight at LocalStack. */
+let bucketOwner: S3Client;
+let buckets = 0;
+let bucket: string;
+let store: MediaStore;
+let core: PostgresCore;
+let argo: ShipCaller;
+let scout: ShipCaller;
+
+beforeAll(async () => {
+  localStack = await startLocalStack();
+  relay = await startOutageRelay(localStack.s3Endpoint);
+  bucketOwner = new S3Client({ endpoint: localStack.s3Endpoint, region: REGION, credentials: CREDENTIALS, forcePathStyle: true });
+});
+
+afterAll(async () => {
+  bucketOwner.destroy();
+  await relay.close();
+  await localStack.stop();
+});
+
+beforeEach(async () => {
+  relay.comeBack();
+  buckets += 1;
+  bucket = `fleet-media-${String(buckets)}`;
+  await bucketOwner.send(new CreateBucketCommand({ Bucket: bucket, CreateBucketConfiguration: { LocationConstraint: REGION } }));
+  store = createS3MediaStore({ bucket, region: REGION, endpoint: relay.endpoint, credentials: CREDENTIALS });
+  core = await createPostgresCore({ mediaStore: store });
+  argo = operatorCaller(unwrap(await withOperatorLogin(core.prisma, core.useCases.initialiseFleet({ name: 'home fleet' }))));
+  const { shipId } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'scout', type: 'reviewer' }));
+  scout = agentCaller({ fleetId: argo.fleetId, shipId });
+});
+
+afterEach(async () => {
+  await core.close();
+});
+
+/** A put of the bytes as a PNG named board.png, with a key of its own unless told otherwise. */
+function aPut(bytes: Uint8Array, overrides: Partial<MediaToPut> = {}): MediaToPut {
+  return { bytes: inChunks(bytes), contentType: 'image/png', length: bytes.length, name: 'board.png', idempotencyKey: newKey(), ...overrides };
+}
+
+async function keysInBucket(): Promise<string[]> {
+  const listed = await bucketOwner.send(new ListObjectsV2Command({ Bucket: bucket }));
+  return (listed.Contents ?? []).map((object) => object.Key ?? '').sort();
+}
+
+async function bytesInBucket(key: string): Promise<Uint8Array | undefined> {
+  const answer = await bucketOwner.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  return answer.Body?.transformToByteArray();
+}
+
+function storedFiles() {
+  return core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId, state: 'stored' } });
+}
+
+async function usage() {
+  const rows = await core.prisma.mediaUsage.findMany({ where: { fleetId: scout.fleetId } });
+  return rows.map((row) => ({ files: row.files, bytes: Number(row.bytes) }));
+}
+
+function mediaEvents() {
+  return core.prisma.event.findMany({ where: { fleetId: scout.fleetId, type: 'MediaStored' }, select: { shipId: true, actorShipId: true, details: true } });
+}
+
+describe('a put on Postgres and a LocalStack bucket (decision 0076, scenario 1)', () => {
+  it('stores the media file, counts it and writes MediaStored, with every byte in the bucket under its fleet', async () => {
+    const png = someBytes(400 * KB);
+    const input = aPut(png);
+
+    const { mediaId } = unwrap(await core.useCases.putMedia(scout, input));
+
+    expect(await bytesInBucket(`${scout.fleetId}/${mediaId}/1`)).toEqual(png);
+    expect(await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).toEqual([
+      {
+        id: mediaId,
+        fleetId: scout.fleetId,
+        shipId: scout.shipId,
+        idempotencyKey: input.idempotencyKey,
+        state: 'stored',
+        contentType: 'image/png',
+        name: 'board.png',
+        bytes: 400 * KB,
+        checkValue: expect.stringMatching(/^[0-9a-f]{64}$/) as string,
+        objectNumber: 1,
+        startedAt: core.clock.now(),
+        storedAt: core.clock.now(),
+      },
+    ]);
+    expect(await usage()).toEqual([{ files: 1, bytes: 400 * KB }]);
+    expect(await mediaEvents()).toEqual([{ shipId: scout.shipId, actorShipId: scout.shipId, details: { mediaId, bytes: 400 * KB } }]);
+  });
+
+  it('loses no stored media file over a restart: a repeat of the key on a new server answers the original', async () => {
+    const png = someBytes(400 * KB);
+    const idempotencyKey = newKey();
+    const { mediaId } = unwrap(await core.useCases.putMedia(scout, aPut(png, { idempotencyKey })));
+
+    const restarted = createUseCases({ prisma: core.prisma, clock: core.clock, mediaStore: createS3MediaStore({ bucket, region: REGION, endpoint: relay.endpoint, credentials: CREDENTIALS }) });
+    const again = unwrap(await restarted.putMedia(scout, aPut(png, { idempotencyKey })));
+
+    expect(again.mediaId).toBe(mediaId);
+    expect(await keysInBucket()).toEqual([`${scout.fleetId}/${mediaId}/1`]);
+    expect(await usage()).toEqual([{ files: 1, bytes: 400 * KB }]);
+  });
+});
+
+describe('a put refused at each check stores nothing (decision 0076, R20)', () => {
+  it('stores no row and no object for a file over 25 MB', async () => {
+    const refusal = refusalOf(await core.useCases.putMedia(scout, aPut(someBytes(10), { length: MEDIA_FILE_MAX_BYTES + 1 })));
+
+    expect(refusal.kind).toBe('MEDIA_TOO_LARGE');
+    expect(await core.prisma.mediaFile.count()).toBe(0);
+    expect(await keysInBucket()).toEqual([]);
+  });
+
+  it('answers MEDIA_NOT_AVAILABLE on a server with no media store, and a send without media works (scenario 5)', async () => {
+    const withoutStore = createUseCases({ prisma: core.prisma, clock: core.clock });
+
+    const refusal = refusalOf(await withoutStore.putMedia(scout, aPut(someBytes(10))));
+
+    expect(refusal.kind).toBe('MEDIA_NOT_AVAILABLE');
+    expect(await core.prisma.mediaFile.count()).toBe(0);
+    const sent = await withoutStore.sendMessage(scout, { selector: { kind: 'ship', shipId: argo.shipId }, payload: 'no media here', contentType: 'text/plain', model: MODEL, idempotencyKey: newKey() });
+    expect(sent.isOk).toBe(true);
+  });
+
+  it('stores no media file while the store does not answer, and one file once the same call comes again (scenario 6)', async () => {
+    const png = someBytes(400 * KB);
+    const idempotencyKey = newKey();
+    relay.goDown();
+
+    const refusal = refusalOf(await core.useCases.putMedia(scout, aPut(png, { idempotencyKey })));
+
+    expect(refusal.kind).toBe('MEDIA_STORE_UNAVAILABLE');
+    expect(await storedFiles()).toEqual([]);
+    expect(await usage()).toEqual([]);
+    expect(await mediaEvents()).toEqual([]);
+
+    relay.comeBack();
+    const { mediaId } = unwrap(await core.useCases.putMedia(scout, aPut(png, { idempotencyKey })));
+    expect((await storedFiles()).map((file) => file.id)).toEqual([mediaId]);
+    expect(await keysInBucket()).toEqual([`${scout.fleetId}/${mediaId}/1`]);
+    expect(await usage()).toEqual([{ files: 1, bytes: 400 * KB }]);
+  });
+});
+
+describe('a repeat of a put on Postgres (decision 0076, scenario 7)', () => {
+  it('answers the original id for the same bytes, type and name, and refuses other bytes IDEMPOTENCY_KEY_REUSED, the usage unchanged', async () => {
+    const png = someBytes(400 * KB);
+    const idempotencyKey = newKey();
+    const { mediaId } = unwrap(await core.useCases.putMedia(scout, aPut(png, { idempotencyKey })));
+
+    const again = unwrap(await core.useCases.putMedia(scout, aPut(png, { idempotencyKey })));
+    const other = refusalOf(await core.useCases.putMedia(scout, aPut(someBytes(400 * KB, 2), { idempotencyKey })));
+
+    expect(again.mediaId).toBe(mediaId);
+    expect(other.kind).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect(await core.prisma.mediaFile.count()).toBe(1);
+    expect(await keysInBucket()).toEqual([`${scout.fleetId}/${mediaId}/1`]);
+    expect(await usage()).toEqual([{ files: 1, bytes: 400 * KB }]);
+  });
+});
+
+describe('two puts with one key at once (decision 0076, R5 and R20)', () => {
+  /** The store, with every write held once the bucket took its bytes until `writes` of them have. */
+  function writingTogether(writes: number): MediaStore {
+    let arrived = 0;
+    const together = Promise.withResolvers<undefined>();
+    return {
+      ...store,
+      write: async (object, content) => {
+        const written = await store.write(object, content);
+        arrived += 1;
+        if (arrived === writes) {
+          together.resolve(undefined);
+        }
+        await together.promise;
+        return written;
+      },
+    };
+  }
+
+  it('store one media file, both answering it, with one object in the bucket', async () => {
+    const png = someBytes(400 * KB);
+    const idempotencyKey = newKey();
+    const racing = createUseCases({ prisma: core.prisma, clock: core.clock, mediaStore: writingTogether(2) });
+
+    const answers = await Promise.all([racing.putMedia(scout, aPut(png, { idempotencyKey })), racing.putMedia(scout, aPut(png, { idempotencyKey }))]);
+
+    const [first, second] = answers.map((answer) => unwrap(answer).mediaId);
+    expect(first).toBe(second);
+    expect((await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).map((file) => [file.id, file.state])).toEqual([[first, 'stored']]);
+    expect(await keysInBucket()).toEqual([`${scout.fleetId}/${String(first)}/1`]);
+    expect(await usage()).toEqual([{ files: 1, bytes: 400 * KB }]);
+    expect(await mediaEvents()).toHaveLength(1);
+  });
+
+  it('store the first to commit and refuse the other IDEMPOTENCY_KEY_REUSED when their bytes differ, removing its object', async () => {
+    const idempotencyKey = newKey();
+    const racing = createUseCases({ prisma: core.prisma, clock: core.clock, mediaStore: writingTogether(2) });
+
+    const answers = await Promise.all([
+      racing.putMedia(scout, aPut(someBytes(400 * KB, 1), { idempotencyKey })),
+      racing.putMedia(scout, aPut(someBytes(400 * KB, 2), { idempotencyKey })),
+    ]);
+
+    const stored = answers.flatMap((answer) => (answer.isOk ? [answer.value.mediaId] : []));
+    const refused = answers.flatMap((answer) => (answer.isOk ? [] : [answer.error.kind]));
+    expect(stored).toHaveLength(1);
+    expect(refused).toEqual(['IDEMPOTENCY_KEY_REUSED']);
+    expect(await keysInBucket()).toEqual([`${scout.fleetId}/${String(stored[0])}/1`]);
+    expect(await usage()).toEqual([{ files: 1, bytes: 400 * KB }]);
+  });
+});
+
+describe('the media tables (decision 0076)', () => {
+  it('keep one stored media file per ship and idempotency key, beside its puts in progress', async () => {
+    const insert = (state: 'inProgress' | 'stored') =>
+      core.prisma.mediaFile.create({
+        data: {
+          id: `med_${newKey()}`,
+          fleetId: scout.fleetId,
+          shipId: scout.shipId,
+          idempotencyKey: 'one-key',
+          state,
+          contentType: 'image/png',
+          name: null,
+          bytes: 10,
+          checkValue: state === 'stored' ? 'a'.repeat(64) : null,
+          objectNumber: 1,
+          startedAt: core.clock.now(),
+          storedAt: state === 'stored' ? core.clock.now() : null,
+        },
+      });
+    await insert('inProgress');
+    await insert('inProgress');
+    await insert('stored');
+
+    await expect(insert('stored')).rejects.toThrow(/media_files_stored_key/);
+  });
+
+  /** The statements on the media tables that `run` sends through its own client. */
+  async function mediaStatements(run: (client: PrismaClient) => Promise<unknown>) {
+    const statements: { query: string; params: string }[] = [];
+    const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
+      if (query.includes('media_files') || query.includes('media_usage')) {
+        statements.push({ query, params });
+      }
+    });
+    try {
+      await run(client);
+    } finally {
+      await client.$disconnect();
+    }
+    return statements;
+  }
+
+  async function expectIndexedByFleet(statements: { query: string; params: string }[]) {
+    expect(statements.length).toBeGreaterThan(0);
+    for (const statement of statements) {
+      const plan = await assertIndexedPlan(core.prisma, statement);
+      expect(statement.query).toContain('fleet_id');
+      expect(plan, statement.query).not.toContain('Seq Scan');
+    }
+  }
+
+  it('are read and written by a put, its repeat and the removal of a put in progress through their indexes, each statement within its fleet', async () => {
+    const png = someBytes(10);
+    const idempotencyKey = newKey();
+
+    const statements = await mediaStatements(async (client) => {
+      const useCases = createUseCases({ prisma: client, clock: core.clock, mediaStore: store });
+      const { mediaId } = unwrap(await useCases.putMedia(scout, aPut(png, { idempotencyKey })));
+      unwrap(await useCases.putMedia(scout, aPut(png, { idempotencyKey })));
+      await createPrismaMediaFileRepository(client).removeInProgress(scout.fleetId, mediaId);
+    });
+
+    await expectIndexedByFleet(statements);
+  });
+
+  it('go with their fleet through their indexes, in the removal batches', async () => {
+    unwrap(await core.useCases.putMedia(scout, aPut(someBytes(10))));
+    const ofFleet = { where: { fleetId: scout.fleetId } };
+
+    // Rolled back: the batches before the media tables take the fleet's other records first.
+    const statements = await mediaStatements(async (client) => {
+      await expect(
+        client.$transaction(async (tx) => {
+          const removal = createPrismaFleetRemoval(tx);
+          while ((await tx.mediaFile.count(ofFleet)) + (await tx.mediaUsage.count(ofFleet)) > 0) {
+            await removal.removeRecordsBatch(scout.fleetId, 500);
+          }
+          throw new RolledBack('roll back');
+        }),
+      ).rejects.toThrow(RolledBack);
+    });
+
+    await expectIndexedByFleet(statements.filter((statement) => statement.query.includes('DELETE')));
+    expect(await usage()).toEqual([{ files: 1, bytes: 10 }]);
+  });
+});
+
+describe('a put whose last transaction fails (the guarantee: a forced failure stores nothing)', () => {
+  it('stores no media file, counts nothing and writes no event, the put left in progress', async () => {
+    const uow = createPrismaUnitOfWork(core.prisma);
+    const failing = createPutMedia({
+      uow: { run: (work) => uow.run((tx) => work({ ...tx, events: { ...tx.events, append: () => Promise.reject(new Error('forced failure')) } })) },
+      clock: core.clock,
+      ids: createIdGenerator(),
+      store,
+      checkValues: sha256MediaCheckValues,
+    });
+
+    await expect(failing(scout, aPut(someBytes(400 * KB)))).rejects.toThrow('forced failure');
+
+    expect((await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).map((file) => file.state)).toEqual(['inProgress']);
+    expect(await usage()).toEqual([]);
+    expect(await mediaEvents()).toEqual([]);
+  });
+});

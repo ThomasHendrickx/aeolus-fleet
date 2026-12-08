@@ -1,6 +1,7 @@
 import { createPrismaClient, type PrismaClient } from '../../src/adapters/prisma/client.js';
 import { createPrismaUnitOfWork, type PrismaTx } from '../../src/adapters/prisma/unit-of-work.js';
 import type { KeyVault } from '../../src/domain/messaging/key-vault.js';
+import type { MediaStore } from '../../src/domain/messaging/media-store.js';
 import type { Clock } from '../../src/domain/shared/clock.js';
 import type { UnitOfWork } from '../../src/domain/shared/unit-of-work.js';
 import { createUseCases, type UseCases } from '../../src/wiring.js';
@@ -34,9 +35,10 @@ export interface PostgresCore {
 
 /**
  * A fresh migrated database with every use case wired to it through Prisma,
- * on a test clock; with a key vault, its fleets can be sealed (decision 0068).
+ * on a test clock; with a key vault, its fleets can be sealed (decision 0068),
+ * and with a media store, its ships can put media (decision 0076).
  */
-export async function createPostgresCore(options: { keyVault?: KeyVault } = {}): Promise<PostgresCore> {
+export async function createPostgresCore(options: { keyVault?: KeyVault; mediaStore?: MediaStore } = {}): Promise<PostgresCore> {
   const databaseUrl = await createMigratedDatabase();
   const prisma = createPrismaClient(databaseUrl);
   const clock = createTestClock();
