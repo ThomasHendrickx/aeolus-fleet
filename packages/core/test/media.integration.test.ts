@@ -4,7 +4,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 
 import { CreateBucketCommand, GetObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
-import { createIdGenerator, MEDIA_FILE_MAX_BYTES } from '@aeolus-fleet/common';
+import { createIdGenerator, idSchema, MEDIA_FILE_MAX_BYTES } from '@aeolus-fleet/common';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -19,7 +19,10 @@ import { createApp } from '../src/app.js';
 import type { MediaStore } from '../src/domain/messaging/media-store.js';
 import { DEFAULT_MEDIA_TRANSFERS_AT_ONCE, mediaTransfers } from '../src/domain/messaging/media-transfers.js';
 import { createPutMedia, type MediaToPut } from '../src/domain/messaging/put-media.js';
+import { UNDELIVERABLE_AT_ATTEMPT } from '../src/domain/messaging/delivery.js';
+import { createResendDelivery } from '../src/domain/messaging/resend-delivery.js';
 import { createSendMessage } from '../src/domain/messaging/send-message.js';
+import { createReadReachOf } from '../src/domain/registry/read-reach.js';
 import { createTurnOnSealing } from '../src/domain/messaging/turn-on-sealing.js';
 import { aesGcmPayloadSealer } from '../src/adapters/crypto/payload-sealer.js';
 import { sha256Hasher } from '../src/adapters/crypto/secrets.js';
@@ -631,6 +634,51 @@ describe('a send that names media on Postgres (decision 0076, R6, scenarios 11 a
       await client.$disconnect();
     }
 
+    expect(statements.length).toBeGreaterThan(0);
+    for (const statement of statements) {
+      expect(statement.query).toContain('fleet_id');
+      expect(await assertIndexedPlan(core.prisma, statement)).not.toContain('Seq Scan');
+    }
+  });
+
+  it('resends an undeliverable delivery naming what the original named, reading and writing the names through their indexes (R9)', async () => {
+    // Given a message naming two files, which lookout received five times without acknowledging it.
+    const author = await crewed('author', 'reviewer');
+    const lookout = await crewed('lookout', 'lookout');
+    const { mediaId: board } = unwrap(await core.useCases.putMedia(author, aPut(someBytes(10, 1))));
+    const { mediaId: mockup } = unwrap(await core.useCases.putMedia(author, aPut(someBytes(10, 2))));
+    const toLookout = (payload: string, media?: typeof board[]) =>
+      core.useCases.sendMessage(author, { selector: { kind: 'ship', shipId: lookout.shipId }, payload, model: MODEL, idempotencyKey: newKey(), ...(media === undefined ? {} : { media }) });
+    const { messageId: original } = unwrap(await toLookout('see', [mockup, board]));
+    const { messageId: next } = unwrap(await toLookout('next'));
+    for (let claim = 1; claim <= UNDELIVERABLE_AT_ATTEMPT; claim += 1) {
+      core.clock.advance(1_000);
+      unwrap(await core.useCases.receiveDeliveries(lookout, {}));
+    }
+    const deliveryOf = async (messageId: string) => idSchema('delivery').parse((await core.prisma.delivery.findFirstOrThrow({ where: { messageId } })).id);
+    unwrap(await core.useCases.acknowledgeDelivery(lookout, { deliveryId: await deliveryOf(next) }));
+
+    // When argo resends it.
+    const statements: { query: string; params: string }[] = [];
+    const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
+      if (query.includes('media_files') || query.includes('message_media')) {
+        statements.push({ query, params });
+      }
+    });
+    let resent: string;
+    try {
+      const uow = createPrismaUnitOfWork(client);
+      const resendDelivery = createResendDelivery({ uow, clock: core.clock, ids: createIdGenerator(), hasher: sha256Hasher, readReach: createReadReachOf({ uow }), sealing: unsealedFleetsOnly });
+      ({ messageId: resent } = unwrap(await resendDelivery(argo, { deliveryId: await deliveryOf(original) })));
+    } finally {
+      await client.$disconnect();
+    }
+
+    // Then the resend names both files in their order, and every statement on them stays within the fleet through an index.
+    expect((await names()).filter((named) => named.messageId === resent)).toEqual([
+      { messageId: resent, mediaId: mockup, place: 1 },
+      { messageId: resent, mediaId: board, place: 2 },
+    ]);
     expect(statements.length).toBeGreaterThan(0);
     for (const statement of statements) {
       expect(statement.query).toContain('fleet_id');

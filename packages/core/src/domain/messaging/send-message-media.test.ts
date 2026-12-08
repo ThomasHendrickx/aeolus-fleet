@@ -1,12 +1,14 @@
-import type { FleetId, MediaId, ShipId } from '@aeolus-fleet/common';
+import type { FleetId, MediaId, MessageId, ShipId } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { agentCaller, crewAboard, hostedFleet, initialiseFleet, messagingUseCases, operatorCaller, registryUseCases, SESSION_MODEL } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
+import { valueIdOf } from '../../../test/support/label-fixtures.js';
 import { inChunks, someBytes } from '../../../test/support/media-bytes.js';
 import { newKey } from '../../testing/keys.js';
 import { refusalOf, unwrap } from '../../testing/result.js';
 import type { Crew, ShipCaller } from '../shared/caller.js';
+import { UNDELIVERABLE_AT_ATTEMPT } from './delivery.js';
 import type { MessageToSend } from './send-message.js';
 
 /**
@@ -24,13 +26,14 @@ let fleetId: FleetId;
 let argoId: ShipId;
 let scout: Crew;
 let lookout: Crew;
+let argo: ShipCaller;
 
 beforeEach(async () => {
   core = createInMemoryCore(NOW);
   const fleet = await initialiseFleet(core);
   ({ fleetId, operatorShipId: argoId } = fleet);
   const registry = registryUseCases(core);
-  const argo = operatorCaller(fleet);
+  argo = operatorCaller(fleet);
   const { shipId: scoutId } = unwrap(await registry.commissionShip(argo, { idempotencyKey: newKey(), name: 'scout', type: 'reviewer' }));
   const { shipId: lookoutId } = unwrap(await registry.commissionShip(argo, { idempotencyKey: newKey(), name: 'lookout', type: 'lookout' }));
   scout = crewAboard(core, { fleetId, shipId: scoutId });
@@ -47,7 +50,7 @@ function aSend(overrides: Partial<MessageToSend> = {}): MessageToSend {
   return { selector: { kind: 'ship', shipId: argoId }, payload: 'The board as it stands', idempotencyKey: newKey(), model: SESSION_MODEL, ...overrides };
 }
 
-function namesOf(messageId: string) {
+function namesOf(messageId: MessageId) {
   return core.state.messageMedia.filter((name) => name.messageId === messageId).map(({ mediaId, place }) => ({ mediaId, place }));
 }
 
@@ -215,5 +218,120 @@ describe('passing a media file on (decision 0076, M5, scenario 16)', () => {
     unwrap(await messaging.sendMessage(scout, aSend({ selector: { kind: 'type', type: 'lookout' }, media: [board] })));
 
     expect(refusalOf(await messaging.sendMessage(lookout, aSend({ media: [board] }))).kind).toBe('MEDIA_NOT_FOUND');
+  });
+});
+
+describe('a send to a label and a meeting contribution naming a file (decision 0076, R6, scenario 17)', () => {
+  it('stores the names of a send to a label, as of a send to one ship', async () => {
+    unwrap(await registryUseCases(core).defineLabel(argo, { key: 'team', values: ['bridge'] }));
+    const valueId = valueIdOf(core, { key: 'team', value: 'bridge' });
+    unwrap(await registryUseCases(core).assignLabel(argo, { shipId: lookout.shipId, valueId }));
+    const board = await aFilePutBy(scout);
+
+    const { messageId } = unwrap(await messaging.sendMessage(scout, aSend({ selector: { kind: 'label', valueIds: [valueId] }, media: [board] })));
+
+    expect(namesOf(messageId)).toEqual([{ mediaId: board, place: 1 }]);
+  });
+
+  it('stores the names of a meeting contribution, and lets each participant that received it pass the file on', async () => {
+    const { meetingId } = unwrap(await messaging.openMeeting(scout, { ships: [{ shipId: lookout.shipId }], idempotencyKey: newKey(), model: SESSION_MODEL }));
+    const board = await aFilePutBy(scout);
+
+    const { messageId } = unwrap(await messaging.sendMessage(scout, aSend({ selector: { kind: 'meeting', meetingId }, media: [board] })));
+    unwrap(await messaging.receiveDeliveries(lookout, {}));
+
+    expect(namesOf(messageId)).toEqual([{ mediaId: board, place: 1 }]);
+    expect(unwrap(await messaging.sendMessage(lookout, aSend({ media: [board] }))).messageId).toMatch(/^msg_/);
+  });
+});
+
+describe('a question and a step naming media (decision 0076, R6, scenario 18)', () => {
+  const question = { id: '0b8f4c1e-3c55-4d4f-9a52-6c1f1f7f2a10', title: 'Which header?', context: 'The mockup is attached', options: [{ key: 1, label: 'Left', detail: 'The header on the left' }] };
+  const step = { id: '6a1d0e2b-58c4-4f0a-8b0f-3c2e7a9d4b11', title: 'Sign the release', why: 'The screenshot shows the form' };
+
+  it('sends a question naming a mockup, its payload the question alone, with the names stored and MessageAccepted carrying them', async () => {
+    const mockup = await aFilePutBy(scout);
+
+    const { messageId } = unwrap(
+      await messaging.sendFormattedMessage(scout, { selector: { kind: 'ship', shipId: argoId }, model: SESSION_MODEL, idempotencyKey: newKey(), message: { kind: 'question', question }, media: [mockup] }),
+    );
+
+    const payload = core.state.messages.find((held) => held.id === messageId)?.payload;
+    expect(typeof payload === 'string' ? JSON.parse(payload) : payload).toEqual(question);
+    expect(namesOf(messageId)).toEqual([{ mediaId: mockup, place: 1 }]);
+    expect(core.state.events.find((event) => event.type === 'MessageAccepted' && event.messageId === messageId)?.details).toMatchObject({ media: mockup });
+  });
+
+  it('sends a step naming a screenshot', async () => {
+    const screenshot = await aFilePutBy(scout);
+
+    const { messageId } = unwrap(
+      await messaging.sendFormattedMessage(scout, { selector: { kind: 'ship', shipId: argoId }, model: SESSION_MODEL, idempotencyKey: newKey(), message: { kind: 'step', step }, media: [screenshot] }),
+    );
+
+    expect(namesOf(messageId)).toEqual([{ mediaId: screenshot, place: 1 }]);
+  });
+
+  it('refuses a question naming a file the asker may not name MEDIA_NOT_FOUND, sending nothing', async () => {
+    const lookoutsFile = await aFilePutBy(lookout);
+
+    const refusal = refusalOf(
+      await messaging.sendFormattedMessage(scout, { selector: { kind: 'ship', shipId: argoId }, model: SESSION_MODEL, idempotencyKey: newKey(), message: { kind: 'question', question }, media: [lookoutsFile] }),
+    );
+
+    expect(refusal).toEqual({ kind: 'MEDIA_NOT_FOUND', message: NOT_FOUND });
+    expect(core.state.messages).toEqual([]);
+  });
+});
+
+describe('a resend of a message naming media (decision 0076, R9)', () => {
+  /** A message from scout naming the files, that lookout's crew received until it became undeliverable. */
+  async function undeliverableNaming(media: MediaId[]) {
+    const { messageId } = unwrap(await messaging.sendMessage(scout, aSend({ selector: { kind: 'ship', shipId: lookout.shipId }, media })));
+    for (let claim = 1; claim <= UNDELIVERABLE_AT_ATTEMPT; claim += 1) {
+      unwrap(await messaging.receiveDeliveries(lookout, {}));
+    }
+    const delivery = core.state.deliveries.find((held) => held.messageId === messageId);
+    expect(delivery?.state).toBe('undeliverable');
+    return { messageId, deliveryId: delivery?.id ?? core.ids('delivery') };
+  }
+
+  it('names what the original named, in its order, copying nothing', async () => {
+    const board = await aFilePutBy(scout, 1);
+    const mockup = await aFilePutBy(scout, 2);
+    const original = await undeliverableNaming([mockup, board]);
+
+    const { messageId } = unwrap(await messaging.resendDelivery(argo, { deliveryId: original.deliveryId }));
+
+    expect(messageId).not.toBe(original.messageId);
+    expect(namesOf(messageId)).toEqual([
+      { mediaId: mockup, place: 1 },
+      { mediaId: board, place: 2 },
+    ]);
+    expect(core.state.mediaFiles).toHaveLength(2);
+    expect(core.state.events.find((event) => event.type === 'MessageAccepted' && event.messageId === messageId)?.details).toMatchObject({ media: `${mockup},${board}` });
+  });
+
+  it('answers a second resend of the delivery with the first one\'s message, naming nothing again', async () => {
+    const board = await aFilePutBy(scout);
+    const original = await undeliverableNaming([board]);
+    const { messageId } = unwrap(await messaging.resendDelivery(argo, { deliveryId: original.deliveryId }));
+
+    const again = unwrap(await messaging.resendDelivery(argo, { deliveryId: original.deliveryId }));
+
+    expect(again.messageId).toBe(messageId);
+    expect(namesOf(messageId)).toEqual([{ mediaId: board, place: 1 }]);
+  });
+
+  it('names nothing on the resend of a message that named nothing', async () => {
+    const { messageId: originalId } = unwrap(await messaging.sendMessage(scout, aSend({ selector: { kind: 'ship', shipId: lookout.shipId } })));
+    for (let claim = 1; claim <= UNDELIVERABLE_AT_ATTEMPT; claim += 1) {
+      unwrap(await messaging.receiveDeliveries(lookout, {}));
+    }
+    const deliveryId = core.state.deliveries.find((held) => held.messageId === originalId)?.id ?? core.ids('delivery');
+
+    const { messageId } = unwrap(await messaging.resendDelivery(argo, { deliveryId }));
+
+    expect(namesOf(messageId)).toEqual([]);
   });
 });

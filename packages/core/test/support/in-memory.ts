@@ -619,6 +619,13 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
             .map((file) => file.id),
         );
       },
+      namedBy: (fleetId, messageId) =>
+        Promise.resolve(
+          state.messageMedia
+            .filter((named) => named.fleetId === fleetId && named.messageId === messageId)
+            .sort((a, b) => a.place - b.place)
+            .map((named) => named.mediaId),
+        ),
       name: ({ fleetId, messageId }, { mediaIds, at }) => {
         state.messageMedia.push(...mediaIds.map((mediaId, index) => ({ fleetId, messageId, mediaId, place: index + 1 })));
         for (const file of state.mediaFiles) {

@@ -252,6 +252,7 @@ export const shipRouter = router({
         'title says what to decide; context what it takes to answer, may be empty;',
         'options are numbered choices { "key": 1, "label": "...", "detail": "..." }, each key a positive whole number of its own, detail optional;',
         'pick is optional; when given, { "option": <a key>, "why": "..." } is the option you would choose and why.',
+        'media, optional, names 1 to 10 media files as on send, such as a mockup the question is about: one you may not name is refused MEDIA_NOT_FOUND, and nothing is sent.',
         'A field that breaks these rules is refused (BAD_REQUEST) naming it, and nothing is sent: correct it and call again.',
         'It answers with the messageId once the question is stored, as send does: an answer comes as a reply to it (inReplyTo).',
         'model and idempotencyKey are as on send: after an error or a lost answer, call again with the same id, fields, selector and key, and get the original messageId.',
@@ -261,8 +262,8 @@ export const shipRouter = router({
     .input(askInputSchema)
     .output(sendOutputSchema)
     .mutation(async ({ ctx, input }) => {
-      const { selector, model, idempotencyKey, ...question } = input;
-      return okOrThrow(await ctx.useCases.sendFormattedMessage(ctx.caller, { selector, model, idempotencyKey, message: { kind: 'question', question } }));
+      const { selector, model, idempotencyKey, media, ...question } = input;
+      return okOrThrow(await ctx.useCases.sendFormattedMessage(ctx.caller, { selector, model, idempotencyKey, media, message: { kind: 'question', question } }));
     }),
 
   /**
@@ -277,6 +278,7 @@ export const shipRouter = router({
         'selector is that one ship, by name { "kind": "ship", "name": "..." } or by id { "kind": "ship", "shipId": "shp_..." }.',
         'id is a new uuid you make for the step and keep: its outcome names it, and withdraw takes it.',
         'title says what to do; why why it is needed, may be empty; link, optional, the http(s) URL where it is done.',
+        'media, optional, names 1 to 10 media files as on send, such as a mockup the step is about: one you may not name is refused MEDIA_NOT_FOUND, and nothing is sent.',
         'A field that breaks these rules is refused (BAD_REQUEST) naming it, and nothing is sent: correct it and call again.',
         'It answers with the messageId once the step is stored, as send does: its outcome comes as a reply to it (inReplyTo).',
         'model and idempotencyKey are as on send: after an error or a lost answer, call again with the same id, fields, selector and key, and get the original messageId.',
@@ -286,8 +288,8 @@ export const shipRouter = router({
     .input(stepInputSchema)
     .output(sendOutputSchema)
     .mutation(async ({ ctx, input }) => {
-      const { selector, model, idempotencyKey, ...step } = input;
-      return okOrThrow(await ctx.useCases.sendFormattedMessage(ctx.caller, { selector, model, idempotencyKey, message: { kind: 'step', step } }));
+      const { selector, model, idempotencyKey, media, ...step } = input;
+      return okOrThrow(await ctx.useCases.sendFormattedMessage(ctx.caller, { selector, model, idempotencyKey, media, message: { kind: 'step', step } }));
     }),
 
   /**

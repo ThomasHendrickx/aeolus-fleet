@@ -13,7 +13,8 @@ import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { withinDailyMessageLimit, type DailyMessageLimitTx } from './daily-message-limit.js';
 import { dismissForResend, type DismissRefusal } from './delivery.js';
 import { acceptMessage, deliveredTo, repeatOf, type AcceptRefusal, type RepeatRefusal } from './message.js';
-import type { DeliveryRepository, FleetSealingRepository, MessageRepository, RequestHasher } from './ports.js';
+import { acceptedNaming, holdNamedMedia, nameMedia } from './media-names.js';
+import type { DeliveryRepository, FleetSealingRepository, MediaFileRepository, MessageRepository, RequestHasher } from './ports.js';
 import { sealedMessage, unsealed, withDataKeys, type DataKeysNeeded, type PayloadSealing } from './data-keys.js';
 import { sendRequestText } from './send-request.js';
 
@@ -22,12 +23,13 @@ export interface ResendDeliveryTx extends Omit<ResolveSelectorTx, 'ships'>, Omit
   messages: MessageRepository;
   deliveries: DeliveryRepository;
   sealings: Pick<FleetSealingRepository, 'currentDataKeyId'>;
+  mediaFiles: Pick<MediaFileRepository, 'namedBy' | 'holdNameable' | 'name'>;
   events: EventLog;
   notifier: Notifier;
 }
 
 export type ResendDeliveryRefusal =
-  | DomainError<'INVALID_FORMATTED_MESSAGE' | 'DELIVERY_NOT_FOUND' | 'PING_NOT_RESENT' | 'KEY_UNAVAILABLE'>
+  | DomainError<'INVALID_FORMATTED_MESSAGE' | 'DELIVERY_NOT_FOUND' | 'PING_NOT_RESENT' | 'KEY_UNAVAILABLE' | 'MEDIA_NOT_FOUND'>
   | DismissRefusal
   | DomainError<'MESSAGE_LIMIT_REACHED'>
   | RepeatRefusal
@@ -106,10 +108,12 @@ export function createResendDelivery(deps: {
       // A contribution's or a label send's undeliverable delivery is resent to its ship alone, as a message of its own.
       const selector = deliveredTo(original, delivery);
       const inReplyTo = original.inReplyToMessageId ?? undefined;
+      // The resend names what the original named, in its order (decision 0076, R9).
+      const media = await tx.mediaFiles.namedBy(fleetId, original.id);
       const requestHash = deps.hasher.hash(
-        sendRequestText({ selector, payload, contentType: original.contentType, inReplyTo, isForced: false }),
+        sendRequestText({ selector, payload, contentType: original.contentType, inReplyTo, isForced: false, media }),
       );
-      const sealedRequestHash = deps.hasher.hash(sendRequestText({ selector, payload: undefined, contentType: original.contentType, inReplyTo, isForced: false }));
+      const sealedRequestHash = deps.hasher.hash(sendRequestText({ selector, payload: undefined, contentType: original.contentType, inReplyTo, isForced: false, media }));
       const senderKey = { fleetId, senderShipId: original.senderShipId, idempotencyKey: resendKey(delivery.id) };
       await tx.messages.lockIdempotencyKey(senderKey);
       const earlier = await tx.messages.findByIdempotencyKey(senderKey);
@@ -158,6 +162,10 @@ export function createResendDelivery(deps: {
       if (!withinLimit.isOk) {
         return withinLimit;
       }
+      const nameable = await holdNamedMedia(tx, { fleetId, shipId: original.senderShipId, mediaIds: media });
+      if (!nameable.isOk) {
+        return nameable;
+      }
       const accepted = acceptMessage(
         { recipient: recipient.value, repliedTo, ...reach.value },
         {
@@ -189,9 +197,10 @@ export function createResendDelivery(deps: {
       }
       const message = sealed.value;
       await tx.messages.create(message);
+      await nameMedia(tx, { fleetId, messageId: message.id, mediaIds: media, at });
       await tx.deliveries.create(resent, message);
       await tx.deliveries.update(dismissed.value.delivery);
-      for (const event of [...events, ...dismissed.value.events]) {
+      for (const event of [...acceptedNaming(events, media), ...dismissed.value.events]) {
         await recordEvent({ events: tx.events, ids: deps.ids }, event);
       }
       await tx.notifier.deliveryPending({ fleetId, deliveryId: resent.id, recipient: resent.recipient });
