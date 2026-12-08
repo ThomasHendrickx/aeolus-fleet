@@ -315,7 +315,17 @@ export const Phone: Story = {
 export const Desktop1440: Story = {
   parameters: { viewport: { defaultViewport: 'desktop1440' } },
   play: async ({ canvas }) => {
+    if ('__vitest_browser__' in window) {
+      await expect(window.innerWidth).toBe(1440);
+    }
     await expectContentBelowTabs(canvas);
   },
 };
-export const Desktop1920: Story = { parameters: { viewport: { defaultViewport: 'desktop1920' } } };
+export const Desktop1920: Story = {
+  parameters: { viewport: { defaultViewport: 'desktop1920' } },
+  play: async () => {
+    if ('__vitest_browser__' in window) {
+      await expect(window.innerWidth).toBe(1920);
+    }
+  },
+};
