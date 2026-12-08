@@ -2,7 +2,8 @@
  * `/api/v1`: the ship contract as REST, for ships that are not TypeScript or
  * not MCP-capable (ADR 0004). One route per ship procedure and fleet action, each a call
  * through the router (see trpc/ship-contract.ts), its streams as
- * server-sent events through the same router, and the OpenAPI spec
+ * server-sent events through the same router, the put of a media file with
+ * its bytes as the request body (decision 0076), and the OpenAPI spec
  * generated from the same procedures at `/api/v1/openapi.json`, rendered for
  * people at `/api/v1/docs`.
  *
@@ -10,6 +11,8 @@
  * (ADR 0015); `register` takes the ship secret in its body instead. The
  * console session cookie is never read here: REST is a door for ships.
  */
+import type { IncomingMessage } from 'node:http';
+
 import { fleetStreamItemSchema } from '@aeolus-fleet/common';
 import fastifyApiReference from '@scalar/fastify-api-reference';
 import { isTrackedEnvelope } from '@trpc/server';
@@ -20,12 +23,15 @@ import type { Context, RequestCredentials } from '../trpc/context.js';
 import {
   callShip,
   FLEET_EVENTS_STREAM,
+  MEDIA_PUT,
   openShipStream,
   refusalBody,
   SHIP_CALLS,
   streamRefusal,
   unexpectedFailure,
   WAKE_STREAM,
+  type ShipCallRefusal,
+  type ShipPut,
   type ShipStream,
 } from '../trpc/ship-contract.js';
 import { wakeStreamOutputSchema, type WakeStreamOutput } from '../trpc/ship.js';
@@ -35,7 +41,7 @@ const PREFIX = '/api/v1';
 
 const OPENAPI_PATH = `${PREFIX}/openapi.json`;
 
-const OPENAPI_DOCUMENT = openApiDocument(SHIP_CALLS, [WAKE_STREAM, FLEET_EVENTS_STREAM]);
+const OPENAPI_DOCUMENT = openApiDocument({ calls: SHIP_CALLS, puts: [MEDIA_PUT], streams: [WAKE_STREAM, FLEET_EVENTS_STREAM] });
 
 /** The route of the wake stream, which the request duration histogram leaves out: a stream lasts as long as its crew keeps it. */
 export const WAKE_STREAM_ROUTE = `${PREFIX}${WAKE_STREAM.route}`;
@@ -152,6 +158,36 @@ export function registerRestApi(server: FastifyInstance, options: RestApiOptions
     return reply;
   }
 
+  // A put's body is the file itself, of any content type and up to 25 MB. In
+  // this scope alone every content type is left as it comes: nothing parses
+  // the body or holds it whole, and Fastify's limit on a body, a JSON call's,
+  // does not apply. The use case reads it, as far as it reads at all.
+  void server.register((puts) => {
+    puts.removeAllContentTypeParsers();
+    puts.addContentTypeParser('*', () => Promise.resolve(undefined));
+    puts.post(`${PREFIX}${MEDIA_PUT.route}`, async (request, reply) => {
+      try {
+        const input = putInputOf(MEDIA_PUT, request);
+        if (!input.isOk) {
+          return await reply.code(input.refusal.httpStatus).send(refusalBody(input.refusal));
+        }
+        const result = await callShip(MEDIA_PUT, {
+          ctx: options.contextFor(request, { bearer: readBearer(request.headers.authorization), onBehalfOf: readOnBehalfOf(request.headers), accountToken: readAccountToken(request.headers) }),
+          input: input.value,
+          log: request.log,
+        });
+        if (result.isOk) {
+          return result.output;
+        }
+        return await reply.code(result.refusal.httpStatus).send(refusalBody(result.refusal));
+      } catch (thrown) {
+        const refusal = unexpectedFailure(thrown, { log: request.log, requestId: request.id });
+        return await reply.code(refusal.httpStatus).send(refusalBody(refusal));
+      }
+    });
+    return Promise.resolve();
+  });
+
   for (const call of SHIP_CALLS) {
     server.route({
       method: call.method,
@@ -173,6 +209,61 @@ export function registerRestApi(server: FastifyInstance, options: RestApiOptions
         }
       },
     });
+  }
+}
+
+/**
+ * What a put's request gives its procedure: the content type and the length
+ * its body's own headers state, each other field from its header, and the
+ * body as its bytes. A header that is not the percent-encoded text it must
+ * be is refused as input that does not parse.
+ */
+function putInputOf(put: ShipPut, request: FastifyRequest): { isOk: true; value: Record<string, unknown> } | { isOk: false; refusal: ShipCallRefusal } {
+  const length = request.headers['content-length'];
+  const input: Record<string, unknown> = {
+    [put.body.contentType]: request.headers['content-type'],
+    [put.body.length]: length === undefined ? undefined : Number(length),
+    [put.body.bytes]: bodyOf(request.raw),
+  };
+  for (const header of put.headers) {
+    const value = request.headers[header.name.toLowerCase()];
+    if (typeof value !== 'string') {
+      continue;
+    }
+    const text = header.isPercentEncoded ? percentDecoded(value) : value;
+    if (text === undefined) {
+      return { isOk: false, refusal: { code: 'BAD_REQUEST', httpStatus: 400, message: `The header ${header.name} is not percent-encoded UTF-8 text. Call ${put.name} like this: ${put.example}` } };
+    }
+    input[header.field] = text;
+  }
+  return { isOk: true, value: input };
+}
+
+/** The text a percent-encoded header value stands for; none when it is not percent-encoded UTF-8. */
+function percentDecoded(value: string): string | undefined {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * A request's body as it comes, chunk by chunk, read only as fast as it is
+ * taken, so a file passes through in the memory of a chunk. A body that
+ * breaks off, its connection gone, ends there: its put refuses a body
+ * shorter than stated, and nobody is left to answer. Leaving the rest of a
+ * body unread keeps the connection, so the answer still reaches the caller.
+ */
+async function* bodyOf(request: IncomingMessage): AsyncGenerator<Uint8Array> {
+  try {
+    for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+      if (chunk instanceof Uint8Array) {
+        yield chunk;
+      }
+    }
+  } catch {
+    // The connection broke: the body ends here.
   }
 }
 

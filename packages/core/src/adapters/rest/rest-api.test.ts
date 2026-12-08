@@ -94,7 +94,8 @@ const operationSchema = z.object({
   requestBody: z
     .object({
       required: z.boolean(),
-      content: z.object({ 'application/json': z.object({ schema: z.record(z.string(), z.unknown()) }) }),
+      // JSON for a call; any media type for the put of a media file.
+      content: z.record(z.string(), z.object({ schema: z.record(z.string(), z.unknown()) })),
     })
     .optional(),
   parameters: z.array(z.object({ name: z.string(), in: z.string(), required: z.boolean(), description: z.string() })).optional(),
@@ -152,7 +153,7 @@ describe('the OpenAPI spec at /api/v1/openapi.json', () => {
     expect(document.info.description.startsWith(`${SHIP_PROTOCOL}\n\n`)).toBe(true);
   });
 
-  it('lists every ship procedure, then the fleet actions, then the wake stream: a query without input to GET, the others to POST', async () => {
+  it('lists every ship procedure, then the fleet actions, then the put of a media file, then the streams: a query without input to GET, the others to POST', async () => {
     start();
 
     const { paths } = await spec();
@@ -272,6 +273,7 @@ describe('the OpenAPI spec at /api/v1/openapi.json', () => {
       ['/fleet/openAlerts', ['post']],
       ['/fleet/checkManage', ['post']],
       ['/fleet/limits', ['get']],
+      ['/ship/putMedia', ['post']],
       ['/ship/wakeups', ['get']],
       ['/fleet/events', ['get']],
     ]);
@@ -309,7 +311,7 @@ describe('the OpenAPI spec at /api/v1/openapi.json', () => {
     const send = await operation('/ship/send', 'post');
 
     expect(send.requestBody?.required).toBe(true);
-    expect(send.requestBody?.content['application/json'].schema).toMatchObject({
+    expect(send.requestBody?.content['application/json']?.schema).toMatchObject({
       type: 'object',
       required: ['selector', 'payload', 'model', 'idempotencyKey'],
       properties: { inReplyTo: { type: 'string', pattern: `^msg_${ID_BODY}$` } },

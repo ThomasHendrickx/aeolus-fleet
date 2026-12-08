@@ -321,6 +321,7 @@ export const EVENT_TYPES = [
   'PluginReadFailed',
   'PluginReadRecovered',
   'MeetingReadUpTo',
+  'MediaStored',
 ] as const;
 export const eventTypeSchema = z.enum(EVENT_TYPES);
 export type EventType = z.infer<typeof eventTypeSchema>;

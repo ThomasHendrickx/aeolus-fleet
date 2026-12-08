@@ -1,0 +1,111 @@
+/**
+ * A media file (decision 0076): bytes a ship put in its fleet, kept in the
+ * media store, with what the ship stated of them. A put starts it in
+ * progress, before a byte reaches the store; it is a media file only once
+ * stored, after the store holds every byte. The fleet never reads the bytes
+ * and checks them against nothing but their stated length.
+ */
+import { MEDIA_FILE_MAX_BYTES, MEDIA_NAME_MAX_LENGTH, type FleetId, type MediaId, type ShipId } from '@aeolus-fleet/common';
+
+import { refuse, type DomainError } from '../shared/errors.js';
+import type { Actor, NewEvent } from '../shared/events.js';
+import { ok, type Result } from '../shared/result.js';
+import type { MediaObject } from './media-store.js';
+
+const BYTES_PER_MB = 1024 * 1024;
+/** The number of a media file's first object in the media store. */
+const FIRST_OBJECT = 1;
+
+export type MediaFileState = 'inProgress' | 'stored';
+
+export interface MediaFile {
+  id: MediaId;
+  fleetId: FleetId;
+  /** The ship that put it. */
+  shipId: ShipId;
+  /** The ship's own key for this put. */
+  idempotencyKey: string;
+  state: MediaFileState;
+  contentType: string;
+  name: string | null;
+  /** Its plain bytes, as its ship stated them and the store took them. */
+  bytes: number;
+  /** What tells a repeat of its key from a reuse (R5); none until stored. Never answered. */
+  checkValue: string | null;
+  /** The number of its object in the media store. */
+  objectNumber: number;
+  /** When its put started. */
+  startedAt: Date;
+  storedAt: Date | null;
+}
+
+/** A media file's name, as its ship gave it: 1 to 255 characters, taken exactly as given. The rule is shared with the common schema. */
+export function mediaName(raw: string | undefined): Result<string | null, DomainError<'INVALID_MEDIA_NAME'>> {
+  if (raw === undefined) {
+    return ok(null);
+  }
+  return raw.length >= 1 && raw.length <= MEDIA_NAME_MAX_LENGTH ? ok(raw) : refuse('INVALID_MEDIA_NAME', `A media file's name is 1 to ${String(MEDIA_NAME_MAX_LENGTH)} characters`);
+}
+
+/**
+ * A media file's length as stated before its bytes: a whole number of bytes
+ * of at least 0, and at most 25 MB (decision 0076, M7).
+ */
+export function mediaLength(raw: number): Result<number, DomainError<'INVALID_MEDIA_LENGTH' | 'MEDIA_TOO_LARGE'>> {
+  if (!Number.isInteger(raw) || raw < 0) {
+    return refuse('INVALID_MEDIA_LENGTH', "A media file's length is a whole number of bytes of at least 0");
+  }
+  return raw <= MEDIA_FILE_MAX_BYTES
+    ? ok(raw)
+    : refuse('MEDIA_TOO_LARGE', `A media file is at most ${String(MEDIA_FILE_MAX_BYTES)} bytes (${String(MEDIA_FILE_MAX_BYTES / BYTES_PER_MB)} MB), not ${String(raw)}`);
+}
+
+/** What a ship states of the media file it puts, checked. */
+export interface PutRequest {
+  contentType: string;
+  name: string | null;
+  bytes: number;
+  idempotencyKey: string;
+}
+
+/** A put in progress: the media file before the store holds its bytes. */
+export function startPut(put: { id: MediaId; fleetId: FleetId; shipId: ShipId; request: PutRequest; at: Date }): MediaFile {
+  const { id, fleetId, shipId, request, at } = put;
+  return { id, fleetId, shipId, ...request, state: 'inProgress', checkValue: null, objectNumber: FIRST_OBJECT, startedAt: at, storedAt: null };
+}
+
+/** Where the media file's bytes are in the media store. */
+export function objectOf(file: MediaFile): MediaObject {
+  return { fleetId: file.fleetId, mediaId: file.id, number: file.objectNumber };
+}
+
+/**
+ * The put in progress stored, once the store holds every byte: the media
+ * file with its check value, and MediaStored naming its id and its size,
+ * never a byte of it or its name.
+ */
+export function storeMediaFile(file: MediaFile, stored: { checkValue: string; at: Date; actor: Actor }): { state: MediaFile; events: NewEvent[] } {
+  const { checkValue, at, actor } = stored;
+  return {
+    state: { ...file, state: 'stored', checkValue, storedAt: at },
+    events: [{ fleetId: file.fleetId, type: 'MediaStored', occurredAt: at, actor, shipId: file.shipId, details: { mediaId: file.id, bytes: file.bytes } }],
+  };
+}
+
+/** Whether a put asks for what the stored media file is, its bytes aside: the same content type, name and length. */
+export function isSameRequest(original: MediaFile, request: PutRequest): boolean {
+  return original.contentType === request.contentType && original.name === request.name && original.bytes === request.bytes;
+}
+
+/**
+ * A put with a key its ship stored a media file with before (R5). The same
+ * content type, name and bytes are a repeat, answered with the original id;
+ * anything else is another put under a used key.
+ */
+export function repeatOfPut(original: MediaFile, put: { request: PutRequest; checkValue: string }): Result<MediaId, DomainError<'IDEMPOTENCY_KEY_REUSED'>> {
+  return isSameRequest(original, put.request) && original.checkValue === put.checkValue ? ok(original.id) : keyReused();
+}
+
+export function keyReused(): Result<never, DomainError<'IDEMPOTENCY_KEY_REUSED'>> {
+  return refuse('IDEMPOTENCY_KEY_REUSED', 'This idempotency key was already used for another media file: put a new file with a new key');
+}

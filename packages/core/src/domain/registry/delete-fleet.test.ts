@@ -81,6 +81,8 @@ function rowsOf(fleetId: FleetId): Record<keyof InMemoryState, number> {
     dataKeys: of(state.dataKeys),
     sealingLocks: 0,
     featureFlags: of(state.featureFlags),
+    mediaFiles: of(state.mediaFiles),
+    mediaUsage: of(state.mediaUsage),
     // The installation's settings belong to no fleet.
     installationSettings: 0,
     // Neither do its console notices (decision 0023).

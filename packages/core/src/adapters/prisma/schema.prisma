@@ -126,6 +126,8 @@ model Fleet {
   alerts                           Alert[]
   shipExpectations                 ShipExpectations[]
   releaseReports                   ReleaseReport[]
+  mediaFiles                       MediaFile[]
+  mediaUsage                       MediaUsage?
   reachRefusals                    ReachRefusal[]
   credentials                      Credential[]
   messages                         Message[]
@@ -230,6 +232,7 @@ model Ship {
   alerts               Alert[]
   shipExpectations     ShipExpectations[]
   releaseReports       ReleaseReport[]
+  mediaFiles           MediaFile[]
   ownedMeetings        Meeting[]              @relation("MeetingOwner")
   moderatedMeetings    Meeting[]              @relation("MeetingModerator")
   openedMeetings       Meeting[]              @relation("MeetingOpener")
@@ -943,6 +946,59 @@ model Message {
   @@index([fleetId, meetingId, callId, id], map: "messages_fleet_id_meeting_id_call_id_id_idx", where: { callId: { not: null } })
   @@index([fleetId, selectorShipId, createdAt, id], map: "messages_pings_idx", where: raw("(content_type = 'application/vnd.aeolus.ping'::text)"))
   @@map("messages")
+}
+
+enum MediaFileState {
+  inProgress
+  stored
+
+  @@map("media_file_state")
+}
+
+/// A media file a ship put in its fleet (decision 0076). Ids start with med_.
+/// In progress, the media store may hold its object in part or whole and
+/// nothing counts it; stored, the store holds every byte and the fleet's
+/// media usage counts it.
+model MediaFile {
+  id             String         @id
+  fleetId        String         @map("fleet_id")
+  /// The ship that put it.
+  shipId         String         @map("ship_id")
+  idempotencyKey String         @map("idempotency_key")
+  state          MediaFileState
+  contentType    String         @map("content_type")
+  name           String?
+  /// Its plain bytes, as its ship stated them and the media store took them.
+  bytes          Int
+  /// SHA-256 of its bytes, as hex, set when stored: how a repeat of the put is told from another file. Never answered.
+  checkValue     String?        @map("check_value")
+  /// The number of its object in the media store, under its fleet and its id.
+  objectNumber   Int            @map("object_number")
+  startedAt      DateTime       @map("started_at") @db.Timestamptz(3)
+  storedAt       DateTime?      @map("stored_at") @db.Timestamptz(3)
+
+  fleet Fleet @relation(fields: [fleetId], references: [id])
+  ship  Ship  @relation(fields: [fleetId, shipId], references: [fleetId, id])
+
+  @@unique([fleetId, id])
+  /// One stored media file per ship and idempotency key, beside that key's puts in progress: of two puts at once the first to commit wins.
+  @@unique([fleetId, shipId, idempotencyKey], map: "media_files_stored_key", where: raw("(state = 'stored'::media_file_state)"))
+  @@index([fleetId, shipId, idempotencyKey])
+  @@map("media_files")
+}
+
+/// A fleet's media usage (decision 0076): its stored media files and their
+/// plain bytes, written in the transactions that store and remove one, never
+/// counted from the files. Its row lock makes the fleet's puts commit one at
+/// a time.
+model MediaUsage {
+  fleetId String @id @map("fleet_id")
+  files   Int
+  bytes   BigInt
+
+  fleet Fleet @relation(fields: [fleetId], references: [id])
+
+  @@map("media_usage")
 }
 
 enum DeliveryState {

@@ -1,6 +1,8 @@
 import {
   ackInputSchema,
   askInputSchema,
+  putMediaInputSchema,
+  putMediaOutputSchema,
   stepInputSchema,
   withdrawInputSchema,
   cancelScheduleInputSchema,
@@ -90,6 +92,7 @@ import {
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
+import type { MediaByteStream } from '../../domain/messaging/media-store.js';
 import type { WakeReason, WakeStreamItem } from '../../domain/messaging/watch-wakeups.js';
 import type { ShipReport } from '../../domain/registry/ship-report.js';
 import { streamClosed, streamOpened, wakeSent } from '../telemetry/wake-streams.js';
@@ -105,6 +108,15 @@ import {
   scopedCrewProcedure,
   scopedProcedure,
 } from './trpc.js';
+
+/**
+ * The bytes of a media file as a put takes them: a stream, read as it comes
+ * and never held whole. JSON carries none, so a put reaches its use case
+ * only through REST (ship-contract.ts, MEDIA_PUT).
+ */
+const mediaBytesSchema = z.custom<MediaByteStream>((value) => typeof value === 'object' && value !== null && Symbol.asyncIterator in value, {
+  message: 'The bytes of a media file come as the request body of POST /api/v1/ship/putMedia: REST alone carries them',
+});
 
 /**
  * Ship procedures: the ship contract. `register` takes the ship's id and
@@ -200,6 +212,29 @@ export const shipRouter = router({
     .input(sendInputSchema)
     .output(sendOutputSchema)
     .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.sendMessage(ctx.caller, input))),
+
+  /**
+   * Puts a media file in the caller's fleet (decision 0076). Its bytes come
+   * as a stream, which REST alone carries (ship-contract.ts, MEDIA_PUT): no
+   * JSON call and no MCP tool offers it.
+   */
+  putMedia: scopedProcedure('messages:send')
+    .meta({
+      description: [
+        'Puts a media file in your fleet: any file of at most 25 MB, such as an image, a PDF or audio. It answers with the mediaId only once every byte is stored.',
+        'Over REST alone: POST /api/v1/ship/putMedia with the bytes of the file as the request body, as they are.',
+        'Content-Type is the content type of the file, such as image/png. Content-Length is its exact length in bytes.',
+        'Idempotency-Key is a new unique string for every file. Reuse one only to put the same file again after an error or a lost answer:',
+        'the same bytes, content type and name then answer the original mediaId and store nothing, and another file with a used key is refused (CONFLICT, IDEMPOTENCY_KEY_REUSED).',
+        'Aeolus-Media-Name, optional, is the name of the file, at most 255 characters, percent-encoded as UTF-8: every reader of a message that names the file reads its name, so keep client data out of it.',
+        'A refusal stores nothing: MEDIA_TOO_LARGE for a file over 25 MB, MEDIA_NOT_AVAILABLE on a server that takes no media,',
+        'MEDIA_STORE_UNAVAILABLE when the file could not be stored now: put it again with the same Idempotency-Key.',
+        'It needs the messages:send scope (FORBIDDEN without it).',
+      ].join(' '),
+    })
+    .input(putMediaInputSchema.extend({ bytes: mediaBytesSchema }))
+    .output(putMediaOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.putMedia(ctx.caller, input))),
 
   /**
    * Asks one ship a question (docs/design/ask-and-step): the question's

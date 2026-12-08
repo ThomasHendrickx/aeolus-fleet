@@ -29,6 +29,9 @@ import type { Overdue, PushedCrew, WaitingDelivery } from '../../src/domain/mess
 import type {
   DeliveryRepository,
   MeetingRepository,
+  MediaFileRepository,
+  MediaUsage,
+  MediaUsageRepository,
   MessageRepository,
   OverdueDeliveryRepository,
   PushedCrews,
@@ -127,12 +130,15 @@ import type { HealthSnapshotWriter } from '../../src/domain/shared/health-snapsh
 import type { HistoryPruner } from '../../src/domain/shared/history-pruning.js';
 import { createInMemoryHealthSnapshots, type HeldHourSnapshot } from './in-memory-health-snapshots.js';
 import { createInMemoryHistoryPruner } from './in-memory-history-pruner.js';
-import type { FleetSealing, StoredDataKey } from '../../src/domain/messaging/fleet-sealing.js';
+import type { FleetSealing, StoredDataKey } from '../../src/domain/messaging/fleet-sealing.js';import type { MediaCheckValues } from '../../src/domain/messaging/media-check-value.js';
+import type { MediaFile } from '../../src/domain/messaging/media-file.js';
+import { sha256MediaCheckValues } from '../../src/adapters/crypto/media-check-values.js';
 import type { RecoveryKeys } from '../../src/domain/messaging/recovery-key.js';
 import { inMemoryRecoveryKeys } from './in-memory-recovery-keys.js';
 import { createFleetDataKeys, type FleetDataKeyMaker, type FleetDataKeys, type PayloadSealing } from '../../src/domain/messaging/data-keys.js';
 import { plainBytesOf, type StoredPayload } from '../../src/domain/messaging/sealed-payload.js';
-import { createInMemoryKeyVault } from './in-memory-key-vault.js';
+import { createInMemoryKeyVault } from './in-memory-key-vault.js';import { createInMemoryMediaStore } from './in-memory-media-store.js';
+import type { MediaStoreWorld } from './media-store-contract.js';
 import type { KeyVaultWorld } from './key-vault-contract.js';
 import { inMemoryPayloadSealer } from './in-memory-payload-sealer.js';
 import type { ExchangeList, FleetSealingRepository, PrunedExchanges } from '../../src/domain/messaging/ports.js';
@@ -242,7 +248,10 @@ export interface InMemoryState {
   /** The fleets whose sealing lock another server holds, as a test sets it (decision 0068, B5). */
   sealingLocks: FleetId[];
   /** The feature flags on per fleet, a row per flag that is on (decision 0069). */
-  featureFlags: { fleetId: FleetId; flag: FeatureFlag }[];
+  featureFlags: { fleetId: FleetId; flag: FeatureFlag }[];  /** The media files: puts in progress and stored files (decision 0076). */
+  mediaFiles: MediaFile[];
+  /** Each fleet's media usage, a row once it stored a media file (decision 0076). */
+  mediaUsage: ({ fleetId: FleetId } & MediaUsage)[];
 }
 
 /** A fleet's events, numbered in the order they were appended, the places of pruned events skipped. */
@@ -299,6 +308,8 @@ export interface InMemoryTx {
   fleetRemoval: FleetRemoval;
   sealings: FleetSealingRepository;
   featureFlags: FeatureFlagRepository;
+  mediaFiles: MediaFileRepository;
+  mediaUsage: MediaUsageRepository;
 }
 
 /**
@@ -387,6 +398,9 @@ export interface InMemoryCore {
   passwords: PasswordHasher;
   random: RandomTokens;
   wakeStreams: InMemoryWakeStreams;
+  /** The media store, as a test drives it: what it holds, and whether it answers (decision 0076). */
+  mediaStore: MediaStoreWorld;
+  mediaCheckValues: MediaCheckValues;
 }
 
 /** Whether a receive or a push receive holds the delivery: received or handed, in flight with its crew. */
@@ -468,6 +482,8 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
     dataKeys: [],
     sealingLocks: [],
     featureFlags: [],
+    mediaFiles: [],
+    mediaUsage: [],
   };
 
   let now = new Date(startAt);
@@ -539,6 +555,37 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
     return Promise.resolve('empty');
   };
   const tx: InMemoryTx = {
+    mediaFiles: {
+      create: (file) => {
+        state.mediaFiles.push(structuredClone(file));
+        return Promise.resolve();
+      },
+      findStoredByIdempotencyKey: ({ fleetId, shipId, idempotencyKey }) =>
+        Promise.resolve(
+          structuredClone(state.mediaFiles.find((held) => held.fleetId === fleetId && held.shipId === shipId && held.idempotencyKey === idempotencyKey && held.state === 'stored')),
+        ),
+      save: (file) => {
+        const index = state.mediaFiles.findIndex((held) => held.fleetId === file.fleetId && held.id === file.id);
+        state.mediaFiles.splice(index, 1, structuredClone(file));
+        return Promise.resolve();
+      },
+      removeInProgress: (fleetId, mediaId) => {
+        const kept = state.mediaFiles.filter((held) => held.fleetId !== fleetId || held.id !== mediaId || held.state !== 'inProgress');
+        state.mediaFiles.splice(0, state.mediaFiles.length, ...kept);
+        return Promise.resolve();
+      },
+    },
+    mediaUsage: {
+      findForUpdate: (fleetId) => {
+        const usage = state.mediaUsage.find((held) => held.fleetId === fleetId);
+        return Promise.resolve({ files: usage?.files ?? 0, bytes: usage?.bytes ?? 0 });
+      },
+      save: (fleetId, usage) => {
+        const others = state.mediaUsage.filter((held) => held.fleetId !== fleetId);
+        state.mediaUsage.splice(0, state.mediaUsage.length, ...others, { fleetId, ...usage });
+        return Promise.resolve();
+      },
+    },
     featureFlags: {
       onFor: (fleetId) => Promise.resolve(state.featureFlags.filter((held) => held.fleetId === fleetId).map((held) => held.flag)),
       isOnForUpdate: (fleetId, flag) => Promise.resolve(state.featureFlags.some((held) => isFlagRow(held, { fleetId, flag }))),
@@ -2823,7 +2870,7 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
     },
   };
 
-  return { state, uow, meetings: tx.meetings, fleets: tx.fleets, scheduleAttempts, pushedCrews, ships: tx.ships, leases: tx.leases, crewRequests: tx.crewRequests, clearRequests: tx.clearRequests, labels: tx.labels, reachRefusals: tx.reachRefusals, declaredNetworkRules: tx.declaredNetworkRules, scopeNamespaces: tx.scopeNamespaces, commissionApprovals: tx.commissionApprovals, definedScopes: tx.definedScopes, sealings: tx.sealings, featureFlags: tx.featureFlags, featureFlagReads: { source: { kind: 'installation' }, flags: tx.featureFlags }, keyVault, recoveryKeys: inMemoryRecoveryKeys, sealing: { sealer: inMemoryPayloadSealer, dataKeys: createFleetDataKeys({ sealings: tx.sealings, vault: keyVault.vault, sealer: inMemoryPayloadSealer, recoveryKeys: inMemoryRecoveryKeys, clock, uow, ids }) }, callers, accounts, listing, installationFleets, installationSettings: installationSettingsRepository, fleetLimitReads, feed, history, health: healthRecords, healthSnapshots, notices, noticeDismissals, guide, guideProgress, clock, ids, hasher, passwords, random, wakeStreams };
+  return { state, uow, meetings: tx.meetings, fleets: tx.fleets, scheduleAttempts, pushedCrews, ships: tx.ships, leases: tx.leases, crewRequests: tx.crewRequests, clearRequests: tx.clearRequests, labels: tx.labels, reachRefusals: tx.reachRefusals, declaredNetworkRules: tx.declaredNetworkRules, scopeNamespaces: tx.scopeNamespaces, commissionApprovals: tx.commissionApprovals, definedScopes: tx.definedScopes, sealings: tx.sealings, featureFlags: tx.featureFlags, featureFlagReads: { source: { kind: 'installation' }, flags: tx.featureFlags }, keyVault, recoveryKeys: inMemoryRecoveryKeys, sealing: { sealer: inMemoryPayloadSealer, dataKeys: createFleetDataKeys({ sealings: tx.sealings, vault: keyVault.vault, sealer: inMemoryPayloadSealer, recoveryKeys: inMemoryRecoveryKeys, clock, uow, ids }) }, callers, accounts, listing, installationFleets, installationSettings: installationSettingsRepository, fleetLimitReads, feed, history, health: healthRecords, healthSnapshots, notices, noticeDismissals, guide, guideProgress, clock, ids, hasher, passwords, random, wakeStreams, mediaStore: createInMemoryMediaStore(), mediaCheckValues: sha256MediaCheckValues };
 }
 
 /** The tables whose rows belong to a fleet by their fleet id: all but the fleets and the installation's requests. */
@@ -2875,6 +2922,8 @@ const FLEET_TABLES = [
   'fleetPrunes',
   'deletedFleets',
   'prunedExchanges',
+  'mediaFiles',
+  'mediaUsage',
 ] as const satisfies readonly Exclude<keyof InMemoryState, 'fleets' | 'installationRequests' | 'installationSettings' | 'installationNotices' | 'installationGuide'>[];
 
 const TABLES = [
@@ -2923,6 +2972,8 @@ const TABLES = [
   'fleetPrunes',
   'deletedFleets',
   'prunedExchanges',
+  'mediaFiles',
+  'mediaUsage',
   'notices',
 ] as const satisfies readonly (keyof InMemoryState)[];
 

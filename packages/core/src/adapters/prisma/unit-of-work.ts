@@ -10,7 +10,7 @@ import type {
   OperatorAccountRepository,
   SignInTicketRepository,
 } from '../../domain/identity/ports.js';
-import type { DeliveryRepository, ExchangeList, FleetSealingRepository, MeetingRepository, MessageMetadataFill, OverdueDeliveryRepository, PrunedExchanges, ScheduleNotifier, ScheduleRepository } from '../../domain/messaging/ports.js';
+import type { DeliveryRepository, ExchangeList, FleetSealingRepository, MediaFileRepository, MediaUsageRepository, MeetingRepository, MessageMetadataFill, OverdueDeliveryRepository, PrunedExchanges, ScheduleNotifier, ScheduleRepository } from '../../domain/messaging/ports.js';
 import type {
   ClearRequestRepository,
   CrewRequestRepository,
@@ -56,6 +56,7 @@ import {
   createPrismaSignInTicketRepository,
 } from './identity.js';
 import { createPrismaInstallationRequestRepository, createPrismaInstallationSettings } from './installation.js';
+import { createPrismaMediaFileRepository, createPrismaMediaUsageRepository } from './media.js';
 import { createPrismaMeetingRepository } from './meetings.js';
 import { createPrismaFleetSealingRepository } from './sealings.js';
 import { createPrismaFeatureFlagRepository } from './feature-flags.js';
@@ -107,6 +108,8 @@ export interface PrismaTx {
   messages: BufferedMessageRepository;
   deliveries: DeliveryRepository;
   meetings: MeetingRepository;
+  mediaFiles: MediaFileRepository;
+  mediaUsage: MediaUsageRepository;
   sealings: FleetSealingRepository;
   featureFlags: FeatureFlagRepository;
   schedules: ScheduleRepository;
@@ -158,6 +161,8 @@ export function createPrismaTx(db: Db, clock?: Clock): PrismaTx {
     messages: createPrismaMessageRepository(db),
     deliveries: createPrismaDeliveryRepository(db, exchangeRollups),
     meetings: createPrismaMeetingRepository(db),
+    mediaFiles: createPrismaMediaFileRepository(db),
+    mediaUsage: createPrismaMediaUsageRepository(db),
     sealings: createPrismaFleetSealingRepository(db),
     featureFlags: createPrismaFeatureFlagRepository(db),
     schedules: createPrismaScheduleRepository(db),

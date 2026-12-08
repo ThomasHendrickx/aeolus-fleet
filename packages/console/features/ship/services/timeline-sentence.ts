@@ -256,7 +256,8 @@ export function timelineSentence(entry: TimelineEntry, { shipId, ownerNames = ne
     case 'FleetRecoveryKeyChanged':
       return { parts: [text('Recovery key changed'), ...by(entry.actor)], tone: 'ended', icon: 'fleet' };
     case 'FleetKeysRecovered':
-      return { parts: [text('Data keys recovered'), ...by(entry.actor)], tone: 'ended', icon: 'fleet' };
+      return { parts: [text('Data keys recovered'), ...by(entry.actor)], tone: 'ended', icon: 'fleet' };    case 'MediaStored':
+      return { parts: [text('Media file put')], tone: 'ended', icon: 'sent' };
     case 'AlertRaised':
       return { parts: [text(`Alert raised: ${signalWords(stringDetail(entry, 'signal') ?? '')}`), ...by(entry.actor)], tone: 'attention', icon: 'undeliverable' };
     case 'AlertCleared':
