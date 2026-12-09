@@ -339,6 +339,8 @@ export interface DeliveryRepository {
    * the one to it, or one of its type it claimed. A message to a label or a
    * meeting has one per ship (decisions 0061, 0065), so the ship picks it.
    */
+  /** Whether any delivery of this message is within the reader's reach. */
+  hasDeliveryInReadReach(fleetId: FleetId, query: { messageId: MessageId; shipIds: readonly ShipId[]; types: readonly string[] }): Promise<boolean>;
   findOfMessageReaching(fleetId: FleetId, reached: { messageId: MessageId; shipId: ShipId }): Promise<Delivery | undefined>;
   /**
    * The ping to the ship whose delivery is still open, pending or in flight:
@@ -573,6 +575,8 @@ export interface MediaFileRepository {
   holdNameable(fleetId: FleetId, naming: { shipId: ShipId; mediaIds: readonly MediaId[] }): Promise<MediaId[]>;
   /** By message id, only named media metadata, in each message's order; one batch for a page (R7). */
   namesOf(fleetId: FleetId, messageIds: readonly MessageId[]): Promise<Map<MessageId, MediaMetadata[]>>;
+  /** The stored media file named by this exact message, without locking it. */
+  findNamedStored(fleetId: FleetId, query: { messageId: MessageId; mediaId: MediaId }): Promise<MediaFile | undefined>;
   /** The ids of the media files a message names, in their order. */
   namedBy(fleetId: FleetId, messageId: MessageId): Promise<MediaId[]>;
   /** Stores the message's names of the media files, in their order, and marks each named from now when no message named it before. */

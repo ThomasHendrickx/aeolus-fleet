@@ -195,6 +195,12 @@ function callOf(procedure: Procedure, at: { name: string; route: string; path: s
   };
 }
 
+/** Fetch routes return raw bytes, so neither belongs to the JSON or MCP calls. */
+export const MEDIA_DOWNLOADS = [
+  { name: 'media', path: 'ship.media', route: '/ship/media', type: 'query', description: metaSchema.parse(appRouter.ship.media._def.meta).description },
+  { name: 'fleet_media', path: 'fleet.media', route: '/fleet/media', type: 'query', description: metaSchema.parse(appRouter.fleet.media._def.meta).description },
+] as const;
+
 /** The ship procedure that takes a file's bytes, which no JSON carries: REST offers it as MEDIA_PUT, no door as a call. */
 const PUT_PROCEDURE = 'putMedia';
 
@@ -204,7 +210,7 @@ const PUT_PROCEDURE = 'putMedia';
  * the server runs.
  */
 export const SHIP_CALLS: readonly ShipCall[] = [
-  ...Object.entries(appRouter.ship).filter(([name, procedure]) => procedure._def.type !== 'subscription' && name !== PUT_PROCEDURE).map(([name, procedure]) =>
+  ...Object.entries(appRouter.ship).filter(([name, procedure]) => procedure._def.type !== 'subscription' && name !== PUT_PROCEDURE && name !== 'media').map(([name, procedure]) =>
     callOf(procedure, { name, route: `/ship/${name}`, path: `ship.${name}`, credential: name === 'register' ? 'secret' : 'crewToken' }),
   ),
   ...FLEET_ACTIONS.map((name) =>

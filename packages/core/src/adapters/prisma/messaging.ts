@@ -423,6 +423,14 @@ export function createPrismaDeliveryRepository(db: Db, rollups: ExchangeRollups)
         WHERE fleet_id = ${fleetId} AND id = ${deliveryId}`;
       return row ? toDeliveryFromSql(row) : undefined;
     },
+    hasDeliveryInReadReach: async (fleetId, { messageId, shipIds, types }) => {
+      const row = await db.delivery.findFirst({ where: { fleetId, messageId, OR: [
+        { recipientShipId: { in: [...shipIds] } },
+        { claimedByShipId: { in: [...shipIds] } },
+        { recipientType: { in: [...types] }, claimedByShipId: null },
+      ] }, select: { id: true } });
+      return row !== null;
+    },
     findOfMessageReaching: async (fleetId, { messageId, shipId }) => {
       const [row] = await db.$queryRaw<unknown[]>`
         SELECT id, fleet_id, message_id, recipient_ship_id, recipient_type, state::text AS state,

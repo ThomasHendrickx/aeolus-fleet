@@ -1,3 +1,4 @@
+import { downloadInputSchema } from './media-download.js';
 import { callPluginInputSchema, callPluginOutputSchema } from '@aeolus-fleet/common';
 import { TRPCError } from '@trpc/server';
 import { approveCommissionInputSchema, approveCommissionOutputSchema, withdrawCommissionApprovalInputSchema, withdrawCommissionApprovalOutputSchema } from '@aeolus-fleet/common';
@@ -1368,6 +1369,11 @@ export const fleetRouter = router({
       const tasks = await ctx.useCases.readReportTasks(ctx.caller, input.messageIds.map((messageId) => ({ kind: 'message', fleetId: ctx.caller.fleetId, messageId })));
       return { items: input.messageIds.map((messageId, index) => ({ messageId, canOpen: tasks[index]?.canOpen === true })) };
     }),
+
+  media: actorScopedProcedure('fleet:read')
+    .meta({ description: 'Fetches a media file named by a message in your read reach. REST alone answers the bytes, as a download.' })
+    .input(downloadInputSchema)
+    .query(async ({ ctx, input }) => okOrThrow(await ctx.useCases.fetchMedia(ctx.caller, { ...input, door: 'fleet' }))),
 
   /** One message: envelope, payload, its replies, its delivery's way through with every step, newest first, and how many deliveries it has. */
   message: actorScopedProcedure('fleet:read')

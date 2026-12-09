@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream';
+import { downloadedMediaSchema } from '../trpc/media-download.js';
 /**
  * `/api/v1`: the ship contract as REST, for ships that are not TypeScript or
  * not MCP-capable (ADR 0004). One route per ship procedure and fleet action, each a call
@@ -24,6 +26,7 @@ import {
   callShip,
   FLEET_EVENTS_STREAM,
   MEDIA_PUT,
+  MEDIA_DOWNLOADS,
   openShipStream,
   refusalBody,
   SHIP_CALLS,
@@ -41,7 +44,7 @@ const PREFIX = '/api/v1';
 
 const OPENAPI_PATH = `${PREFIX}/openapi.json`;
 
-const OPENAPI_DOCUMENT = openApiDocument({ calls: SHIP_CALLS, puts: [MEDIA_PUT], streams: [WAKE_STREAM, FLEET_EVENTS_STREAM] });
+const OPENAPI_DOCUMENT = openApiDocument({ calls: SHIP_CALLS, puts: [MEDIA_PUT], downloads: MEDIA_DOWNLOADS, streams: [WAKE_STREAM, FLEET_EVENTS_STREAM] });
 
 /** The route of the wake stream, which the request duration histogram leaves out: a stream lasts as long as its crew keeps it. */
 export const WAKE_STREAM_ROUTE = `${PREFIX}${WAKE_STREAM.route}`;
@@ -187,6 +190,32 @@ export function registerRestApi(server: FastifyInstance, options: RestApiOptions
     });
     return Promise.resolve();
   });
+
+  for (const download of MEDIA_DOWNLOADS) {
+    server.post(`${PREFIX}${download.route}`, async (request, reply) => {
+      const closing = new AbortController();
+      reply.raw.once('close', () => { closing.abort(); });
+      const input = typeof request.body === 'object' && request.body !== null ? { ...request.body, download: closing.signal } : { download: closing.signal };
+      const result = await callShip(download, {
+        ctx: options.contextFor(request, { bearer: readBearer(request.headers.authorization), onBehalfOf: readOnBehalfOf(request.headers), accountToken: readAccountToken(request.headers) }),
+        input,
+        log: request.log,
+      });
+      if (!result.isOk) return reply.code(result.refusal.httpStatus).send(refusalBody(result.refusal));
+      const file = downloadedMediaSchema.parse(result.output);
+      const stream = Readable.from(file.bytes, { objectMode: false });
+      stream.once('close', () => { file.close(); });
+      if (closing.signal.aborted) stream.destroy();
+      else closing.signal.addEventListener('abort', () => stream.destroy(), { once: true });
+      return reply.headers({
+        'content-type': file.contentType,
+        'content-length': String(file.length),
+        'content-disposition': 'attachment',
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'no-store',
+      }).send(stream);
+    });
+  }
 
   for (const call of SHIP_CALLS) {
     server.route({

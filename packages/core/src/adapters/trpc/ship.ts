@@ -1,3 +1,4 @@
+import { downloadInputSchema } from './media-download.js';
 import {
   ackInputSchema,
   askInputSchema,
@@ -214,6 +215,12 @@ export const shipRouter = router({
     .input(sendInputSchema)
     .output(sendOutputSchema)
     .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.sendMessage(ctx.caller, input))),
+
+  /** Fetches the bytes of a file through the message that names it (decision 0076). */
+  media: scopedProcedure('messages:receive')
+    .meta({ description: 'Fetches a media file named by a message you may read. REST alone answers the bytes, as a download.' })
+    .input(downloadInputSchema)
+    .query(async ({ ctx, input }) => okOrThrow(await ctx.useCases.fetchMedia(ctx.caller, input))),
 
   /**
    * Puts a media file in the caller's fleet (decision 0076). Its bytes come

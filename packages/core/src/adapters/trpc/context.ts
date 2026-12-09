@@ -1,3 +1,4 @@
+import type { FetchMedia } from '../../domain/messaging/fetch-media.js';
 import type { AcknowledgeMeetingUpTo } from '../../domain/messaging/acknowledge-meeting-up-to.js';
 import type { CloseCall } from '../../domain/messaging/close-call.js';
 import type { OpenCall } from '../../domain/messaging/open-call.js';
@@ -281,6 +282,7 @@ export interface UseCases {
   deregister: Deregister;
   sendMessage: SendMessage;
   putMedia: PutMedia;
+  fetchMedia: FetchMedia;
   sendFormattedMessage: SendFormattedMessage;
   openCall: OpenCall;
   closeCall: CloseCall;

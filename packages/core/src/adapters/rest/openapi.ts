@@ -109,7 +109,7 @@ function streamOperationOf(stream: ShipStream): Record<string, unknown> {
 }
 
 /** The document for the given ship calls, a query without input as GET and the others as POST with a JSON body, then the puts, each a POST of bytes, then the streams, each a GET. */
-export function openApiDocument({ calls, puts, streams }: { calls: readonly ShipCall[]; puts: readonly ShipPut[]; streams: readonly ShipStream[] }): Record<string, unknown> {
+export function openApiDocument({ calls, puts, streams, downloads }: { calls: readonly ShipCall[]; puts: readonly ShipPut[]; streams: readonly ShipStream[]; downloads: readonly { name: string; route: string; description: string }[] }): Record<string, unknown> {
   return {
     openapi: '3.1.1',
     info: { title: API_TITLE, version: '1', description: API_DESCRIPTION },
@@ -117,6 +117,13 @@ export function openApiDocument({ calls, puts, streams }: { calls: readonly Ship
     paths: Object.fromEntries([
       ...calls.map((call) => [call.route, { [call.method.toLowerCase()]: operationOf(call) }]),
       ...puts.map((put) => [put.route, { post: putOperationOf(put) }]),
+      ...downloads.map((download) => [download.route, { post: {
+        operationId: download.name,
+        description: download.description,
+        security: [{ crewToken: [] }],
+        requestBody: { required: true, content: { [JSON_MEDIA_TYPE]: { schema: { type: 'object', required: ['messageId', 'mediaId'], properties: { messageId: { type: 'string' }, mediaId: { type: 'string' } } } } } },
+        responses: { '200': { description: 'The media file as a download.', content: { [ANY_MEDIA_TYPE]: { schema: {} } } }, default: { description: 'Refused or failed.', content: { [JSON_MEDIA_TYPE]: { schema: { $ref: '#/components/schemas/Error' } } } } },
+      } }]),
       ...streams.map((stream) => [stream.route, { get: streamOperationOf(stream) }]),
     ]),
     components: {

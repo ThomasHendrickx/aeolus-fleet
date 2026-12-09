@@ -1,3 +1,7 @@
+import { createFetchMedia } from '../src/domain/messaging/fetch-media.js';
+import { createPrismaDeliveryRepository } from '../src/adapters/prisma/messaging.js';
+import { createPrismaExchangeRollups } from '../src/adapters/prisma/exchange-rollups.js';
+import { bytesOf } from './support/media-bytes.js';
 import { once } from 'node:events';
 import { request as httpRequest } from 'node:http';
 import { setFlagsFromString } from 'node:v8';
@@ -592,12 +596,14 @@ describe('a put whose process is killed after the bucket took its bytes (decisio
   });
 });
 
+async function crewed(name: string, type: string): Promise<Crew> {
+  const { shipId, secret } = unwrap(await core.useCases.commissionShip(argo, { name, type, idempotencyKey: newKey() }));
+  const { crewToken } = unwrap(await core.useCases.claimShip({ shipId, secret: secretOf(secret), location: { kind: 'CLOUD' }, harness: 'claude-code' }));
+  return unwrap(await core.useCases.authenticate.byCrewToken(crewToken));
+}
+
 describe('a send that names media on Postgres (decision 0076, R6, scenarios 11 and 16)', () => {
-  async function crewed(name: string, type: string): Promise<Crew> {
-    const { shipId, secret } = unwrap(await core.useCases.commissionShip(argo, { name, type, idempotencyKey: newKey() }));
-    const { crewToken } = unwrap(await core.useCases.claimShip({ shipId, secret: secretOf(secret), location: { kind: 'CLOUD' }, harness: 'claude-code' }));
-    return unwrap(await core.useCases.authenticate.byCrewToken(crewToken));
-  }
+
 
   async function names() {
     return core.prisma.messageMedia.findMany({ where: { fleetId: scout.fleetId }, orderBy: [{ messageId: 'asc' }, { place: 'asc' }], select: { messageId: true, mediaId: true, place: true } });
@@ -921,6 +927,36 @@ describe('8 puts of 25 MB at once over REST (decision 0076, R15, scenario 40)', 
       expect((await storedFiles()).filter((file) => file.bytes === MEDIA_FILE_MAX_BYTES)).toHaveLength(8);
     } finally {
       await server.close();
+    }
+  });
+});
+
+describe('fetch named media (R8)', () => {
+  it('fetches from S3 for a reached ship and reads the message and file through fleet indexes', async () => {
+    const author = await crewed('author', 'reviewer');
+    const receiver = await crewed('receiver', 'lookout');
+    const bytes = someBytes(400);
+    const { mediaId } = unwrap(await core.useCases.putMedia(author, aPut(bytes)));
+    const { messageId } = unwrap(await core.useCases.sendMessage(author, { selector: { kind: 'ship', shipId: receiver.shipId }, payload: '', media: [mediaId], idempotencyKey: newKey(), model: MODEL }));
+    const input = { messageId, mediaId };
+    const statements: { query: string; params: string }[] = [];
+    const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
+      if (query.includes('media_files') || query.includes('deliveries')) statements.push({ query, params });
+    });
+    try {
+      const uow = createPrismaUnitOfWork(client);
+      const fetch = createFetchMedia({ uow, readReach: createReadReachOf({ uow }), store, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
+      const found = unwrap(await fetch(receiver, input));
+      expect(await bytesOf(found.bytes)).toEqual(bytes);
+      const files = createPrismaMediaFileRepository(client);
+      const deliveries = createPrismaDeliveryRepository(client, createPrismaExchangeRollups(client));
+      expect(await files.findNamedStored(author.fleetId, input)).toMatchObject({ id: mediaId, bytes: 400 });
+      expect(await deliveries.hasDeliveryInReadReach(author.fleetId, { messageId, shipIds: [receiver.shipId], types: [] })).toBe(true);
+      for (const statement of statements) {
+        expect(await assertIndexedPlan(core.prisma, statement)).not.toContain('Seq Scan');
+      }
+    } finally {
+      await client.$disconnect();
     }
   });
 });

@@ -106,6 +106,7 @@ export function createApp(options: AppOptions): FastifyInstance {
     prisma,
     pluginTargets: options.pluginTargets,
     pluginLog: (facts) => { server.log.info(facts, 'plugin dispatch'); },
+    logLostMedia: (facts) => { server.log.warn(facts, 'named media file is missing from the store: MEDIA_LOST'); },
     clock,
     wakeStreams,
     accountTokenSignatures: accountTokenSignaturesOf(options.accountTokenIssuer, clock),

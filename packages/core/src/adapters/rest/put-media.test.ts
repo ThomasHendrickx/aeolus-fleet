@@ -424,3 +424,43 @@ describe('the put in the OpenAPI spec and at the other doors (decision 0076, R18
     expect(core.state.mediaFiles).toEqual([]);
   });
 });
+
+describe('a fetch of named media (R8, R18)', () => {
+  it('21: answers the exact file as a download with the stated content type and length', async () => {
+    start();
+    const bytes = someBytes(400);
+    const mediaId = mediaIdOf(await put(bytes));
+    const sent = await server.inject({ method: 'POST', url: '/api/v1/ship/send', headers: { authorization: `Bearer ${crewToken}` }, payload: { selector: { kind: 'ship', name: 'argo' }, payload: '', media: [mediaId], idempotencyKey: freshKey(), model: 'test-model' } });
+    expect(sent.statusCode).toBe(200);
+    const { messageId } = z.object({ messageId: z.string() }).parse(sent.json());
+
+    const got = await server.inject({ method: 'POST', url: '/api/v1/ship/media', headers: { authorization: `Bearer ${crewToken}` }, payload: { messageId, mediaId } });
+
+    expect(got.statusCode).toBe(200);
+    expect(got.headers['content-type']).toBe('image/png');
+    expect(got.headers['content-length']).toBe('400');
+    expect(got.headers['content-disposition']).toBe('attachment');
+    expect(got.headers['x-content-type-options']).toBe('nosniff');
+    expect(new Uint8Array(got.rawPayload)).toEqual(bytes);
+  });
+});
+
+describe('a fleet reader fetching named media (R8, R18, scenario 24)', () => {
+  it('answers the same bytes to a fleet reader and refuses a ship without fleet:read', async () => {
+    start();
+    const bytes = someBytes(400);
+    const mediaId = mediaIdOf(await put(bytes));
+    const sent = await server.inject({ method: 'POST', url: '/api/v1/ship/send', headers: { authorization: `Bearer ${crewToken}` }, payload: { selector: { kind: 'ship', name: 'argo' }, payload: '', media: [mediaId], idempotencyKey: freshKey(), model: 'test-model' } });
+    expect(sent.statusCode).toBe(200);
+    const { messageId } = z.object({ messageId: z.string() }).parse(sent.json());
+    const reader = addAgentShip(core, { fleetId, name: 'reader', scopes: ['fleet:read'] });
+    const readerToken = crewShip(core, { fleetId, shipId: reader.shipId });
+
+    const got = await server.inject({ method: 'POST', url: '/api/v1/fleet/media', headers: { authorization: `Bearer ${readerToken}` }, payload: { messageId, mediaId } });
+    const refused = await server.inject({ method: 'POST', url: '/api/v1/fleet/media', headers: { authorization: `Bearer ${crewToken}` }, payload: { messageId, mediaId } });
+
+    expect(got.statusCode).toBe(200);
+    expect(new Uint8Array(got.rawPayload)).toEqual(bytes);
+    expect(refused.statusCode).toBe(403);
+  });
+});

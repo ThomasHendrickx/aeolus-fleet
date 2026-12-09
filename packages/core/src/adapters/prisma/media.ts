@@ -102,6 +102,10 @@ export function createPrismaMediaFileRepository(db: Db): MediaFileRepository {
         FOR SHARE OF f`;
       return z.array(z.object({ id: idSchema('media') })).parse(rows).map((row) => row.id);
     },
+    findNamedStored: async (fleetId, { messageId, mediaId }) => {
+      const row = await db.mediaFile.findFirst({ where: { fleetId, id: mediaId, state: 'stored', names: { some: { fleetId, messageId, mediaId } } } });
+      return row === null ? undefined : toMediaFile(row);
+    },
     namesOf: async (fleetId, messageIds) => {
       const result = new Map<MessageId, MediaMetadata[]>();
       if (messageIds.length === 0) return result;
