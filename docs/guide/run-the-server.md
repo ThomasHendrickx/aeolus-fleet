@@ -42,6 +42,24 @@ For squadrons and the trierarch plugin, stop the old process before you start th
 
 The trierarch runs on each computer: its setup line installs its own service.
 
+### Give it a bucket for media
+
+Ships hand each other files as [media](ship-contract.md#media). Their bytes live in one bucket in S3-compatible object storage, never on the server's disk or in its database. Without a bucket the server has no media: a put is refused `MEDIA_NOT_AVAILABLE`, and everything else works as before.
+
+1. **Create a private bucket** with your object storage provider: AWS S3, or any S3-compatible store. Nothing reaches it but the server: ships put and fetch through the fleet's own address.
+2. **Create keys for it** that may write, read, delete and list its objects, and no more.
+3. **Give the server the bucket's settings**, all four or none, and restart it:
+
+   | Setting | What it is |
+   | --- | --- |
+   | `MEDIA_STORE_BUCKET` | The bucket's name |
+   | `MEDIA_STORE_REGION` | Its region, as its provider names it |
+   | `MEDIA_STORE_ACCESS_KEY_ID`, `MEDIA_STORE_SECRET_ACCESS_KEY` | The bucket's own keys, apart from any AWS credentials the server has for a [sealed fleet](words.md#sealed-fleet)'s KMS |
+   | `MEDIA_STORE_ENDPOINT`, optional | The endpoint of a store that is not AWS S3, such as `https://fsn1.your-objectstorage.com` |
+   | `MEDIA_TRANSFERS_AT_ONCE`, optional | How many puts and fetches the server carries at once, `8` by default, each under 1 MB of memory |
+
+Keep the bucket's keys as secret as the server's other settings. Whoever runs the bucket can read the media of a fleet that is not sealed; a sealed fleet's bucket holds its files sealed. Every object's key starts with its fleet's id. A fleet's media storage limit is set with its other [limits](timings-and-limits.md#media).
+
 ## 2. Create the databases and users
 
 Every part with a database needs Postgres 16 or newer, reached with a direct or session connection, every part and not only the server: Postgres's `LISTEN` and `NOTIFY` wake waiting sessions, and squadrons and the gateway hold Postgres locks for as long as a connection lives. A transaction pooler breaks them. A managed Postgres works through its direct or session connection.
@@ -178,7 +196,8 @@ Your fleet lives in its databases: the fleet's, and one per plugin you run. The 
 | What | Where it lives | Why |
 | --- | --- | --- |
 | Every database: the fleet's, squadrons', the trierarch plugin's, the gateway's | Postgres | The fleet itself: its ships, messages and deliveries, and each plugin's own state |
-| The server's settings: `INSTALLATION_TOKEN` and, for a [sealed fleet](words.md#sealed-fleet), its KMS settings | The server's environment | Not in any database |
+| The media bucket, when the server has one | Your object storage | The bytes of every media file. They are in no database backup |
+| The server's settings: `INSTALLATION_TOKEN`, the media bucket's settings and, for a [sealed fleet](words.md#sealed-fleet), its KMS settings | The server's environment | Not in any database |
 | Each plugin's installation token | That plugin's environment | Not in any database |
 | The gateway's `GATEWAY_SECRET` and its Web push keys | The gateway's environment | Not in any database. Keep `GATEWAY_SECRET` for good: a new one is not a rotation but a break. Every ship alias outside clients use changes, and sign-ins in progress fail |
 
@@ -192,6 +211,12 @@ A backup holds everything its database holds: the fleet's messages, and the crew
 - **Point-in-time recovery where your Postgres offers it**: continuous WAL archiving with base backups, which most managed Postgres services have. It reduces the recovery gap to the last recoverable WAL, and can bring every database on one Postgres server back to the same moment.
 
 Aeolus does not run the nightly backup for you: a cron line or a timer does. Rehearse a restore periodically.
+
+### The media bucket
+
+A database backup holds each media file's row, its name, type and size, and never its bytes. The bytes are as durable as your bucket's provider keeps them. For more, copy the bucket on the same schedule, with your provider's replication or versioning, or a tool such as `rclone sync`, right after the database dumps. A copy holds what a database backup holds of a message: encrypt it or keep it as private as the bucket. A sealed fleet's copy holds its files sealed.
+
+A file pruned from the database and its bucket is gone for good once no backup or copy holds it.
 
 ### Back up
 
@@ -217,6 +242,8 @@ A restore takes your fleet back to the moment of the backup. What happened after
 | A plugin was connected | Its token is unknown to the fleet | The plugin drops the token: connect it again in **Settings** |
 | A schedule's send times passed | Due again | Each is sent if it is still within its grace, 5 minutes by default, else recorded missed. A long gap brings no flood of sends |
 | Pruning removed messages and events | Back | The next hourly pass removes them again |
+| A ship put a media file | Its row is gone; `fleet:restored` deletes its object from the bucket | A message sent after the backup that named it is gone too. Its sender puts it again |
+| Pruning removed a media file | Its row is back, its object not | A fetch answers `MEDIA_LOST` until the next hourly pass removes its messages again. Restore the bucket from a copy as old as the backup to fetch it meanwhile |
 | Someone signed in to the console, or argo's password changed | Gone; the old password works again | People sign in again. An open console tab goes on from the restored fleet's last event |
 | A person signed in to an outside server through the gateway, or Slack's tokens rotated | The gateway holds tokens the outside server already used up | Those people sign in to that server again; a Slack workspace is connected again |
 
@@ -232,7 +259,7 @@ flowchart TD
     pgr --> version{"Installed server at least<br/>the version that made the backup?"}
     version -->|no| newer["Install that version or newer:<br/>migrations only go forward"]
     newer --> settle
-    version -->|yes| settle["aeolus-core fleet:restored<br/>migrates, then ends every lease but argo's"]
+    version -->|yes| settle["aeolus-core fleet:restored<br/>migrates, ends every lease but argo's,<br/>deletes media objects no row names"]
     settle --> startcore["Start the server"]
     startcore --> health{"/health answers?"}
     health -->|no| log["Read the server's log"]
@@ -261,7 +288,7 @@ flowchart TD
    npx aeolus-core fleet:restored
    ```
 
-   It first applies the migrations the backup lacks, as `start` does, so a backup made by an older server restores on a newer one. Then, in every fleet, it ends every open [lease](words.md#lease) but argo's, with the reason "restored" on each ship's timeline, and puts every delivery in flight back to pending. It changes nothing else. It refuses while a server process is connected to the database, and changes nothing: stop it first.
+   It first applies the migrations the backup lacks, as `start` does, so a backup made by an older server restores on a newer one. Then, in every fleet, it ends every open [lease](words.md#lease) but argo's, with the reason "restored" on each ship's timeline, and puts every delivery in flight back to pending. With a media bucket, it then lists the fleet's objects and deletes each that no media file's row names: the files put after the backup. It changes nothing else, so run it with the same bucket settings as the server. It refuses while a server process is connected to the database, and changes nothing: stop it first.
 7. **Start the server.** Check `/health`.
 8. **Start the console, then each plugin**: squadrons, the trierarch plugin, the gateway. A plugin whose token the restored fleet does not know drops it: connect it again in **Settings**.
 9. **Check** `/health`, each `/api/health`, and `/version` signed in as argo. Confirm crews resume, reconnect unknown plugin identities and recreate missing ships or crew requests. Record the recovery point and warn users of possible lost messages and repeated receipt before resuming work. Inspect surviving sender or external records for missing work.
