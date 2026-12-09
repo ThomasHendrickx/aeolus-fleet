@@ -104,7 +104,7 @@ export function describeMediaStore(name: string, worldOf: () => Promise<MediaSto
     it('stores nothing from a write whose deadline passed, and answers unavailable (R17)', async () => {
       const bytes = someBytes(10);
 
-      const written = await world.store.write(anObject(), { bytes: inChunks(bytes), length: bytes.length, until: new Date(Date.now() - 1) });
+      const written = await world.store.write(anObject(), { bytes: inChunks(bytes), length: bytes.length, withinMs: 0 });
 
       expect(written).toEqual({ isOk: false, error: { kind: 'mediaStoreUnavailable' } });
       expect(await world.stored(anObject())).toBeUndefined();
@@ -118,7 +118,7 @@ export function describeMediaStore(name: string, worldOf: () => Promise<MediaSto
         yield bytes.subarray(CHUNK_BYTES);
       }
 
-      const written = await world.store.write(anObject(), { bytes: slow(), length: bytes.length, until: new Date(Date.now() + 500) });
+      const written = await world.store.write(anObject(), { bytes: slow(), length: bytes.length, withinMs: 500 });
 
       expect(written).toEqual({ isOk: false, error: { kind: 'mediaStoreUnavailable' } });
       expect(await world.stored(anObject())).toBeUndefined();

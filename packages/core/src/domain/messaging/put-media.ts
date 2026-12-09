@@ -12,7 +12,7 @@ import { contentType } from './content-type.js';
 import type { MediaCheckValues, RunningCheckValue } from './media-check-value.js';
 import type { PayloadSealing } from './data-keys.js';
 import { keyUnavailable } from './key-unavailable.js';
-import { isSameRequest, keyReused, mediaLength, mediaName, objectOf, repeatOfPut, startPut, storeMediaFile, type MediaFile, type MediaSeal, type PutRequest } from './media-file.js';
+import { isSameRequest, keyReused, mediaLength, mediaName, objectOf, PUT_WRITE_DEADLINE_MS, repeatOfPut, startPut, storeMediaFile, type MediaFile, type MediaSeal, type PutRequest } from './media-file.js';
 import type { MediaSealer } from './media-sealer.js';
 import type { DataKey } from './payload-sealer.js';
 import { withinMediaStorageLimit } from './media-storage-limit.js';
@@ -183,11 +183,13 @@ async function transferred(
 
   const running = checkValuesOf(deps, dataKey.value).begin();
   const plain = passing(content.bytes, running);
+  // Stopped by the store past its deadline, so it is finished or stopped before the pass removes its put in progress.
+  const withinMs = put.startedAt.getTime() + PUT_WRITE_DEADLINE_MS - deps.clock.now().getTime();
   const written = await store.write(
     objectOf(put),
     dataKey.value === undefined || seal === null
-      ? { bytes: plain, length: content.length }
-      : { bytes: deps.sealer.seal({ key: dataKey.value, file: { fleetId, mediaId: put.id }, noncePrefix: seal.noncePrefix }, plain), length: deps.sealer.sealedLength(content.length) },
+      ? { bytes: plain, length: content.length, withinMs }
+      : { bytes: deps.sealer.seal({ key: dataKey.value, file: { fleetId, mediaId: put.id }, noncePrefix: seal.noncePrefix }, plain), length: deps.sealer.sealedLength(content.length), withinMs },
   );
   if (!written.isOk) {
     return written.error.kind === 'mediaLengthNotAsStated' ? notAsStated(content.length) : storeUnavailable();

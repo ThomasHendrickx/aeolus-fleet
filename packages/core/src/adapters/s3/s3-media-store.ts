@@ -189,6 +189,12 @@ export function createS3MediaStore(settings: S3MediaStoreSettings): MediaStore {
       const feed = feedOf(content, () => {
         upload.abort();
       });
+      // A deadline the write may not pass: it is stopped then, so the store keeps nothing of it.
+      const left = content.withinMs;
+      if (left !== undefined && left <= 0) {
+        return unavailable();
+      }
+      const deadline = left === undefined ? undefined : setTimeout(() => { upload.abort(); }, left);
       const body = Readable.from(feed.bytes, { objectMode: false });
       let failure: { error: unknown } | undefined;
       try {
@@ -199,6 +205,7 @@ export function createS3MediaStore(settings: S3MediaStoreSettings): MediaStore {
       } catch (error) {
         failure = { error };
       } finally {
+        clearTimeout(deadline);
         // The stream is let go of whatever happened, so its source is closed.
         body.destroy();
       }

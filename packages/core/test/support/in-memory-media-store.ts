@@ -52,7 +52,8 @@ export interface InMemoryMediaStoreWorld extends MediaStoreWorld {
   letGo(): void;
 }
 
-export function createInMemoryMediaStore(): InMemoryMediaStoreWorld {
+/** `now` is the store's own clock, which a write's deadline is read against: the system's unless a test gives its own. */
+export function createInMemoryMediaStore(now: () => Date = () => new Date()): InMemoryMediaStoreWorld {
   const objects = new Map<string, Uint8Array>();
   let isDown = false;
   let isHolding = false;
@@ -60,6 +61,9 @@ export function createInMemoryMediaStore(): InMemoryMediaStoreWorld {
 
   const store: MediaStore = {
     write: async (object, content) => {
+      // The deadline runs from the call, while the write waits too.
+      const until = content.withinMs === undefined ? undefined : now().getTime() + content.withinMs;
+      const isPastDeadline = () => until !== undefined && now().getTime() >= until;
       if (isHolding) {
         const { promise, resolve } = Promise.withResolvers<undefined>();
         held.push(() => {
@@ -67,12 +71,16 @@ export function createInMemoryMediaStore(): InMemoryMediaStoreWorld {
         });
         await promise;
       }
-      if (isDown) {
+      if (isDown || isPastDeadline()) {
         return unavailable();
       }
       const bytes = await exactly(content);
       if (bytes === undefined) {
         return err({ kind: 'mediaLengthNotAsStated' });
+      }
+      // Stopped at its deadline: a write still under way then stores nothing.
+      if (isPastDeadline()) {
+        return unavailable();
       }
       objects.set(keyOf(object), bytes);
       return ok(undefined);

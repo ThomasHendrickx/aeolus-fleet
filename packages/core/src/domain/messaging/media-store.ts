@@ -32,6 +32,8 @@ export interface StoredObject {
 export interface MediaObjectContent {
   readonly bytes: MediaByteStream;
   readonly length: number;
+  /** How long from the call the write may take before it stores nothing: one still under way then is stopped; 0 or less, it is refused. */
+  readonly withinMs?: number;
 }
 
 /** The store refused, failed or did not answer in time: nothing changed there that core counts on. */
@@ -53,7 +55,8 @@ export interface MediaStore {
   /**
    * Stores the object once the stream gave exactly its stated length; a
    * stream of another length stores none. A stream that fails is thrown on
-   * as its own error, and stores none either.
+   * as its own error, and stores none either. A write not finished by its
+   * deadline stores none and answers unavailable.
    */
   write(object: MediaObject, content: MediaObjectContent): Promise<Result<void, MediaLengthNotAsStated | MediaStoreUnavailable>>;
   /** The object's bytes as a stream, with how many it holds. A store that stops giving them mid stream fails the stream. */

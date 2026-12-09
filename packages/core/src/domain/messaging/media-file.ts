@@ -30,6 +30,14 @@ export function unnamedCutoff(now: Date): Date {
   return new Date(now.getTime() - UNNAMED_KEPT_MS);
 }
 
+/**
+ * How long after its put started a write of its bytes may store them (R17):
+ * the store stops one still under way then, so every write is finished or
+ * stopped well before its put in progress is removed, and no object comes
+ * after its row is gone, nor a plain one after the fleet reads sealed.
+ */
+export const PUT_WRITE_DEADLINE_MS = 45 * 60 * 1000;
+
 /** The time a put in progress started before is removed at: one started longer than an hour ago. */
 export function putsInProgressCutoff(now: Date): Date {
   return new Date(now.getTime() - PUT_IN_PROGRESS_KEPT_MS);
