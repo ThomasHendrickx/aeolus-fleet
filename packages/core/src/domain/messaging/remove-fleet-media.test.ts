@@ -26,7 +26,7 @@ function removeFleetMedia(): RemoveFleetMedia {
 
 async function aMediaFile(state: 'inProgress' | 'stored' | 'removed'): Promise<MediaId> {
   const id = core.ids('media');
-  core.state.mediaFiles.push({ id, fleetId, shipId, idempotencyKey: id, state, contentType: 'image/png', name: null, bytes: 5, checkValue: 'a'.repeat(64), objectNumber: 1, startedAt: core.clock.now(), storedAt: core.clock.now(), firstNamedAt: null });
+  core.state.mediaFiles.push({ id, fleetId, shipId, idempotencyKey: id, state, contentType: 'image/png', name: null, bytes: 5, checkValue: 'a'.repeat(64), objectNumber: 1, startedAt: core.clock.now(), storedAt: core.clock.now(), firstNamedAt: null, dataKeyId: null, noncePrefix: null, sealingObjectNumber: null });
   unwrap(await core.mediaStore.store.write({ fleetId, mediaId: id, number: 1 }, { bytes: inChunks(someBytes(5)), length: 5 }));
   return id;
 }

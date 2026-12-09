@@ -984,10 +984,17 @@ model MediaFile {
   storedAt       DateTime?      @map("stored_at") @db.Timestamptz(3)
   /// When a message first named it; null while none did.
   firstNamedAt   DateTime?      @map("first_named_at") @db.Timestamptz(3)
+  /// In a sealed fleet, the data key its object is sealed under; null for a file stored plain.
+  dataKeyId      String?        @map("data_key_id")
+  /// In a sealed fleet, the random prefix of its chunks' nonces.
+  noncePrefix    Bytes?         @map("nonce_prefix")
+  /// The object number the sealing pass claimed to write its sealed object under; null when no sealing is under way.
+  sealingObjectNumber Int?      @map("sealing_object_number")
 
-  fleet Fleet          @relation(fields: [fleetId], references: [id])
-  ship  Ship           @relation(fields: [fleetId, shipId], references: [fleetId, id])
-  names MessageMedia[]
+  fleet   Fleet          @relation(fields: [fleetId], references: [id])
+  ship    Ship           @relation(fields: [fleetId, shipId], references: [fleetId, id])
+  dataKey DataKey?       @relation(fields: [fleetId, dataKeyId], references: [fleetId, id], onDelete: Restrict)
+  names   MessageMedia[]
 
   @@unique([fleetId, id])
   /// One stored media file per ship and idempotency key, beside that key's puts in progress: of two puts at once the first to commit wins.
@@ -997,6 +1004,9 @@ model MediaFile {
   @@index([fleetId, startedAt], map: "media_files_unfinished_idx", where: raw("(state <> 'stored'::media_file_state)"))
   /// What the maintenance pass removes after 24 hours: stored files no message named, by when they were stored.
   @@index([fleetId, storedAt], map: "media_files_unnamed_idx", where: raw("((state = 'stored'::media_file_state) AND (first_named_at IS NULL))"))
+  @@index([fleetId, dataKeyId])
+  /// What the sealing pass seals: stored files a sealing fleet holds plain, by when they were stored.
+  @@index([fleetId, storedAt], map: "media_files_plain_idx", where: raw("((state = 'stored'::media_file_state) AND (data_key_id IS NULL))"))
   @@map("media_files")
 }
 
@@ -1796,9 +1806,10 @@ model DataKey {
   createdAt            DateTime @map("created_at") @db.Timestamptz(3)
   isCurrent            Boolean  @map("is_current")
 
-  fleet     Fleet      @relation(fields: [fleetId], references: [id])
-  messages  Message[]
-  schedules Schedule[]
+  fleet      Fleet       @relation(fields: [fleetId], references: [id])
+  messages   Message[]
+  schedules  Schedule[]
+  mediaFiles MediaFile[]
 
   @@unique([fleetId, id])
   /// One current data key per fleet.

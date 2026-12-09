@@ -44,7 +44,7 @@ async function aPutWhoseProcessDied(bytes: Uint8Array): Promise<void> {
       return Promise.reject(new Error('the process died'));
     },
   };
-  const put = createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
+  const put = createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
   await expect(put(scout, { bytes: inChunks(bytes), contentType: 'image/png', length: bytes.length, name: 'board.png', idempotencyKey: newKey() })).rejects.toThrow('the process died');
 }
 

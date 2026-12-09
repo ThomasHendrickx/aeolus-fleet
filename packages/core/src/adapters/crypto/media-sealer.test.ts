@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 
-import type { DataKeyId, FleetId, MediaId } from '@aeolus-fleet/common';
+import { idSchema, type FleetId, type MediaId } from '@aeolus-fleet/common';
 import { describe, expect, it } from 'vitest';
 
 import { bytesOf, inChunks, someBytes } from '../../../test/support/media-bytes.js';
@@ -14,8 +14,8 @@ const FLEET: FleetId = 'flt_01m62dg2f1v5nndyp9ft549m90';
 const OTHER_FLEET: FleetId = 'flt_01m62dg2f1v5nndyp9ft549m93';
 const MEDIA: MediaId = 'med_01m9b0d2f1v5nndyp9ft549m90';
 const OTHER_MEDIA: MediaId = 'med_01m9b0d2f1v5nndyp9ft549m91';
-const KEY = { id: 'dky_01m9b0d2f1v5nndyp9ft549m90' as DataKeyId, material: new Uint8Array(randomBytes(32)) };
-const OTHER_KEY = { id: 'dky_01m9b0d2f1v5nndyp9ft549m91' as DataKeyId, material: new Uint8Array(randomBytes(32)) };
+const KEY = { id: idSchema('dataKey').parse('dky_01m9b0d2f1v5nndyp9ft549m90'), material: new Uint8Array(randomBytes(32)) };
+const OTHER_KEY = { id: idSchema('dataKey').parse('dky_01m9b0d2f1v5nndyp9ft549m91'), material: new Uint8Array(randomBytes(32)) };
 const SEALED_CHUNK = MEDIA_SEAL_CHUNK_BYTES + 16;
 
 const noncePrefix = aesGcmMediaSealer.noncePrefix();

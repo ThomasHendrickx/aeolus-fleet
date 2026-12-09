@@ -47,6 +47,7 @@ import { withOperatorLogin } from './support/operator-login.js';
 import { startOutageRelay, type OutageRelay } from './support/outage-relay.js';
 import { createPostgresCore, type PostgresCore } from './support/postgres-core.js';
 import { unsealedFleetsOnly } from './support/sealing.js';
+import { aesGcmMediaSealer } from '../src/adapters/crypto/media-sealer.js';
 
 // A put on a real Postgres and a LocalStack bucket (decision 0076; the media
 // design, R3 to R5 and R20): the media file, the fleet's usage and
@@ -140,6 +141,8 @@ async function aPutWhoseProcessDied(bytes: Uint8Array): Promise<void> {
     ids: createIdGenerator(),
     store,
     checkValues: sha256MediaCheckValues,
+    sealing: unsealedFleetsOnly,
+    sealer: aesGcmMediaSealer,
     transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE),
   });
   await expect(dying(scout, aPut(bytes))).rejects.toThrow('the process died');
@@ -168,6 +171,9 @@ describe('a put on Postgres and a LocalStack bucket (decision 0076, scenario 1)'
       startedAt: core.clock.now(),
       storedAt: core.clock.now(),
       firstNamedAt: null,
+      dataKeyId: null,
+      noncePrefix: null,
+      sealingObjectNumber: null,
     });
     expect(checkValue).toMatch(/^[0-9a-f]{64}$/);
     expect(await usage()).toEqual([{ files: 1, bytes: 400 * KB }]);
@@ -504,6 +510,8 @@ describe('a put whose last transaction fails (the guarantee: a forced failure st
       ids: createIdGenerator(),
       store,
       checkValues: sha256MediaCheckValues,
+    sealing: unsealedFleetsOnly,
+    sealer: aesGcmMediaSealer,
       transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE),
     });
 
@@ -890,7 +898,7 @@ describe('fetch named media (R8)', () => {
     });
     try {
       const uow = createPrismaUnitOfWork(client);
-      const fetch = createFetchMedia({ uow, readReach: createReadReachOf({ uow }), store, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
+      const fetch = createFetchMedia({ uow, readReach: createReadReachOf({ uow }), store, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE), sealing: unsealedFleetsOnly, sealer: aesGcmMediaSealer });
       const found = unwrap(await fetch(receiver, input));
       expect(await bytesOf(found.bytes)).toEqual(bytes);
       const files = createPrismaMediaFileRepository(client);

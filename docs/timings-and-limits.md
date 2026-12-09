@@ -132,6 +132,8 @@ Defined in `@aeolus-fleet/common`, checked by core on every call and by the clie
 | 100 media files | What one batch of that removal marks removed, in one transaction | [messaging/remove-unused-media.ts](../packages/core/src/domain/messaging/remove-unused-media.ts) `MEDIA_REMOVAL_BATCH` | [0076](decisions/0076-media.md) |
 | 24 hours | How long a stored media file no message named is kept: the 30 second pass then removes it and its object | [messaging/media-file.ts](../packages/core/src/domain/messaging/media-file.ts) `UNNAMED_KEPT_MS` | [0076](decisions/0076-media.md) |
 | 1000 objects | What one page of `fleet:restored`'s listing of a fleet's media objects holds | [messaging/remove-media-without-rows.ts](../packages/core/src/domain/messaging/remove-media-without-rows.ts) `RESTORE_LIST_PAGE` | [0076](decisions/0076-media.md) |
+| 64 KiB (`64 * 1024` bytes) | The plain bytes one sealed chunk of a media file holds in a sealed fleet, each sealed with its own 16-byte tag | [messaging/media-sealer.ts](../packages/core/src/domain/messaging/media-sealer.ts) `MEDIA_SEAL_CHUNK_BYTES` | [0076](decisions/0076-media.md) |
+| 20 media files | What the sealing pass seals of a fleet's plain media before it looks again, each file its own transactions | [messaging/seal-stored-payloads.ts](../packages/core/src/domain/messaging/seal-stored-payloads.ts) `MEDIA_SEALING_BATCH` | [0076](decisions/0076-media.md) |
 | 8 objects | The objects one delete removes from the media store at a time | [s3/s3-media-store.ts](../packages/core/src/adapters/s3/s3-media-store.ts) `DELETES_AT_ONCE` | [0076](decisions/0076-media.md) |
 
 ### Reads

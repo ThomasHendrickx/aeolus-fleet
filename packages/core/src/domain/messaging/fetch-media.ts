@@ -4,9 +4,13 @@ import type { FleetId, MediaId, MessageId } from '@aeolus-fleet/common';
 import { canReachShip, readsShip, type CheckReachTx, type ReadReach, type ReadReachOf } from '../registry/public.js';
 import { isShipCaller, type Caller } from '../shared/caller.js';
 import { refuse, type DomainError } from '../shared/errors.js';
-import { ok, type Result } from '../shared/result.js';
+import { err, ok, type Result } from '../shared/result.js';
 import type { UnitOfWork } from '../shared/unit-of-work.js';
+import type { PayloadSealing } from './data-keys.js';
+import { keyUnavailable } from './key-unavailable.js';
 import { objectOf, type MediaFile } from './media-file.js';
+import { isMediaSealNotOpened, type MediaSealer } from './media-sealer.js';
+import type { DataKey } from './payload-sealer.js';
 import type { MediaByteStream, MediaStore } from './media-store.js';
 import type { MediaTransfer, MediaTransfers } from './media-transfers.js';
 import type { Message } from './message.js';
@@ -35,7 +39,7 @@ export interface FetchedMedia {
   close(): void;
 }
 
-type FetchRefusal = DomainError<'MEDIA_NOT_FOUND' | 'MEDIA_STORE_UNAVAILABLE' | 'MEDIA_LOST' | 'MEDIA_TRANSFERS_BUSY' | 'MEDIA_NOT_AVAILABLE'>;
+type FetchRefusal = DomainError<'MEDIA_NOT_FOUND' | 'MEDIA_STORE_UNAVAILABLE' | 'MEDIA_LOST' | 'MEDIA_TRANSFERS_BUSY' | 'MEDIA_NOT_AVAILABLE' | 'KEY_UNAVAILABLE'>;
 export type FetchMedia = (caller: Caller, input: MediaToFetch & { door?: 'ship' | 'fleet' }) => Promise<Result<FetchedMedia, FetchRefusal>>;
 
 function notFound() {
@@ -71,8 +75,56 @@ async function* transferring(bytes: MediaByteStream, transfer: MediaTransfer): A
   }
 }
 
-/** Authorizes with the existing message read, then reads the store outside the transaction. */
-export function createFetchMedia(deps: { uow: UnitOfWork<FetchMediaTx>; readReach: ReadReachOf; store: MediaStore | undefined; transfers: MediaTransfers; logLostMedia?: (facts: LostMedia) => void }): FetchMedia {
+/**
+ * The stream with its first chunk taken and checked before it is answered:
+ * a sealed file whose first chunk does not open refuses before a byte goes,
+ * and a stream that fails before its first chunk is the store not answering.
+ */
+async function firstChecked(stream: MediaByteStream): Promise<Result<MediaByteStream, 'notOpened' | 'failed'>> {
+  const chunks = stream[Symbol.asyncIterator]();
+  let first: IteratorResult<Uint8Array>;
+  try {
+    first = await chunks.next();
+  } catch (error) {
+    return err(isMediaSealNotOpened(error) ? 'notOpened' : 'failed');
+  }
+  async function* rest(): AsyncGenerator<Uint8Array> {
+    try {
+      for (let next = first; next.done !== true; next = await chunks.next()) {
+        yield next.value;
+      }
+    } finally {
+      await chunks.return?.();
+    }
+  }
+  return ok(rest());
+}
+
+/** The data key a sealed file's object is sealed under, unwrapped outside every unit of work; none for a plain file. */
+async function dataKeyOf(sealing: PayloadSealing, file: MediaFile): Promise<Result<DataKey | undefined, DomainError<'KEY_UNAVAILABLE'>>> {
+  if (file.dataKeyId === null) return ok(undefined);
+  const unwrapped = await sealing.dataKeys.unwrap(file.fleetId, [file.dataKeyId]);
+  if (!unwrapped.isOk) return keyUnavailable(unwrapped.error);
+  const [dataKey] = unwrapped.value;
+  return dataKey === undefined ? refuse('KEY_UNAVAILABLE', `The data key ${file.dataKeyId} is not held`) : ok(dataKey);
+}
+
+/**
+ * Authorizes with the existing message read, then reads the store outside
+ * the transaction. A sealed file's data key is unwrapped before a byte is
+ * read, KEY_UNAVAILABLE when it cannot be had, and its object unsealed chunk
+ * by chunk on the way out (R17): no plain byte of a chunk is answered before
+ * that chunk opened, and an object moved or cut does not open.
+ */
+export function createFetchMedia(deps: {
+  uow: UnitOfWork<FetchMediaTx>;
+  readReach: ReadReachOf;
+  store: MediaStore | undefined;
+  transfers: MediaTransfers;
+  sealing: PayloadSealing;
+  sealer: MediaSealer;
+  logLostMedia?: (facts: LostMedia) => void;
+}): FetchMedia {
   return async (caller, input) => {
     const reach = input.door === 'fleet' ? await deps.readReach(caller) : undefined;
     const found = await deps.uow.run(async (tx): Promise<Result<MediaFile, FetchRefusal>> => {
@@ -83,6 +135,8 @@ export function createFetchMedia(deps: { uow: UnitOfWork<FetchMediaTx>; readReac
     });
     if (!found.isOk) return found;
     if (deps.store === undefined) return refuse('MEDIA_NOT_AVAILABLE', 'This server has no media store');
+    const dataKey = await dataKeyOf(deps.sealing, found.value);
+    if (!dataKey.isOk) return dataKey;
     const transfer = deps.transfers.start();
     if (transfer === undefined) return refuse('MEDIA_TRANSFERS_BUSY', 'The server carries as many media transfers as it takes at once; fetch it again');
     const file = found.value;
@@ -96,8 +150,16 @@ export function createFetchMedia(deps: { uow: UnitOfWork<FetchMediaTx>; readReac
         }
         return refuse('MEDIA_STORE_UNAVAILABLE', 'The media store did not answer; fetch it again');
       }
+      const key = dataKey.value;
+      const bytes = key === undefined || file.noncePrefix === null ? read.value : deps.sealer.unseal({ key, file: { fleetId: file.fleetId, mediaId: file.id }, noncePrefix: file.noncePrefix }, read.value);
+      const checked = await firstChecked(bytes);
+      if (!checked.isOk) {
+        return checked.error === 'notOpened'
+          ? refuse('KEY_UNAVAILABLE', 'The sealed media file does not open under its data key')
+          : refuse('MEDIA_STORE_UNAVAILABLE', 'The media store did not answer; fetch it again');
+      }
       isStreaming = true;
-      return ok({ bytes: transferring(read.value, transfer), length: file.bytes, contentType: file.contentType, close: () => { transfer.end(); } });
+      return ok({ bytes: transferring(checked.value, transfer), length: file.bytes, contentType: file.contentType, close: () => { transfer.end(); } });
     } finally {
       if (!isStreaming) transfer.end();
     }

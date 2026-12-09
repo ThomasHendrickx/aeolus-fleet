@@ -1,4 +1,4 @@
-import type { FleetId, IdGenerator, MediaId } from '@aeolus-fleet/common';
+import type { DataKeyId, FleetId, IdGenerator, MediaId } from '@aeolus-fleet/common';
 
 import type { AppliedLimitsTx } from '../registry/public.js';
 import { actorOf, type ShipCaller } from '../shared/caller.js';
@@ -10,7 +10,11 @@ import { ok, type Result } from '../shared/result.js';
 import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { contentType } from './content-type.js';
 import type { MediaCheckValues, RunningCheckValue } from './media-check-value.js';
-import { isSameRequest, keyReused, mediaLength, mediaName, objectOf, repeatOfPut, startPut, storeMediaFile, type MediaFile, type PutRequest } from './media-file.js';
+import type { PayloadSealing } from './data-keys.js';
+import { keyUnavailable } from './key-unavailable.js';
+import { isSameRequest, keyReused, mediaLength, mediaName, objectOf, repeatOfPut, startPut, storeMediaFile, type MediaFile, type MediaSeal, type PutRequest } from './media-file.js';
+import type { MediaSealer } from './media-sealer.js';
+import type { DataKey } from './payload-sealer.js';
 import { withinMediaStorageLimit } from './media-storage-limit.js';
 import type { MediaByteStream, MediaObjectContent, MediaStore } from './media-store.js';
 import type { MediaTransfers } from './media-transfers.js';
@@ -19,7 +23,7 @@ import type { FleetSealingRepository, MediaFileRepository, MediaUsageRepository,
 export interface PutMediaTx extends AppliedLimitsTx {
   mediaFiles: MediaFileRepository;
   mediaUsage: MediaUsageRepository;
-  sealings: Pick<FleetSealingRepository, 'find'>;
+  sealings: Pick<FleetSealingRepository, 'find' | 'currentDataKeyId'>;
   events: EventLog;
 }
 
@@ -49,6 +53,7 @@ export type PutMediaRefusal = DomainError<
   | 'MEDIA_STORE_UNAVAILABLE'
   | 'IDEMPOTENCY_KEY_REUSED'
   | 'MEDIA_TRANSFERS_BUSY'
+  | 'KEY_UNAVAILABLE'
 >;
 
 export type PutMedia = (caller: ShipCaller, input: MediaToPut) => Promise<Result<MediaPut, PutMediaRefusal>>;
@@ -59,7 +64,11 @@ interface PutMediaDeps {
   ids: IdGenerator;
   /** The media store; none on a server that has none, which takes no media. */
   store: MediaStore | undefined;
+  /** The check values of a file stored plain: SHA-256. */
   checkValues: MediaCheckValues;
+  /** The fleets' data keys, unwrapped outside every unit of work, for a sealed fleet's puts (R17). */
+  sealing: PayloadSealing;
+  sealer: MediaSealer;
   /** The media transfers the server carries at once: a put is one from before its first check that reads the database until it ends. */
   transfers: MediaTransfers;
 }
@@ -67,8 +76,11 @@ interface PutMediaDeps {
 /**
  * Use case: a ship puts a media file in its fleet (decision 0076; the media
  * design, R3 to R5). Checked before a byte is read: that the server has a
- * media store, what the ship states of the file, that it is at most 25 MB,
- * and that the fleet is not sealed, which takes no media until S5. A key the ship stored a media file with before is a repeat: the body
+ * media store, what the ship states of the file and that it is at most 25 MB.
+ * In a sealed fleet the data key is unwrapped then too, outside every unit
+ * of work: the current one for a new file, the original's for a repeat; a
+ * key that cannot be had refuses KEY_UNAVAILABLE before a byte is read (R17).
+ * A key the ship stored a media file with before is a repeat: the body
  * is read, never stored, and the same content type, name and bytes answer
  * the original id, whatever the fleet's media storage limit, since a repeat
  * stores nothing.
@@ -76,7 +88,9 @@ interface PutMediaDeps {
  * Else the fleet's media bytes with the file must stay within its media
  * storage limit, checked before a byte is read too. Then one unit of work
  * writes a put in progress with a new media id; the body is streamed to the
- * media store, outside any unit of work, its check value made as it passes;
+ * media store, outside any unit of work, sealed in a sealed fleet, its check
+ * value made of the plain bytes as they pass (an HMAC under the data key in a
+ * sealed fleet, so the database holds no fingerprint of them);
  * and one unit of work, holding the fleet's media usage so the fleet's puts
  * commit one at a time, checks the limit again, marks the media file
  * stored, adds it to the usage and writes MediaStored. The id is answered
@@ -88,7 +102,9 @@ interface PutMediaDeps {
  * progress removed, stores nothing and removes its own object. Of two puts that together pass the limit the first
  * to commit is stored; the other is refused, and removes its own object. Of
  * two puts with one key at once the first to commit wins; the other answers
- * it as a repeat does, storing nothing more, and removes its own object.
+ * it as a repeat does, storing nothing more, and removes its own object. A
+ * put that went plain and finds its fleet turned sealing on meanwhile stores
+ * nothing either, so it is put again sealed.
  */
 export function createPutMedia(deps: PutMediaDeps): PutMedia {
   return async (caller, input) => {
@@ -123,48 +139,60 @@ async function transferred(
   const key: PutKey = { fleetId, shipId, idempotencyKey: request.idempotencyKey };
   const content: MediaObjectContent = { bytes: input.bytes, length: request.bytes };
 
-  const original = await deps.uow.run(async (tx): Promise<Result<MediaFile | undefined, DomainError<'MEDIA_NOT_AVAILABLE' | 'MEDIA_STORAGE_LIMIT'>>> => {
-    const open = await notSealed(tx, fleetId);
-    if (!open.isOk) {
-      return open;
-    }
+  const found = await deps.uow.run(async (tx): Promise<Result<{ original: MediaFile | undefined; currentDataKeyId: DataKeyId | undefined }, DomainError<'MEDIA_STORAGE_LIMIT'>>> => {
+    const currentDataKeyId = await tx.sealings.currentDataKeyId(fleetId);
     const stored = await tx.mediaFiles.findStoredByIdempotencyKey(key);
     if (stored !== undefined) {
-      return ok(stored);
+      return ok({ original: stored, currentDataKeyId });
     }
     const fits = await withinMediaStorageLimit(tx, { fleetId, used: (await tx.mediaUsage.find(fleetId)).bytes, size: content.length });
-    return fits.isOk ? ok(undefined) : fits;
+    return fits.isOk ? ok({ original: undefined, currentDataKeyId }) : fits;
   });
-  if (!original.isOk) {
-    return original;
+  if (!found.isOk) {
+    return found;
   }
-  if (original.value !== undefined) {
-    return repeat(deps, { original: original.value, request: request, content });
+  const { original, currentDataKeyId } = found.value;
+  if (original !== undefined) {
+    const originalKey = await dataKeyOf(deps, { fleetId, dataKeyId: original.dataKeyId });
+    if (!originalKey.isOk) {
+      return originalKey;
+    }
+    return repeat({ checkValues: checkValuesOf(deps, originalKey.value) }, { original, request: request, content });
   }
+  const dataKey = await dataKeyOf(deps, { fleetId, dataKeyId: currentDataKeyId ?? null });
+  if (!dataKey.isOk) {
+    return dataKey;
+  }
+  const seal: MediaSeal | null = dataKey.value === undefined ? null : { dataKeyId: dataKey.value.id, noncePrefix: deps.sealer.noncePrefix() };
 
-  const put = startPut({ id: deps.ids('media'), fleetId, shipId, request: request, at: deps.clock.now() });
+  const put = startPut({ id: deps.ids('media'), fleetId, shipId, request: request, at: deps.clock.now(), seal });
   await deps.uow.run(async (tx) => {
     await tx.mediaFiles.create(put);
     return ok(undefined);
   });
 
-  const running = deps.checkValues.begin();
-  const written = await store.write(objectOf(put), { bytes: passing(content.bytes, running), length: content.length });
+  const running = checkValuesOf(deps, dataKey.value).begin();
+  const plain = passing(content.bytes, running);
+  const written = await store.write(
+    objectOf(put),
+    dataKey.value === undefined || seal === null
+      ? { bytes: plain, length: content.length }
+      : { bytes: deps.sealer.seal({ key: dataKey.value, file: { fleetId, mediaId: put.id }, noncePrefix: seal.noncePrefix }, plain), length: deps.sealer.sealedLength(content.length) },
+  );
   if (!written.isOk) {
     return written.error.kind === 'mediaLengthNotAsStated' ? notAsStated(content.length) : storeUnavailable();
   }
   const checkValue = running.end();
 
-  const committed = await deps.uow.run(async (tx): Promise<Result<{ stored: MediaFile } | { winner: MediaFile }, DomainError<'MEDIA_NOT_AVAILABLE' | 'MEDIA_STORAGE_LIMIT' | 'MEDIA_STORE_UNAVAILABLE'>>> => {
+  const committed = await deps.uow.run(async (tx): Promise<Result<{ stored: MediaFile } | { winner: MediaFile }, DomainError<'MEDIA_STORAGE_LIMIT' | 'MEDIA_STORE_UNAVAILABLE'>>> => {
     const usage = await tx.mediaUsage.findForUpdate(fleetId);
     // Held from here, so the pass that removes old puts in progress skips it; one it took first is no longer in progress.
     if ((await tx.mediaFiles.findForUpdate(fleetId, put.id))?.state !== 'inProgress') {
       return refuse('MEDIA_STORE_UNAVAILABLE', 'The put took longer than 1 hour, so what it sent was removed: nothing is stored, put it again with the same idempotency key');
     }
     // Read after the usage is held, which turning sealing on holds too: the one that commits second sees the other.
-    const open = await notSealed(tx, fleetId);
-    if (!open.isOk) {
-      return open;
+    if (put.dataKeyId === null && (await tx.sealings.find(fleetId)) !== undefined) {
+      return refuse('MEDIA_STORE_UNAVAILABLE', 'The fleet turned sealing on while the file was sent plain: nothing is stored, put it again with the same idempotency key');
     }
     const winner = await tx.mediaFiles.findStoredByIdempotencyKey(key);
     if (winner !== undefined) {
@@ -276,15 +304,22 @@ async function discard(deps: { uow: UnitOfWork<PutMediaTx>; store: MediaStore },
   });
 }
 
-/**
- * A sealed or sealing fleet takes no media until media in a sealed fleet
- * comes (the media design, S1 and S5): a put there would store plain bytes.
- */
-async function notSealed(tx: Pick<PutMediaTx, 'sealings'>, fleetId: FleetId): Promise<Result<undefined, DomainError<'MEDIA_NOT_AVAILABLE'>>> {
-  if ((await tx.sealings.find(fleetId)) !== undefined) {
-    return refuse('MEDIA_NOT_AVAILABLE', 'This fleet is sealed, and media in a sealed fleet comes later: it takes no media yet');
+/** The data key a file is sealed under, unwrapped outside every unit of work; none for a file stored plain. */
+async function dataKeyOf(deps: Pick<PutMediaDeps, 'sealing'>, of: { fleetId: FleetId; dataKeyId: DataKeyId | null }): Promise<Result<DataKey | undefined, DomainError<'KEY_UNAVAILABLE'>>> {
+  if (of.dataKeyId === null) {
+    return ok(undefined);
   }
-  return ok(undefined);
+  const unwrapped = await deps.sealing.dataKeys.unwrap(of.fleetId, [of.dataKeyId]);
+  if (!unwrapped.isOk) {
+    return keyUnavailable(unwrapped.error);
+  }
+  const [dataKey] = unwrapped.value;
+  return dataKey === undefined ? refuse('KEY_UNAVAILABLE', `The data key ${of.dataKeyId} is not held`) : ok(dataKey);
+}
+
+/** The check values of a file: an HMAC under its data key when sealed, SHA-256 when plain. */
+function checkValuesOf(deps: Pick<PutMediaDeps, 'checkValues' | 'sealer'>, dataKey: DataKey | undefined): MediaCheckValues {
+  return dataKey === undefined ? deps.checkValues : deps.sealer.checkValues(dataKey);
 }
 
 function notAsStated(length: number): Result<never, DomainError<'MEDIA_LENGTH_MISMATCH'>> {

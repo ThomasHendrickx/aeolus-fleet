@@ -19,6 +19,9 @@ const mediaFileRow = z.object({
   startedAt: z.date(),
   storedAt: z.date().nullable(),
   firstNamedAt: z.date().nullable(),
+  dataKeyId: idSchema('dataKey').nullable(),
+  sealingObjectNumber: z.number().int().nullable(),
+  noncePrefix: z.instanceof(Uint8Array).nullable().transform((bytes) => (bytes === null ? null : new Uint8Array(bytes))),
 });
 
 function toMediaFile(row: unknown): MediaFile {
@@ -103,6 +106,19 @@ export function createPrismaMediaFileRepository(db: Db): MediaFileRepository {
       const ids = [...mediaIds];
       await db.messageMedia.deleteMany({ where: { fleetId, mediaId: { in: ids } } });
       await db.mediaFile.deleteMany({ where: { fleetId, id: { in: ids } } });
+    },
+    plainStored: async (fleetId, limit) => {
+      // The state and the null key as literals, so the planner sees media_files_plain_idx holds every row asked for.
+      const found: unknown[] = await db.$queryRaw`
+        SELECT id FROM media_files
+        WHERE fleet_id = ${fleetId} AND state = 'stored'::media_file_state AND data_key_id IS NULL
+        ORDER BY stored_at, id LIMIT ${limit}`;
+      return filesOf(db, { fleetId, found });
+    },
+    storesPlainMedia: async (fleetId) => {
+      const rows: unknown[] = await db.$queryRaw`
+        SELECT EXISTS (SELECT 1 FROM media_files WHERE fleet_id = ${fleetId} AND state = 'stored'::media_file_state AND data_key_id IS NULL) AS "isPlain"`;
+      return z.array(z.object({ isPlain: z.boolean() })).parse(rows).some((row) => row.isPlain);
     },
     withRows: async (fleetId, objects) => {
       if (objects.length === 0) return [];

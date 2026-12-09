@@ -47,14 +47,14 @@ async function fetched(query: { messageId: MessageId; mediaId: MediaId }): Promi
 
 function objectOf(mediaId: MediaId) {
   const file = core.state.mediaFiles.find((held) => held.id === mediaId);
-  if (file === undefined) throw new Error(`No media file ${mediaId}`);
-  return { fleetId, mediaId, number: file.objectNumber };
+  expect(file).toBeDefined();
+  return { fleetId, mediaId, number: file?.objectNumber ?? 0 };
 }
 
 async function storedBytes(mediaId: MediaId): Promise<Uint8Array> {
   const bytes = await core.mediaStore.stored(objectOf(mediaId));
-  if (bytes === undefined) throw new Error(`No object for ${mediaId}`);
-  return bytes;
+  expect(bytes).toBeDefined();
+  return bytes ?? new Uint8Array();
 }
 
 /** Whether `part` appears anywhere in `whole`. */

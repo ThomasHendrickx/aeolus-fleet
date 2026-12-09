@@ -428,12 +428,12 @@ export function historyUseCases(core: InMemoryCore) {
 /** The messaging use cases, wired to the in-memory core. */
 /** The put of a server with no media store, which takes no media (decision 0076). */
 export function putMediaWithoutStore(core: InMemoryCore): PutMedia {
-  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: undefined, checkValues: core.mediaCheckValues, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
+  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: undefined, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
 }
 
 /** The put of a server that carries this many media transfers at once (decision 0076, R15). */
 export function putMediaCarrying(core: InMemoryCore, transfersAtOnce: number): PutMedia {
-  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: core.mediaStore.store, checkValues: core.mediaCheckValues, transfers: mediaTransfers(transfersAtOnce) });
+  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: core.mediaStore.store, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers: mediaTransfers(transfersAtOnce) });
 }
 
 export function messagingUseCases(core: InMemoryCore) {
@@ -444,8 +444,8 @@ export function messagingUseCases(core: InMemoryCore) {
   const resendDelivery = createResendDelivery({ ...deps, hasher: core.hasher, readReach: readReachOf(core), sealing });
   return {
     sendMessage: createSendMessage({ ...deps, hasher: core.hasher, sealing }),
-    putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues, transfers }),
-    fetchMedia: createFetchMedia({ uow: core.uow, readReach: readReachOf(core), store: core.mediaStore.store, transfers }),
+    putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers }),
+    fetchMedia: createFetchMedia({ uow: core.uow, readReach: readReachOf(core), store: core.mediaStore.store, transfers, sealing, sealer: core.mediaSealer }),
     sendFormattedMessage: createSendFormattedMessage({ ...deps, hasher: core.hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ ...deps, vault: core.keyVault.vault, sealer: sealing.sealer, recoveryKeys: core.recoveryKeys, sealings: core.sealings, featureFlags: core.featureFlagReads }),
     changeCompanyKey: createChangeCompanyKey({ ...deps, vault: core.keyVault.vault, sealer: sealing.sealer, sealings: core.sealings, featureFlags: core.featureFlagReads }),
