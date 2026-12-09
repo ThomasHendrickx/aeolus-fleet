@@ -1,3 +1,4 @@
+import { createFetchMedia } from '../src/domain/messaging/fetch-media.js';
 import { createPrismaDeliveryRepository } from '../src/adapters/prisma/messaging.js';
 import { createPrismaExchangeRollups } from '../src/adapters/prisma/exchange-rollups.js';
 import { bytesOf } from './support/media-bytes.js';
@@ -938,14 +939,15 @@ describe('fetch named media (R8)', () => {
     const { mediaId } = unwrap(await core.useCases.putMedia(author, aPut(bytes)));
     const { messageId } = unwrap(await core.useCases.sendMessage(author, { selector: { kind: 'ship', shipId: receiver.shipId }, payload: '', media: [mediaId], idempotencyKey: newKey(), model: MODEL }));
     const input = { messageId, mediaId };
-    const found = unwrap(await core.useCases.fetchMedia(receiver, input));
-    expect(await bytesOf(found.bytes)).toEqual(bytes);
-
     const statements: { query: string; params: string }[] = [];
     const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
       if (query.includes('media_files') || query.includes('deliveries')) statements.push({ query, params });
     });
     try {
+      const uow = createPrismaUnitOfWork(client);
+      const fetch = createFetchMedia({ uow, readReach: createReadReachOf({ uow }), store, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
+      const found = unwrap(await fetch(receiver, input));
+      expect(await bytesOf(found.bytes)).toEqual(bytes);
       const files = createPrismaMediaFileRepository(client);
       const deliveries = createPrismaDeliveryRepository(client, createPrismaExchangeRollups(client));
       expect(await files.findNamedStored(author.fleetId, input)).toMatchObject({ id: mediaId, bytes: 400 });
