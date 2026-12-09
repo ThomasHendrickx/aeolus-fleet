@@ -121,3 +121,24 @@ describe('fetching named media (decision 0076)', () => {
     expect(scene.core.state).toEqual(before);
   });
 });
+
+describe('a named object lost from the store (R8)', () => {
+  it('logs the loss without its name or bytes and refuses MEDIA_LOST without changing the delivery', async () => {
+    const input = await named();
+    const losses: unknown[] = [];
+    const fetch = createFetchMedia({
+      uow: scene.core.uow,
+      readReach: readReachOf(scene.core),
+      store: scene.core.mediaStore.store,
+      transfers: mediaTransfers(8),
+      logLostMedia: (facts: unknown) => { losses.push(facts); },
+    });
+    unwrap(await scene.core.mediaStore.store.delete([{ fleetId: scene.near.fleetId, mediaId: input.mediaId, number: 1 }]));
+    const before = structuredClone(scene.core.state);
+
+    expect(refusalOf(await fetch(scene.far, input))).toMatchObject({ kind: 'MEDIA_LOST' });
+
+    expect(losses).toEqual([{ fleetId: scene.near.fleetId, ...input }]);
+    expect(scene.core.state).toEqual(before);
+  });
+});
