@@ -166,10 +166,20 @@ async function transferred(
   const seal: MediaSeal | null = dataKey.value === undefined ? null : { dataKeyId: dataKey.value.id, noncePrefix: deps.sealer.noncePrefix() };
 
   const put = startPut({ id: deps.ids('media'), fleetId, shipId, request: request, at: deps.clock.now(), seal });
-  await deps.uow.run(async (tx) => {
+  // Held as turning sealing on and the sealing pass's last check hold it: a
+  // plain put in progress is found by them, or finds the fleet sealing here
+  // and stores nothing, so no plain object is left in a fleet that reads sealed.
+  const created = await deps.uow.run(async (tx): Promise<Result<undefined, DomainError<'MEDIA_STORE_UNAVAILABLE'>>> => {
+    await tx.mediaUsage.findForUpdate(fleetId);
+    if (put.dataKeyId === null && (await tx.sealings.currentDataKeyId(fleetId)) !== undefined) {
+      return sealingTurnedOn();
+    }
     await tx.mediaFiles.create(put);
     return ok(undefined);
   });
+  if (!created.isOk) {
+    return created;
+  }
 
   const running = checkValuesOf(deps, dataKey.value).begin();
   const plain = passing(content.bytes, running);
@@ -192,7 +202,7 @@ async function transferred(
     }
     // Read after the usage is held, which turning sealing on holds too: the one that commits second sees the other.
     if (put.dataKeyId === null && (await tx.sealings.find(fleetId)) !== undefined) {
-      return refuse('MEDIA_STORE_UNAVAILABLE', 'The fleet turned sealing on while the file was sent plain: nothing is stored, put it again with the same idempotency key');
+      return sealingTurnedOn();
     }
     const winner = await tx.mediaFiles.findStoredByIdempotencyKey(key);
     if (winner !== undefined) {
@@ -218,9 +228,48 @@ async function transferred(
   if ('stored' in committed.value) {
     return ok({ mediaId: committed.value.stored.id });
   }
+  const { winner } = committed.value;
+  // The winner's check value is under its own data key, which a new data key since may have made another: this put's bytes are read back from its own object to compare under it.
+  const compared = winner.dataKeyId === put.dataKeyId ? ok(checkValue) : await checkValueUnder(deps, { put, dataKey: dataKey.value, winner });
   await discard({ uow: deps.uow, store }, put);
-  const same = repeatOfPut(committed.value.winner, { request, checkValue });
+  if (!compared.isOk) {
+    return compared;
+  }
+  const same = repeatOfPut(winner, { request, checkValue: compared.value });
   return same.isOk ? ok({ mediaId: same.value }) : same;
+}
+
+/**
+ * The check value of a put's bytes under the winner's data key, or SHA-256
+ * when the winner is plain: read back from the put's own object, unsealed
+ * under the put's key when it is sealed.
+ */
+async function checkValueUnder(
+  deps: PutMediaDeps & { store: MediaStore },
+  of: { put: MediaFile; dataKey: DataKey | undefined; winner: MediaFile },
+): Promise<Result<string, DomainError<'KEY_UNAVAILABLE' | 'MEDIA_STORE_UNAVAILABLE' | 'MEDIA_LENGTH_MISMATCH'>>> {
+  const { put, dataKey, winner } = of;
+  const winnerKey = await dataKeyOf(deps, { fleetId: winner.fleetId, dataKeyId: winner.dataKeyId });
+  if (!winnerKey.isOk) {
+    return winnerKey;
+  }
+  const read = await deps.store.read(objectOf(put));
+  if (!read.isOk) {
+    return storeUnavailable();
+  }
+  const plain = dataKey === undefined || put.noncePrefix === null ? read.value.bytes : deps.sealer.unseal({ key: dataKey, file: { fleetId: put.fleetId, mediaId: put.id }, noncePrefix: put.noncePrefix }, read.value.bytes);
+  let checkValue: string | undefined;
+  try {
+    checkValue = await checkValueOf(checkValuesOf(deps, winnerKey.value), { bytes: plain, length: put.bytes });
+  } catch {
+    // The put's own object did not read back whole: as a store that failed.
+    return storeUnavailable();
+  }
+  return checkValue === undefined ? notAsStated(put.bytes) : ok(checkValue);
+}
+
+function sealingTurnedOn(): Result<never, DomainError<'MEDIA_STORE_UNAVAILABLE'>> {
+  return refuse('MEDIA_STORE_UNAVAILABLE', 'The fleet turned sealing on while the file was sent plain: nothing is stored, put it again with the same idempotency key');
 }
 
 /** Checks what a put states before a byte is read, so a refusal reads and stores nothing. */

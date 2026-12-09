@@ -174,6 +174,8 @@ describe('a put on Postgres and a LocalStack bucket (decision 0076, scenario 1)'
       dataKeyId: null,
       noncePrefix: null,
       sealingObjectNumber: null,
+      sealingClaimedAt: null,
+      plainObjectNumber: null,
     });
     expect(checkValue).toMatch(/^[0-9a-f]{64}$/);
     expect(await usage()).toEqual([{ files: 1, bytes: 400 * KB }]);
@@ -255,7 +257,7 @@ describe('a put refused at each check stores nothing (decision 0076, R20)', () =
 
     expect(refusal.kind).toBe('MEDIA_STORE_UNAVAILABLE');
     expect(await storedFiles()).toEqual([]);
-    expect(await usage()).toEqual([]);
+    expect(await usage()).toEqual([{ files: 0, bytes: 0 }]);
     expect(await mediaEvents()).toEqual([]);
 
     relay.comeBack();
@@ -518,7 +520,7 @@ describe('a put whose last transaction fails (the guarantee: a forced failure st
     await expect(failing(scout, aPut(someBytes(400 * KB)))).rejects.toThrow('forced failure');
 
     expect((await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).map((file) => file.state)).toEqual(['inProgress']);
-    expect(await usage()).toEqual([]);
+    expect(await usage()).toEqual([{ files: 0, bytes: 0 }]);
     expect(await mediaEvents()).toEqual([]);
   });
 });
@@ -542,7 +544,7 @@ describe('a put whose process is killed after the bucket took its bytes (decisio
     expect(keptForAnHour).toEqual([object]);
     expect(await keysInBucket()).toEqual([]);
     expect(await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).toEqual([]);
-    expect(await usage()).toEqual([]);
+    expect(await usage()).toEqual([{ files: 0, bytes: 0 }]);
     expect(await core.prisma.event.findMany({ where: { fleetId: scout.fleetId, type: 'MediaRemoved' }, select: { actorKind: true, details: true } })).toEqual([
       { actorKind: 'system', details: { files: 1, bytes: 400 * KB } },
     ]);

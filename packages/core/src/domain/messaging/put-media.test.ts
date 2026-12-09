@@ -97,6 +97,8 @@ describe('putting a media file (decision 0076, scenario 1)', () => {
         dataKeyId: null,
         noncePrefix: null,
         sealingObjectNumber: null,
+        sealingClaimedAt: null,
+        plainObjectNumber: null,
       },
     ]);
     expect(core.state.mediaFiles[0]?.checkValue).toMatch(/^[0-9a-f]{64}$/);

@@ -114,7 +114,10 @@ async function dataKeyOf(sealing: PayloadSealing, file: MediaFile): Promise<Resu
  * the transaction. A sealed file's data key is unwrapped before a byte is
  * read, KEY_UNAVAILABLE when it cannot be had, and its object unsealed chunk
  * by chunk on the way out (R17): no plain byte of a chunk is answered before
- * that chunk opened, and an object moved or cut does not open.
+ * that chunk opened. An object that is not the length its file seals to, cut
+ * short or grown, is refused before a byte is read, and one moved from
+ * another file does not open at its first chunk, so neither answers a plain
+ * byte.
  */
 export function createFetchMedia(deps: {
   uow: UnitOfWork<FetchMediaTx>;
@@ -151,7 +154,11 @@ export function createFetchMedia(deps: {
         return refuse('MEDIA_STORE_UNAVAILABLE', 'The media store did not answer; fetch it again');
       }
       const key = dataKey.value;
-      const bytes = key === undefined || file.noncePrefix === null ? read.value : deps.sealer.unseal({ key, file: { fleetId: file.fleetId, mediaId: file.id }, noncePrefix: file.noncePrefix }, read.value);
+      if (key !== undefined && read.value.length !== deps.sealer.sealedLength(file.bytes)) {
+        // Cut short or grown: refused before a byte is read, so no plain byte of it is answered.
+        return refuse('KEY_UNAVAILABLE', 'The sealed media file does not open under its data key');
+      }
+      const bytes = key === undefined || file.noncePrefix === null ? read.value.bytes : deps.sealer.unseal({ key, file: { fleetId: file.fleetId, mediaId: file.id }, noncePrefix: file.noncePrefix }, read.value.bytes);
       const checked = await firstChecked(bytes);
       if (!checked.isOk) {
         return checked.error === 'notOpened'

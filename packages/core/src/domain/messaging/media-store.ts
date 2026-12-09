@@ -22,6 +22,12 @@ export interface MediaObject {
 /** Bytes as a stream of chunks, read with back pressure: the next chunk is made when it is asked for. */
 export type MediaByteStream = AsyncIterable<Uint8Array>;
 
+/** An object as the store answers it: its bytes as a stream, and how many it holds, known before the first one. */
+export interface StoredObject {
+  readonly bytes: MediaByteStream;
+  readonly length: number;
+}
+
 /** What a write stores: the stream, and how many bytes it gives, known before the first one. */
 export interface MediaObjectContent {
   readonly bytes: MediaByteStream;
@@ -50,8 +56,8 @@ export interface MediaStore {
    * as its own error, and stores none either.
    */
   write(object: MediaObject, content: MediaObjectContent): Promise<Result<void, MediaLengthNotAsStated | MediaStoreUnavailable>>;
-  /** The object's bytes as a stream. A store that stops giving them mid stream fails the stream. */
-  read(object: MediaObject): Promise<Result<MediaByteStream, MediaObjectMissing | MediaStoreUnavailable>>;
+  /** The object's bytes as a stream, with how many it holds. A store that stops giving them mid stream fails the stream. */
+  read(object: MediaObject): Promise<Result<StoredObject, MediaObjectMissing | MediaStoreUnavailable>>;
   /** Deletes the objects. One the store no longer holds is deleted already, so a delete can be done again. */
   delete(objects: readonly MediaObject[]): Promise<Result<void, MediaStoreUnavailable>>;
   /** Up to `limit` of the fleet's objects in key order, after the one given; none past the last. */

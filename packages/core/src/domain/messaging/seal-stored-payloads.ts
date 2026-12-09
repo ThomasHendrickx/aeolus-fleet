@@ -6,7 +6,7 @@ import { err, ok, type Result } from '../shared/result.js';
 import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { withDataKeys, type DataKeysNeeded, type PayloadSealing } from './data-keys.js';
 import type { DataKey } from './payload-sealer.js';
-import { claimSealing, isClaimedBy, objectOf, sealStoredFile, type MediaFile } from './media-file.js';
+import { abandonedObject, claimSealing, isClaimedBy, isClaimStanding, objectOf, sealStoredFile, type MediaFile } from './media-file.js';
 import type { MediaSealer } from './media-sealer.js';
 import type { MediaByteStream, MediaStore } from './media-store.js';
 import type { FleetSealingRepository, MediaFileRepository, MediaUsageRepository, RequestHasher, SealedPayloads, SealedRowPayload, SealingCursor } from './ports.js';
@@ -21,7 +21,7 @@ export const SEALING_BUDGET_MS = 10_000;
 
 export interface SealStoredPayloadsTx {
   sealings: FleetSealingRepository;
-  mediaFiles: Pick<MediaFileRepository, 'plainStored' | 'storesPlainMedia' | 'findForUpdate' | 'save'>;
+  mediaFiles: Pick<MediaFileRepository, 'toSeal' | 'storesPlainMedia' | 'findForUpdate' | 'save'>;
   mediaUsage: Pick<MediaUsageRepository, 'findForUpdate'>;
   events: EventLog;
 }
@@ -136,53 +136,113 @@ export function createSealStoredPayloads(deps: {
       return ok(undefined);
     });
 
+  /** Claims the file for this pass, deleting an abandoned claim's object first: the claim, or none when the file needs no sealing or another pass holds it. */
+  const claimFile = async (store: MediaStore, file: MediaFile): Promise<Result<MediaFile | undefined, 'storeUnavailable'>> => {
+    const abandoned = abandonedObject(file);
+    if (abandoned !== undefined && !isClaimStanding(file, deps.clock.now())) {
+      const deleted = await store.delete([abandoned]);
+      if (!deleted.isOk) {
+        return err('storeUnavailable');
+      }
+    }
+    const claimed = await deps.uow.run(async (tx) => {
+      const held = await tx.mediaFiles.findForUpdate(file.fleetId, file.id);
+      // Claimed by another pass since it was read, sealed, or removed: left to whoever has it.
+      if (held?.state !== 'stored' || held.dataKeyId !== null || held.sealingObjectNumber !== file.sealingObjectNumber || isClaimStanding(held, deps.clock.now())) {
+        return ok(undefined);
+      }
+      const claim = claimSealing(held, deps.clock.now());
+      await tx.mediaFiles.save(claim);
+      return ok(claim);
+    });
+    return claimed.isOk ? ok(claimed.value) : ok(undefined);
+  };
+
+  /** Lets go of a claim this pass could not finish, its number kept so the next claim deletes what it wrote: false, as the store did not answer. */
+  const releaseClaim = async (claim: MediaFile): Promise<false> => {
+    await deps.uow.run(async (tx) => {
+      const held = await tx.mediaFiles.findForUpdate(claim.fleetId, claim.id);
+      if (isClaimedBy(held, claim)) {
+        await tx.mediaFiles.save({ ...held, sealingClaimedAt: null });
+      }
+      return ok(undefined);
+    });
+    return false;
+  };
+
+  /** Deletes the plain object a swap left, then forgets it on the row: false when the store did not answer. */
+  const deletePlain = async (store: MediaStore, file: MediaFile): Promise<boolean> => {
+    const plainNumber = file.plainObjectNumber;
+    if (plainNumber === null) {
+      return true;
+    }
+    const deleted = await store.delete([{ ...objectOf(file), number: plainNumber }]);
+    if (!deleted.isOk) {
+      return false;
+    }
+    await deps.uow.run(async (tx) => {
+      const held = await tx.mediaFiles.findForUpdate(file.fleetId, file.id);
+      if (held?.plainObjectNumber === plainNumber) {
+        await tx.mediaFiles.save({ ...held, plainObjectNumber: null });
+      }
+      return ok(undefined);
+    });
+    return true;
+  };
+
   /**
    * Seals one plain file: claims an object number of its own in one unit of
-   * work, writes the sealed object under it, then swaps the row to it when
-   * the claim still stands, and deletes the plain object after; else deletes
-   * its own. False when the store did not answer.
+   * work, writes the sealed object under it, then swaps the row to it, as
+   * the row is then, when the claim still stands, keeping the plain object's
+   * number on it; then deletes the plain object and forgets it. A claim that
+   * no longer stands deletes its own object. False when the store did not
+   * answer: what is left is on the row for the next pass.
    */
   const sealFile = async (media: { store: MediaStore; sealer: MediaSealer }, sealing: { key: DataKey; file: MediaFile }): Promise<boolean> => {
     const { store, sealer } = media;
     const { key, file } = sealing;
-    const claimed = await deps.uow.run(async (tx) => {
-      const held = await tx.mediaFiles.findForUpdate(file.fleetId, file.id);
-      if (held?.state !== 'stored' || held.dataKeyId !== null) {
-        return ok(undefined);
-      }
-      const claim = claimSealing(held);
-      await tx.mediaFiles.save(claim);
-      return ok(claim);
-    });
-    const claim = claimed.isOk ? claimed.value : undefined;
+    if (file.dataKeyId !== null) {
+      return deletePlain(store, file);
+    }
+    const claimed = await claimFile(store, file);
+    if (!claimed.isOk) {
+      return false;
+    }
+    const claim = claimed.value;
     if (claim?.sealingObjectNumber === null || claim === undefined) {
       return true;
     }
     const read = await store.read(objectOf(claim));
     if (!read.isOk) {
-      return false;
+      return releaseClaim(claim);
     }
     const noncePrefix = sealer.noncePrefix();
     const running = sealer.checkValues(key).begin();
     const own = { ...objectOf(claim), number: claim.sealingObjectNumber };
-    const written = await store.write(own, { bytes: sealer.seal({ key, file: { fleetId: claim.fleetId, mediaId: claim.id }, noncePrefix }, passing(read.value, running)), length: sealer.sealedLength(claim.bytes) });
+    const written = await store.write(own, { bytes: sealer.seal({ key, file: { fleetId: claim.fleetId, mediaId: claim.id }, noncePrefix }, passing(read.value.bytes, running)), length: sealer.sealedLength(claim.bytes) });
     if (!written.isOk) {
-      return false;
+      return releaseClaim(claim);
     }
-    const sealed = sealStoredFile(claim, { seal: { dataKeyId: key.id, noncePrefix }, checkValue: running.end() });
+    const checkValue = running.end();
     const swapped = await deps.uow.run(async (tx) => {
-      if (!isClaimedBy(await tx.mediaFiles.findForUpdate(claim.fleetId, claim.id), claim)) {
-        return ok(false);
+      const held = await tx.mediaFiles.findForUpdate(claim.fleetId, claim.id);
+      if (!isClaimedBy(held, claim)) {
+        return ok(undefined);
       }
+      const sealed = sealStoredFile(held, { seal: { dataKeyId: key.id, noncePrefix }, checkValue });
       await tx.mediaFiles.save(sealed);
-      return ok(true);
+      return ok(sealed);
     });
-    // The plain object once the row names the sealed one, else its own, which no other claim writes; one left behind goes with the file (R12).
-    await store.delete([swapped.isOk && swapped.value ? objectOf(claim) : own]);
-    return true;
+    const sealed = swapped.isOk ? swapped.value : undefined;
+    if (sealed === undefined) {
+      // Its own object, which no other claim writes; the row keeps the claim's number if the delete fails.
+      await store.delete([own]);
+      return true;
+    }
+    return deletePlain(store, sealed);
   };
 
-  /** Seals the fleet's plain media files: true once none is left, false when the key or the store cannot be had or the budget is spent. */
+  /** Seals the fleet's plain media files and deletes the plain objects swaps left: true once none is left, false when the key or the store cannot be had or the budget is spent. */
   const sealMedia = async (fleetId: FleetId, startedAt: number): Promise<boolean> => {
     const store = deps.media?.store;
     const sealer = deps.media?.sealer;
@@ -190,7 +250,7 @@ export function createSealStoredPayloads(deps: {
       return true;
     }
     for (;;) {
-      const found = await deps.uow.run(async (tx) => ok({ currentDataKeyId: await tx.sealings.currentDataKeyId(fleetId), files: await tx.mediaFiles.plainStored(fleetId, MEDIA_SEALING_BATCH) }));
+      const found = await deps.uow.run(async (tx) => ok({ currentDataKeyId: await tx.sealings.currentDataKeyId(fleetId), files: await tx.mediaFiles.toSeal(fleetId, MEDIA_SEALING_BATCH) }));
       if (!found.isOk) {
         return false;
       }
@@ -211,6 +271,10 @@ export function createSealStoredPayloads(deps: {
         if (!(await sealFile({ store, sealer }, { key, file }))) {
           return false;
         }
+      }
+      // A batch shorter than its size held every file left; one another pass holds is found plain when the fleet is checked, and stays for the next pass.
+      if (files.length < MEDIA_SEALING_BATCH) {
+        return true;
       }
       if (deps.clock.now().getTime() - startedAt >= budgetMs) {
         return false;

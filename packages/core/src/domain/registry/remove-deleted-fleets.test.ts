@@ -96,7 +96,7 @@ describe("a deleted fleet's media files (decision 0076, R13)", () => {
     for (let index = 0; index < count; index += 1) {
       const id = core.ids('media');
       const bytes = new Uint8Array([index]);
-      core.state.mediaFiles.push({ id, fleetId: doomed, shipId, idempotencyKey: `put-${String(index)}`, state: 'stored', contentType: 'image/png', name: null, bytes: 1, checkValue: 'a'.repeat(64), objectNumber: 1, startedAt: core.clock.now(), storedAt: core.clock.now(), firstNamedAt: null, dataKeyId: null, noncePrefix: null, sealingObjectNumber: null });
+      core.state.mediaFiles.push({ id, fleetId: doomed, shipId, idempotencyKey: `put-${String(index)}`, state: 'stored', contentType: 'image/png', name: null, bytes: 1, checkValue: 'a'.repeat(64), objectNumber: 1, startedAt: core.clock.now(), storedAt: core.clock.now(), firstNamedAt: null, dataKeyId: null, noncePrefix: null, sealingObjectNumber: null, sealingClaimedAt: null, plainObjectNumber: null });
       unwrap(await core.mediaStore.store.write({ fleetId: doomed, mediaId: id, number: 1 }, { bytes: (async function* () { yield await Promise.resolve(bytes); })(), length: 1 }));
     }
     core.state.mediaUsage.push({ fleetId: doomed, files: count, bytes: count });

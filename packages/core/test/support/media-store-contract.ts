@@ -52,7 +52,8 @@ export function describeMediaStore(name: string, worldOf: () => Promise<MediaSto
       unwrap(await world.store.write(anObject(), { bytes: inChunks(bytes), length: bytes.length }));
       const read = unwrap(await world.store.read(anObject()));
 
-      expect(await bytesOf(read)).toEqual(bytes);
+      expect(read.length).toBe(bytes.length);
+      expect(await bytesOf(read.bytes)).toEqual(bytes);
     });
 
     it("builds an object's key from its fleet id, then its media id, then its number", async () => {
@@ -69,8 +70,8 @@ export function describeMediaStore(name: string, worldOf: () => Promise<MediaSto
       unwrap(await world.store.write(anObject(), { bytes: inChunks(mine), length: mine.length }));
       unwrap(await world.store.write(anObject({ fleetId: OTHER_FLEET }), { bytes: inChunks(theirs), length: theirs.length }));
 
-      expect(await bytesOf(unwrap(await world.store.read(anObject())))).toEqual(mine);
-      expect(await bytesOf(unwrap(await world.store.read(anObject({ fleetId: OTHER_FLEET }))))).toEqual(theirs);
+      expect(await bytesOf(unwrap(await world.store.read(anObject())).bytes)).toEqual(mine);
+      expect(await bytesOf(unwrap(await world.store.read(anObject({ fleetId: OTHER_FLEET }))).bytes)).toEqual(theirs);
     });
 
     it('stores no object from a stream shorter than its stated length (R4)', async () => {

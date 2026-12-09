@@ -60,9 +60,16 @@ export interface MediaFile {
   dataKeyId: DataKeyId | null;
   /** In a sealed fleet, the random prefix of its chunks' nonces. */
   noncePrefix: Uint8Array<ArrayBuffer> | null;
-  /** The object number the sealing pass last claimed to write its sealed object under; none while no sealing is under way. */
+  /** The object number the sealing pass claimed to write its sealed object under; none while no sealing is under way. */
   sealingObjectNumber: number | null;
+  /** When that claim was made: a claim older than {@link SEALING_CLAIM_MS} was abandoned. */
+  sealingClaimedAt: Date | null;
+  /** Once sealed by the pass, the number of the plain object it still has to delete; none once deleted (R17). */
+  plainObjectNumber: number | null;
 }
+
+/** How long the sealing pass's claim on a file stands: far past the store's own timeouts, so a claim this old was abandoned. */
+export const SEALING_CLAIM_MS = 10 * 60 * 1000;
 
 /** How a media file's object is sealed: under a data key, with its nonce prefix (R17). */
 export interface MediaSeal {
@@ -102,7 +109,7 @@ export interface PutRequest {
 /** A put in progress: the media file before the store holds its bytes, sealed in a sealed fleet. */
 export function startPut(put: { id: MediaId; fleetId: FleetId; shipId: ShipId; request: PutRequest; at: Date; seal: MediaSeal | null }): MediaFile {
   const { id, fleetId, shipId, request, at, seal } = put;
-  return { id, fleetId, shipId, ...request, state: 'inProgress', checkValue: null, objectNumber: FIRST_OBJECT, startedAt: at, storedAt: null, firstNamedAt: null, dataKeyId: seal?.dataKeyId ?? null, noncePrefix: seal?.noncePrefix ?? null, sealingObjectNumber: null };
+  return { id, fleetId, shipId, ...request, state: 'inProgress', checkValue: null, objectNumber: FIRST_OBJECT, startedAt: at, storedAt: null, firstNamedAt: null, dataKeyId: seal?.dataKeyId ?? null, noncePrefix: seal?.noncePrefix ?? null, sealingObjectNumber: null, sealingClaimedAt: null, plainObjectNumber: null };
 }
 
 /** Where the media file's bytes are in the media store. */
@@ -112,28 +119,53 @@ export function objectOf(file: MediaFile): MediaObject {
 
 /**
  * Every object a media file may have in the store, to delete with it: its
- * own, each one a sealing pass claimed and left before its swap committed,
- * and the plain one left when its delete failed after the swap (R12, R17). A
+ * own, the one the sealing pass's last claim writes, and the plain one a
+ * swap left to delete (R12, R17). At most three, however many times the file
+ * was claimed: a claim deletes the object of the abandoned one before it. A
  * delete of an object the store does not hold is done already.
  */
 export function objectsToDelete(file: MediaFile): MediaObject[] {
-  const last = Math.max(file.objectNumber, file.sealingObjectNumber ?? FIRST_OBJECT);
-  return Array.from({ length: last }, (_, index) => ({ fleetId: file.fleetId, mediaId: file.id, number: index + FIRST_OBJECT }));
+  const numbers = new Set([file.objectNumber, file.sealingObjectNumber, file.plainObjectNumber].filter((number) => number !== null));
+  return [...numbers].map((number) => ({ fleetId: file.fleetId, mediaId: file.id, number }));
 }
 
-/** A plain stored media file the sealing pass claims an object number of its own for, past every number it had (R17). */
-export function claimSealing(file: MediaFile): MediaFile {
-  return { ...file, sealingObjectNumber: Math.max(file.objectNumber, file.sealingObjectNumber ?? FIRST_OBJECT) + 1 };
+/** Whether another pass's claim on the file still stands: one made less than {@link SEALING_CLAIM_MS} ago. */
+export function isClaimStanding(file: MediaFile, now: Date): boolean {
+  return file.sealingClaimedAt !== null && now.getTime() - file.sealingClaimedAt.getTime() < SEALING_CLAIM_MS;
+}
+
+/** The object an abandoned claim may have written, which the next claim deletes first; none without one. */
+export function abandonedObject(file: MediaFile): MediaObject | undefined {
+  return file.sealingObjectNumber === null ? undefined : { fleetId: file.fleetId, mediaId: file.id, number: file.sealingObjectNumber };
+}
+
+/** A plain stored media file the sealing pass claims an object number of its own for, past every number it has (R17). */
+export function claimSealing(file: MediaFile, at: Date): MediaFile {
+  const last = Math.max(file.objectNumber, file.sealingObjectNumber ?? FIRST_OBJECT, file.plainObjectNumber ?? FIRST_OBJECT);
+  return { ...file, sealingObjectNumber: last + 1, sealingClaimedAt: at };
 }
 
 /** Whether the file is still the plain stored file this claim was made for: no other claim, sealing or removal came since. */
-export function isClaimedBy(file: MediaFile | undefined, claim: MediaFile): boolean {
+export function isClaimedBy(file: MediaFile | undefined, claim: MediaFile): file is MediaFile {
   return file?.state === 'stored' && file.dataKeyId === null && file.sealingObjectNumber === claim.sealingObjectNumber;
 }
 
-/** A plain stored media file sealed by the sealing pass: the object it claimed, its seal and the check value of its plain bytes under its data key (R17). */
-export function sealStoredFile(claim: MediaFile, sealed: { seal: MediaSeal; checkValue: string }): MediaFile {
-  return { ...claim, ...sealed.seal, checkValue: sealed.checkValue, objectNumber: claim.sealingObjectNumber ?? claim.objectNumber + 1, sealingObjectNumber: null };
+/**
+ * The file as it is now, sealed by the pass: the object its claim wrote, its
+ * seal and the check value of its plain bytes under its data key; the plain
+ * object left to delete. Everything else stays as the file has it now, such
+ * as when a message first named it (R17).
+ */
+export function sealStoredFile(current: MediaFile, sealed: { seal: MediaSeal; checkValue: string }): MediaFile {
+  return {
+    ...current,
+    ...sealed.seal,
+    checkValue: sealed.checkValue,
+    objectNumber: current.sealingObjectNumber ?? current.objectNumber,
+    plainObjectNumber: current.objectNumber,
+    sealingObjectNumber: null,
+    sealingClaimedAt: null,
+  };
 }
 
 /**

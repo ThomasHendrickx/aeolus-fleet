@@ -220,13 +220,13 @@ describe('a fleet with plain media that turns sealing on (decision 0076, R17, sc
   it('keeps when a message first named the file, a send naming it while the pass seals it', async () => {
     const { mediaId } = unwrap(await put(someBytes(10, 14)));
     await sealFleet(core, fleetId);
-    let named = false;
+    let wasNamed = false;
     const namingDuringWrite: MediaStore = {
       ...core.mediaStore.store,
       write: async (object, content) => {
         const written = await core.mediaStore.store.write(object, content);
-        if (!named) {
-          named = true;
+        if (!wasNamed) {
+          wasNamed = true;
           await sentToKeeper(mediaId);
         }
         return written;

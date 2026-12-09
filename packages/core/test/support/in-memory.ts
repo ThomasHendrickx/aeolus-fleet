@@ -630,16 +630,16 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
         state.mediaFiles.splice(0, state.mediaFiles.length, ...kept);
         return Promise.resolve();
       },
-      plainStored: (fleetId, limit) =>
+      toSeal: (fleetId, limit) =>
         Promise.resolve(
           structuredClone(
             state.mediaFiles
-              .filter((held) => held.fleetId === fleetId && held.state === 'stored' && held.dataKeyId === null)
-              .sort((a, b) => (a.storedAt?.getTime() ?? 0) - (b.storedAt?.getTime() ?? 0))
+              .filter((held) => held.fleetId === fleetId && held.state === 'stored' && (held.dataKeyId === null || held.plainObjectNumber !== null))
+              .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
               .slice(0, limit),
           ),
         ),
-      storesPlainMedia: (fleetId) => Promise.resolve(state.mediaFiles.some((held) => held.fleetId === fleetId && held.state === 'stored' && held.dataKeyId === null)),
+      storesPlainMedia: (fleetId) => Promise.resolve(state.mediaFiles.some((held) => held.fleetId === fleetId && (held.dataKeyId === null || held.plainObjectNumber !== null))),
       withRows: (fleetId, objects) =>
         Promise.resolve(objects.filter((object) => state.mediaFiles.some((held) => held.fleetId === fleetId && held.id === object.mediaId && held.objectNumber === object.number))),
       holdNameable: (fleetId, { shipId, mediaIds }) => {

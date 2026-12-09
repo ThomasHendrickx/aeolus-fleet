@@ -21,6 +21,8 @@ const mediaFileRow = z.object({
   firstNamedAt: z.date().nullable(),
   dataKeyId: idSchema('dataKey').nullable(),
   sealingObjectNumber: z.number().int().nullable(),
+  sealingClaimedAt: z.date().nullable(),
+  plainObjectNumber: z.number().int().nullable(),
   noncePrefix: z.instanceof(Uint8Array).nullable().transform((bytes) => (bytes === null ? null : new Uint8Array(bytes))),
 });
 
@@ -107,17 +109,17 @@ export function createPrismaMediaFileRepository(db: Db): MediaFileRepository {
       await db.messageMedia.deleteMany({ where: { fleetId, mediaId: { in: ids } } });
       await db.mediaFile.deleteMany({ where: { fleetId, id: { in: ids } } });
     },
-    plainStored: async (fleetId, limit) => {
-      // The state and the null key as literals, so the planner sees media_files_plain_idx holds every row asked for.
+    toSeal: async (fleetId, limit) => {
+      // The index's own predicate, so the planner sees media_files_plain_idx holds every row asked for.
       const found: unknown[] = await db.$queryRaw`
         SELECT id FROM media_files
-        WHERE fleet_id = ${fleetId} AND state = 'stored'::media_file_state AND data_key_id IS NULL
-        ORDER BY stored_at, id LIMIT ${limit}`;
+        WHERE fleet_id = ${fleetId} AND (data_key_id IS NULL OR plain_object_number IS NOT NULL) AND state = 'stored'::media_file_state
+        ORDER BY started_at, id LIMIT ${limit}`;
       return filesOf(db, { fleetId, found });
     },
     storesPlainMedia: async (fleetId) => {
       const rows: unknown[] = await db.$queryRaw`
-        SELECT EXISTS (SELECT 1 FROM media_files WHERE fleet_id = ${fleetId} AND state = 'stored'::media_file_state AND data_key_id IS NULL) AS "isPlain"`;
+        SELECT EXISTS (SELECT 1 FROM media_files WHERE fleet_id = ${fleetId} AND (data_key_id IS NULL OR plain_object_number IS NOT NULL)) AS "isPlain"`;
       return z.array(z.object({ isPlain: z.boolean() })).parse(rows).some((row) => row.isPlain);
     },
     withRows: async (fleetId, objects) => {

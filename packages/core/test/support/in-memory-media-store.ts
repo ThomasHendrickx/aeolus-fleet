@@ -83,7 +83,7 @@ export function createInMemoryMediaStore(): InMemoryMediaStoreWorld {
       }
       const bytes = objects.get(keyOf(object));
       const stream: MediaByteStream | undefined = bytes === undefined ? undefined : inChunks(bytes);
-      return Promise.resolve(stream === undefined ? err({ kind: 'mediaObjectMissing' }) : ok(stream));
+      return Promise.resolve(stream === undefined || bytes === undefined ? err({ kind: 'mediaObjectMissing' }) : ok({ bytes: stream, length: bytes.length }));
     },
     delete: (gone) => {
       if (isDown) {
