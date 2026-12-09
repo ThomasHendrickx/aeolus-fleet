@@ -44,7 +44,7 @@ async function aPutWhoseProcessDied(bytes: Uint8Array): Promise<void> {
       return Promise.reject(new Error('the process died'));
     },
   };
-  const put = createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
+  const put = createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
   await expect(put(scout, { bytes: inChunks(bytes), contentType: 'image/png', length: bytes.length, name: 'board.png', idempotencyKey: newKey() })).rejects.toThrow('the process died');
 }
 
@@ -200,5 +200,30 @@ describe('the removal of media files no message named (decision 0076, R11 and R1
     expect(core.state.mediaFiles).toEqual([]);
     expect(await core.mediaStore.keys()).toEqual([]);
     expect(core.state.mediaUsage).toEqual([{ fleetId, files: 0, bytes: 0 }]);
+  });
+});
+
+describe('the objects a removal deletes (decision 0076, R12 and R13)', () => {
+  it('deletes at most three objects of a file however many times the sealing pass claimed it, so a batch stays bounded', async () => {
+    const mediaId = await aStoredFile(someBytes(10));
+    const file = core.state.mediaFiles.find((held) => held.id === mediaId);
+    if (file !== undefined) {
+      file.sealingObjectNumber = 500;
+      file.state = 'removed';
+    }
+    const deleted: number[] = [];
+    const counting: MediaStore = {
+      ...core.mediaStore.store,
+      delete: (objects) => {
+        deleted.push(objects.length);
+        return core.mediaStore.store.delete(objects);
+      },
+    };
+
+    await createRemoveUnusedMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: counting, mediaFiles: core.mediaFiles })();
+
+    expect(deleted).toHaveLength(1);
+    expect(deleted[0]).toBeLessThanOrEqual(3);
+    expect(core.state.mediaFiles).toEqual([]);
   });
 });

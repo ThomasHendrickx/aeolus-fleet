@@ -117,6 +117,7 @@ import type { MediaStore } from './domain/messaging/media-store.js';
 import { DEFAULT_MEDIA_TRANSFERS_AT_ONCE, mediaTransfers } from './domain/messaging/media-transfers.js';
 import { createRemoveUnusedMedia, type RemoveUnusedMedia } from './domain/messaging/remove-unused-media.js';
 import { createPrismaMediaFileRepository } from './adapters/prisma/media.js';
+import { aesGcmMediaSealer } from './adapters/crypto/media-sealer.js';
 import { sha256MediaCheckValues } from './adapters/crypto/media-check-values.js';
 import { createSendFormattedMessage, type SendFormattedMessage } from './domain/messaging/send-formatted-message.js';
 import { createTurnOnSealing, type TurnOnSealing } from './domain/messaging/turn-on-sealing.js';
@@ -641,8 +642,8 @@ export function createUseCases(options: {
     sendMessage: createSendMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     removeUnusedMedia: createRemoveUnusedMedia({ uow, clock, ids, store: options.mediaStore, mediaFiles: createPrismaMediaFileRepository(prisma) }),
     removeMediaWithoutRows: createRemoveMediaWithoutRows({ store: options.mediaStore, mediaFiles: createPrismaMediaFileRepository(prisma) }),
-    fetchMedia: createFetchMedia({ uow, readReach, store: options.mediaStore, transfers, ...(options.logLostMedia === undefined ? {} : { logLostMedia: options.logLostMedia }) }),
-    putMedia: createPutMedia({ uow, clock, ids, store: options.mediaStore, checkValues: sha256MediaCheckValues, transfers }),
+    fetchMedia: createFetchMedia({ uow, readReach, store: options.mediaStore, transfers, sealing, sealer: aesGcmMediaSealer, ...(options.logLostMedia === undefined ? {} : { logLostMedia: options.logLostMedia }) }),
+    putMedia: createPutMedia({ uow, clock, ids, store: options.mediaStore, checkValues: sha256MediaCheckValues, sealing, sealer: aesGcmMediaSealer, transfers }),
     sendFormattedMessage: createSendFormattedMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ uow, clock, ids, vault: keyVault, sealer: aesGcmPayloadSealer, recoveryKeys: ageRecoveryKeys, sealings, featureFlags }),
     changeCompanyKey: createChangeCompanyKey({ uow, clock, ids, vault: keyVault, sealer: aesGcmPayloadSealer, sealings, featureFlags }),
@@ -702,7 +703,7 @@ export function createUseCases(options: {
     expireJourneyActivity: createExpireJourneyActivity({ uow, clock }),
     installationJourneys: createReadInstallationJourneys({ reads: createPrismaInstallationJourneyReads(prisma), clock }),
     pruneHistory: createPruneHistory({ fleets: createPrismaFleetRepository(prisma), uow: bulkUow, clock, ids, budgetMs: options.pruneBudgetMs }),
-    sealStoredPayloads: createSealStoredPayloads({ sealings, uow, clock, ids, hasher: sha256Hasher, sealing }),
+    sealStoredPayloads: createSealStoredPayloads({ sealings, uow, clock, ids, hasher: sha256Hasher, sealing, media: { store: options.mediaStore, sealer: aesGcmMediaSealer } }),
     rotateDataKeys: createRotateDataKeys({ sealings, uow, clock, ids, dataKeys: sealing.dataKeys }),
     acknowledgeDelivery: createAcknowledgeDelivery({ uow, clock, ids }),
     acknowledgeMeetingUpTo: createAcknowledgeMeetingUpTo({ uow, clock, ids }),

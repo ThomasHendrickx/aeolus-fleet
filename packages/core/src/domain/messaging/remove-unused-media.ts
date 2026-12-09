@@ -4,7 +4,7 @@ import type { Clock } from '../shared/clock.js';
 import { recordEvent, type EventLog } from '../shared/events.js';
 import { ok } from '../shared/result.js';
 import type { UnitOfWork } from '../shared/unit-of-work.js';
-import { objectOf, putsInProgressCutoff, removeTogether, unnamedCutoff, type MediaFile } from './media-file.js';
+import { objectsToDelete, putsInProgressCutoff, removeTogether, unnamedCutoff, type MediaFile } from './media-file.js';
 import type { MediaStore } from './media-store.js';
 import type { MediaFileRepository, MediaUsageRepository } from './ports.js';
 
@@ -91,7 +91,7 @@ export function createRemoveUnusedMedia(deps: {
       if (removed.length === 0) {
         return;
       }
-      const deleted = await store.delete(removed.map(objectOf));
+      const deleted = await store.delete(removed.flatMap(objectsToDelete));
       if (!deleted.isOk) {
         return;
       }

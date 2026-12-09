@@ -14,7 +14,7 @@ const bytes = someBytes(400, 1);
 
 beforeEach(async () => {
   scene = await readReachScenario();
-  fetchMedia = createFetchMedia({ uow: scene.core.uow, readReach: readReachOf(scene.core), store: scene.core.mediaStore.store, transfers: mediaTransfers(8) });
+  fetchMedia = createFetchMedia({ uow: scene.core.uow, readReach: readReachOf(scene.core), store: scene.core.mediaStore.store, transfers: mediaTransfers(8), sealing: scene.core.sealing, sealer: scene.core.mediaSealer });
 });
 
 async function named() {
@@ -130,6 +130,8 @@ describe('a named object lost from the store (R8)', () => {
       uow: scene.core.uow,
       readReach: readReachOf(scene.core),
       store: scene.core.mediaStore.store,
+      sealing: scene.core.sealing,
+      sealer: scene.core.mediaSealer,
       transfers: mediaTransfers(8),
       logLostMedia: (facts: unknown) => { losses.push(facts); },
     });

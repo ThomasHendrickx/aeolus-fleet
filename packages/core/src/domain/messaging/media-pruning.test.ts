@@ -128,7 +128,7 @@ describe('the pruning pass and the media files its messages name (decision 0076,
     expect(filesOfFleet()).toEqual([{ id: mediaId, state: 'stored' }]);
     expect(scene.core.state.mediaUsage).toEqual([{ fleetId: scene.fleetId, files: 1, bytes: 10 }]);
     expect(pruned().map((event) => event.details)).toEqual([expect.objectContaining({ messages: 1, mediaFiles: 0, mediaBytes: 0 })]);
-    const fetchMedia = createFetchMedia({ uow: scene.core.uow, readReach: readReachOf(scene.core), store: scene.core.mediaStore.store, transfers: mediaTransfers(8) });
+    const fetchMedia = createFetchMedia({ uow: scene.core.uow, readReach: readReachOf(scene.core), store: scene.core.mediaStore.store, transfers: mediaTransfers(8), sealing: scene.core.sealing, sealer: scene.core.mediaSealer });
     for (const reader of [scene.scout, scene.planner]) {
       expect((await fetchMedia(reader, { messageId: kept, mediaId })).isOk).toBe(true);
     }

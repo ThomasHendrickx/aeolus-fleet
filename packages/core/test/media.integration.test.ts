@@ -34,25 +34,20 @@ import { createReadMeeting } from '../src/domain/messaging/read-meeting.js';
 import { readCall } from '../src/domain/messaging/call-round.js';
 import { heldForList } from '../src/domain/messaging/data-keys.js';
 import { createReadReachOf } from '../src/domain/registry/read-reach.js';
-import { createTurnOnSealing } from '../src/domain/messaging/turn-on-sealing.js';
-import { aesGcmPayloadSealer } from '../src/adapters/crypto/payload-sealer.js';
 import { sha256Hasher } from '../src/adapters/crypto/secrets.js';
-import { ageRecoveryKeys } from '../src/adapters/crypto/age-recovery-keys.js';
-import { createPrismaFleetSealingRepository } from '../src/adapters/prisma/sealings.js';
-import { createPrismaFeatureFlagRepository } from '../src/adapters/prisma/feature-flags.js';
 import type { Crew, ShipCaller } from '../src/domain/shared/caller.js';
 import { newKey } from '../src/testing/keys.js';
 import { refusalOf, unwrap } from '../src/testing/result.js';
 import { createUseCases } from '../src/wiring.js';
 import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 import { agentCaller, FLEET_URL, operatorCaller, secretOf } from './support/core-fixtures.js';
-import { createInMemoryKeyVault } from './support/in-memory-key-vault.js';
 import { startLocalStack, type StartedLocalStack } from './support/localstack.js';
 import { inChunks, someBytes } from './support/media-bytes.js';
 import { withOperatorLogin } from './support/operator-login.js';
 import { startOutageRelay, type OutageRelay } from './support/outage-relay.js';
 import { createPostgresCore, type PostgresCore } from './support/postgres-core.js';
 import { unsealedFleetsOnly } from './support/sealing.js';
+import { aesGcmMediaSealer } from '../src/adapters/crypto/media-sealer.js';
 
 // A put on a real Postgres and a LocalStack bucket (decision 0076; the media
 // design, R3 to R5 and R20): the media file, the fleet's usage and
@@ -146,6 +141,8 @@ async function aPutWhoseProcessDied(bytes: Uint8Array): Promise<void> {
     ids: createIdGenerator(),
     store,
     checkValues: sha256MediaCheckValues,
+    sealing: unsealedFleetsOnly,
+    sealer: aesGcmMediaSealer,
     transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE),
   });
   await expect(dying(scout, aPut(bytes))).rejects.toThrow('the process died');
@@ -174,6 +171,11 @@ describe('a put on Postgres and a LocalStack bucket (decision 0076, scenario 1)'
       startedAt: core.clock.now(),
       storedAt: core.clock.now(),
       firstNamedAt: null,
+      dataKeyId: null,
+      noncePrefix: null,
+      sealingObjectNumber: null,
+      sealingClaimedAt: null,
+      plainObjectNumber: null,
     });
     expect(checkValue).toMatch(/^[0-9a-f]{64}$/);
     expect(await usage()).toEqual([{ files: 1, bytes: 400 * KB }]);
@@ -255,7 +257,7 @@ describe('a put refused at each check stores nothing (decision 0076, R20)', () =
 
     expect(refusal.kind).toBe('MEDIA_STORE_UNAVAILABLE');
     expect(await storedFiles()).toEqual([]);
-    expect(await usage()).toEqual([]);
+    expect(await usage()).toEqual([{ files: 0, bytes: 0 }]);
     expect(await mediaEvents()).toEqual([]);
 
     relay.comeBack();
@@ -501,55 +503,6 @@ describe('the media tables (decision 0076)', () => {
   });
 });
 
-describe('a fleet and sealing, until sealed media comes (decision 0076, S1; card d884b195)', () => {
-  it('refuses turning sealing on in a fleet that holds media FLEET_HOLDS_MEDIA, reading its media usage by the fleet, and a sealed fleet refuses a put MEDIA_NOT_AVAILABLE', async () => {
-    const world = createInMemoryKeyVault();
-    unwrap(await core.useCases.putMedia(scout, aPut(someBytes(10))));
-    const companyKey = await world.aCompanyKey();
-    await world.bindToFleet(companyKey, scout.fleetId);
-
-    const statements: { query: string; params: string }[] = [];
-    const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
-      statements.push({ query, params });
-    });
-    try {
-      const turnOnSealing = createTurnOnSealing({
-        uow: createPrismaUnitOfWork(client),
-        clock: core.clock,
-        ids: createIdGenerator(),
-        vault: world.vault,
-        sealer: aesGcmPayloadSealer,
-        recoveryKeys: ageRecoveryKeys,
-        sealings: createPrismaFleetSealingRepository(client),
-        featureFlags: { source: { kind: 'server', on: ['sealing'] }, flags: createPrismaFeatureFlagRepository(client) },
-      });
-      expect(refusalOf(await turnOnSealing(argo, { companyKey })).kind).toBe('FLEET_HOLDS_MEDIA');
-    } finally {
-      await client.$disconnect();
-    }
-
-    const usageStatements = statements.filter((statement) => statement.query.includes('media_usage'));
-    expect(usageStatements).toHaveLength(1);
-    for (const statement of usageStatements) {
-      expect(await assertIndexedPlan(core.prisma, statement)).toContain('media_usage_pkey');
-    }
-    expect(await core.prisma.fleet.findUnique({ where: { id: scout.fleetId }, select: { sealingState: true } })).toEqual({ sealingState: null });
-
-    const other = await createPostgresCore({ mediaStore: store, keyVault: world.vault });
-    try {
-      const otherArgo = operatorCaller(unwrap(await withOperatorLogin(other.prisma, other.useCases.initialiseFleet({ name: 'sealed fleet' }))));
-      const otherKey = await world.aCompanyKey();
-      await world.bindToFleet(otherKey, otherArgo.fleetId);
-      unwrap(await other.useCases.turnOnSealing(otherArgo, { companyKey: otherKey }));
-
-      expect(refusalOf(await other.useCases.putMedia(otherArgo, aPut(someBytes(10)))).kind).toBe('MEDIA_NOT_AVAILABLE');
-      expect(await other.prisma.mediaFile.count()).toBe(0);
-    } finally {
-      await other.close();
-    }
-  });
-});
-
 describe('a put whose last transaction fails (the guarantee: a forced failure stores nothing)', () => {
   it('stores no media file, counts nothing and writes no event, the put left in progress', async () => {
     const uow = createPrismaUnitOfWork(core.prisma);
@@ -559,13 +512,15 @@ describe('a put whose last transaction fails (the guarantee: a forced failure st
       ids: createIdGenerator(),
       store,
       checkValues: sha256MediaCheckValues,
+    sealing: unsealedFleetsOnly,
+    sealer: aesGcmMediaSealer,
       transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE),
     });
 
     await expect(failing(scout, aPut(someBytes(400 * KB)))).rejects.toThrow('forced failure');
 
     expect((await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).map((file) => file.state)).toEqual(['inProgress']);
-    expect(await usage()).toEqual([]);
+    expect(await usage()).toEqual([{ files: 0, bytes: 0 }]);
     expect(await mediaEvents()).toEqual([]);
   });
 });
@@ -589,7 +544,7 @@ describe('a put whose process is killed after the bucket took its bytes (decisio
     expect(keptForAnHour).toEqual([object]);
     expect(await keysInBucket()).toEqual([]);
     expect(await core.prisma.mediaFile.findMany({ where: { fleetId: scout.fleetId } })).toEqual([]);
-    expect(await usage()).toEqual([]);
+    expect(await usage()).toEqual([{ files: 0, bytes: 0 }]);
     expect(await core.prisma.event.findMany({ where: { fleetId: scout.fleetId, type: 'MediaRemoved' }, select: { actorKind: true, details: true } })).toEqual([
       { actorKind: 'system', details: { files: 1, bytes: 400 * KB } },
     ]);
@@ -945,7 +900,7 @@ describe('fetch named media (R8)', () => {
     });
     try {
       const uow = createPrismaUnitOfWork(client);
-      const fetch = createFetchMedia({ uow, readReach: createReadReachOf({ uow }), store, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
+      const fetch = createFetchMedia({ uow, readReach: createReadReachOf({ uow }), store, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE), sealing: unsealedFleetsOnly, sealer: aesGcmMediaSealer });
       const found = unwrap(await fetch(receiver, input));
       expect(await bytesOf(found.bytes)).toEqual(bytes);
       const files = createPrismaMediaFileRepository(client);

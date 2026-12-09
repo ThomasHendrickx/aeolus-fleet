@@ -573,6 +573,10 @@ export interface MediaFileRepository {
   findOfFleet(fleetId: FleetId, limit: number): Promise<MediaFile[]>;
   /** Deletes a deleted fleet's media files and any name of them, once the store holds none of their objects (R13). */
   deleteOfFleet(fleetId: FleetId, mediaIds: readonly MediaId[]): Promise<void>;
+  /** Up to `limit` of the fleet's stored media files kept plain, or sealed with their plain object still to delete, oldest first: what the sealing pass works on (R17). */
+  toSeal(fleetId: FleetId, limit: number): Promise<MediaFile[]>;
+  /** Whether the fleet may hold a plain object: a media file in any state not sealed, a put in progress plain included, or one sealed whose plain object is still to delete. A sealing fleet reads sealed only once none is left (R17). */
+  storesPlainMedia(fleetId: FleetId): Promise<boolean>;
   /** Of the fleet's objects, the ones a media file's row names by its id and its object's number (the media design, 5.6). */
   withRows(fleetId: FleetId, objects: readonly MediaObject[]): Promise<MediaObject[]>;
   /**

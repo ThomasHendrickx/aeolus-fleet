@@ -1,6 +1,6 @@
 import type { FleetId } from '@aeolus-fleet/common';
 
-import { objectOf } from './media-file.js';
+import { objectsToDelete } from './media-file.js';
 import type { MediaStore } from './media-store.js';
 import type { MediaFileRepository } from './ports.js';
 
@@ -30,7 +30,7 @@ export function createRemoveFleetMedia(deps: { store: MediaStore | undefined; me
     if (files.length === 0) {
       return 'empty';
     }
-    const deleted = await store.delete(files.map(objectOf));
+    const deleted = await store.delete(files.flatMap(objectsToDelete));
     if (!deleted.isOk) {
       return 'storeUnavailable';
     }

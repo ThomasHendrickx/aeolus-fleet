@@ -189,6 +189,12 @@ export function createS3MediaStore(settings: S3MediaStoreSettings): MediaStore {
       const feed = feedOf(content, () => {
         upload.abort();
       });
+      // A deadline the write may not pass: it is stopped then, so the store keeps nothing of it.
+      const left = content.withinMs;
+      if (left !== undefined && left <= 0) {
+        return unavailable();
+      }
+      const deadline = left === undefined ? undefined : setTimeout(() => { upload.abort(); }, left);
       const body = Readable.from(feed.bytes, { objectMode: false });
       let failure: { error: unknown } | undefined;
       try {
@@ -199,6 +205,7 @@ export function createS3MediaStore(settings: S3MediaStoreSettings): MediaStore {
       } catch (error) {
         failure = { error };
       } finally {
+        clearTimeout(deadline);
         // The stream is let go of whatever happened, so its source is closed.
         body.destroy();
       }
@@ -218,9 +225,11 @@ export function createS3MediaStore(settings: S3MediaStoreSettings): MediaStore {
 
     read: async (object) => {
       let body: unknown;
+      let length: number | undefined;
       try {
         const answer = await answered((abortSignal) => s3.send(new GetObjectCommand({ Bucket: settings.bucket, Key: keyOf(object) }), { abortSignal }));
         body = answer.Body;
+        length = answer.ContentLength;
       } catch (error) {
         if (error instanceof NoSuchKey) {
           return err({ kind: 'mediaObjectMissing' });
@@ -228,11 +237,11 @@ export function createS3MediaStore(settings: S3MediaStoreSettings): MediaStore {
         told('read', { fleetId: object.fleetId, error });
         return unavailable();
       }
-      if (!(body instanceof Readable)) {
-        throw new Error('The media store answered an object without its bytes.');
+      if (!(body instanceof Readable) || length === undefined) {
+        throw new Error('The media store answered an object without its bytes or its length.');
       }
       const stream: MediaByteStream = bytesOf(body);
-      return ok(stream);
+      return ok({ bytes: stream, length });
     },
 
     delete: async (objects) => {

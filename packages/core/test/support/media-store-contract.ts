@@ -52,7 +52,8 @@ export function describeMediaStore(name: string, worldOf: () => Promise<MediaSto
       unwrap(await world.store.write(anObject(), { bytes: inChunks(bytes), length: bytes.length }));
       const read = unwrap(await world.store.read(anObject()));
 
-      expect(await bytesOf(read)).toEqual(bytes);
+      expect(read.length).toBe(bytes.length);
+      expect(await bytesOf(read.bytes)).toEqual(bytes);
     });
 
     it("builds an object's key from its fleet id, then its media id, then its number", async () => {
@@ -69,8 +70,8 @@ export function describeMediaStore(name: string, worldOf: () => Promise<MediaSto
       unwrap(await world.store.write(anObject(), { bytes: inChunks(mine), length: mine.length }));
       unwrap(await world.store.write(anObject({ fleetId: OTHER_FLEET }), { bytes: inChunks(theirs), length: theirs.length }));
 
-      expect(await bytesOf(unwrap(await world.store.read(anObject())))).toEqual(mine);
-      expect(await bytesOf(unwrap(await world.store.read(anObject({ fleetId: OTHER_FLEET }))))).toEqual(theirs);
+      expect(await bytesOf(unwrap(await world.store.read(anObject())).bytes)).toEqual(mine);
+      expect(await bytesOf(unwrap(await world.store.read(anObject({ fleetId: OTHER_FLEET }))).bytes)).toEqual(theirs);
     });
 
     it('stores no object from a stream shorter than its stated length (R4)', async () => {
@@ -97,6 +98,29 @@ export function describeMediaStore(name: string, worldOf: () => Promise<MediaSto
       const writing = world.store.write(anObject(), { bytes: breakingAfter(bytes), length: 2 * bytes.length });
 
       await expect(writing).rejects.toThrow('the connection broke');
+      expect(await world.stored(anObject())).toBeUndefined();
+    });
+
+    it('stores nothing from a write whose deadline passed, and answers unavailable (R17)', async () => {
+      const bytes = someBytes(10);
+
+      const written = await world.store.write(anObject(), { bytes: inChunks(bytes), length: bytes.length, withinMs: 0 });
+
+      expect(written).toEqual({ isOk: false, error: { kind: 'mediaStoreUnavailable' } });
+      expect(await world.stored(anObject())).toBeUndefined();
+    });
+
+    it('stops a write still under way at its deadline, storing nothing (R17)', async () => {
+      const bytes = someBytes(CHUNK_BYTES + 5);
+      async function* slow(): AsyncGenerator<Uint8Array> {
+        yield bytes.subarray(0, CHUNK_BYTES);
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+        yield bytes.subarray(CHUNK_BYTES);
+      }
+
+      const written = await world.store.write(anObject(), { bytes: slow(), length: bytes.length, withinMs: 500 });
+
+      expect(written).toEqual({ isOk: false, error: { kind: 'mediaStoreUnavailable' } });
       expect(await world.stored(anObject())).toBeUndefined();
     });
 

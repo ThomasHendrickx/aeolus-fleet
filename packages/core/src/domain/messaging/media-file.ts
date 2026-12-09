@@ -5,7 +5,7 @@
  * stored, after the store holds every byte. The fleet never reads the bytes
  * and checks them against nothing but their stated length.
  */
-import { MEDIA_FILE_MAX_BYTES, MEDIA_NAME_MAX_LENGTH, type FleetId, type MediaId, type ShipId } from '@aeolus-fleet/common';
+import { MEDIA_FILE_MAX_BYTES, MEDIA_NAME_MAX_LENGTH, type DataKeyId, type FleetId, type MediaId, type ShipId } from '@aeolus-fleet/common';
 
 import { refuse, type DomainError } from '../shared/errors.js';
 import { SYSTEM, type Actor, type NewEvent } from '../shared/events.js';
@@ -29,6 +29,14 @@ export const UNNAMED_KEPT_MS = 24 * 60 * 60 * 1000;
 export function unnamedCutoff(now: Date): Date {
   return new Date(now.getTime() - UNNAMED_KEPT_MS);
 }
+
+/**
+ * How long after its put started a write of its bytes may store them (R17):
+ * the store stops one still under way then, so every write is finished or
+ * stopped well before its put in progress is removed, and no object comes
+ * after its row is gone, nor a plain one after the fleet reads sealed.
+ */
+export const PUT_WRITE_DEADLINE_MS = 45 * 60 * 1000;
 
 /** The time a put in progress started before is removed at: one started longer than an hour ago. */
 export function putsInProgressCutoff(now: Date): Date {
@@ -56,6 +64,25 @@ export interface MediaFile {
   storedAt: Date | null;
   /** When a message first named it; none while no message did, which the pass removes it for after 24 hours (R11). */
   firstNamedAt: Date | null;
+  /** In a sealed fleet, the data key its object is sealed under; none for a file stored plain (R17). */
+  dataKeyId: DataKeyId | null;
+  /** In a sealed fleet, the random prefix of its chunks' nonces. */
+  noncePrefix: Uint8Array<ArrayBuffer> | null;
+  /** The object number the sealing pass claimed to write its sealed object under; none while no sealing is under way. */
+  sealingObjectNumber: number | null;
+  /** When that claim was made: a claim older than {@link SEALING_CLAIM_MS} was abandoned. */
+  sealingClaimedAt: Date | null;
+  /** Once sealed by the pass, the number of the plain object it still has to delete; none once deleted (R17). */
+  plainObjectNumber: number | null;
+}
+
+/** How long the sealing pass's claim on a file stands: far past the store's own timeouts, so a claim this old was abandoned. */
+export const SEALING_CLAIM_MS = 10 * 60 * 1000;
+
+/** How a media file's object is sealed: under a data key, with its nonce prefix (R17). */
+export interface MediaSeal {
+  dataKeyId: DataKeyId;
+  noncePrefix: Uint8Array<ArrayBuffer>;
 }
 
 /** A media file's name, as its ship gave it: 1 to 255 characters, taken exactly as given. The rule is shared with the common schema. */
@@ -87,15 +114,66 @@ export interface PutRequest {
   idempotencyKey: string;
 }
 
-/** A put in progress: the media file before the store holds its bytes. */
-export function startPut(put: { id: MediaId; fleetId: FleetId; shipId: ShipId; request: PutRequest; at: Date }): MediaFile {
-  const { id, fleetId, shipId, request, at } = put;
-  return { id, fleetId, shipId, ...request, state: 'inProgress', checkValue: null, objectNumber: FIRST_OBJECT, startedAt: at, storedAt: null, firstNamedAt: null };
+/** A put in progress: the media file before the store holds its bytes, sealed in a sealed fleet. */
+export function startPut(put: { id: MediaId; fleetId: FleetId; shipId: ShipId; request: PutRequest; at: Date; seal: MediaSeal | null }): MediaFile {
+  const { id, fleetId, shipId, request, at, seal } = put;
+  return { id, fleetId, shipId, ...request, state: 'inProgress', checkValue: null, objectNumber: FIRST_OBJECT, startedAt: at, storedAt: null, firstNamedAt: null, dataKeyId: seal?.dataKeyId ?? null, noncePrefix: seal?.noncePrefix ?? null, sealingObjectNumber: null, sealingClaimedAt: null, plainObjectNumber: null };
 }
 
 /** Where the media file's bytes are in the media store. */
 export function objectOf(file: MediaFile): MediaObject {
   return { fleetId: file.fleetId, mediaId: file.id, number: file.objectNumber };
+}
+
+/**
+ * Every object a media file may have in the store, to delete with it: its
+ * own, the one the sealing pass's last claim writes, and the plain one a
+ * swap left to delete (R12, R17). At most three, however many times the file
+ * was claimed: a claim deletes the object of the abandoned one before it. A
+ * delete of an object the store does not hold is done already.
+ */
+export function objectsToDelete(file: MediaFile): MediaObject[] {
+  const numbers = new Set([file.objectNumber, file.sealingObjectNumber, file.plainObjectNumber].filter((number) => number !== null));
+  return [...numbers].map((number) => ({ fleetId: file.fleetId, mediaId: file.id, number }));
+}
+
+/** Whether another pass's claim on the file still stands: one made less than {@link SEALING_CLAIM_MS} ago. */
+export function isClaimStanding(file: MediaFile, now: Date): boolean {
+  return file.sealingClaimedAt !== null && now.getTime() - file.sealingClaimedAt.getTime() < SEALING_CLAIM_MS;
+}
+
+/** The object an abandoned claim may have written, which the next claim deletes first; none without one. */
+export function abandonedObject(file: MediaFile): MediaObject | undefined {
+  return file.sealingObjectNumber === null ? undefined : { fleetId: file.fleetId, mediaId: file.id, number: file.sealingObjectNumber };
+}
+
+/** A plain stored media file the sealing pass claims an object number of its own for, past every number it has (R17). */
+export function claimSealing(file: MediaFile, at: Date): MediaFile {
+  const last = Math.max(file.objectNumber, file.sealingObjectNumber ?? FIRST_OBJECT, file.plainObjectNumber ?? FIRST_OBJECT);
+  return { ...file, sealingObjectNumber: last + 1, sealingClaimedAt: at };
+}
+
+/** Whether the file is still the plain stored file this claim was made for: no other claim, sealing or removal came since. */
+export function isClaimedBy(file: MediaFile | undefined, claim: MediaFile): file is MediaFile {
+  return file?.state === 'stored' && file.dataKeyId === null && file.sealingObjectNumber === claim.sealingObjectNumber;
+}
+
+/**
+ * The file as it is now, sealed by the pass: the object its claim wrote, its
+ * seal and the check value of its plain bytes under its data key; the plain
+ * object left to delete. Everything else stays as the file has it now, such
+ * as when a message first named it (R17).
+ */
+export function sealStoredFile(current: MediaFile, sealed: { seal: MediaSeal; checkValue: string }): MediaFile {
+  return {
+    ...current,
+    ...sealed.seal,
+    checkValue: sealed.checkValue,
+    objectNumber: current.sealingObjectNumber ?? current.objectNumber,
+    plainObjectNumber: current.objectNumber,
+    sealingObjectNumber: null,
+    sealingClaimedAt: null,
+  };
 }
 
 /**
