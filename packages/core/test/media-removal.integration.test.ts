@@ -1,5 +1,5 @@
 import { CreateBucketCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
-import { idSchema, SCOPES, type FleetId, type MediaId, type MessageId } from '@aeolus-fleet/common';
+import { createIdGenerator, idSchema, SCOPES, type FleetId, type MediaId, type MessageId } from '@aeolus-fleet/common';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { createPrismaClientTellingStatements, type PrismaClient } from '../src/adapters/prisma/client.js';
@@ -8,6 +8,8 @@ import { createPrismaHistoryPruner } from '../src/adapters/prisma/history-pruner
 import { createS3MediaStore } from '../src/adapters/s3/s3-media-store.js';
 import type { MediaStore } from '../src/domain/messaging/media-store.js';
 import { createRemoveMediaWithoutRows } from '../src/domain/messaging/remove-media-without-rows.js';
+import { createRemoveUnusedMedia } from '../src/domain/messaging/remove-unused-media.js';
+import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
 import type { Crew, ShipCaller } from '../src/domain/shared/caller.js';
 import { newKey } from '../src/testing/keys.js';
 import { refusalOf, unwrap } from '../src/testing/result.js';
@@ -337,7 +339,7 @@ describe('removal of what no message named (decision 0076, R11 and R12)', () => 
     core.clock.advance(DAY_MS + 1);
 
     const statements = await statementsOf(async (client) => {
-      await createUseCases({ prisma: client, clock: core.clock, mediaStore: store }).removeUnusedMedia();
+      await createRemoveUnusedMedia({ uow: createPrismaUnitOfWork(client), clock: core.clock, ids: createIdGenerator(), store, mediaFiles: createPrismaMediaFileRepository(client) })();
     });
 
     expect(statements.some((statement) => statement.query.includes('SKIP LOCKED'))).toBe(true);
