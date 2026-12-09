@@ -10,7 +10,7 @@ import type { ShipCaller } from '../shared/caller.js';
 import { DATA_KEY_CACHE_MS } from './data-keys.js';
 import { createSealStoredPayloads } from './seal-stored-payloads.js';
 import { DATA_KEY_ROTATION_MS } from './fleet-sealing.js';
-import { PUT_IN_PROGRESS_KEPT_MS } from './media-file.js';
+import { PUT_IN_PROGRESS_KEPT_MS, PUT_WRITE_DEADLINE_MS } from './media-file.js';
 import type { MediaStore } from './media-store.js';
 import { mediaTransfers } from './media-transfers.js';
 import { createPutMedia } from './put-media.js';
@@ -305,6 +305,41 @@ describe('a plain upload crossing the turn to sealing (decision 0076, R17)', () 
     await sealingPass();
 
     expect(core.state.fleetSealings.map((sealing) => sealing.state)).toEqual(['sealed']);
+    expect(await core.mediaStore.keys()).toEqual([]);
+  });
+
+  it('gives every plain write a deadline before the hour its put in progress is kept', () => {
+    expect(PUT_WRITE_DEADLINE_MS).toBeLessThan(PUT_IN_PROGRESS_KEPT_MS);
+  });
+
+  it('stores nothing from a plain write still outstanding when its put in progress is removed, so a fleet that reads sealed is never given a plain object, even by a put that dies after it', async () => {
+    // Given a plain put whose write the store holds, under way, and which dies once its write answers.
+    core.mediaStore.holdWrites();
+    const answers: boolean[] = [];
+    const dying: MediaStore = {
+      ...core.mediaStore.store,
+      write: async (object, content) => {
+        const written = await core.mediaStore.store.write(object, content);
+        answers.push(written.isOk);
+        return Promise.reject(new Error('the process died'));
+      },
+    };
+    const putting = putThrough(dying)(scout, { bytes: inChunks(someBytes(10, 18)), contentType: 'image/png', length: 10, idempotencyKey: newKey() });
+    while (core.mediaStore.heldWrites() === 0) {
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+
+    // When the fleet turns sealing on, and an hour later the put in progress is removed and the fleet reads sealed.
+    await sealFleet(core, fleetId);
+    core.clock.advance(PUT_IN_PROGRESS_KEPT_MS + 1);
+    await createRemoveUnusedMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: core.mediaStore.store, mediaFiles: core.mediaFiles })();
+    await sealingPass();
+    expect(core.state.fleetSealings.map((sealing) => sealing.state)).toEqual(['sealed']);
+
+    // Then the write, let go past its deadline, stores nothing.
+    core.mediaStore.letGo();
+    await expect(putting).rejects.toThrow('the process died');
+    expect(answers).toEqual([false]);
     expect(await core.mediaStore.keys()).toEqual([]);
   });
 });

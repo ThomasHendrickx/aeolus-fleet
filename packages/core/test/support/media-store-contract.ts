@@ -101,6 +101,29 @@ export function describeMediaStore(name: string, worldOf: () => Promise<MediaSto
       expect(await world.stored(anObject())).toBeUndefined();
     });
 
+    it('stores nothing from a write whose deadline passed, and answers unavailable (R17)', async () => {
+      const bytes = someBytes(10);
+
+      const written = await world.store.write(anObject(), { bytes: inChunks(bytes), length: bytes.length, until: new Date(Date.now() - 1) });
+
+      expect(written).toEqual({ isOk: false, error: { kind: 'mediaStoreUnavailable' } });
+      expect(await world.stored(anObject())).toBeUndefined();
+    });
+
+    it('stops a write still under way at its deadline, storing nothing (R17)', async () => {
+      const bytes = someBytes(CHUNK_BYTES + 5);
+      async function* slow(): AsyncGenerator<Uint8Array> {
+        yield bytes.subarray(0, CHUNK_BYTES);
+        await new Promise((resolve) => setTimeout(resolve, 1_500));
+        yield bytes.subarray(CHUNK_BYTES);
+      }
+
+      const written = await world.store.write(anObject(), { bytes: slow(), length: bytes.length, until: new Date(Date.now() + 500) });
+
+      expect(written).toEqual({ isOk: false, error: { kind: 'mediaStoreUnavailable' } });
+      expect(await world.stored(anObject())).toBeUndefined();
+    });
+
     it('answers that it holds no such object, for one never written', async () => {
       const read = await world.store.read(anObject({ mediaId: OTHER_MEDIA }));
 
