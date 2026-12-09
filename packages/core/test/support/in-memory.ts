@@ -619,6 +619,11 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
             .map((file) => file.id),
         );
       },
+      findNamedStored: (fleetId, { messageId, mediaId }) => Promise.resolve(
+        state.messageMedia.some((name) => name.fleetId === fleetId && name.messageId === messageId && name.mediaId === mediaId)
+          ? structuredClone(state.mediaFiles.find((file) => file.fleetId === fleetId && file.id === mediaId && file.state === 'stored'))
+          : undefined,
+      ),
       namesOf: (fleetId, messageIds) => {
         const result = new Map<MessageId, MediaMetadata[]>();
         for (const named of state.messageMedia.filter((name) => name.fleetId === fleetId && messageIds.includes(name.messageId)).sort((a, b) => a.place - b.place)) {
@@ -1983,6 +1988,11 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
           });
         return Promise.resolve(pageOf(rows, { limit, cursorOf: (row) => row.delivery.id }));
       },
+      hasDeliveryInReadReach: (fleetId, { messageId, shipIds, types }) => Promise.resolve(state.deliveries.some((delivery) =>
+        delivery.fleetId === fleetId && delivery.messageId === messageId &&
+        (delivery.recipient.kind === 'ship' ? shipIds.includes(delivery.recipient.shipId)
+          : delivery.claimedByShipId === null ? types.includes(delivery.recipient.type) : shipIds.includes(delivery.claimedByShipId)),
+      )),
       findOfMessageReaching: (fleetId, { messageId, shipId }) => {
         const found = state.deliveries.find(
           (held) =>

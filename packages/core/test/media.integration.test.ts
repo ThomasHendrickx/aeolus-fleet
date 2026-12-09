@@ -595,12 +595,14 @@ describe('a put whose process is killed after the bucket took its bytes (decisio
   });
 });
 
+async function crewed(name: string, type: string): Promise<Crew> {
+  const { shipId, secret } = unwrap(await core.useCases.commissionShip(argo, { name, type, idempotencyKey: newKey() }));
+  const { crewToken } = unwrap(await core.useCases.claimShip({ shipId, secret: secretOf(secret), location: { kind: 'CLOUD' }, harness: 'claude-code' }));
+  return unwrap(await core.useCases.authenticate.byCrewToken(crewToken));
+}
+
 describe('a send that names media on Postgres (decision 0076, R6, scenarios 11 and 16)', () => {
-  async function crewed(name: string, type: string): Promise<Crew> {
-    const { shipId, secret } = unwrap(await core.useCases.commissionShip(argo, { name, type, idempotencyKey: newKey() }));
-    const { crewToken } = unwrap(await core.useCases.claimShip({ shipId, secret: secretOf(secret), location: { kind: 'CLOUD' }, harness: 'claude-code' }));
-    return unwrap(await core.useCases.authenticate.byCrewToken(crewToken));
-  }
+
 
   async function names() {
     return core.prisma.messageMedia.findMany({ where: { fleetId: scout.fleetId }, orderBy: [{ messageId: 'asc' }, { place: 'asc' }], select: { messageId: true, mediaId: true, place: true } });

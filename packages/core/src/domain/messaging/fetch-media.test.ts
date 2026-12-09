@@ -62,14 +62,33 @@ describe('fetching named media (decision 0076)', () => {
     expect(refused[2]).toEqual(refused[0]);
   });
 
+  it('R8: a type recipient fetches only after its ship claims the delivery', async () => {
+    const { mediaId } = unwrap(await scene.messaging.putMedia(scene.near, { bytes: inChunks(bytes), length: bytes.length, contentType: 'image/png', idempotencyKey: newKey() }));
+    const { messageId } = unwrap(await scene.messaging.sendMessage(scene.near, { selector: { kind: 'type', type: 'keeper' }, payload: '', media: [mediaId], idempotencyKey: newKey(), ...modelOf(scene.near) }));
+    const input = { mediaId, messageId };
+
+    expect(refusalOf(await fetchMedia(scene.far, input))).toMatchObject({ kind: 'MEDIA_NOT_FOUND' });
+    unwrap(await scene.messaging.receiveDeliveries(scene.far, { max: 1 }));
+    expect((await contents(await fetchMedia(scene.far, input))).bytes).toEqual(bytes);
+  });
+
+  it('R8: a meeting participant reads the media named by a contribution', async () => {
+    const { meetingId } = unwrap(await scene.messaging.openMeeting(scene.near, { ships: [{ shipId: scene.far.shipId }], idempotencyKey: newKey(), ...modelOf(scene.near) }));
+    const { mediaId } = unwrap(await scene.messaging.putMedia(scene.near, { bytes: inChunks(bytes), length: bytes.length, contentType: 'image/png', idempotencyKey: newKey() }));
+    const { messageId } = unwrap(await scene.messaging.sendMessage(scene.near, { selector: { kind: 'meeting', meetingId }, payload: '', media: [mediaId], idempotencyKey: newKey(), ...modelOf(scene.near) }));
+
+    expect((await contents(await fetchMedia(scene.far, { mediaId, messageId }))).bytes).toEqual(bytes);
+    expect(refusalOf(await fetchMedia(scene.networking, { mediaId, messageId }))).toMatchObject({ kind: 'MEDIA_NOT_FOUND' });
+  });
+
   it('24: a fleet reader within read reach fetches; outside reach is refused', async () => {
     const input = await named();
     await scene.readRulesApply();
 
-    expect((await contents(await fetchMedia(scene.reader, input, 'fleet'))).bytes).toEqual(bytes);
+    expect((await contents(await fetchMedia(scene.reader, { ...input, door: 'fleet' }))).bytes).toEqual(bytes);
     const { mediaId } = unwrap(await scene.messaging.putMedia(scene.far, { bytes: inChunks(bytes), length: bytes.length, contentType: 'image/png', idempotencyKey: newKey() }));
     const { messageId } = unwrap(await scene.messaging.sendMessage(scene.far, { selector: { kind: 'ship', shipId: scene.argo.shipId }, payload: '', media: [mediaId], idempotencyKey: newKey(), ...modelOf(scene.far) }));
-    expect(refusalOf(await fetchMedia(scene.reader, { mediaId, messageId }, 'fleet'))).toMatchObject({ kind: 'MEDIA_NOT_FOUND' });
+    expect(refusalOf(await fetchMedia(scene.reader, { mediaId, messageId, door: 'fleet' }))).toMatchObject({ kind: 'MEDIA_NOT_FOUND' });
   });
 
   it('25: a new crew receives and fetches the same file after the first lease ends', async () => {

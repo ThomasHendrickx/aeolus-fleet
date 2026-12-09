@@ -1,0 +1,100 @@
+/** Fetch a stored file through the message that names it (decision 0076, R8). */
+import type { MediaId, MessageId } from '@aeolus-fleet/common';
+
+import { canReachShip, readsShip, type CheckReachTx, type ReadReach, type ReadReachOf } from '../registry/public.js';
+import { isShipCaller, type Caller } from '../shared/caller.js';
+import { refuse, type DomainError } from '../shared/errors.js';
+import { ok, type Result } from '../shared/result.js';
+import type { UnitOfWork } from '../shared/unit-of-work.js';
+import { objectOf, type MediaFile } from './media-file.js';
+import type { MediaByteStream, MediaStore } from './media-store.js';
+import type { MediaTransfer, MediaTransfers } from './media-transfers.js';
+import type { Message } from './message.js';
+import type { DeliveryRepository, MediaFileRepository, MeetingRepository, MessageRepository } from './ports.js';
+
+interface FetchMediaTx extends Omit<CheckReachTx, 'reachRefusals'> {
+  messages: Pick<MessageRepository, 'find'>;
+  deliveries: Pick<DeliveryRepository, 'findOfMessageReaching' | 'hasDeliveryInReadReach'>;
+  meetings: Pick<MeetingRepository, 'find'>;
+  mediaFiles: Pick<MediaFileRepository, 'findNamedStored'>;
+}
+
+export interface MediaToFetch {
+  messageId: MessageId;
+  mediaId: MediaId;
+}
+
+export interface FetchedMedia {
+  bytes: MediaByteStream;
+  length: number;
+  contentType: string;
+  /** Releases the transfer when its caller cannot consume the stream. */
+  close(): void;
+}
+
+type FetchRefusal = DomainError<'MEDIA_NOT_FOUND' | 'MEDIA_STORE_UNAVAILABLE' | 'MEDIA_LOST' | 'MEDIA_TRANSFERS_BUSY' | 'MEDIA_NOT_AVAILABLE'>;
+export type FetchMedia = (caller: Caller, input: MediaToFetch & { door?: 'ship' | 'fleet' }) => Promise<Result<FetchedMedia, FetchRefusal>>;
+
+function notFound() {
+  return refuse('MEDIA_NOT_FOUND', 'No media file of that message is available to this reader');
+}
+
+/** Checks the message's parties, not the media uploader's identity. */
+async function mayRead(tx: FetchMediaTx, read: { caller: Caller; message: Message; reach: ReadReach | undefined }): Promise<boolean> {
+  const { caller, message, reach } = read;
+  const { fleetId, id: messageId } = message;
+  if (reach !== undefined) {
+    if (readsShip(reach, message.senderShipId)) return true;
+    if (reach.kind === 'some') {
+      return tx.deliveries.hasDeliveryInReadReach(fleetId, { messageId, shipIds: [...reach.shipIds], types: [...reach.types] });
+    }
+    return false;
+  }
+  if (!isShipCaller(caller)) return false;
+  if (message.senderShipId === caller.shipId) return true;
+  if (await tx.deliveries.findOfMessageReaching(fleetId, { messageId, shipId: caller.shipId })) return true;
+  if (message.meetingId === null) return false;
+  const meeting = await tx.meetings.find(fleetId, message.meetingId);
+  if (meeting === undefined) return false;
+  if (meeting.participants.some((participant) => participant.shipId === caller.shipId)) return true;
+  return caller.kind === 'person' && canReachShip(tx, { fleetId, senderShipId: meeting.ownerShipId, recipientShipId: caller.shipId });
+}
+
+async function* transferring(bytes: MediaByteStream, transfer: MediaTransfer): AsyncGenerator<Uint8Array> {
+  try {
+    yield* bytes;
+  } finally {
+    transfer.end();
+  }
+}
+
+/** Authorizes with the existing message read, then reads the store outside the transaction. */
+export function createFetchMedia(deps: { uow: UnitOfWork<FetchMediaTx>; readReach: ReadReachOf; store: MediaStore | undefined; transfers: MediaTransfers }): FetchMedia {
+  return async (caller, input) => {
+    const reach = input.door === 'fleet' ? await deps.readReach(caller) : undefined;
+    const found = await deps.uow.run(async (tx): Promise<Result<MediaFile, FetchRefusal>> => {
+      const message = await tx.messages.find(caller.fleetId, input.messageId);
+      if (message === undefined || !(await mayRead(tx, { caller, message, reach }))) return notFound();
+      const file = await tx.mediaFiles.findNamedStored(caller.fleetId, input);
+      return file === undefined ? notFound() : ok(file);
+    });
+    if (!found.isOk) return found;
+    if (deps.store === undefined) return refuse('MEDIA_NOT_AVAILABLE', 'This server has no media store');
+    const transfer = deps.transfers.start();
+    if (transfer === undefined) return refuse('MEDIA_TRANSFERS_BUSY', 'The server carries as many media transfers as it takes at once; fetch it again');
+    const file = found.value;
+    let isStreaming = false;
+    try {
+      const read = await deps.store.read(objectOf(file));
+      if (!read.isOk) {
+        return read.error.kind === 'mediaObjectMissing'
+          ? refuse('MEDIA_LOST', 'The media store no longer holds this file')
+          : refuse('MEDIA_STORE_UNAVAILABLE', 'The media store did not answer; fetch it again');
+      }
+      isStreaming = true;
+      return ok({ bytes: transferring(read.value, transfer), length: file.bytes, contentType: file.contentType, close: () => { transfer.end(); } });
+    } finally {
+      if (!isStreaming) transfer.end();
+    }
+  };
+}

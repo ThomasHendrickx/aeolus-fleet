@@ -1,3 +1,4 @@
+import { createFetchMedia } from '../../src/domain/messaging/fetch-media.js';
 import { createAcknowledgeMeetingUpTo } from '../../src/domain/messaging/acknowledge-meeting-up-to.js';
 import { createCloseCall } from '../../src/domain/messaging/close-call.js';
 import { createOpenCall } from '../../src/domain/messaging/open-call.js';
@@ -438,11 +439,13 @@ export function putMediaCarrying(core: InMemoryCore, transfersAtOnce: number): P
 export function messagingUseCases(core: InMemoryCore) {
   const deps = { uow: core.uow, clock: core.clock, ids: core.ids };
   const { sealing } = core;
+  const transfers = mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE);
   const dismissDelivery = createDismissDelivery({ ...deps, readReach: readReachOf(core) });
   const resendDelivery = createResendDelivery({ ...deps, hasher: core.hasher, readReach: readReachOf(core), sealing });
   return {
     sendMessage: createSendMessage({ ...deps, hasher: core.hasher, sealing }),
-    putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) }),
+    putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues, transfers }),
+    fetchMedia: createFetchMedia({ uow: core.uow, readReach: readReachOf(core), store: core.mediaStore.store, transfers }),
     sendFormattedMessage: createSendFormattedMessage({ ...deps, hasher: core.hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ ...deps, vault: core.keyVault.vault, sealer: sealing.sealer, recoveryKeys: core.recoveryKeys, sealings: core.sealings, featureFlags: core.featureFlagReads }),
     changeCompanyKey: createChangeCompanyKey({ ...deps, vault: core.keyVault.vault, sealer: sealing.sealer, sealings: core.sealings, featureFlags: core.featureFlagReads }),

@@ -257,6 +257,8 @@ describe('the ship calls at /api/v1', () => {
       '/fleet/checkManage',
       '/fleet/limits',
       '/ship/putMedia',
+      '/ship/media',
+      '/fleet/media',
       '/ship/wakeups',
       '/fleet/events',
     ]);

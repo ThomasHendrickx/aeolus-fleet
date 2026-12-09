@@ -1,3 +1,4 @@
+import { createFetchMedia, type FetchMedia } from './domain/messaging/fetch-media.js';
 import { createAcknowledgeMeetingUpTo, type AcknowledgeMeetingUpTo } from './domain/messaging/acknowledge-meeting-up-to.js';
 import { createCloseCall, type CloseCall } from './domain/messaging/close-call.js';
 import { createOpenCall, type OpenCall } from './domain/messaging/open-call.js';
@@ -335,6 +336,7 @@ export interface UseCases {
   deregister: Deregister;
   sendMessage: SendMessage;
   putMedia: PutMedia;
+  fetchMedia: FetchMedia;
   removeUnusedMedia: RemoveUnusedMedia;
   sendFormattedMessage: SendFormattedMessage;
   turnOnSealing: TurnOnSealing;
@@ -489,6 +491,7 @@ export function createUseCases(options: {
   const ids = options.ids ?? createIdGenerator();
   const uow = createPrismaUnitOfWork(prisma, clock);
   const readReach = createReadReachOf({ uow });
+  const transfers = mediaTransfers(options.mediaTransfersAtOnce ?? DEFAULT_MEDIA_TRANSFERS_AT_ONCE);
   const scopeCatalogue = { scopeNamespaces: createPrismaScopeNamespaceRepository(prisma), definedScopes: createPrismaDefinedScopeRepository(prisma) };
   const scopesOf = effectiveScopes.bind(undefined, scopeCatalogue);
   const shipReads = { listing: createPrismaFleetListing(prisma), readReach, scopesOf };
@@ -632,7 +635,8 @@ export function createUseCases(options: {
     deregister: createDeregister({ uow, clock, ids }),
     sendMessage: createSendMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     removeUnusedMedia: createRemoveUnusedMedia({ uow, clock, ids, store: options.mediaStore, mediaFiles: createPrismaMediaFileRepository(prisma) }),
-    putMedia: createPutMedia({ uow, clock, ids, store: options.mediaStore, checkValues: sha256MediaCheckValues, transfers: mediaTransfers(options.mediaTransfersAtOnce ?? DEFAULT_MEDIA_TRANSFERS_AT_ONCE) }),
+    fetchMedia: createFetchMedia({ uow, readReach, store: options.mediaStore, transfers }),
+    putMedia: createPutMedia({ uow, clock, ids, store: options.mediaStore, checkValues: sha256MediaCheckValues, transfers }),
     sendFormattedMessage: createSendFormattedMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ uow, clock, ids, vault: keyVault, sealer: aesGcmPayloadSealer, recoveryKeys: ageRecoveryKeys, sealings, featureFlags }),
     changeCompanyKey: createChangeCompanyKey({ uow, clock, ids, vault: keyVault, sealer: aesGcmPayloadSealer, sealings, featureFlags }),
