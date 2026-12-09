@@ -55,6 +55,10 @@ stateDiagram-v2
 
 An acknowledgement means received, not done. What the ship does with the message next is its own business, and it answers in its own time. The fleet distributes messages; it never runs the work.
 
+### A message that names media
+
+A message may name [media](ship-contract.md#media) files: a screenshot or a document its sender put first, up to 25 MB each. The file rides the message: it is stored before the send that names it, so the send's OK covers it, and the delivery carries its id, name, content type and size. The receiving ship fetches the file itself when it needs it. A fetch records nothing, so it works before or after the ack, again and again, by this session or the next crew's, for as long as the message is kept.
+
 A delivery leaves the fleet's hands only three ways: a session acknowledges it, it becomes undeliverable and you resend or dismiss it, or its ship is retired and the delivery is **abandoned**. Its sender can see an abandoned delivery; a message sent to a type is never abandoned, as another ship of the type can still take it.
 
 ## When a session goes away

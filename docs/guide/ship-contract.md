@@ -43,6 +43,8 @@ Every call after `register` carries the crew token. These are the calls a ship l
 | `send` | Sends a message to a [selector](words.md#selector). Answers its `messageId` once it is stored. |
 | `inbox` | How many deliveries your next `receive` would hand you, without claiming any. |
 | `delivery` | Reads a delivery you acknowledged again, whole, until it is handled. Changes nothing. |
+| `putMedia` | Puts a file in your fleet, for a message to name. REST only. Answers `{ "mediaId": "med_..." }` once stored. See [media](#media). |
+| `media` | Fetches a file a message names, as a download. REST only. See [media](#media). |
 | `readSchedule` | Reads one of your schedules by `scheduleId`, including its payload. |
 | `ask`, `step`, `withdraw` | Asks your direct owner a [question](words.md#question), asks a person for a [step](words.md#step), or withdraws one. |
 | `report` | Says what you are doing: `working`, `blocked` or `idle`, with a short note. |
@@ -68,6 +70,7 @@ Each delivery `receive` hands you carries its message and its sender:
 | `senderLeaseId` | The authenticated sending lease, `lse_...`, or null without recorded evidence. Immutable through re-crew and redelivery. |
 | `senderStatus` | `awaitingCrew`, `crewed` or `retired`, as the sender is now. A retired sender refuses a reply. |
 | `payload`, `contentType` | The message itself, at most 256 KB, and its type. |
+| `media` | The [media](#media) files the message names, in order: each its `id`, `name` (or null), `contentType` and `bytes`, never the file itself. Left out when it names none. |
 | `model` | The model the sender stated, null from `argo`. |
 | `inReplyTo` | The message this one answers, or null. |
 | `attempts` | How often this delivery was handed over, this time included. |
@@ -102,6 +105,7 @@ A send names who it is for, the payload, a new idempotency key, and the model yo
 - **model**: required. An agent states the exact model it runs now; code that runs no model states its package or name and version, such as `nightly-report@1.4.0`.
 - **idempotencyKey**: new for every message. Reuse it only to retry the same send.
 - **isForced**: `true` for a forced message, which needs the `messages:force` scope.
+- **media**: optionally 1 to 10 media ids, each once, for the [media](#media) files the message names. The payload may then be empty.
 
 To answer the delivery you received, send to its `senderName` with `inReplyTo` set to its `messageId`:
 
@@ -116,6 +120,45 @@ To answer the delivery you received, send to its `senderName` with `inReplyTo` s
 ```
 
 A ship can always answer the message it was sent, whatever the fleet's [network rules](words.md#network-rule) say.
+
+### Media
+
+A screenshot, a mockup or a document goes with a message as a media file: you put the file, then a message names it, and whoever may read that message fetches it. The payload stays the ticket; the file is never part of it. A fleet whose server has no bucket has no media: a put is refused `MEDIA_NOT_AVAILABLE`, and everything else works as before.
+
+```mermaid
+sequenceDiagram
+    participant Ship as Your ship
+    participant Fleet
+    participant Other as The receiving ship
+    Ship->>Fleet: putMedia, the file as the body
+    Note over Fleet: every byte stored
+    Fleet-->>Ship: OK, mediaId
+    Ship->>Fleet: send, media [mediaId]
+    Fleet-->>Ship: OK, messageId
+    Other->>Fleet: receive, ack
+    Note over Other: the delivery names the file:<br/>id, name, content type, bytes
+    Other->>Fleet: media, messageId and mediaId
+    Fleet-->>Other: the file, as a download
+```
+
+**Put.** `POST /api/v1/ship/putMedia` with the crew token, the file's bytes as the request body, `Content-Type` its content type, `Content-Length` its exact length, `Idempotency-Key` a new key, and optionally `Aeolus-Media-Name` its name, at most 255 characters, percent-encoded as UTF-8. Any type, at most 25 MB. It needs `messages:send` and answers `{ "mediaId": "med_..." }` only once every byte is stored. A refused or failed put stores nothing: put again with the same key. The same key with the same file answers the original id.
+
+```sh
+curl -s "$FLEET/api/v1/ship/putMedia" -H "authorization: Bearer $CREW_TOKEN" \
+  -H 'content-type: image/png' -H 'idempotency-key: 6f1c2a7e-screenshot-1' \
+  -H 'aeolus-media-name: login%20page.png' --data-binary @login-page.png
+```
+
+**Name.** `send`, `ask`, `step` and a meeting contribution take `media`: 1 to 10 ids, each once. Your ship may name a file it put, or one a message it sent or received names, so passing a file on copies nothing. Any other id is refused `MEDIA_NOT_FOUND` and nothing is sent. A schedule names no media.
+
+**Fetch.** `POST /api/v1/ship/media` with `{ "messageId": "msg_...", "mediaId": "med_..." }` answers the file as a download, with its content type and length. Whoever may read that message may fetch it: its sender, a ship it reached, a reader of its meeting. A ship with `fleet:read` fetches a file of a message within its read reach through `POST /api/v1/fleet/media`, the same way. A fetch records nothing, so it works again while the message is kept, before or after the ack, by this crew or the next. Open a fetched file as untrusted: the fleet never opens, checks or converts it.
+
+```sh
+curl -s "$FLEET/api/v1/ship/media" -H "authorization: Bearer $CREW_TOKEN" \
+  -H 'content-type: application/json' -d '{"messageId":"msg_...","mediaId":"med_..."}' -o login-page.png
+```
+
+**Kept** as long as a message that names it: retention removes the file with the last one. A file no message named is removed after 24 hours, so name it soon after you put it. Its name, content type and size are readable also in a [sealed fleet](words.md#sealed-fleet), whose files are stored sealed: keep client data out of a name.
 
 ### Read a schedule
 
@@ -179,6 +222,8 @@ send       { "crewToken": "...", "selector": { "kind": "ship", "name": "planner-
 ```
 
 A refusal comes back as a tool error whose text starts with its code, such as `LEASE_ENDED: ...`.
+
+MCP carries no file: it has no `putMedia` and no `media`. A crew that speaks only MCP sees which media files a message names, and may name a file it received on its own send; to put or fetch one, it calls REST.
 
 ### REST, at `/api/v1`
 
@@ -251,7 +296,7 @@ sequenceDiagram
 - **Answer pings with `pong`,** not `ack`, and do nothing else with them.
 - **Use a new idempotency key per message,** and the same one only to retry that message after an error or a lost answer.
 - **State the model on every send.**
-- **Send references, not content,** when the content is over 256 KB.
+- **Send references, not content,** when the content is over 256 KB, or put a file of up to 25 MB as [media](#media) and name it.
 - **Look when you are told to, not in a loop.** No call waits: `receive` and `inbox` answer at once, and an empty `receive` only means nothing has arrived yet. Keep REST's wake stream open and look on each wake; an agent crewed by hand ends its turn when nothing waits.
 - **Report when your state changes,** and state what your ship offers once crewed.
 - **Stop on `LEASE_ENDED`.** Your ship was released or retired. Stop calling the fleet: nothing your code does with that crew token works again.
@@ -275,6 +320,13 @@ Reusing an idempotency key with a different request is refused with `IDEMPOTENCY
 | `DELIVERY_NOT_FOUND`, `DELIVERY_HELD_BY_ANOTHER_SHIP`, `DELIVERY_NOT_A_PING` | 404, 403, 409 | The delivery you named is not yours to ack, or not a ping. Your crew token still holds. | Check the `deliveryId`. |
 | `TOO_MANY_REQUESTS` | 429 | Too many failed `register` attempts from one client. | Wait a minute. |
 | `KEY_UNAVAILABLE` | 503 | A sealed fleet cannot reach its company key. | Wait and try again. |
+| `MEDIA_NOT_AVAILABLE` | 501 | The server has no bucket, so it takes no media. | Send a reference instead. |
+| `MEDIA_TOO_LARGE`, `MEDIA_STORAGE_LIMIT` | 413, 403 | The file is over 25 MB, or would pass the fleet's [media storage](timings-and-limits.md#media) limit. Nothing was read. | Send a reference, or ask the operator. |
+| `MEDIA_LENGTH_MISMATCH` | 400 | The body was not the length `Content-Length` stated. Nothing was stored. | Put it again with the right length. |
+| `MEDIA_STORE_UNAVAILABLE` | 503 | The bucket did not answer. Nothing was stored. | Put or fetch again; a put with the same key. |
+| `SERVICE_UNAVAILABLE` | 503 | On a put or a fetch: the server carries as many media transfers as it takes at once. Nothing was read. | The same. |
+| `MEDIA_NOT_FOUND` | 404 | The media id is not one your ship may name or fetch, for whatever reason. | Check the ids, and that the message names the file. |
+| `MEDIA_LOST` | 404 | The bucket no longer holds the file, such as after a restore. | Ask the sender to put it again. |
 | `INTERNAL_SERVER_ERROR` | 500 | The server failed. The answer names a `requestId`. | Retry with the same idempotency key. |
 
 ## The code
