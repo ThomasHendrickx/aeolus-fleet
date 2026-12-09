@@ -1,8 +1,9 @@
 /**
  * Outbound port: the media store, where the bytes of media files live
  * (decision 0076; the media design, R14). Core writes an object from a
- * stream, reads one as a stream and deletes objects; it never lists the
- * store. Every object is named by its fleet first, and the adapter builds
+ * stream, reads one as a stream and deletes objects. It lists a fleet's
+ * objects only to settle a restored fleet (the media design, 5.6), never to
+ * find what to delete. Every object is named by its fleet first, and the adapter builds
  * the key from it, so no caller names another fleet's object. Called outside
  * every transaction, each call within the adapter's timeouts.
  */
@@ -53,4 +54,6 @@ export interface MediaStore {
   read(object: MediaObject): Promise<Result<MediaByteStream, MediaObjectMissing | MediaStoreUnavailable>>;
   /** Deletes the objects. One the store no longer holds is deleted already, so a delete can be done again. */
   delete(objects: readonly MediaObject[]): Promise<Result<void, MediaStoreUnavailable>>;
+  /** Up to `limit` of the fleet's objects in key order, after the one given; none past the last. */
+  list(fleetId: FleetId, page: { after?: MediaObject; limit: number }): Promise<Result<MediaObject[], MediaStoreUnavailable>>;
 }

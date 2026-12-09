@@ -6,6 +6,7 @@ import type { DataKeyAge, FleetSealing, KeyAvailability, StoredDataKey } from '.
 import type { CompanyKeyReference, WrappedDataKey } from './key-vault.js';
 import type { RecoveryKey } from './recovery-key.js';
 import type { MediaFile } from './media-file.js';
+import type { MediaObject } from './media-store.js';
 import type { Meeting } from './meeting.js';
 import type { ListedMeeting } from './meeting-list.js';
 import type { Delivery, Message } from './message.js';
@@ -558,14 +559,22 @@ export interface MediaFileRepository {
   removeInProgress(fleetId: FleetId, mediaId: MediaId): Promise<void>;
   /** The media file, held until the unit of work ends; none once its row is gone. */
   findForUpdate(fleetId: FleetId, mediaId: MediaId): Promise<MediaFile | undefined>;
-  /** The fleets, across the installation, holding a put in progress started before the time, or a media file marked removed: the ones the pass has work in (R11, R12). */
-  fleetsWithMediaToRemove(startedBefore: Date): Promise<FleetId[]>;
+  /** The fleets, across the installation, holding a put in progress started before `startedBefore`, a stored media file no message named stored before `storedBefore`, or a media file marked removed: the ones the pass has work in (R11, R12). */
+  fleetsWithMediaToRemove(cutoffs: { startedBefore: Date; storedBefore: Date }): Promise<FleetId[]>;
   /** Up to `limit` of the fleet's puts in progress started before the time, each held until the unit of work ends; one another unit of work holds is skipped, not waited for. */
   takePutsInProgress(fleetId: FleetId, take: { startedBefore: Date; limit: number }): Promise<MediaFile[]>;
   /** Up to `limit` of the fleet's media files marked removed, whose objects may still be in the store. */
   findRemoved(fleetId: FleetId, limit: number): Promise<MediaFile[]>;
   /** Deletes the rows of media files marked removed, once the store holds none of their objects. */
   deleteRemoved(fleetId: FleetId, mediaIds: readonly MediaId[]): Promise<void>;
+  /** Up to `limit` of the fleet's stored media files no message named, stored before the time, oldest first, each held until the unit of work ends; a file another unit of work holds is skipped (R11). */
+  takeUnnamed(fleetId: FleetId, take: { storedBefore: Date; limit: number }): Promise<MediaFile[]>;
+  /** Up to `limit` of a deleted fleet's media files, in whatever state, with their names gone (R13). */
+  findOfFleet(fleetId: FleetId, limit: number): Promise<MediaFile[]>;
+  /** Deletes a deleted fleet's media files and any name of them, once the store holds none of their objects (R13). */
+  deleteOfFleet(fleetId: FleetId, mediaIds: readonly MediaId[]): Promise<void>;
+  /** Of the fleet's objects, the ones a media file's row names by its id and its object's number (the media design, 5.6). */
+  withRows(fleetId: FleetId, objects: readonly MediaObject[]): Promise<MediaObject[]>;
   /**
    * Of the media ids, the ones of the fleet's stored media files the ship may
    * name: one it put, or one a message it sent or a delivery reached it with

@@ -55,7 +55,7 @@ afterAll(async () => {
   await localStack.stop();
 });
 
-async function crewed(name: string, type: string, of: ShipCaller = argo): Promise<Crew> {
+async function crewed({ name, type }: { name: string; type: string }, of: ShipCaller = argo): Promise<Crew> {
   const { shipId, secret } = unwrap(await core.useCases.commissionShip(of, { name, type, idempotencyKey: newKey() }));
   const { crewToken } = unwrap(await core.useCases.claimShip({ shipId, secret: secretOf(secret), location: { kind: 'CLOUD' }, harness: 'claude-code' }));
   return unwrap(await core.useCases.authenticate.byCrewToken(crewToken));
@@ -69,8 +69,8 @@ beforeEach(async () => {
   store = createS3MediaStore({ bucket, region: REGION, endpoint: relay.endpoint, credentials: CREDENTIALS });
   core = await createPostgresCore({ mediaStore: store });
   argo = operatorCaller(unwrap(await withOperatorLogin(core.prisma, core.useCases.initialiseFleet({ name: 'home fleet' }))));
-  scout = await crewed('scout', 'reviewer');
-  planner = await crewed('planner', 'planner');
+  scout = await crewed({ name: 'scout', type: 'reviewer' });
+  planner = await crewed({ name: 'planner', type: 'planner' });
 });
 
 afterEach(async () => {
@@ -82,7 +82,7 @@ async function keysInBucket(): Promise<string[]> {
   return (listed.Contents ?? []).map((object) => object.Key ?? '').sort();
 }
 
-async function aStoredFile(bytes: number, seed = 1, by: ShipCaller = scout): Promise<MediaId> {
+async function aStoredFile(bytes: number, { seed = 1, by = scout }: { seed?: number; by?: ShipCaller } = {}): Promise<MediaId> {
   const content = someBytes(bytes, seed);
   return unwrap(await core.useCases.putMedia(by, { bytes: inChunks(content), contentType: 'image/png', length: bytes, name: 'board.png', idempotencyKey: newKey() })).mediaId;
 }
@@ -164,7 +164,7 @@ describe('removal with the last message that names a file (decision 0076, R10)',
     expect(await keysInBucket()).toEqual([]);
     expect(await usage()).toEqual([{ files: 0, bytes: 0 }]);
     const pruned = await core.prisma.event.findMany({ where: { fleetId: argo.fleetId, type: 'HistoryPruned' }, select: { details: true } });
-    expect(pruned).toEqual([{ details: expect.objectContaining({ messages: 1, mediaFiles: 1, mediaBytes: 400 * KB }) }]);
+    expect(pruned.map((event) => event.details)).toMatchObject([{ messages: 1, mediaFiles: 1, mediaBytes: 400 * KB }]);
   });
 
   it("keeps a file a kept message also names, and both the kept message's readers fetch it (scenario 29)", async () => {
@@ -226,7 +226,7 @@ describe('removal with the last message that names a file (decision 0076, R10)',
 describe('removal of what no message named (decision 0076, R11 and R12)', () => {
   it('removes a media file no message named for 24 hours, in a fleet with no retention, with MediaRemoved and its object gone (scenario 31)', async () => {
     await aStoredFile(400 * KB);
-    const named = await aStoredFile(10, 2);
+    const named = await aStoredFile(10, { seed: 2 });
     unwrap(await sendNaming([named]));
 
     core.clock.advance(DAY_MS);
@@ -314,7 +314,7 @@ describe('removal of what no message named (decision 0076, R11 and R12)', () => 
   });
 
   it('takes the stored files no message named through their index, among many named ones', async () => {
-    const named = await aStoredFile(10, 1);
+    const named = await aStoredFile(10, { seed: 1 });
     unwrap(await sendNaming([named]));
     await core.prisma.mediaFile.createMany({
       data: Array.from({ length: 2000 }, (_, index) => ({
@@ -332,7 +332,7 @@ describe('removal of what no message named (decision 0076, R11 and R12)', () => 
         firstNamedAt: core.clock.now(),
       })),
     });
-    await aStoredFile(10, 2);
+    await aStoredFile(10, { seed: 2 });
     await core.prisma.$executeRaw`ANALYZE media_files`;
     core.clock.advance(DAY_MS + 1);
 
@@ -351,10 +351,10 @@ describe('a deleted fleet (decision 0076, R13)', () => {
     // Given a second fleet with media, named and not, and the home fleet's own file.
     const { fleetId: doomed, operatorShipId } = unwrap(await core.useCases.createFleet({ requestId: newKey(), name: 'away fleet', operatorEmail: 'away@example.com' }));
     const awayArgo: ShipCaller = { shipId: operatorShipId, fleetId: doomed, kind: 'operator', scopes: [...SCOPES] };
-    const away = await crewed('away', 'reviewer', awayArgo);
-    const kept = await aStoredFile(10, 9);
+    const away = await crewed({ name: 'away', type: 'reviewer' }, awayArgo);
+    const kept = await aStoredFile(10, { seed: 9 });
     for (const seed of [1, 2, 3]) {
-      const mediaId = await aStoredFile(10, seed, away);
+      const mediaId = await aStoredFile(10, { seed, by: away });
       if (seed === 1) {
         unwrap(await core.useCases.sendMessage(away, { selector: { kind: 'ship', name: 'argo' }, payload: '', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
       }
@@ -374,8 +374,8 @@ describe('a deleted fleet (decision 0076, R13)', () => {
 
   it("reads and deletes its media files a batch at a time through the fleet's index", async () => {
     const { fleetId: doomed, operatorShipId } = unwrap(await core.useCases.createFleet({ requestId: newKey(), name: 'away fleet', operatorEmail: 'away@example.com' }));
-    const away = await crewed('away', 'reviewer', { shipId: operatorShipId, fleetId: doomed, kind: 'operator', scopes: [...SCOPES] });
-    await aStoredFile(10, 1, away);
+    const away = await crewed({ name: 'away', type: 'reviewer' }, { shipId: operatorShipId, fleetId: doomed, kind: 'operator', scopes: [...SCOPES] });
+    await aStoredFile(10, { seed: 1, by: away });
     unwrap(await core.useCases.deleteFleet({ requestId: newKey(), fleetId: doomed }));
 
     const statements = await statementsOf(async (client) => {
@@ -395,8 +395,8 @@ describe('a deleted fleet (decision 0076, R13)', () => {
 describe('the settling of a restored fleet (decision 0076; the media design, 5.6)', () => {
   it('deletes the objects of media put after the backup, which no row names, and keeps every object a row names, reading the rows through their index', async () => {
     // Given a file the restored database holds, and one put after the backup whose row the restore took.
-    const kept = await aStoredFile(10, 1);
-    const putAfter = await aStoredFile(10, 2);
+    const kept = await aStoredFile(10, { seed: 1 });
+    const putAfter = await aStoredFile(10, { seed: 2 });
     await core.prisma.mediaFile.delete({ where: { fleetId_id: { fleetId: argo.fleetId, id: putAfter } } });
 
     // When fleet:restored settles the fleet.

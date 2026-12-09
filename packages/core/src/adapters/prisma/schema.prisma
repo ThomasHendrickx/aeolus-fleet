@@ -995,6 +995,8 @@ model MediaFile {
   @@index([fleetId, shipId, idempotencyKey])
   /// What the maintenance pass removes: puts in progress by when they started, and media files marked removed.
   @@index([fleetId, startedAt], map: "media_files_unfinished_idx", where: raw("(state <> 'stored'::media_file_state)"))
+  /// What the maintenance pass removes after 24 hours: stored files no message named, by when they were stored.
+  @@index([fleetId, storedAt], map: "media_files_unnamed_idx", where: raw("((state = 'stored'::media_file_state) AND (first_named_at IS NULL))"))
   @@map("media_files")
 }
 

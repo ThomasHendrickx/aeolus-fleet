@@ -1,17 +1,18 @@
 /**
  * The media store on S3-compatible object storage (decision 0076; the media
  * design, R14): `PutObject`, `GetObject` and `DeleteObject` in the
- * installation's one bucket, with the bucket's own keys. An object's key is
- * its fleet id, then its media id, then its number. It asks only what every
- * S3-compatible store answers: no checksum the store must know, no upload in
- * parts, no delete of many objects in one call, and no listing. The store's
+ * installation's one bucket, with the bucket's own keys, and
+ * `ListObjectsV2` under one fleet's prefix to settle a restored fleet (5.6).
+ * An object's key is its fleet id, then its media id, then its number. It
+ * asks only what every S3-compatible store answers: no checksum the store
+ * must know, no upload in parts and no delete of many objects in one call. The store's
  * refusals and silences are answers, never thrown: each is
  * `mediaStoreUnavailable`.
  */
 import { Readable } from 'node:stream';
 
-import type { FleetId } from '@aeolus-fleet/common';
-import { DeleteObjectCommand, GetObjectCommand, NoSuchKey, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { idSchema, type FleetId } from '@aeolus-fleet/common';
+import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, NoSuchKey, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
 import type { MediaByteStream, MediaObject, MediaObjectContent, MediaStore, MediaStoreUnavailable } from '../../domain/messaging/media-store.js';
 import { err, ok, type Result } from '../../domain/shared/result.js';
@@ -50,7 +51,7 @@ export interface S3MediaStoreSettings {
 
 /** A call the store refused or left unanswered: which call, for which fleet, and the store's own name for the error. Never a key, a name or a byte of a file. */
 export interface MediaStoreLog {
-  warn(fields: { mediaStoreCall: 'write' | 'read' | 'delete'; fleetId: FleetId; mediaStoreError: string }, message: string): void;
+  warn(fields: { mediaStoreCall: 'write' | 'read' | 'delete' | 'list'; fleetId: FleetId; mediaStoreError: string }, message: string): void;
 }
 
 const UNAVAILABLE_MESSAGE = 'the media store refused the call or did not answer it: the call is answered MEDIA_STORE_UNAVAILABLE';
@@ -71,6 +72,14 @@ function errorName(error: unknown): string {
 
 function keyOf({ fleetId, mediaId, number }: MediaObject): string {
   return `${fleetId}/${mediaId}/${String(number)}`;
+}
+
+/** The object a key of the fleet names: its media id and its number after the fleet's prefix. None for a key core never writes. */
+function objectOfKey(fleetId: FleetId, key: string): MediaObject | undefined {
+  const [mediaId, number, ...rest] = key.slice(fleetId.length + 1).split('/');
+  const media = idSchema('media').safeParse(mediaId);
+  const parsed = Number(number);
+  return media.success && rest.length === 0 && Number.isInteger(parsed) && parsed >= 1 ? { fleetId, mediaId: media.data, number: parsed } : undefined;
 }
 
 function unavailable(): Result<never, MediaStoreUnavailable> {
@@ -166,7 +175,7 @@ export function createS3MediaStore(settings: S3MediaStoreSettings): MediaStore {
     }
   };
 
-  const told = (mediaStoreCall: 'write' | 'read' | 'delete', at: { fleetId: FleetId; error: unknown }): void => {
+  const told = (mediaStoreCall: 'write' | 'read' | 'delete' | 'list', at: { fleetId: FleetId; error: unknown }): void => {
     settings.log?.warn({ mediaStoreCall, fleetId: at.fleetId, mediaStoreError: errorName(at.error) }, UNAVAILABLE_MESSAGE);
   };
 
@@ -239,6 +248,22 @@ export function createS3MediaStore(settings: S3MediaStoreSettings): MediaStore {
         return unavailable();
       }
       return ok(undefined);
+    },
+
+    list: async (fleetId, { after, limit }) => {
+      try {
+        const answer = await answered((abortSignal) =>
+          s3.send(new ListObjectsV2Command({ Bucket: settings.bucket, Prefix: `${fleetId}/`, MaxKeys: limit, ...(after === undefined ? {} : { StartAfter: keyOf(after) }) }), { abortSignal }),
+        );
+        const objects = (answer.Contents ?? []).flatMap((listed) => {
+          const object = listed.Key === undefined ? undefined : objectOfKey(fleetId, listed.Key);
+          return object === undefined ? [] : [object];
+        });
+        return ok(objects);
+      } catch (error) {
+        told('list', { fleetId, error });
+        return unavailable();
+      }
     },
   };
 }

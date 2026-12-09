@@ -1,6 +1,7 @@
 import { ConfigError, loadConfig } from '../../config.js';
 import { createUseCases, type UseCases } from '../../wiring.js';
 import { createPrismaClient } from '../prisma/client.js';
+import { createS3MediaStore } from '../s3/s3-media-store.js';
 import { isCoreConnected } from '../prisma/core-connections.js';
 import { describeFailure } from '../prisma/failure-log.js';
 import { migrateDatabase, MigrationError } from '../prisma/migrate.js';
@@ -37,7 +38,12 @@ export function runCommand(
     try {
       return await command({
         args,
-        useCases: createUseCases({ prisma, hasInstallation: config.installationToken !== undefined }),
+        useCases: createUseCases({
+          prisma,
+          hasInstallation: config.installationToken !== undefined,
+          // fleet:restored settles each fleet's media in the store the server uses (the media design, 5.6).
+          ...(config.mediaStore === undefined ? {} : { mediaStore: createS3MediaStore(config.mediaStore) }),
+        }),
         consoleOrigin: config.consoleOrigin,
         isCoreConnected: () => isCoreConnected(prisma),
         migrateDatabase: () => migrateDatabase(config.databaseUrl),

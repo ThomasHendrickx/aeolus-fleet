@@ -167,7 +167,7 @@ describe('the removal of media files no message named (decision 0076, R11 and R1
 
     const sent = await messagingUseCases(core).sendMessage(scout, { selector: { kind: 'ship', shipId: keeperId }, payload: '', media: [mediaId], idempotencyKey: newKey(), ...modelOf(scout) });
 
-    expect(refusalOf(sent)).toMatchObject({ code: 'MEDIA_NOT_FOUND' });
+    expect(refusalOf(sent).kind).toBe('MEDIA_NOT_FOUND');
     expect(core.state.messages).toHaveLength(messages);
     expect(core.state.messageMedia).toEqual([]);
   });

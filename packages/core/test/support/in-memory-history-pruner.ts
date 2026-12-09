@@ -234,6 +234,22 @@ export function createInMemoryHistoryPruner(state: InMemoryState): HistoryPruner
       const overdueDeliveries = goes(state.overdueDeliveries, (row) => row.fleetId === fleetId && deliveryIds.includes(row.deliveryId));
       goes(state.deliveryReads, (row) => row.fleetId === fleetId && deliveryIds.includes(row.deliveryId));
       const deliveries = goes(state.deliveries, (delivery) => delivery.fleetId === fleetId && deliveryIds.includes(delivery.id));
+      // A pruned message's names go with it, and each file they named that no kept message names is marked removed, off the usage (decision 0076, R10).
+      const named = state.messageMedia.filter((name) => name.fleetId === fleetId && set.messageIds.includes(name.messageId)).map((name) => name.mediaId);
+      goes(state.messageMedia, (name) => name.fleetId === fleetId && set.messageIds.includes(name.messageId));
+      const unnamed = state.mediaFiles.filter(
+        (file) => file.fleetId === fleetId && file.state === 'stored' && named.includes(file.id) && !state.messageMedia.some((name) => name.fleetId === fleetId && name.mediaId === file.id),
+      );
+      for (const file of unnamed) {
+        file.state = 'removed';
+      }
+      const mediaFiles = unnamed.length;
+      const mediaBytes = unnamed.reduce((sum, file) => sum + file.bytes, 0);
+      const usage = state.mediaUsage.find((row) => row.fleetId === fleetId);
+      if (usage !== undefined) {
+        usage.files -= mediaFiles;
+        usage.bytes -= mediaBytes;
+      }
       const messages = goes(state.messages, (message) => message.fleetId === fleetId && set.messageIds.includes(message.id));
       const isGoingSession = (row: { fleetId: FleetId; signIn: ConsoleSignIn }) => {
         const sessionId = sessionOf(row.signIn);
@@ -273,6 +289,8 @@ export function createInMemoryHistoryPruner(state: InMemoryState): HistoryPruner
         signInTickets,
         reachRefusals,
         ships,
+        mediaFiles,
+        mediaBytes,
       });
     },
     keepFrom: (fleetId, at) => {

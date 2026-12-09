@@ -757,7 +757,7 @@ describe('a send that names media on Postgres (decision 0076, R6, scenarios 11 a
     }
   });
 
-  it("let a pruned message's names go with it by its key, the media file staying", async () => {
+  it("let a pruned message's names go with it by its key, and mark the media file only it named removed (R10)", async () => {
     const author = await crewed('author', 'reviewer');
     const { mediaId } = unwrap(await core.useCases.putMedia(author, aPut(someBytes(10))));
     const { messageId } = unwrap(await core.useCases.sendMessage(author, { selector: { kind: 'ship', name: 'argo' }, payload: '', model: MODEL, idempotencyKey: newKey(), media: [mediaId] }));
@@ -788,8 +788,8 @@ describe('a send that names media on Postgres (decision 0076, R6, scenarios 11 a
     }
 
     expect(await names()).toEqual([]);
-    expect(await core.prisma.mediaFile.count({ where: { id: mediaId, state: 'stored' } })).toBe(1);
-    expect(statements).toHaveLength(1);
+    expect(await core.prisma.mediaFile.count({ where: { id: mediaId, state: 'removed' } })).toBe(1);
+    expect(statements).toHaveLength(2);
     for (const statement of statements) {
       expect(await assertIndexedPlan(core.prisma, statement)).not.toContain('Seq Scan');
     }

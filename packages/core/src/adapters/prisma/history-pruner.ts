@@ -299,8 +299,33 @@ export function createPrismaHistoryPruner(db: Db): HistoryPruner {
       const crewEvents = await db.$executeRaw`DELETE FROM events WHERE fleet_id = ${fleetId} AND id = ANY(${[...set.eventIds]}::text[])`;
       const overdueDeliveries = await db.$executeRaw`DELETE FROM overdue_deliveries WHERE fleet_id = ${fleetId} AND delivery_id = ANY(${deliveryIds})`;
       const deliveries = await db.$executeRaw`DELETE FROM deliveries WHERE fleet_id = ${fleetId} AND id = ANY(${deliveryIds})`;
-      // A pruned message's names of media files go with it; the files stay until the pass removes what no message names (decision 0076).
-      await db.$executeRaw`DELETE FROM message_media WHERE fleet_id = ${fleetId} AND message_id = ANY(${messageIds})`;
+      // A pruned message's names of media files go with it, and each file
+      // they named that no kept message names is marked removed and taken off
+      // the fleet's usage; the media pass deletes its object, then its row
+      // (decision 0076, R10). The files are held first, waiting for a send
+      // that names one to commit, and read again under the hold: a send that
+      // committed keeps its file, and one that comes after finds it removed.
+      const named = z
+        .array(z.object({ mediaId: idSchema('media') }))
+        .parse(await db.$queryRaw`DELETE FROM message_media WHERE fleet_id = ${fleetId} AND message_id = ANY(${messageIds}) RETURNING media_id AS "mediaId"`)
+        .map((row) => row.mediaId);
+      const media = { files: 0, bytes: 0 };
+      if (named.length > 0) {
+        const namedIds = [...new Set(named)];
+        await db.$queryRaw`SELECT id FROM media_files WHERE fleet_id = ${fleetId} AND id = ANY(${namedIds}::text[]) ORDER BY id FOR UPDATE`;
+        const gone = z.array(z.object({ bytes: z.number().int() })).parse(
+          await db.$queryRaw`
+            UPDATE media_files f SET state = 'removed'::media_file_state
+            WHERE f.fleet_id = ${fleetId} AND f.id = ANY(${namedIds}::text[]) AND f.state = 'stored'::media_file_state
+              AND NOT EXISTS (SELECT 1 FROM message_media n WHERE n.fleet_id = ${fleetId} AND n.media_id = f.id)
+            RETURNING f.bytes`,
+        );
+        media.files = gone.length;
+        media.bytes = gone.reduce((sum, row) => sum + row.bytes, 0);
+        if (media.files > 0) {
+          await db.$executeRaw`UPDATE media_usage SET files = files - ${media.files}, bytes = bytes - ${media.bytes} WHERE fleet_id = ${fleetId}`;
+        }
+      }
       const messages = await db.$executeRaw`DELETE FROM messages WHERE fleet_id = ${fleetId} AND id = ANY(${messageIds})`;
       const noticeDismissals = await db.$executeRaw`DELETE FROM notice_dismissals WHERE fleet_id = ${fleetId} AND console_session_id = ANY(${consoleSessionIds}::text[])`;
       const guideProgress = await db.$executeRaw`DELETE FROM guide_progress WHERE fleet_id = ${fleetId} AND console_session_id = ANY(${consoleSessionIds}::text[])`;
@@ -336,6 +361,8 @@ export function createPrismaHistoryPruner(db: Db): HistoryPruner {
         signInTickets,
         reachRefusals,
         ships,
+        mediaFiles: media.files,
+        mediaBytes: media.bytes,
       };
     },
     keepFrom: async (fleetId, at) => {

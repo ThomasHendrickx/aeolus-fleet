@@ -8,7 +8,6 @@ import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { createCreateFleet } from './create-fleet.js';
 import { createDeleteFleet } from './delete-fleet.js';
 import { createRemoveDeletedFleets, type RemoveDeletedFleetsTx } from './remove-deleted-fleets.js';
-import { createRemoveFleetMedia } from '../messaging/public.js';
 
 let core: InMemoryCore;
 let doomed: FleetId;
@@ -91,8 +90,9 @@ describe('a removal that fails, then is run again (decision 0020)', () => {
 describe("a deleted fleet's media files (decision 0076, R13)", () => {
   /** The media files the fleet stored before it was deleted: each a row and an object in the store. */
   async function mediaOfDoomed(count: number): Promise<void> {
-    const shipId = core.state.ships.find((ship) => ship.fleetId === doomed)?.id;
-    if (shipId === undefined) throw new Error('The doomed fleet has no ship');
+    const [shipId] = core.state.ships.filter((ship) => ship.fleetId === doomed).map((ship) => ship.id);
+    expect(shipId).toBeDefined();
+    if (shipId === undefined) return;
     for (let index = 0; index < count; index += 1) {
       const id = core.ids('media');
       const bytes = new Uint8Array([index]);
@@ -103,7 +103,7 @@ describe("a deleted fleet's media files (decision 0076, R13)", () => {
   }
 
   function removal() {
-    return createRemoveDeletedFleets({ fleets: core.fleets, uow: core.uow, clock: core.clock, batch: 2, media: createRemoveFleetMedia({ store: core.mediaStore.store, mediaFiles: core.mediaFiles }) });
+    return createRemoveDeletedFleets({ fleets: core.fleets, uow: core.uow, clock: core.clock, batch: 2, media: core.removeFleetMedia });
   }
 
   it('leaves no object under its fleet id in the store and no row of it, its objects deleted before their rows (scenario 34)', async () => {

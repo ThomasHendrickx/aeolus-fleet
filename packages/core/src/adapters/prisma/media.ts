@@ -54,11 +54,16 @@ export function createPrismaMediaFileRepository(db: Db): MediaFileRepository {
       const row = await db.mediaFile.findUnique({ where: { fleetId_id: { fleetId, id: mediaId } } });
       return row === null ? undefined : toMediaFile(row);
     },
-    fleetsWithMediaToRemove: async (startedBefore) => {
-      // Across the installation, as the pass looks for its work: through media_files_unfinished_idx, which holds no stored file.
+    fleetsWithMediaToRemove: async ({ startedBefore, storedBefore }) => {
+      // Across the installation, as the pass looks for its work: through
+      // media_files_unfinished_idx, which holds no stored file, and
+      // media_files_unnamed_idx, which holds only stored files no message named.
       const rows: unknown[] = await db.$queryRaw`
-        SELECT DISTINCT fleet_id AS "fleetId" FROM media_files
-        WHERE state <> 'stored'::media_file_state AND (state = 'removed'::media_file_state OR started_at < ${startedBefore})`;
+        SELECT fleet_id AS "fleetId" FROM media_files
+        WHERE state <> 'stored'::media_file_state AND (state = 'removed'::media_file_state OR started_at < ${startedBefore})
+        UNION
+        SELECT fleet_id FROM media_files
+        WHERE state = 'stored'::media_file_state AND first_named_at IS NULL AND stored_at < ${storedBefore}`;
       return z.array(z.object({ fleetId: idSchema('fleet') })).parse(rows).map((row) => row.fleetId);
     },
     takePutsInProgress: async (fleetId, { startedBefore, limit }) => {
@@ -80,6 +85,29 @@ export function createPrismaMediaFileRepository(db: Db): MediaFileRepository {
     },
     deleteRemoved: async (fleetId, mediaIds) => {
       await db.mediaFile.deleteMany({ where: { fleetId, id: { in: [...mediaIds] }, state: 'removed' } });
+    },
+    takeUnnamed: async (fleetId, { storedBefore, limit }) => {
+      // SKIP LOCKED: a send naming the file holds its row, and keeps it.
+      const held: unknown[] = await db.$queryRaw`
+        SELECT id FROM media_files
+        WHERE fleet_id = ${fleetId} AND state = 'stored'::media_file_state AND first_named_at IS NULL AND stored_at < ${storedBefore}
+        ORDER BY stored_at, id LIMIT ${limit}
+        FOR UPDATE SKIP LOCKED`;
+      return filesOf(db, { fleetId, found: held });
+    },
+    findOfFleet: async (fleetId, limit) => {
+      const rows = await db.mediaFile.findMany({ where: { fleetId }, orderBy: { id: 'asc' }, take: limit });
+      return rows.map(toMediaFile);
+    },
+    deleteOfFleet: async (fleetId, mediaIds) => {
+      const ids = [...mediaIds];
+      await db.messageMedia.deleteMany({ where: { fleetId, mediaId: { in: ids } } });
+      await db.mediaFile.deleteMany({ where: { fleetId, id: { in: ids } } });
+    },
+    withRows: async (fleetId, objects) => {
+      if (objects.length === 0) return [];
+      const rows = await db.mediaFile.findMany({ where: { fleetId, id: { in: objects.map((object) => object.mediaId) } }, select: { id: true, objectNumber: true } });
+      return objects.filter((object) => rows.some((row) => row.id === object.mediaId && row.objectNumber === object.number));
     },
     holdNameable: async (fleetId, { shipId, mediaIds }) => {
       // Each way a ship may name a file, through its own index: it put it, a
