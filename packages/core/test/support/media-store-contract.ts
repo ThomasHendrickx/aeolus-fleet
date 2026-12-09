@@ -144,6 +144,26 @@ export function describeMediaStore(name: string, worldOf: () => Promise<MediaSto
       ]);
     });
 
+    it("lists a fleet's objects in key order a page at a time, after the key it is given, and no other fleet's (the media design, 5.6)", async () => {
+      const bytes = someBytes(10);
+      for (const object of [anObject({ number: 1 }), anObject({ number: 2 }), anObject({ mediaId: OTHER_MEDIA }), anObject({ fleetId: OTHER_FLEET })]) {
+        unwrap(await world.store.write(object, { bytes: inChunks(bytes), length: bytes.length }));
+      }
+
+      const first = unwrap(await world.store.list(FLEET, { limit: 2 }));
+      const last = first.at(-1);
+      const second = unwrap(await world.store.list(FLEET, { limit: 2, ...(last === undefined ? {} : { after: last }) }));
+
+      expect(first).toEqual([anObject({ number: 1 }), anObject({ number: 2 })]);
+      expect(second).toEqual([anObject({ mediaId: OTHER_MEDIA })]);
+    });
+
+    it('answers that it is unavailable for a list while the store does not answer', async () => {
+      world.goDown();
+
+      expect(await world.store.list(FLEET, { limit: 2 })).toEqual({ isOk: false, error: { kind: 'mediaStoreUnavailable' } });
+    });
+
     it('holds what it held and takes a write again once the store answers again', async () => {
       const bytes = someBytes(50);
       unwrap(await world.store.write(anObject(), { bytes: inChunks(bytes), length: bytes.length }));

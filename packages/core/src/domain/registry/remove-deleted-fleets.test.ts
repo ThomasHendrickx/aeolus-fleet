@@ -8,6 +8,7 @@ import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { createCreateFleet } from './create-fleet.js';
 import { createDeleteFleet } from './delete-fleet.js';
 import { createRemoveDeletedFleets, type RemoveDeletedFleetsTx } from './remove-deleted-fleets.js';
+import { createRemoveFleetMedia } from '../messaging/public.js';
 
 let core: InMemoryCore;
 let doomed: FleetId;
@@ -84,5 +85,58 @@ describe('a removal that fails, then is run again (decision 0020)', () => {
     await createRemoveDeletedFleets({ fleets: core.fleets, uow: core.uow, clock: core.clock, batch: 1 })();
 
     expect(left()).toBe(0);
+  });
+});
+
+describe("a deleted fleet's media files (decision 0076, R13)", () => {
+  /** The media files the fleet stored before it was deleted: each a row and an object in the store. */
+  async function mediaOfDoomed(count: number): Promise<void> {
+    const shipId = core.state.ships.find((ship) => ship.fleetId === doomed)?.id;
+    if (shipId === undefined) throw new Error('The doomed fleet has no ship');
+    for (let index = 0; index < count; index += 1) {
+      const id = core.ids('media');
+      const bytes = new Uint8Array([index]);
+      core.state.mediaFiles.push({ id, fleetId: doomed, shipId, idempotencyKey: `put-${String(index)}`, state: 'stored', contentType: 'image/png', name: null, bytes: 1, checkValue: 'a'.repeat(64), objectNumber: 1, startedAt: core.clock.now(), storedAt: core.clock.now(), firstNamedAt: null });
+      unwrap(await core.mediaStore.store.write({ fleetId: doomed, mediaId: id, number: 1 }, { bytes: (async function* () { yield await Promise.resolve(bytes); })(), length: 1 }));
+    }
+    core.state.mediaUsage.push({ fleetId: doomed, files: count, bytes: count });
+  }
+
+  function removal() {
+    return createRemoveDeletedFleets({ fleets: core.fleets, uow: core.uow, clock: core.clock, batch: 2, media: createRemoveFleetMedia({ store: core.mediaStore.store, mediaFiles: core.mediaFiles }) });
+  }
+
+  it('leaves no object under its fleet id in the store and no row of it, its objects deleted before their rows (scenario 34)', async () => {
+    // Given a deleted fleet with media, beside a fleet that keeps its own.
+    await mediaOfDoomed(3);
+    const kept = core.state.fleets.find((fleet) => fleet.id !== doomed)?.id;
+
+    // When the removal pass ends.
+    await removal()();
+
+    // Then the store holds no object under its fleet id, and no row of it is left.
+    expect((await core.mediaStore.keys()).filter((key) => key.startsWith(`${doomed}/`))).toEqual([]);
+    expect(core.state.mediaFiles.filter((file) => file.fleetId === doomed)).toEqual([]);
+    expect(core.state.mediaUsage.filter((usage) => usage.fleetId === doomed)).toEqual([]);
+    expect(await core.fleets.listDeleted()).toEqual([]);
+    expect(kept).toBeDefined();
+  });
+
+  it('keeps the fleet and the rows of its media while the store does not answer, and the next pass removes them all', async () => {
+    await mediaOfDoomed(3);
+    core.mediaStore.goDown();
+
+    await removal()();
+
+    expect(core.state.mediaFiles.filter((file) => file.fleetId === doomed)).toHaveLength(3);
+    expect(await core.mediaStore.keys()).toHaveLength(3);
+    expect(await core.fleets.listDeleted()).toHaveLength(1);
+
+    core.mediaStore.comeBack();
+    await removal()();
+
+    expect(await core.mediaStore.keys()).toEqual([]);
+    expect(core.state.mediaFiles.filter((file) => file.fleetId === doomed)).toEqual([]);
+    expect(await core.fleets.listDeleted()).toEqual([]);
   });
 });
