@@ -1,4 +1,4 @@
-import { createFetchMedia, type FetchMedia } from './domain/messaging/fetch-media.js';
+import { createFetchMedia, type FetchMedia, type LostMedia } from './domain/messaging/fetch-media.js';
 import { createAcknowledgeMeetingUpTo, type AcknowledgeMeetingUpTo } from './domain/messaging/acknowledge-meeting-up-to.js';
 import { createCloseCall, type CloseCall } from './domain/messaging/close-call.js';
 import { createOpenCall, type OpenCall } from './domain/messaging/open-call.js';
@@ -479,6 +479,8 @@ export function createUseCases(options: {
   keyVault?: KeyVault;
   /** The server's media store (decision 0076); without it, the server takes no media. */
   mediaStore?: MediaStore;
+  /** Reports a named media object missing from the store, without its contents or name. */
+  logLostMedia?: (facts: LostMedia) => void;
   /** How many media transfers the server carries at once (decision 0076, R15); 8 unless set. */
   mediaTransfersAtOnce?: number;
   /** Whether the server has an installation token, so the installation sets each fleet's feature flags; without one each flag has its own value (decision 0069). */
@@ -635,7 +637,7 @@ export function createUseCases(options: {
     deregister: createDeregister({ uow, clock, ids }),
     sendMessage: createSendMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     removeUnusedMedia: createRemoveUnusedMedia({ uow, clock, ids, store: options.mediaStore, mediaFiles: createPrismaMediaFileRepository(prisma) }),
-    fetchMedia: createFetchMedia({ uow, readReach, store: options.mediaStore, transfers }),
+    fetchMedia: createFetchMedia({ uow, readReach, store: options.mediaStore, transfers, ...(options.logLostMedia === undefined ? {} : { logLostMedia: options.logLostMedia }) }),
     putMedia: createPutMedia({ uow, clock, ids, store: options.mediaStore, checkValues: sha256MediaCheckValues, transfers }),
     sendFormattedMessage: createSendFormattedMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ uow, clock, ids, vault: keyVault, sealer: aesGcmPayloadSealer, recoveryKeys: ageRecoveryKeys, sealings, featureFlags }),

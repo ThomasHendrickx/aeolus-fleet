@@ -1,5 +1,5 @@
 /** Fetch a stored file through the message that names it (decision 0076, R8). */
-import type { MediaId, MessageId } from '@aeolus-fleet/common';
+import type { FleetId, MediaId, MessageId } from '@aeolus-fleet/common';
 
 import { canReachShip, readsShip, type CheckReachTx, type ReadReach, type ReadReachOf } from '../registry/public.js';
 import { isShipCaller, type Caller } from '../shared/caller.js';
@@ -23,6 +23,9 @@ export interface MediaToFetch {
   messageId: MessageId;
   mediaId: MediaId;
 }
+
+/** The identifying facts of a lost named media object, never its name or bytes. */
+export type LostMedia = MediaToFetch & { fleetId: FleetId };
 
 export interface FetchedMedia {
   bytes: MediaByteStream;
@@ -69,7 +72,7 @@ async function* transferring(bytes: MediaByteStream, transfer: MediaTransfer): A
 }
 
 /** Authorizes with the existing message read, then reads the store outside the transaction. */
-export function createFetchMedia(deps: { uow: UnitOfWork<FetchMediaTx>; readReach: ReadReachOf; store: MediaStore | undefined; transfers: MediaTransfers }): FetchMedia {
+export function createFetchMedia(deps: { uow: UnitOfWork<FetchMediaTx>; readReach: ReadReachOf; store: MediaStore | undefined; transfers: MediaTransfers; logLostMedia?: (facts: LostMedia) => void }): FetchMedia {
   return async (caller, input) => {
     const reach = input.door === 'fleet' ? await deps.readReach(caller) : undefined;
     const found = await deps.uow.run(async (tx): Promise<Result<MediaFile, FetchRefusal>> => {
@@ -87,9 +90,11 @@ export function createFetchMedia(deps: { uow: UnitOfWork<FetchMediaTx>; readReac
     try {
       const read = await deps.store.read(objectOf(file));
       if (!read.isOk) {
-        return read.error.kind === 'mediaObjectMissing'
-          ? refuse('MEDIA_LOST', 'The media store no longer holds this file')
-          : refuse('MEDIA_STORE_UNAVAILABLE', 'The media store did not answer; fetch it again');
+        if (read.error.kind === 'mediaObjectMissing') {
+          deps.logLostMedia?.({ fleetId: caller.fleetId, messageId: input.messageId, mediaId: input.mediaId });
+          return refuse('MEDIA_LOST', 'The media store no longer holds this file');
+        }
+        return refuse('MEDIA_STORE_UNAVAILABLE', 'The media store did not answer; fetch it again');
       }
       isStreaming = true;
       return ok({ bytes: transferring(read.value, transfer), length: file.bytes, contentType: file.contentType, close: () => { transfer.end(); } });

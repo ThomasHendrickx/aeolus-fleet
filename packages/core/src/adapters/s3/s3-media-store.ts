@@ -214,7 +214,6 @@ export function createS3MediaStore(settings: S3MediaStoreSettings): MediaStore {
         body = answer.Body;
       } catch (error) {
         if (error instanceof NoSuchKey) {
-          told('read', { fleetId: object.fleetId, error });
           return err({ kind: 'mediaObjectMissing' });
         }
         told('read', { fleetId: object.fleetId, error });
