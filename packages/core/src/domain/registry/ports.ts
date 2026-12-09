@@ -83,6 +83,14 @@ export interface FleetRemoval {
   removeRest(fleetId: FleetId): Promise<void>;
 }
 
+/**
+ * Outbound port: the media of a deleted fleet (decision 0076, R13), removed a
+ * batch at a time, each batch's objects in the media store before its rows,
+ * outside every unit of work. `storeUnavailable` leaves the batch, and the
+ * fleet, to the next pass.
+ */
+export type FleetMediaRemoval = (fleetId: FleetId, limit: number) => Promise<'more' | 'empty' | 'storeUnavailable'>;
+
 /** Outbound port: the installation's settings, one set for the whole installation, not scoped to a fleet (decision 0020). */
 export interface InstallationSettingsRepository {
   read(): Promise<InstallationSettings>;

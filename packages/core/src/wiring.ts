@@ -248,6 +248,8 @@ import { createReadStuck, type ReadStuck } from './domain/shared/read-stuck.js';
 import { createReadStuckSummary, type ReadStuckSummary } from './domain/shared/read-stuck-summary.js';
 import { createCloseHealthSnapshots, type CloseHealthSnapshots } from './domain/shared/close-health-snapshots.js';
 import { createRemoveDeletedFleets, type RemoveDeletedFleets } from './domain/registry/remove-deleted-fleets.js';
+import { createRemoveFleetMedia } from './domain/messaging/remove-fleet-media.js';
+import { createRemoveMediaWithoutRows, type RemoveMediaWithoutRows } from './domain/messaging/remove-media-without-rows.js';
 import { createPruneHistory, type PruneHistory } from './domain/shared/prune-history.js';
 import { createReadShipMessages, type ReadShipMessages } from './domain/shared/read-ship-messages.js';
 import { createReadShipOpenQuestions, type ReadShipOpenQuestions } from './domain/shared/read-ship-open-questions.js';
@@ -338,6 +340,7 @@ export interface UseCases {
   putMedia: PutMedia;
   fetchMedia: FetchMedia;
   removeUnusedMedia: RemoveUnusedMedia;
+  removeMediaWithoutRows: RemoveMediaWithoutRows;
   sendFormattedMessage: SendFormattedMessage;
   turnOnSealing: TurnOnSealing;
   changeCompanyKey: ChangeCompanyKey;
@@ -637,6 +640,7 @@ export function createUseCases(options: {
     deregister: createDeregister({ uow, clock, ids }),
     sendMessage: createSendMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     removeUnusedMedia: createRemoveUnusedMedia({ uow, clock, ids, store: options.mediaStore, mediaFiles: createPrismaMediaFileRepository(prisma) }),
+    removeMediaWithoutRows: createRemoveMediaWithoutRows({ store: options.mediaStore, mediaFiles: createPrismaMediaFileRepository(prisma) }),
     fetchMedia: createFetchMedia({ uow, readReach, store: options.mediaStore, transfers, ...(options.logLostMedia === undefined ? {} : { logLostMedia: options.logLostMedia }) }),
     putMedia: createPutMedia({ uow, clock, ids, store: options.mediaStore, checkValues: sha256MediaCheckValues, transfers }),
     sendFormattedMessage: createSendFormattedMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
@@ -688,7 +692,12 @@ export function createUseCases(options: {
     resumeSchedule: createResumeSchedule({ uow, clock, ids }),
     sendDueSchedules: createSendDueSchedules({ fleets: createPrismaFleetRepository(prisma), scheduleAttempts: createPrismaScheduleAttempts(prisma), uow, clock, ids, hasher: sha256Hasher, sealing }),
     closeHealthSnapshots: createCloseHealthSnapshots({ fleets: createPrismaFleetRepository(prisma), uow: createPrismaSnapshotUnitOfWork(prisma, clock), clock }),
-    removeDeletedFleets: createRemoveDeletedFleets({ fleets: createPrismaFleetRepository(prisma), uow: bulkUow, clock }),
+    removeDeletedFleets: createRemoveDeletedFleets({
+      fleets: createPrismaFleetRepository(prisma),
+      uow: bulkUow,
+      clock,
+      media: createRemoveFleetMedia({ store: options.mediaStore, mediaFiles: createPrismaMediaFileRepository(prisma) }),
+    }),
     endDueMeetings: createEndDueMeetings({ uow, fleets: createPrismaFleetRepository(prisma), meetings: createPrismaMeetingRepository(prisma), clock, ids, hasher: sha256Hasher, sealing }),
     expireJourneyActivity: createExpireJourneyActivity({ uow, clock }),
     installationJourneys: createReadInstallationJourneys({ reads: createPrismaInstallationJourneyReads(prisma), clock }),

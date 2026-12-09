@@ -141,6 +141,10 @@ export interface PrunedCounts {
   reachRefusals: number;
   /** Retired ships removed: each a remnant now (decision 0070). */
   ships: number;
+  /** Media files only the pruned messages named, marked removed and off the usage (decision 0076, R10); their objects go in the media pass. */
+  mediaFiles: number;
+  /** Their plain bytes. */
+  mediaBytes: number;
 }
 
 /** Where the next batch picks up: after the last candidate the last batch read, oldest first. */

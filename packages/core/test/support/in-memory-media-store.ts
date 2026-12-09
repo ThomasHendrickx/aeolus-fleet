@@ -4,6 +4,8 @@
  * contract both it and the S3 adapter run states them: an object exists only
  * once a stream gave exactly its stated length.
  */
+import { idSchema } from '@aeolus-fleet/common';
+
 import type { MediaByteStream, MediaObject, MediaObjectContent, MediaStore, MediaStoreUnavailable } from '../../src/domain/messaging/media-store.js';
 import { err, ok, type Result } from '../../src/domain/shared/result.js';
 import type { MediaStoreWorld } from './media-store-contract.js';
@@ -91,6 +93,21 @@ export function createInMemoryMediaStore(): InMemoryMediaStoreWorld {
         objects.delete(keyOf(object));
       }
       return Promise.resolve(ok(undefined));
+    },
+    list: (fleetId, { after, limit }) => {
+      if (isDown) {
+        return Promise.resolve(unavailable());
+      }
+      const from = after === undefined ? '' : keyOf(after);
+      const listed = [...objects.keys()]
+        .filter((key) => key.startsWith(`${fleetId}/`) && key > from)
+        .sort()
+        .slice(0, limit)
+        .map((key) => {
+          const [, mediaId = '', number = ''] = key.split('/');
+          return { fleetId, mediaId: idSchema('media').parse(mediaId), number: Number(number) };
+        });
+      return Promise.resolve(ok(listed));
     },
   };
 

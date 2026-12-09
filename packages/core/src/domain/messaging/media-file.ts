@@ -22,6 +22,14 @@ export type MediaFileState = 'inProgress' | 'stored' | 'removed';
 /** How long a put in progress is kept before the pass removes it and whatever the store took of it (R11). */
 export const PUT_IN_PROGRESS_KEPT_MS = 60 * 60 * 1000;
 
+/** How long a stored media file no message named is kept before the pass removes it (R11). */
+export const UNNAMED_KEPT_MS = 24 * 60 * 60 * 1000;
+
+/** The time a stored media file no message named was stored before is removed at: one stored longer than 24 hours ago. */
+export function unnamedCutoff(now: Date): Date {
+  return new Date(now.getTime() - UNNAMED_KEPT_MS);
+}
+
 /** The time a put in progress started before is removed at: one started longer than an hour ago. */
 export function putsInProgressCutoff(now: Date): Date {
   return new Date(now.getTime() - PUT_IN_PROGRESS_KEPT_MS);
@@ -121,16 +129,24 @@ export function keyReused(): Result<never, DomainError<'IDEMPOTENCY_KEY_REUSED'>
   return refuse('IDEMPOTENCY_KEY_REUSED', 'This idempotency key was already used for another media file: put a new file with a new key');
 }
 
+/** What leaves a fleet's media usage: stored files and their plain bytes. */
+export interface UsageDown {
+  files: number;
+  bytes: number;
+}
+
 /**
  * Media files of one fleet the pass removes together (R11): each marked
  * removed, and MediaRemoved, a system event, counting them and their bytes,
- * never an id, a name or a byte of them. The usage does not move for a put
- * in progress, which it never counted.
+ * never an id, a name or a byte of them. The usage goes down by the stored
+ * ones alone: it never counted a put in progress.
  */
-export function removeTogether({ fleetId, files }: { fleetId: FleetId; files: readonly MediaFile[] }, at: Date): { states: MediaFile[]; events: NewEvent[] } {
+export function removeTogether({ fleetId, files }: { fleetId: FleetId; files: readonly MediaFile[] }, at: Date): { states: MediaFile[]; events: NewEvent[]; usageDown: UsageDown } {
   const bytes = files.reduce((sum, file) => sum + file.bytes, 0);
+  const stored = files.filter((file) => file.state === 'stored');
   return {
     states: files.map((file) => ({ ...file, state: 'removed' })),
     events: [{ fleetId, type: 'MediaRemoved', occurredAt: at, actor: SYSTEM, details: { files: files.length, bytes } }],
+    usageDown: { files: stored.length, bytes: stored.reduce((sum, file) => sum + file.bytes, 0) },
   };
 }
