@@ -50,7 +50,7 @@
     "@opentelemetry/exporter-trace-otlp-proto": "^0.300.0",
     "@opentelemetry/sdk-metrics": "3.0.0",
     "@opentelemetry/sdk-node": "^0.300.0",
-    "@opentelemetry/sdk-trace": "3.0.0",
+    "@opentelemetry/sdk-trace": "3.1.2",
     "@storybook/addon-vitest": "^10.6.1",
     "@storybook/nextjs-vite": "^10.6.1",
     "@tailwindcss/postcss": "^4.3.3",
