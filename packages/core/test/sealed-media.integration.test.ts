@@ -163,11 +163,13 @@ describe('a sealed fleet whose company key cannot be had (decision 0076, R17, sc
 describe('a sealed object moved or cut (decision 0076, R17, scenario 37)', () => {
   it.each([
     { what: 'copied over another media file of the fleet', damage: (_object: Uint8Array, other: Uint8Array) => other },
-    { what: 'cut short', damage: (object: Uint8Array) => object.subarray(0, object.length - 1) },
+    { what: 'cut short by a byte', damage: (object: Uint8Array) => object.subarray(0, object.length - 1) },
+    { what: 'cut short inside its second chunk', damage: (object: Uint8Array) => object.subarray(0, 64 * KB + 16 + 100) },
+    { what: 'cut short at a chunk boundary', damage: (object: Uint8Array) => object.subarray(0, 2 * (64 * KB + 16)) },
   ])('does not open when $what, and answers no plain byte', async ({ damage }) => {
     await sealTheFleet();
-    const board = await put(someBytes(10, 23));
-    const mockup = await put(someBytes(10, 24));
+    const board = await put(someBytes(150 * KB, 23));
+    const mockup = await put(someBytes(150 * KB, 24));
     const messageId = await sentToKeeper(mockup);
     const damaged = damage(await objectBytes(await keyOf(mockup)), await objectBytes(await keyOf(board)));
     await bucketOwner.send(new PutObjectCommand({ Bucket: bucket, Key: await keyOf(mockup), Body: damaged }));
@@ -194,6 +196,32 @@ describe('a fleet with plain media that turns sealing on (decision 0076, R17, sc
     expect(sealedKey).not.toBe(plainKey);
     expect(contains(await objectBytes(sealedKey), bytes.subarray(0, 64))).toBe(false);
     expect(await bytesOf(unwrap(await core.useCases.fetchMedia(keeper, { messageId, mediaId })).bytes)).toEqual(bytes);
+  });
+
+  it('keeps the fleet sealing while the plain object a swap left could not be deleted, and the pass after a restart deletes it before the fleet reads sealed', async () => {
+    const mediaId = await put(someBytes(10, 28));
+    const plainKey = await keyOf(mediaId);
+    await sealTheFleet();
+    const failingDeletes: MediaStore = { ...store, delete: () => Promise.resolve({ isOk: false, error: { kind: 'mediaStoreUnavailable' } }) };
+    const sealingPassWith = (media: MediaStore, client = core.prisma) => {
+      const uow = createPrismaUnitOfWork(client);
+      const sealings = createPrismaFleetSealingRepository(client);
+      const ids = createIdGenerator();
+      const dataKeys = createFleetDataKeys({ sealings, vault: world.vault, sealer: aesGcmPayloadSealer, recoveryKeys: ageRecoveryKeys, clock: core.clock, uow, ids });
+      return createSealStoredPayloads({ sealings, uow, clock: core.clock, ids, hasher: sha256Hasher, sealing: { sealer: aesGcmPayloadSealer, dataKeys }, media: { store: media, sealer: aesGcmMediaSealer } })();
+    };
+
+    await sealingPassWith(failingDeletes);
+
+    expect(await keysInBucket()).toContain(plainKey);
+    expect(await core.prisma.fleet.findUniqueOrThrow({ where: { id: argo.fleetId }, select: { sealingState: true } })).toEqual({ sealingState: 'sealing' });
+
+    // A restart: a new server's pass on the same database and bucket.
+    await sealingPassWith(store);
+
+    expect(await keysInBucket()).toEqual([await keyOf(mediaId)]);
+    expect(await keysInBucket()).not.toContain(plainKey);
+    expect(await core.prisma.fleet.findUniqueOrThrow({ where: { id: argo.fleetId }, select: { sealingState: true } })).toEqual({ sealingState: 'sealed' });
   });
 
   it('finds and seals the plain media files through their index, each statement within its fleet', async () => {
