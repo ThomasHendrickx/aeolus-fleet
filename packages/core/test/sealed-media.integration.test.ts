@@ -15,6 +15,11 @@ import { createFleetDataKeys, DATA_KEY_CACHE_MS } from '../src/domain/messaging/
 import { ageRecoveryKeys } from '../src/adapters/crypto/age-recovery-keys.js';
 import type { MediaStore } from '../src/domain/messaging/media-store.js';
 import { createSealStoredPayloads } from '../src/domain/messaging/seal-stored-payloads.js';
+import { createTurnOnSealing } from '../src/domain/messaging/turn-on-sealing.js';
+import { createRemoveUnusedMedia } from '../src/domain/messaging/remove-unused-media.js';
+import { UNNAMED_KEPT_MS } from '../src/domain/messaging/media-file.js';
+import { createPrismaMediaFileRepository } from '../src/adapters/prisma/media.js';
+import { createPrismaFeatureFlagRepository } from '../src/adapters/prisma/feature-flags.js';
 import type { Crew, ShipCaller } from '../src/domain/shared/caller.js';
 import { newKey } from '../src/testing/keys.js';
 import { refusalOf, unwrap } from '../src/testing/result.js';
@@ -215,5 +220,39 @@ describe('a fleet with plain media that turns sealing on (decision 0076, R17, sc
       expect(await assertIndexedPlan(core.prisma, statement)).not.toContain('Seq Scan');
     }
     expect(await core.prisma.mediaFile.count({ where: { fleetId: argo.fleetId, dataKeyId: null } })).toBe(0);
+  });
+});
+
+describe('turning sealing on with plain media, and removing a sealed file (decision 0076, R17)', () => {
+  it('finds plain media and removes a sealed file with every object it may have, through their indexes, each statement within its fleet', async () => {
+    const mediaId = await put(someBytes(10, 27));
+    const companyKey = await world.aCompanyKey();
+    await world.bindToFleet(companyKey, argo.fleetId);
+
+    const statements: { query: string; params: string }[] = [];
+    const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
+      if (query.includes('media_files')) statements.push({ query, params });
+    });
+    try {
+      const uow = createPrismaUnitOfWork(client);
+      const ids = createIdGenerator();
+      const sealings = createPrismaFleetSealingRepository(client);
+      const turnOnSealing = createTurnOnSealing({ uow, clock: core.clock, ids, vault: world.vault, sealer: aesGcmPayloadSealer, recoveryKeys: ageRecoveryKeys, sealings, featureFlags: { source: { kind: 'server', on: ['sealing'] }, flags: createPrismaFeatureFlagRepository(client) } });
+      expect(unwrap(await turnOnSealing(argo, { companyKey })).state).toBe('sealing');
+      const dataKeys = createFleetDataKeys({ sealings, vault: world.vault, sealer: aesGcmPayloadSealer, recoveryKeys: ageRecoveryKeys, clock: core.clock, uow, ids });
+      await createSealStoredPayloads({ sealings, uow, clock: core.clock, ids, hasher: sha256Hasher, sealing: { sealer: aesGcmPayloadSealer, dataKeys }, media: { store, sealer: aesGcmMediaSealer } })();
+      core.clock.advance(UNNAMED_KEPT_MS + 1);
+      await createRemoveUnusedMedia({ uow, clock: core.clock, ids, store, mediaFiles: createPrismaMediaFileRepository(client) })();
+    } finally {
+      await client.$disconnect();
+    }
+
+    expect(await core.prisma.mediaFile.count({ where: { id: mediaId } })).toBe(0);
+    expect(await keysInBucket()).toEqual([]);
+    // The pass's look across the installation for fleets with work reads its partial indexes whole, as the S4 test says.
+    for (const statement of statements.filter((each) => !each.query.includes('SELECT fleet_id AS "fleetId" FROM media_files'))) {
+      expect(statement.query).toContain('fleet_id');
+      expect(await assertIndexedPlan(core.prisma, statement)).not.toContain('Seq Scan');
+    }
   });
 });
