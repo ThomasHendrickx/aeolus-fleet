@@ -9,6 +9,7 @@ import { refusalOf, unwrap } from '../../testing/result.js';
 import type { ShipCaller } from '../shared/caller.js';
 import type { MediaStore } from './media-store.js';
 import { mediaTransfers, DEFAULT_MEDIA_TRANSFERS_AT_ONCE } from './media-transfers.js';
+import { DATA_KEY_CACHE_MS } from './data-keys.js';
 import { createPutMedia, type MediaToPut, type PutMedia } from './put-media.js';
 import { createRemoveUnusedMedia } from './remove-unused-media.js';
 
@@ -45,7 +46,7 @@ async function put(caller: ShipCaller, input: MediaToPut): Promise<MediaId> {
 
 /** A put with the store the use case is given, or none. */
 function putMediaWith(store: MediaStore | undefined, transfersAtOnce = DEFAULT_MEDIA_TRANSFERS_AT_ONCE): PutMedia {
-  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues, transfers: mediaTransfers(transfersAtOnce) });
+  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers: mediaTransfers(transfersAtOnce) });
 }
 
 /**
@@ -285,12 +286,11 @@ describe('a server with no media store (decision 0076, scenario 5)', () => {
   });
 });
 
-describe('a sealed fleet, until media in a sealed fleet comes (decision 0076, S1; card d884b195)', () => {
-  const SEALED_FLEET = 'This fleet is sealed, and media in a sealed fleet comes later: it takes no media yet';
-
-  it('refuses a put in a sealed fleet MEDIA_NOT_AVAILABLE, saying media in a sealed fleet comes later, and reads and stores no byte', async () => {
-    await sealFleet(core, fleetId);
-    core.state.events.length = 0;
+describe('a put in a sealed fleet (decision 0076, R17)', () => {
+  it('refuses a put KEY_UNAVAILABLE while the company key cannot be had, and reads and stores no byte (scenario 36)', async () => {
+    const companyKey = await sealFleet(core, fleetId);
+    await core.keyVault.disable(companyKey);
+    core.clock.advance(DATA_KEY_CACHE_MS);
     let isRead = false;
     async function* watched(): AsyncGenerator<Uint8Array> {
       isRead = true;
@@ -299,24 +299,14 @@ describe('a sealed fleet, until media in a sealed fleet comes (decision 0076, S1
 
     const refusal = refusalOf(await putMedia(scout, aPut(someBytes(10), { bytes: watched() })));
 
-    expect(refusal).toEqual({ kind: 'MEDIA_NOT_AVAILABLE', message: SEALED_FLEET });
+    expect(refusal.kind).toBe('KEY_UNAVAILABLE');
     expect(isRead).toBe(false);
     expect(core.state.mediaFiles).toEqual([]);
     expect(await core.mediaStore.keys()).toEqual([]);
-    expect(core.state.events).toEqual([]);
+    expect(core.state.events.filter((event) => event.type === 'MediaStored')).toEqual([]);
   });
 
-  it('refuses a put in a fleet that is still sealing what it stored plain', async () => {
-    await sealFleet(core, fleetId);
-    core.state.fleetSealings = core.state.fleetSealings.map((sealing) => ({ ...sealing, state: 'sealing' }));
-
-    const refusal = refusalOf(await putMedia(scout, aPut(someBytes(10))));
-
-    expect(refusal).toEqual({ kind: 'MEDIA_NOT_AVAILABLE', message: SEALED_FLEET });
-    expect(core.state.mediaFiles).toEqual([]);
-  });
-
-  it('refuses a put whose fleet turned sealing on while the store took its bytes, and removes its put in progress and its object', async () => {
+  it('refuses a plain put whose fleet turned sealing on while the store took its bytes, and removes its put in progress and its object, so it is put again sealed', async () => {
     const store: MediaStore = {
       ...core.mediaStore.store,
       write: async (object, content) => {
@@ -328,11 +318,13 @@ describe('a sealed fleet, until media in a sealed fleet comes (decision 0076, S1
 
     const refusal = refusalOf(await putMediaWith(store)(scout, aPut(someBytes(10))));
 
-    expect(refusal).toEqual({ kind: 'MEDIA_NOT_AVAILABLE', message: SEALED_FLEET });
+    expect(refusal.kind).toBe('MEDIA_STORE_UNAVAILABLE');
     expect(core.state.mediaFiles).toEqual([]);
     expect(await core.mediaStore.keys()).toEqual([]);
     expect(core.state.mediaUsage).toEqual([]);
     expect(core.state.events.filter((event) => event.type === 'MediaStored')).toEqual([]);
+    expect(unwrap(await putMedia(scout, aPut(someBytes(10)))).mediaId).toMatch(/^med_/);
+    expect(core.state.mediaFiles.map((file) => file.dataKeyId === null)).toEqual([false]);
   });
 });
 

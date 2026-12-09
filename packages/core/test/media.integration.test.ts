@@ -34,19 +34,13 @@ import { createReadMeeting } from '../src/domain/messaging/read-meeting.js';
 import { readCall } from '../src/domain/messaging/call-round.js';
 import { heldForList } from '../src/domain/messaging/data-keys.js';
 import { createReadReachOf } from '../src/domain/registry/read-reach.js';
-import { createTurnOnSealing } from '../src/domain/messaging/turn-on-sealing.js';
-import { aesGcmPayloadSealer } from '../src/adapters/crypto/payload-sealer.js';
 import { sha256Hasher } from '../src/adapters/crypto/secrets.js';
-import { ageRecoveryKeys } from '../src/adapters/crypto/age-recovery-keys.js';
-import { createPrismaFleetSealingRepository } from '../src/adapters/prisma/sealings.js';
-import { createPrismaFeatureFlagRepository } from '../src/adapters/prisma/feature-flags.js';
 import type { Crew, ShipCaller } from '../src/domain/shared/caller.js';
 import { newKey } from '../src/testing/keys.js';
 import { refusalOf, unwrap } from '../src/testing/result.js';
 import { createUseCases } from '../src/wiring.js';
 import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 import { agentCaller, FLEET_URL, operatorCaller, secretOf } from './support/core-fixtures.js';
-import { createInMemoryKeyVault } from './support/in-memory-key-vault.js';
 import { startLocalStack, type StartedLocalStack } from './support/localstack.js';
 import { inChunks, someBytes } from './support/media-bytes.js';
 import { withOperatorLogin } from './support/operator-login.js';
@@ -498,55 +492,6 @@ describe('the media tables (decision 0076)', () => {
       expect(plan).toContain(`"Index Cond": "(fleet_id = '${scout.fleetId}'::text)"`);
     }
     expect(await usage()).toEqual([{ files: 1, bytes: 10 }]);
-  });
-});
-
-describe('a fleet and sealing, until sealed media comes (decision 0076, S1; card d884b195)', () => {
-  it('refuses turning sealing on in a fleet that holds media FLEET_HOLDS_MEDIA, reading its media usage by the fleet, and a sealed fleet refuses a put MEDIA_NOT_AVAILABLE', async () => {
-    const world = createInMemoryKeyVault();
-    unwrap(await core.useCases.putMedia(scout, aPut(someBytes(10))));
-    const companyKey = await world.aCompanyKey();
-    await world.bindToFleet(companyKey, scout.fleetId);
-
-    const statements: { query: string; params: string }[] = [];
-    const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => {
-      statements.push({ query, params });
-    });
-    try {
-      const turnOnSealing = createTurnOnSealing({
-        uow: createPrismaUnitOfWork(client),
-        clock: core.clock,
-        ids: createIdGenerator(),
-        vault: world.vault,
-        sealer: aesGcmPayloadSealer,
-        recoveryKeys: ageRecoveryKeys,
-        sealings: createPrismaFleetSealingRepository(client),
-        featureFlags: { source: { kind: 'server', on: ['sealing'] }, flags: createPrismaFeatureFlagRepository(client) },
-      });
-      expect(refusalOf(await turnOnSealing(argo, { companyKey })).kind).toBe('FLEET_HOLDS_MEDIA');
-    } finally {
-      await client.$disconnect();
-    }
-
-    const usageStatements = statements.filter((statement) => statement.query.includes('media_usage'));
-    expect(usageStatements).toHaveLength(1);
-    for (const statement of usageStatements) {
-      expect(await assertIndexedPlan(core.prisma, statement)).toContain('media_usage_pkey');
-    }
-    expect(await core.prisma.fleet.findUnique({ where: { id: scout.fleetId }, select: { sealingState: true } })).toEqual({ sealingState: null });
-
-    const other = await createPostgresCore({ mediaStore: store, keyVault: world.vault });
-    try {
-      const otherArgo = operatorCaller(unwrap(await withOperatorLogin(other.prisma, other.useCases.initialiseFleet({ name: 'sealed fleet' }))));
-      const otherKey = await world.aCompanyKey();
-      await world.bindToFleet(otherKey, otherArgo.fleetId);
-      unwrap(await other.useCases.turnOnSealing(otherArgo, { companyKey: otherKey }));
-
-      expect(refusalOf(await other.useCases.putMedia(otherArgo, aPut(someBytes(10)))).kind).toBe('MEDIA_NOT_AVAILABLE');
-      expect(await other.prisma.mediaFile.count()).toBe(0);
-    } finally {
-      await other.close();
-    }
   });
 });
 
