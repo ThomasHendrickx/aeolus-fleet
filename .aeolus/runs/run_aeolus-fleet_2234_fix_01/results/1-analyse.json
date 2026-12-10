@@ -1,0 +1,53 @@
+{
+  "task": "run-aeolus-fleet-2234-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2234",
+  "runId": "run_aeolus-fleet_2234_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "status": "needs-decision",
+  "decision": "needs-info",
+  "summary": "Confirmed the questionId-only withdrawal format and gateway inbox filtering mismatch; correction belongs in the separate gateway repository.",
+  "cause": "Both send-formatted-message.ts (typed withdraw) and retired-asker.ts (withdrawQuestionsOnRetire) legitimately create a questionId-only question-withdrawal delivery per decision 0038. The gateway read-inbox.ts filters meeting notices and chat routes, but does not exclude record-only withdrawals as read-bridge-home.ts does. The chat title defaults to the first payload line, yielding the reported raw JSON. The specific historical deliveries were not inspected, so their individual sender path cannot be distinguished.",
+  "plan": "Retarget the implementation to aeolus-fleet-gateway; reproduce with a real typed withdrawal and retirement-driven withdrawal, then make chat listing and waiting count use the shared record-only classification (including stale-question behavior), retaining durable delivery and record semantics. Verify existing normal question, replacement, plain message, and routing tests.",
+  "note": "Can runner move work to aeolus-fleet-gateway (or dispatch a companion fix there)? The present worktree is aeolus-fleet; changing core to suppress withdrawal deliveries would break the approved protocol.",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Find which sender path produces a delivery holding only a questionId, and fix it at the source.",
+      "met": false,
+      "evidence": "packages/core/src/domain/messaging/send-formatted-message.ts:79-84 and retired-asker.ts:59-60 identify documented withdrawal sources. No fix in this analysis stage."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Gateway inbox and app agree: an item the app does not show is not counted as waiting.",
+      "met": false,
+      "evidence": "Gateway src/core/people/read-inbox.ts applies isMeetingNotice and routing, whereas read-bridge-home.ts uses isCounted and does not list withdrawals. No implementation or regression execution yet."
+    }
+  ],
+  "findings": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci succeeded; Prisma Client 7.10.1 generated; added 902 packages in 24s."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2234_fix_01/requirements.md"
+  ]
+}
