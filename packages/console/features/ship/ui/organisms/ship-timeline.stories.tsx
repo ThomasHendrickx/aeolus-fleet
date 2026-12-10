@@ -316,7 +316,7 @@ export const FilterMatchesNothing: Story = {
   args: { filter: { categories: new Set(['alerts']), withShipId: null } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('No row loaded so far matches the filter.')).toBeVisible();
+    await expect(canvas.getByText('No row matches the filter.')).toBeVisible();
     await userEvent.click(canvas.getByTestId('ship-timeline-clear'));
     await waitFor(() => expect(canvas.getAllByTestId('ship-message').length).toBeGreaterThan(0));
   },

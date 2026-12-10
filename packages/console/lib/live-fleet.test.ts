@@ -6,6 +6,7 @@ import { createTRPCOptionsProxy } from '@trpc/tanstack-react-query';
 import { describe, expect, it } from 'vitest';
 
 import { INBOX_KEY } from './inbox';
+import { SHIP_MESSAGE_CARD_KEY } from './ship-message-card';
 import { uniqueById } from './paged-list';
 import { SQUADRONS_CONNECTION_KEY } from './squadrons';
 import { TRIERARCH_PLUGIN_CONNECTION_KEY } from './trierarch-plugin';
@@ -400,6 +401,26 @@ describe('the live fleet (performance design, decision 3)', () => {
     live.onItem({ kind: 'event', event: anEvent('MessageAccepted', { shipId: asker.id, hasMessage: true }) });
 
     await expect.poll(() => live.askedOf('fleet.shipOpenQuestions')).toBe(2);
+    live.close();
+  });
+
+  it('refreshes the exact question summary and only the card batch containing a changed message', async () => {
+    const asker = aShip({});
+    const messageId = newId('message');
+    const other = newId('message');
+    const live = aLiveFleet({ 'fleet.shipQuestionSummary': () => ({ questions: { count: 0, oldest: null, isOneShip: false }, approvals: { count: 0, oldest: null, isOneShip: false } }) });
+    const changedKey = [SHIP_MESSAGE_CARD_KEY, newId('message'), messageId];
+    const unchangedKey = [SHIP_MESSAGE_CARD_KEY, other];
+    let changed = 0;
+    let unchanged = 0;
+    live.show(new QueryObserver(live.queryClient, { queryKey: changedKey, queryFn: () => Promise.resolve(++changed) }));
+    live.show(new QueryObserver(live.queryClient, { queryKey: unchangedKey, queryFn: () => Promise.resolve(++unchanged) }));
+    live.show(new QueryObserver(live.queryClient, live.trpc.fleet.shipQuestionSummary.queryOptions({ shipId: asker.id })));
+    await expect.poll(() => [changed, unchanged, live.askedOf('fleet.shipQuestionSummary')]).toEqual([1, 1, 1]);
+
+    live.onItem({ kind: 'event', event: { ...anEvent('MessageAccepted', { shipId: asker.id, hasMessage: true }), messageId } });
+
+    await expect.poll(() => [changed, unchanged, live.askedOf('fleet.shipQuestionSummary')]).toEqual([2, 1, 2]);
     live.close();
   });
 

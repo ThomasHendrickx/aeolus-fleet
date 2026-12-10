@@ -123,13 +123,23 @@ describe("reading a ship's timeline", () => {
     const newest = await scene.send(scene.scout, { to: { kind: 'ship', shipId: scene.planner.shipId } });
     await issueStartingPrompts(PAGE_SIZE_DEFAULT);
 
-    const query = { shipId: scene.scout.shipId, categories: ['messages'], withShipId: scene.planner.shipId, limit: 1 };
+    const query = { shipId: scene.scout.shipId, categories: ['messages'] as const, withShipId: scene.planner.shipId, limit: 1 };
     const page = unwrap(await scene.history.readShipTimeline(scene.argo, query));
     const older = unwrap(await scene.history.readShipTimeline(scene.argo, { ...query, cursor: page.nextCursor ?? undefined }));
 
     expect(page.items.map((entry) => entry.message?.id)).toEqual([newest]);
     expect(older.items.map((entry) => entry.message?.id)).toEqual([first]);
     expect(older.nextCursor).toBeNull();
+  });
+
+  it('counts all matching history before pagination without losing the other Show choices', async () => {
+    await scene.send(scene.scout, { to: { kind: 'ship', shipId: scene.planner.shipId } });
+    await scene.send(scene.scout, { to: { kind: 'ship', shipId: scene.planner.shipId } });
+    await issueStartingPrompts(25);
+
+    const page = unwrap(await scene.history.readShipTimeline(scene.argo, { shipId: scene.scout.shipId, categories: ['messages'], limit: 1 }));
+
+    expect(page.counts).toMatchObject({ messages: 2, crew: 26, setup: 2 });
   });
 
   it('answers the events older than the cursor on the next page, and no cursor after the last', async () => {

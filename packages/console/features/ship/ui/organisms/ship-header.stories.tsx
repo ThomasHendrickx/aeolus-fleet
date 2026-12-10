@@ -5,7 +5,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import { SQUADRONS_SHIP } from '../../../../lib/connect-plugin';
 import { Button } from '@aeolus-fleet/ui';
 import { ShipHeader } from './ship-header';
-import { ARGO_SHIP, AWAITING_SHIP, CREWED_SHIP, HANDED_OVERDUE_WAY, minutesAgo, NOTHING_WAITING_WAY, NOW, PLANNER, RETIRED_SHIP, UNKNOWN_SHIP_ID, WATCHER_BUSY_WAY } from '../../../../lib/fixtures/ship-page.fixtures';
+import { ARGO_SHIP, AWAITING_SHIP, CREWED_SHIP, HANDED_OVERDUE_WAY, minutesAgo, NOTHING_WAITING_WAY, NOW, PLANNER, RETIRED_SHIP, UNKNOWN_SHIP_ID, WATCHER_BUSY_WAY, questionSummaryOf } from '../../../../lib/fixtures/ship-page.fixtures';
 import { VIEWER_FLEET_ID } from '../../../../lib/fixtures/report.fixtures';
 import { CRASHED_SHIP, PROBLEM_NOW, PROBLEM_WAY, PR_LINK_MESSAGE, QUESTION_10, ALEX, WORKING_NOW, WORKING_SHIP } from '../../../../lib/fixtures/ship-timeline.fixtures';
 import { shipNeedsOf } from '../../services/ship-needs';
@@ -72,7 +72,7 @@ export const CrewCrashed: Story = {
     ship: CRASHED_SHIP,
     now: PROBLEM_NOW,
     problems: problemsOf(CRASHED_SHIP, { way: PROBLEM_WAY, now: PROBLEM_NOW, crewStatusChangedAt: '2026-12-03T01:23:05Z' }),
-    needs: shipNeedsOf({ way: PROBLEM_WAY, openQuestions: [{ messageId: QUESTION_10, to: ALEX, askedAt: '2026-12-03T01:05:00Z', isApproval: false }], openApprovals: 0, now: PROBLEM_NOW }),
+    needs: shipNeedsOf({ way: PROBLEM_WAY, summary: questionSummaryOf([{ messageId: QUESTION_10, to: ALEX, askedAt: '2026-12-03T01:05:00Z', isApproval: false }]), openApprovals: 0, now: PROBLEM_NOW }),
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
@@ -127,7 +127,7 @@ export const MessageUntaken: Story = {
   args: {
     ship: { ...CREWED_SHIP, report: WORKING_REPORT },
     problems: problemsOf(CREWED_SHIP, { way: HANDED_OVERDUE_WAY }),
-    needs: shipNeedsOf({ way: HANDED_OVERDUE_WAY, openQuestions: [], openApprovals: 0, now: NOW }),
+    needs: shipNeedsOf({ way: HANDED_OVERDUE_WAY, summary: questionSummaryOf([]), openApprovals: 0, now: NOW }),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -140,7 +140,7 @@ export const MessageUntaken: Story = {
 
 /** Working past 60 minutes without taking its messages. */
 export const WorkingWithoutTaking: Story = {
-  args: { ship: { ...CREWED_SHIP, report: WORKING_REPORT }, problems: problemsOf(CREWED_SHIP, { way: WATCHER_BUSY_WAY }), needs: shipNeedsOf({ way: WATCHER_BUSY_WAY, openQuestions: [], openApprovals: 0, now: NOW }) },
+  args: { ship: { ...CREWED_SHIP, report: WORKING_REPORT }, problems: problemsOf(CREWED_SHIP, { way: WATCHER_BUSY_WAY }), needs: shipNeedsOf({ way: WATCHER_BUSY_WAY, summary: questionSummaryOf([]), openApprovals: 0, now: NOW }) },
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByTestId('ship-problem')).toHaveTextContent('Working 1 h 1 min without taking its messages');
   },
@@ -148,7 +148,7 @@ export const WorkingWithoutTaking: Story = {
 
 /** An open approval and nothing wrong: one chip, which opens the Setup tab while its request is not among the loaded events. */
 export const OpenApproval: Story = {
-  args: { ship: { ...CREWED_SHIP, report: WORKING_REPORT }, needs: shipNeedsOf({ way: NOTHING_WAITING_WAY, openQuestions: [], openApprovals: 1, now: NOW }) },
+  args: { ship: { ...CREWED_SHIP, report: WORKING_REPORT }, needs: shipNeedsOf({ way: NOTHING_WAITING_WAY, summary: questionSummaryOf([]), openApprovals: 1, now: NOW }) },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('ship-needs').querySelectorAll('button')).toHaveLength(1);

@@ -1561,6 +1561,10 @@ describe('the ship page reads at the API', () => {
     const open = await asArgo.fleet.shipOpenQuestions.query({ shipId });
 
     expect(open).toEqual({ items: [{ messageId, questionId: question.id, asked: { id: argoId, name: 'argo' }, askedAt: clock.now().toISOString() }], nextCursor: null });
+    const summary = await asArgo.fleet.shipQuestionSummary.query({ shipId });
+    expect(summary).toEqual({ questions: { count: 1, oldest: { messageId, asked: { id: argoId, name: 'argo' }, askedAt: clock.now().toISOString() }, isOneShip: true }, approvals: { count: 0, oldest: null, isOneShip: false } });
+    const cards = await asArgo.fleet.messageCards.query({ messageIds: [messageId] });
+    expect(cards).toMatchObject([{ id: messageId, contentType: QUESTION_CONTENT_TYPE, delivery: { state: 'pending' }, payload: JSON.stringify(question) }]);
   });
 
   it("serve a ship with its crew's statement (decision 0047)", async () => {

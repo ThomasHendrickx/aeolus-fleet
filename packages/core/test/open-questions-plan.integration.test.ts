@@ -1,7 +1,7 @@
 import { ANSWER_CONTENT_TYPE, QUESTION_CONTENT_TYPE, type FleetId, type ShipId } from '@aeolus-fleet/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { shipOpenQuestionsStatement } from '../src/adapters/prisma/history.js';
+import { shipOpenQuestionsStatement, shipQuestionPayloadsStatement } from '../src/adapters/prisma/history.js';
 import { createPrismaMetadataFillIndexes } from '../src/adapters/prisma/message-metadata-fill.js';
 import { openQuestionsStatement } from '../src/adapters/prisma/messaging.js';
 import { assertIndexedPlan } from './support/assert-indexed-plan.js';
@@ -73,6 +73,13 @@ describe("the open questions of a ship with a long question history", () => {
 
     expect(plan).toContain('messages_fleet_id_sender_ship_id_id_asked_idx');
     expect(plan).toContain('Limit');
+    expect(plan).not.toMatch(/Seq Scan on messages/);
+  });
+
+  it('reads the exact header summary from unresolved questions through the same lifecycle indexes', async () => {
+    const statement = shipQuestionPayloadsStatement(fleetId, { shipId: scoutId, askedShipIds: new Set([argoId]) });
+    const plan = await assertIndexedPlan(core.prisma, statement);
+    expect(plan).toContain('messages_fleet_id_sender_ship_id_id_asked_idx');
     expect(plan).not.toMatch(/Seq Scan on messages/);
   });
 

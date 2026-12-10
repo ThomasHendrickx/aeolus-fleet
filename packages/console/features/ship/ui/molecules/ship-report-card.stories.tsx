@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { VIEWER_FLEET_ID } from '../../../../lib/fixtures/report.fixtures';
-import { ARGO_SHIP, AWAITING_SHIP, CREWED_SHIP, HANDED_OVERDUE_WAY, minutesAgo, NOW } from '../../../../lib/fixtures/ship-page.fixtures';
+import { ARGO_SHIP, AWAITING_SHIP, CREWED_SHIP, HANDED_OVERDUE_WAY, minutesAgo, NOW, questionSummaryOf } from '../../../../lib/fixtures/ship-page.fixtures';
 import { ALEX, CRASHED_SHIP, PROBLEM_NOW, PROBLEM_WAY, PR_LINK_MESSAGE, QUESTION_10, WORKING_NOW, WORKING_SHIP } from '../../../../lib/fixtures/ship-timeline.fixtures';
 import { shipNeedsOf } from '../../services/ship-needs';
 import { shipProblemsOf } from '../../services/ship-problem';
@@ -12,7 +12,7 @@ import { ShipReportCard } from './ship-report-card';
 const WORKING_NOTE = '#42 dashboard: all questions answered; writing the before and after mockups for the dashboard and its overview, in acme-app docs/mockups';
 const CRASHED_NOTE = '#42 dashboard: mockups drafted; waiting on Alex for the overview layout (Q10)';
 
-const CRASHED_NEEDS = shipNeedsOf({ way: PROBLEM_WAY, openQuestions: [{ messageId: QUESTION_10, to: ALEX, askedAt: '2026-12-03T01:05:00Z', isApproval: false }], openApprovals: 0, now: PROBLEM_NOW });
+const CRASHED_NEEDS = shipNeedsOf({ way: PROBLEM_WAY, summary: questionSummaryOf([{ messageId: QUESTION_10, to: ALEX, askedAt: '2026-12-03T01:05:00Z', isApproval: false }]), openApprovals: 0, now: PROBLEM_NOW });
 const RESTARTING_SHIP: ShipDetail = { ...CRASHED_SHIP, crewRequest: CRASHED_SHIP.crewRequest === null ? null : { ...CRASHED_SHIP.crewRequest, status: 'restarting', attempt: 1 } };
 const REVIEWING: NonNullable<ShipDetail['report']> = {
   state: 'working',
@@ -170,7 +170,7 @@ export const TwoProblems: Story = {
     ship: { ...CRASHED_SHIP, report: REVIEWING },
     now: NOW,
     problems: shipProblemsOf({ ...CRASHED_SHIP, report: REVIEWING }, { way: HANDED_OVERDUE_WAY, now: NOW, crewStatusChangedAt: minutesAgo(8) }),
-    needs: shipNeedsOf({ way: HANDED_OVERDUE_WAY, openQuestions: [], openApprovals: 0, now: NOW }),
+    needs: shipNeedsOf({ way: HANDED_OVERDUE_WAY, summary: questionSummaryOf([]), openApprovals: 0, now: NOW }),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -195,7 +195,7 @@ export const NoReportYet: Story = {
 
 /** Nothing wrong and something waits: the chips sit under the report, which keeps its state word. */
 export const WithNeeds: Story = {
-  args: { ship: { ...CREWED_SHIP, report: REVIEWING }, now: NOW, needs: shipNeedsOf({ way: undefined, openQuestions: [], openApprovals: 1, now: NOW }) },
+  args: { ship: { ...CREWED_SHIP, report: REVIEWING }, now: NOW, needs: shipNeedsOf({ way: undefined, summary: questionSummaryOf([]), openApprovals: 1, now: NOW }) },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByTestId('ship-report-card')).not.toHaveTextContent('Last report');

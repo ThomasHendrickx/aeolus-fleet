@@ -144,6 +144,20 @@ describe('the history lists with the company key cut off (decision 0068, B9)', (
       isPayloadSealed: true,
     });
   });
+
+  it('a mixed card batch preserves each envelope and marks only the payload whose key cannot be reached unreadable', async () => {
+    const plain = await sentTo(argoId, { payload: PLAIN });
+    const companyKey = await sealFleet(core, fleetId);
+    const sealed = await sentTo(argoId, { payload: SEALED });
+    await keyCutOff(companyKey);
+
+    const cards = await history.readMessageCards(operator, { messageIds: [plain, sealed] });
+
+    expect(cards.map(({ id, payload, isPayloadSealed, delivery }) => ({ id, payload, isPayloadSealed, state: delivery.state }))).toEqual([
+      { id: plain, payload: PLAIN, isPayloadSealed: false, state: 'pending' },
+      { id: sealed, payload: UNREADABLE, isPayloadSealed: true, state: 'pending' },
+    ]);
+  });
 });
 
 describe('the history reads say which payloads are sealed, for the console to mark (decision 0068, N1)', () => {

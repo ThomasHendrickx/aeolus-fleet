@@ -186,10 +186,11 @@ describe('shipTimelineOutputSchema', () => {
   };
 
   /** A last page of the timeline holding the entries. */
-  const timelinePage = (...entries: unknown[]) => ({ items: entries, nextCursor: null });
+  const timelinePage = (...entries: unknown[]) => ({ items: entries, nextCursor: null, counts: { messages: 0, turns: 0, tools: 0, deliveries: 0, crew: 0, setup: 0, alerts: 0 }, ships: [], crewStatusChangedAt: null });
 
   it('accepts a page with the cursor of its last event, to read the next page from', () => {
-    expect(shipTimelineOutputSchema.parse({ items: [sent], nextCursor: sent.id })).toEqual({ items: [sent], nextCursor: sent.id });
+    const page = { ...timelinePage(sent), nextCursor: sent.id };
+    expect(shipTimelineOutputSchema.parse(page)).toEqual(page);
   });
 
   it('accepts an event with who caused it, the ship and message it concerns, and its details', () => {

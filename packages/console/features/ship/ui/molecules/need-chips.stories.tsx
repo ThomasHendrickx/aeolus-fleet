@@ -2,12 +2,13 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { ALEX, PROBLEM_NOW, PROBLEM_WAY, PR_LINK_MESSAGE, QUESTION_10 } from '../../../../lib/fixtures/ship-timeline.fixtures';
+import { questionSummaryOf } from '../../../../lib/fixtures/ship-page.fixtures';
 import { shipNeedsOf } from '../../services/ship-needs';
 import { NeedChips } from './need-chips';
 
 /** The approved mockup's example at 01:36: lead-1's message waits since 01:22, and Q10 waits for alex-person since 01:05. */
 const WAITING_QUESTION = { messageId: QUESTION_10, to: ALEX, askedAt: '2026-12-03T01:05:00Z', isApproval: false };
-const NEEDS = shipNeedsOf({ way: PROBLEM_WAY, openQuestions: [WAITING_QUESTION], openApprovals: 2, now: PROBLEM_NOW });
+const NEEDS = shipNeedsOf({ way: PROBLEM_WAY, summary: questionSummaryOf([WAITING_QUESTION]), openApprovals: 2, now: PROBLEM_NOW });
 
 const meta = {
   title: 'Molecules/NeedChips',
@@ -59,7 +60,7 @@ export const Keyboard: Story = {
 
 /** One count above zero: one chip. */
 export const OneNeed: Story = {
-  args: { needs: shipNeedsOf({ way: PROBLEM_WAY, openQuestions: [], openApprovals: 0, now: PROBLEM_NOW }) },
+  args: { needs: shipNeedsOf({ way: PROBLEM_WAY, summary: questionSummaryOf([]), openApprovals: 0, now: PROBLEM_NOW }) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('button')).toHaveLength(1);
@@ -69,7 +70,7 @@ export const OneNeed: Story = {
 
 /** An approval request that is loaded is where its chip jumps to. */
 export const ApprovalRequestLoaded: Story = {
-  args: { needs: shipNeedsOf({ way: undefined, openQuestions: [{ ...WAITING_QUESTION, isApproval: true }], openApprovals: 1, now: PROBLEM_NOW }) },
+  args: { needs: shipNeedsOf({ way: undefined, summary: questionSummaryOf([{ ...WAITING_QUESTION, isApproval: true }]), openApprovals: 1, now: PROBLEM_NOW }) },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByRole('button')).toHaveLength(1);

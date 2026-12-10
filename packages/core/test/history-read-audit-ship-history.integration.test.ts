@@ -5,7 +5,8 @@
 import { idSchema } from '@aeolus-fleet/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { createPrismaShipHistory } from '../src/adapters/prisma/history.js';
+import { createPrismaShipHistory, timelineWindowStatement } from '../src/adapters/prisma/history.js';
+import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 import { createPostgresCore, type PostgresCore } from './support/postgres-core.js';
 import { SCALE_MESSAGES, seedScaleHistory, type ScaleHistory } from './support/scale-history.js';
 import { plansOf, scansIn } from './support/statement-plans.js';
@@ -38,6 +39,17 @@ describe('the ship history reads on a fleet with 120,000 messages', () => {
     expect(await scansOf((history) => history.timeline(scale.fleetId, { shipId: ship(), limit: 20 }))).toEqual([]);
   });
 
+  it('filters the timeline and counts its retained history through indexed event and message reads', async () => {
+    const query = { shipId: ship(), categories: ['messages'] as const, limit: 20 };
+    await assertIndexedPlan(core.prisma, timelineWindowStatement(scale.fleetId, query));
+    const history = createPrismaShipHistory(core.prisma);
+    const first = await history.timeline(scale.fleetId, query);
+    expect(first?.items.every((entry) => entry.type === 'MessageAccepted' || entry.type === 'DeliveryHanded')).toBe(true);
+    expect(first?.counts.messages).toBeGreaterThanOrEqual(first?.items.length ?? 0);
+    const older = await history.timeline(scale.fleetId, { ...query, cursor: first?.nextCursor ?? undefined });
+    expect(older?.counts).toEqual(first?.counts);
+  });
+
   it('fleet.shipMessages pages a ship\'s messages through its indexes', async () => {
     expect(await scansOf((history) => history.messages(scale.fleetId, { shipId: ship(), limit: 20 }))).toEqual([]);
   });
@@ -48,6 +60,13 @@ describe('the ship history reads on a fleet with 120,000 messages', () => {
 
   it('fleet.message, fleet.messageDeliveries, ship.sentMessage and fleet.shipWay read one message through its indexes', async () => {
     expect(await scansOf((history) => history.message(scale.fleetId, message()))).toEqual([]);
+  });
+
+  it('reads a page of distinct message cards through indexed batch reads', async () => {
+    const ids = Array.from({ length: 20 }, (_, offset) => idSchema('message').parse(scale.messageId(SCALE_MESSAGES / 2 + offset)));
+    expect(await scansOf((history) => history.messageCards(scale.fleetId, ids))).toEqual([]);
+    const cards = await createPrismaShipHistory(core.prisma).messageCards(scale.fleetId, ids);
+    expect(cards.map((card) => card.id)).toEqual(ids);
   });
 
   it('fleet.messageDeliveries pages a message\'s deliveries through its indexes', async () => {

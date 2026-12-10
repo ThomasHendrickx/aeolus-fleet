@@ -30,7 +30,8 @@ import {
 } from '../../../../lib/fixtures/ship-timeline.fixtures';
 import type { ShipMessageCard } from '../../../../lib/ship-message-card';
 import { crewRequestStage } from '../../../../lib/crew-request';
-import { openQuestionsOf, shipNeedsOf } from '../../services/ship-needs';
+import { questionSummaryOf } from '../../../../lib/fixtures/ship-page.fixtures';
+import { shipNeedsOf } from '../../services/ship-needs';
 import { shipProblemsOf } from '../../services/ship-problem';
 import { SHIP_TABS, shipTabOf, type ShipTab } from '../../services/ship-tab';
 import { deliveryWayLines } from '../../services/ship-way';
@@ -90,7 +91,7 @@ function ShipPageExample({ ship, way, entries, cards, now, tab: firstTab = SHIP_
   const [highlightedId, setHighlightedId] = useState<MessageId>();
   const stream = timelineStream(entries, { shipId: ship.id, cards, isWorking: way.lease?.turn?.turn === 'busy', filter });
   const problems = shipProblemsOf(ship, { way, crewStatusChangedAt: statusChangedAt(entries), now });
-  const needs = shipNeedsOf({ way, openQuestions: openQuestionsOf(asked, cards), openApprovals: ship.crewRequest?.approvals?.open ?? 0, now });
+  const needs = shipNeedsOf({ way, summary: questionSummaryOf(asked.map((question) => { const content = cards.get(question.messageId)?.content; return { messageId: question.messageId, to: question.asked, askedAt: question.askedAt, isApproval: content?.kind === 'question' && content.question.isApproval }; })), openApprovals: ship.crewRequest?.approvals?.open ?? 0, now });
   const jumpToMessage = (messageId: MessageId) => {
     const cardId = stream.cardOf.get(messageId) ?? messageId;
     setTab(SHIP_TABS.timeline);
