@@ -1,0 +1,80 @@
+{
+  "task": "run-aeolus-fleet-2201-fix-01-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2201",
+  "status": "blocked",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Timeline accepts Show kinds and With ship at the fleet read; filters intersect before pagination, including rare older matches, with stable newest-first pages and no missing or duplicate displayed entries.",
+      "met": false,
+      "evidence": "No product changes or verification made while the conflicting read requirements remain unresolved."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Show counts are exact across retained readable history, independent of loaded pages and selections, preserving the existing message-card/event counting semantics and zero counts.",
+      "met": false,
+      "evidence": "No product changes or verification made while the conflicting read requirements remain unresolved."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The header uses an exact server-derived count of outstanding questions even beyond the first questions page; answered, withdrawn, replaced and retired-recipient questions are excluded as today, and ordinary questions and approval requests are not double counted.",
+      "met": false,
+      "evidence": "Exact database classification cannot use the existing metadata: Message stores question UUIDs but no approval discriminator, and shipMessageCardOf derives isApproval from the payload. Historical sealed payloads may be unreadable by decision 0068. See note."
+    },
+    {
+      "id": "AC4",
+      "criterion": "A timeline page of up to 20 distinct message cards is retrieved in one bounded batch, keyed by message ID, without one console or core read per message; repeated IDs are deduplicated.",
+      "met": false,
+      "evidence": "No product changes or verification made while the conflicting read requirements remain unresolved."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Filter changes, live events and Load older update the matching stream and counts without stale results; clearing the filter restores folding, message jumps and neighboring header/setup state remain correct.",
+      "met": false,
+      "evidence": "No product changes or verification made while the conflicting read requirements remain unresolved."
+    },
+    {
+      "id": "AC6",
+      "criterion": "Filtering, aggregation and batched cards retain fleet and read-reach boundaries, existing sealed payload handling and message-sheet behavior; hidden entries contribute neither to counts nor visible choices.",
+      "met": false,
+      "evidence": "No product changes or verification made while the conflicting read requirements remain unresolved."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Database-side predicates, aggregates and bounded batch hydration are verified by integration tests against real Postgres with representative history; no client counting of loaded pages or N+1 backend query path.",
+      "met": false,
+      "evidence": "No product changes or verification made while the conflicting read requirements remain unresolved."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2201_fix_01",
+  "step": 2,
+  "stage": "implement",
+  "decision": "blocked",
+  "summary": "Exact question and approval counts conflict with retained sealed-payload metadata constraints.",
+  "cause": "product-rule-conflict",
+  "note": "AC3 requires an exact server-side ordinary-question/approval split across retained open questions, including historical sealed fleets, while AC6 preserves sealed handling and AC7 prohibits reading every row to derive counts. The Message schema exposes question UUIDs and content type, but not whether the question is an approval; the approval discriminator is inside the opaque payload (ship-message-cards.ts). Decision 0068 allows historical payloads to be unreadable indefinitely after key loss. No indexed aggregate can distinguish these rows from ordinary questions using the available metadata. Adding a readable approval flag would change what is exposed outside sealing and still cannot classify old unreadable payloads. The alternative of fetching/decrypting every question violates the read requirements. The repository's Never rules prohibit deciding this product behavior, and its Working rules require approval for new core functionality. Please resolve whether approval classification may become metadata, and what the exact counts should report for old sealed questions whose classification cannot be recovered. This is an information/behavior conflict, not absence of a design document.",
+  "tests": [],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed successfully; Prisma Client generated; added 902 packages in 21s. Deprecation and install-script warnings only."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
