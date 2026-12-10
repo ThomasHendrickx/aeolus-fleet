@@ -31,4 +31,14 @@ describe('reading message cards in a page', () => {
 
     expect(cards.map(({ id }) => id)).toEqual([visible]);
   });
+
+  it('does not disclose cards of another fleet', async () => {
+    const scene = await historyScenario();
+    const message = await scene.send(scene.planner, { to: { kind: 'ship', shipId: scene.scout.shipId } });
+    const elsewhere = { ...scene.argo, fleetId: scene.core.ids('fleet') };
+
+    const cards = await scene.history.readMessageCards(elsewhere, { messageIds: [message] });
+
+    expect(cards).toEqual([]);
+  });
 });

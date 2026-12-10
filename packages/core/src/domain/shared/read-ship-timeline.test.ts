@@ -187,6 +187,18 @@ describe("reading a ship's timeline", () => {
     expect([page.items.length, page.nextCursor]).toEqual([whole.length, null]);
   });
 
+  it('keeps history totals even if a requested event cursor is no longer retained', async () => {
+    await scene.send(scene.scout, { to: { kind: 'ship', shipId: scene.planner.shipId } });
+    const first = unwrap(await scene.history.readShipTimeline(scene.argo, { shipId: scene.scout.shipId, limit: 1 }));
+
+    const stale = unwrap(await scene.history.readShipTimeline(scene.argo, { shipId: scene.scout.shipId, cursor: scene.core.ids('event'), limit: 1 }));
+
+    expect(stale.items).toEqual([]);
+    expect(stale.nextCursor).toBeNull();
+    expect(stale.counts).toEqual(first.counts);
+    expect(stale.ships).toEqual(first.ships);
+  });
+
   it(`answers ${String(PAGE_SIZE_DEFAULT)} events unless told fewer`, async () => {
     await issueStartingPrompts(PAGE_SIZE_DEFAULT);
 
