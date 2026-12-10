@@ -182,6 +182,7 @@ import { createReadInboxWithdrawals } from '../../src/domain/shared/read-inbox-w
 import { createCountOpenInbox } from '../../src/domain/shared/count-open-inbox.js';
 import { createReadReportTasks } from '../../src/domain/shared/read-report-tasks.js';
 import { createReadMessage } from '../../src/domain/shared/read-message.js';
+import { createReadMessageCards } from '../../src/domain/shared/read-message-cards.js';
 import { createReadMessageDeliveries } from '../../src/domain/shared/read-message-deliveries.js';
 import { createReadSentMessage } from '../../src/domain/shared/read-sent-message.js';
 import { createReadShipWay } from '../../src/domain/shared/read-ship-way.js';
@@ -194,6 +195,7 @@ import { createReadStuckSummary } from '../../src/domain/shared/read-stuck-summa
 import { createReadStuck } from '../../src/domain/shared/read-stuck.js';
 import { createReadShipMessages } from '../../src/domain/shared/read-ship-messages.js';
 import { createReadShipOpenQuestions } from '../../src/domain/shared/read-ship-open-questions.js';
+import { createReadShipQuestionSummary } from '../../src/domain/shared/read-ship-question-summary.js';
 import { createReadShipTimeline } from '../../src/domain/shared/read-ship-timeline.js';
 import type { Recipient } from '../../src/domain/shared/selector.js';
 import type { InMemoryCore } from './in-memory.js';
@@ -406,8 +408,10 @@ export function historyUseCases(core: InMemoryCore) {
     readShipTimeline: createReadShipTimeline({ history: core.history, readReach }),
     readShipMessages: createReadShipMessages({ history: core.history, readReach , sealing: core.sealing }),
     readShipOpenQuestions: createReadShipOpenQuestions({ history: core.history, readReach }),
+    readShipQuestionSummary: createReadShipQuestionSummary({ history: core.history, readReach, sealing: core.sealing }),
     readReportTasks: createReadReportTasks({ history: core.history, readReach }),
     readMessage: createReadMessage({ mediaFiles: core.mediaFiles, history: core.history, readReach , sealing: core.sealing }),
+    readMessageCards: createReadMessageCards({ history: core.history, readReach, sealing: core.sealing }),
     readMessageDeliveries: createReadMessageDeliveries({ history: core.history, readReach }),
     sentMessage: createReadSentMessage({ history: core.history }),
     readShipWay: createReadShipWay({ history: core.history, uow: core.uow, clock: core.clock, ids: core.ids }),

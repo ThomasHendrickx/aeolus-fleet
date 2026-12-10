@@ -1,7 +1,7 @@
 import { EVENT_TYPES } from '@aeolus-fleet/common';
 import { describe, expect, it } from 'vitest';
 
-import { TIMELINE_CATEGORIES, timelineCategoryOf } from './timeline-category';
+import { TIMELINE_CATEGORIES, timelineCategoryOf } from '@aeolus-fleet/common/rules';
 
 describe('the kind of a Timeline event, for the Show filter', () => {
   it('offers Messages, Turns, Tool calls, Deliveries, Crew, Setup changes and Alerts, in that order', () => {

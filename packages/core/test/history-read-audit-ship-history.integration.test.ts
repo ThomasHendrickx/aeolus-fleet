@@ -64,7 +64,10 @@ describe('the ship history reads on a fleet with 120,000 messages', () => {
 
   it('reads a page of distinct message cards through indexed batch reads', async () => {
     const ids = Array.from({ length: 20 }, (_, offset) => idSchema('message').parse(scale.messageId(SCALE_MESSAGES / 2 + offset)));
-    expect(await scansOf((history) => history.messageCards(scale.fleetId, ids))).toEqual([]);
+    const one = await plansOf(core, ({ client }) => createPrismaShipHistory(client).messageCards(scale.fleetId, ids.slice(0, 1)));
+    const page = await plansOf(core, ({ client }) => createPrismaShipHistory(client).messageCards(scale.fleetId, ids));
+    expect(scansIn(page)).toEqual([]);
+    expect(page).toHaveLength(one.length);
     const cards = await createPrismaShipHistory(core.prisma).messageCards(scale.fleetId, ids);
     expect(cards.map((card) => card.id)).toEqual(ids);
   });

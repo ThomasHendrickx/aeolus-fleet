@@ -36,6 +36,7 @@ import { shipProblemsOf } from '../../services/ship-problem';
 import { SHIP_TABS, shipTabOf, type ShipTab } from '../../services/ship-tab';
 import { deliveryWayLines } from '../../services/ship-way';
 import { NO_FILTER, timelineStream, type StreamFilter } from '../../services/timeline-stream';
+import { timelineSummaryFixture } from '../../services/timeline-stream.fixtures';
 import { ShipOwner } from '../molecules/ship-owner';
 import { ShipWayLines } from '../molecules/ship-way-lines';
 import { ShipLabels } from '../../../../components/molecules/ship-labels';
@@ -89,7 +90,7 @@ function ShipPageExample({ ship, way, entries, cards, now, tab: firstTab = SHIP_
   const [filter, setFilter] = useState(firstFilter);
   const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(new Set(open));
   const [highlightedId, setHighlightedId] = useState<MessageId>();
-  const stream = timelineStream(entries, { shipId: ship.id, cards, isWorking: way.lease?.turn?.turn === 'busy', filter });
+  const stream = timelineStream(entries, { shipId: ship.id, cards, isWorking: way.lease?.turn?.turn === 'busy', filter, ...timelineSummaryFixture(entries, { shipId: ship.id, cards, withShipId: filter.withShipId }) });
   const problems = shipProblemsOf(ship, { way, crewStatusChangedAt: statusChangedAt(entries), now });
   const needs = shipNeedsOf({ way, summary: questionSummaryOf(asked.map((question) => { const content = cards.get(question.messageId)?.content; return { messageId: question.messageId, to: question.asked, askedAt: question.askedAt, isApproval: content?.kind === 'question' && content.question.isApproval }; })), openApprovals: ship.crewRequest?.approvals?.open ?? 0, now });
   const jumpToMessage = (messageId: MessageId) => {

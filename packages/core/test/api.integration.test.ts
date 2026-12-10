@@ -1543,6 +1543,13 @@ describe('the ship page reads at the API', () => {
       deliveryCount: 1,
     });
     expect(deliveries).toEqual({ items: [{ id: message.delivery.id, ship: { id: argoId, name: 'argo' }, state: 'pending', since: message.sentAt, progress: null }], nextCursor: null });
+    for (let index = 0; index < 25; index += 1) {
+      await client({ authorization: `Bearer ${crewToken}` }).ship.send.mutate({ selector: { kind: 'ship', shipId: ownerId }, payload: `Later message ${String(index)}`, model: 'claude-opus-5-5', idempotencyKey: newKey() });
+    }
+    const filtered = await asArgo.fleet.shipTimeline.query({ shipId, categories: ['messages'], withShipId: argoId, limit: 1 });
+    expect(filtered.items.map((entry) => entry.message?.id)).toEqual([messageId]);
+    expect(filtered.counts.messages).toBe(1);
+    expect(filtered.ships.map((other) => other.id)).toContain(ownerId);
   });
 
   it("serve a ship's open questions to argo: the questions it asked that wait for an answer, oldest first", async () => {
@@ -1565,6 +1572,11 @@ describe('the ship page reads at the API', () => {
     expect(summary).toEqual({ questions: { count: 1, oldest: { messageId, asked: { id: argoId, name: 'argo' }, askedAt: clock.now().toISOString() }, isOneShip: true }, approvals: { count: 0, oldest: null, isOneShip: false } });
     const cards = await asArgo.fleet.messageCards.query({ messageIds: [messageId] });
     expect(cards).toMatchObject([{ id: messageId, contentType: QUESTION_CONTENT_TYPE, delivery: { state: 'pending' }, payload: JSON.stringify(question) }]);
+
+    const approval = { ...question, id: '6a0f3c1e-2b4d-4f8a-9e1c-3d5b7f9a1c2e', approval: { requestId: '6a0f3c1e-2b4d-4f8a-9e1c-3d5b7f9a1c2f', ship: { id: shipId, name: 'asker' }, action: { harness: 'claude-code', tool: 'Bash', input: { command: 'npm test' }, cutBytes: 0 }, why: { task: null }, trigger: { kind: 'harness-permission' }, chain: ['asker'] } };
+    const request = await client({ authorization: `Bearer ${crewToken}` }).ship.send.mutate({ selector: { kind: 'ship', name: 'argo' }, contentType: QUESTION_CONTENT_TYPE, payload: JSON.stringify(approval).replace('"approval"', '"\\u0061pproval"'), model: 'claude-opus-5-5', idempotencyKey: newKey() });
+    const updated = await asArgo.fleet.shipQuestionSummary.query({ shipId });
+    expect(updated).toMatchObject({ questions: { count: 1, oldest: { messageId } }, approvals: { count: 1, oldest: { messageId: request.messageId } } });
   });
 
   it("serve a ship with its crew's statement (decision 0047)", async () => {

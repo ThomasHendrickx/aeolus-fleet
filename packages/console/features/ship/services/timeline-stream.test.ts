@@ -284,16 +284,18 @@ describe('a ship’s Timeline as one stream', () => {
     expect(shape(stream.items)).toEqual(['live of 0', 'message 0001']);
   });
 
-  it('counts the rows of each kind, for the Show filter: of messages its three cards, an answer and a reply inside one counted with it', () => {
-    const stream = timelineStream(exampleEntries(), { shipId: SHIP.id, cards: exampleCards(), isWorking: false });
+  it('keeps the server totals for Show even when only a few of those rows are loaded', () => {
+    const counts = { messages: 31, turns: 42, tools: 101, deliveries: 20, crew: 2, setup: 4, alerts: 1 };
+    const stream = timelineStream(exampleEntries(), { shipId: SHIP.id, cards: exampleCards(), isWorking: false, counts });
 
-    expect(stream.counts).toEqual({ messages: 3, turns: 4, tools: 10, deliveries: 2, crew: 0, setup: 0, alerts: 0 });
+    expect(stream.counts).toEqual(counts);
   });
 
-  it('offers the other ships its rows name, by name, for the With filter', () => {
-    const stream = timelineStream(exampleEntries(), { shipId: SHIP.id, cards: exampleCards(), isWorking: false });
+  it('offers ships the server names for With even when no loaded entry names them', () => {
+    const ships = [ALEX, LEAD, TRIERARCH];
+    const stream = timelineStream(exampleEntries(), { shipId: SHIP.id, cards: exampleCards(), isWorking: false, ships });
 
-    expect(stream.ships.map(({ name }) => name)).toEqual(['alex-person', 'lead-1']);
+    expect(stream.ships).toEqual(ships);
   });
 
   it('shows every row of the chosen kinds on its own while the filter is on', () => {
@@ -381,7 +383,6 @@ describe('a message to its type that the ship took', () => {
     const [fold, card] = stream.items;
     expect(fold?.kind === 'fold' ? fold.events.map(({ entry }) => entry.type) : null).toEqual(['TurnReported', 'DeliveryHanded']);
     expect(card?.kind === 'message' ? card.message.card?.content : null).toEqual({ kind: 'text', text: text('Any designer: review the #42 purpose'), isCut: false });
-    expect(stream.counts).toMatchObject({ messages: 1, deliveries: 1 });
     expect(streamMessageIds(entries, SHIP.id)).toEqual([TAKEN]);
   });
 
@@ -403,7 +404,6 @@ describe('a message to its type that the ship took', () => {
     const stream = timelineStream(entries, { shipId: SHIP.id, cards: takenCard(), isWorking: false, filter: { categories: new Set(), withShipId: LEAD.id } });
 
     expect(shape(stream.items)).toEqual(['event DeliveryHanded', 'message 0tkn']);
-    expect(stream.ships.map(({ name }) => name)).toEqual(['alex-person', 'lead-1']);
   });
 
   it('shows its reply inside the message it answers when that one is loaded', () => {
@@ -479,7 +479,6 @@ describe('a message to a label', () => {
     const stream = timelineStream(entries, { shipId: LEAD.id, cards: new Map(), isWorking: false });
 
     expect(shape(stream.items)).toEqual(['message 0tag']);
-    expect(stream.counts.messages).toBe(1);
   });
 });
 

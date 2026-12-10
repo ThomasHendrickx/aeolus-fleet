@@ -424,6 +424,21 @@ describe('the live fleet (performance design, decision 3)', () => {
     live.close();
   });
 
+  it('reloads a concerned ship’s filtered Timeline without refetching another ship’s Timeline', async () => {
+    const concerned = aShip({});
+    const other = aShip({});
+    const live = aLiveFleet({ 'fleet.shipTimeline': () => ({ items: [], nextCursor: null, counts: { messages: 0, turns: 0, tools: 0, deliveries: 0, crew: 0, setup: 0, alerts: 0 }, ships: [], crewStatusChangedAt: null }) });
+    const options = (shipId: ShipId) => live.trpc.fleet.shipTimeline.infiniteQueryOptions({ shipId, categories: ['messages'], withShipId: other.id, limit: 20 }, { getNextPageParam: (page) => page.nextCursor ?? undefined });
+    live.show(new InfiniteQueryObserver(live.queryClient, options(concerned.id)));
+    live.show(new InfiniteQueryObserver(live.queryClient, options(other.id)));
+    await expect.poll(() => live.askedOf('fleet.shipTimeline')).toBe(2);
+
+    live.onItem({ kind: 'event', event: anEvent('MessageAccepted', { shipId: concerned.id, hasMessage: true }) });
+
+    await expect.poll(() => live.askedOf('fleet.shipTimeline')).toBe(3);
+    live.close();
+  });
+
   it("leaves a ship's open questions as read for an event that accepts no message, and for a message of another ship", async () => {
     const asker = aShip({});
     const live = aLiveFleet({ 'fleet.shipOpenQuestions': () => ({ items: [], nextCursor: null }) });

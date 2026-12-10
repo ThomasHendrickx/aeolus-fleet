@@ -2,11 +2,11 @@ import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { ALEX, DESIGN_DASHBOARD, LEAD, WORKING_CARDS, WORKING_TIMELINE } from '../../../../lib/fixtures/ship-timeline.fixtures';
-import { timelineStream } from '../../services/timeline-stream';
+import { timelineSummaryFixture } from '../../services/timeline-stream.fixtures';
 import { TimelineFilter } from './timeline-filter';
 
 /** The approved mockup's example: what design-dashboard's loaded events hold of each kind, and the ships they name. */
-const WORKING = timelineStream(WORKING_TIMELINE, { shipId: DESIGN_DASHBOARD.id, cards: WORKING_CARDS, isWorking: false });
+const WORKING = timelineSummaryFixture(WORKING_TIMELINE, { shipId: DESIGN_DASHBOARD.id, cards: WORKING_CARDS });
 
 const meta = {
   title: 'Molecules/TimelineFilter',

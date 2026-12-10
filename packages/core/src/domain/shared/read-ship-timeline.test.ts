@@ -6,6 +6,8 @@ import { unwrap } from '../../testing/result.js';
 import { SYSTEM, recordEvent } from './events.js';
 import { ok } from './result.js';
 import { readReachScenario, type ReadReachScenario } from '../../../test/support/read-reach-scenario.js';
+import { valueIdOf } from '../../../test/support/label-fixtures.js';
+import { newKey } from '../../testing/keys.js';
 
 let scene: HistoryScenario;
 
@@ -142,6 +144,30 @@ describe("reading a ship's timeline", () => {
     expect(page.counts).toMatchObject({ messages: 2, crew: 26, setup: 2 });
   });
 
+  it('counts the chosen ship’s history but offers the other ships named anywhere in readable history', async () => {
+    const root = await scene.send(scene.scout, { to: { kind: 'ship', shipId: scene.planner.shipId } });
+    await scene.send(scene.planner, { to: { kind: 'ship', shipId: scene.scout.shipId }, inReplyTo: root });
+    await scene.send(scene.scout, { to: { kind: 'ship', shipId: scene.lookout.shipId } });
+    await issueStartingPrompts(25);
+
+    const page = unwrap(await scene.history.readShipTimeline(scene.argo, { shipId: scene.scout.shipId, withShipId: scene.planner.shipId, categories: ['messages'], limit: 1 }));
+
+    expect(page.counts.messages).toBe(1);
+    expect(page.ships.map(({ id }) => id)).toEqual(expect.arrayContaining([scene.planner.shipId, scene.lookout.shipId]));
+  });
+
+  it('counts a send to several ships once, and a ping as a message row', async () => {
+    unwrap(await scene.registry.defineLabel(scene.argo, { key: 'team', values: ['a'] }));
+    const valueId = valueIdOf(scene.core, { key: 'team', value: 'a' });
+    for (const shipId of [scene.planner.shipId, scene.lookout.shipId]) unwrap(await scene.registry.assignLabel(scene.argo, { shipId, valueId }));
+    unwrap(await scene.messaging.sendMessage(scene.scout, { selector: { kind: 'label', valueIds: [valueId] }, payload: 'One message', model: 'claude-opus-5-5', idempotencyKey: newKey() }));
+    unwrap(await scene.messaging.pingShip(scene.argo, { shipId: scene.scout.shipId }));
+
+    const page = unwrap(await scene.history.readShipTimeline(scene.argo, { shipId: scene.scout.shipId, categories: ['messages'], limit: 1 }));
+
+    expect(page.counts.messages).toBe(2);
+  });
+
   it('answers the events older than the cursor on the next page, and no cursor after the last', async () => {
     await issueStartingPrompts(1);
     const whole = await timelineOf();
@@ -203,6 +229,8 @@ describe("reading the timeline of a ship outside read reach (decision 0034)", ()
 
     expect(first.items.map((entry) => entry.message?.id)).toEqual([withNear]);
     expect(first.nextCursor).toBeNull();
+    expect(first.counts.messages).toBe(1);
+    expect(first.ships.map(({ id }) => id)).not.toContain(fleet.argo.shipId);
   });
 
   it("gives argo every event of the ship's timeline", async () => {

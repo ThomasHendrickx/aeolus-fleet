@@ -6,7 +6,7 @@ import { shipNeedsOf } from './ship-needs';
 
 const messageId = (suffix: string) => idSchema('message').parse(`msg_01j8zd2vqzr3a9w6m2v5n7${suffix}`);
 
-type OpenQuestion = { messageId: MessageId; to: Party; askedAt: string; isApproval: boolean };
+interface OpenQuestion { messageId: MessageId; to: Party; askedAt: string; isApproval: boolean }
 
 function aQuestion(over: Partial<OpenQuestion>): OpenQuestion {
   return { messageId: messageId('q001'), to: PLANNER, askedAt: minutesAgo(31), isApproval: false, ...over };

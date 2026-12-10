@@ -197,9 +197,13 @@ describe('the fleet:read procedures for a ship outside read reach (decision 0034
   });
 
   it("fleet.shipTimeline answers far's events of the messages it reads only", async () => {
-    const { items: timeline } = await reader.fleet.shipTimeline.query({ shipId: ids.far });
+    const { items: timeline, counts, ships } = await reader.fleet.shipTimeline.query({ shipId: ids.far, categories: ['messages'], limit: 1 });
 
     expect(new Set(timeline.map((entry) => entry.message?.id ?? null))).toEqual(new Set([farToNear]));
+    expect(counts.messages).toBe(1);
+    expect(ships.map((ship) => ship.id)).toEqual([ids.near]);
+    const cards = await reader.fleet.messageCards.query({ messageIds: [farToArgo, farToNear] });
+    expect(cards.map((card) => card.id)).toEqual([farToNear]);
   });
 
   it("fleet.shipMessages answers far's messages it reads through near only", async () => {

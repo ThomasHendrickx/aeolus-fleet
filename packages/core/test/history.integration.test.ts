@@ -156,7 +156,7 @@ describe('the history reads on Postgres', () => {
   it("give no events after a cursor that names no event of the fleet", async () => {
     const page = unwrap(await core.useCases.readShipTimeline(argo, { shipId: scout.shipId, cursor: createIdGenerator()('event') }));
 
-    expect(page).toEqual({ items: [], nextCursor: null });
+    expect(page).toMatchObject({ items: [], nextCursor: null });
   });
 
   it("give a ship's messages: sent, received and claimed by type, newest first, with a preview and the delivery now", async () => {

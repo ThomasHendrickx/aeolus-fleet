@@ -3,12 +3,24 @@ import {
   idSchema,
   type DeliveryHistoryEntry,
   type MessageDelivery,
+  type MessageId,
   type MessageDetail,
   type Party,
   type ShipDetail,
+  type ShipQuestionSummary,
   type ShipWay,
   type TimelineEntry,
 } from '@aeolus-fleet/common';
+
+/** Example data for the question-summary read, using the stories' messages. */
+export function questionSummaryOf(items: readonly { messageId: MessageId; to: Party; askedAt: string; isApproval: boolean }[]): ShipQuestionSummary {
+  const count = (isApproval: boolean) => {
+    const matching = items.filter((item) => item.isApproval === isApproval);
+    const oldest = matching[0];
+    return { count: matching.length, oldest: oldest ? { messageId: oldest.messageId, asked: oldest.to, askedAt: oldest.askedAt } : null, isOneShip: oldest !== undefined && matching.every((item) => item.to.id === oldest.to.id) };
+  };
+  return { questions: count(false), approvals: count(true) };
+}
 
 /** Example data for the ship page's stories: reviewer-01 and the ships it talks to. */
 

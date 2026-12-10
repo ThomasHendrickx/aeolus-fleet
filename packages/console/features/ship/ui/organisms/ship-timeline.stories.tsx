@@ -27,6 +27,7 @@ import {
 } from '../../../../lib/fixtures/ship-timeline.fixtures';
 import type { ShipMessageCard } from '../../../../lib/ship-message-card';
 import { NO_FILTER, timelineStream, type StreamFilter } from '../../services/timeline-stream';
+import { timelineSummaryFixture } from '../../services/timeline-stream.fixtures';
 import type { CardState } from '../molecules/message-card';
 import { ShipTimeline } from './ship-timeline';
 
@@ -57,7 +58,7 @@ interface TimelineExampleProps {
 function TimelineExample({ shipId, entries, cards, isWorking, now, state, filter: firstFilter, open, unreadCardState, onOpenMessage, onJump, onRetryCard, onRetry, accountNames, ownerNames }: TimelineExampleProps) {
   const [filter, setFilter] = useState(firstFilter);
   const [openKeys, setOpenKeys] = useState<ReadonlySet<string>>(new Set(open));
-  const stream = timelineStream(entries, { shipId, cards, isWorking, filter, ownerNames });
+  const stream = timelineStream(entries, { shipId, cards, isWorking, filter, ownerNames, ...timelineSummaryFixture(entries, { shipId, cards, withShipId: filter.withShipId }) });
   return (
     <ShipTimeline
       shipId={shipId}

@@ -79,8 +79,8 @@ import type {
 } from '../../src/domain/registry/ports.js';
 import type { FeatureFlagReads } from '../../src/domain/registry/feature-flag.js';
 import { isSameOwner, type Label, type LabelOwner, type ListedLabel, type ShipLabel } from '../../src/domain/registry/label.js';
-import { matchesShipFilter } from '@aeolus-fleet/common/rules';
-import { readsShip } from '../../src/domain/registry/read-reach.js';
+import { emptyTimelineCounts, matchesShipFilter, timelineCategoryOf } from '@aeolus-fleet/common/rules';
+import { readsEvent, readsShip } from '../../src/domain/registry/read-reach.js';
 import { comparePositions, positionOf } from '../../src/domain/registry/ship-order.js';
 import type { DeclaredNetworkRules } from '../../src/domain/registry/declared-network-rules.js';
 import type { NetworkRulesDraft } from '../../src/domain/registry/network-rules-draft.js';
@@ -105,9 +105,11 @@ import type { ClearRequest } from '../../src/domain/registry/clear-request.js';
 import type { CrewRequest } from '../../src/domain/registry/crew-request.js';
 import type { Clock } from '../../src/domain/shared/clock.js';
 import type { EventLog, FleetEvent, FleetEventFeed, SequencedEvent } from '../../src/domain/shared/events.js';
-import { deliveryStepOf, type StandingOverdue, type WayCrew, type WayLease } from '../../src/domain/shared/delivery-way.js';
+import { deliverySinceOf, deliveryStepOf, type StandingOverdue, type WayCrew, type WayLease } from '../../src/domain/shared/delivery-way.js';
 import {
   isKeptBy,
+  partiesOf,
+  withPing,
   type HistoryMessage,
   type InboxEntry,
   type HistoryParty,
@@ -2698,19 +2700,39 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
     ? state.deliveries.filter((delivery) => delivery.fleetId === fleetId && delivery.acknowledgedByEventId === event.id).map((delivery) => ({ ...event, type: 'DeliveryAcknowledged' as const, deliveryId: delivery.id, messageId: delivery.messageId }))
     : [event]);
   const history: ShipHistory = {
-    timeline: (fleetId, { shipId, cursor, limit }) => {
+    timeline: (fleetId, { shipId, cursor, limit, categories, withShipId, reach }) => {
       if (!ship(fleetId, shipId)) {
         return Promise.resolve(undefined);
       }
       const events = numbered(fleetId);
       // An event the fleet does not have starts no page: nothing comes after it.
       const before = cursor === undefined ? Number.POSITIVE_INFINITY : (events.find((event) => event.id === cursor)?.seq ?? 0);
-      const rows = events
-        .filter((event) => event.seq < before && (event.shipId === shipId || (event.actor.kind === 'ship' && event.actor.shipId === shipId)))
+      const visible = events
+        .filter((event) => event.shipId === shipId || (event.actor.kind === 'ship' && event.actor.shipId === shipId))
         .reverse()
-        .slice(0, limit + 1)
-        .map(timelineEntryOf);
-      return Promise.resolve(pageOf(rows, { limit, cursorOf: (entry) => entry.id }));
+        .map(timelineEntryOf)
+        .filter((entry) => reach === undefined || readsEvent(reach, { type: entry.type, shipId: entry.ship?.id ?? null, message: entry.message && partiesOf(entry.message, entry.ship) }));
+      const others = (entry: TimelineEntry) => [entry.actor, entry.ship, entry.message?.sender, entry.message?.recipient.kind === 'ship' ? entry.message.recipient.ship : undefined].filter((party) => party != null && party.id !== shipId);
+      const ships = new Map(visible.flatMap(others).flatMap((party) => party ? [[party.id, party] as const] : []));
+      const matching = visible.filter((entry) => withShipId === undefined || others(entry).some((party) => party?.id === withShipId));
+      const counts = emptyTimelineCounts();
+      const cards = new Set<MessageId>();
+      for (const entry of matching) {
+        const message = entry.message;
+        const isAccept = entry.type === 'MessageAccepted' && message !== null && !withPing(message).isPing;
+        const isClaim = entry.type === 'DeliveryHanded' && entry.ship?.id === shipId && message?.recipient.kind === 'type' && !withPing(message).isPing;
+        if ((isAccept || isClaim) && message !== null) cards.add(message.id);
+        if (!isAccept) counts[timelineCategoryOf(entry.type)] += 1;
+      }
+      for (const id of cards) {
+        const parent = messageOf(fleetId, id)?.inReplyToMessageId;
+        if (parent == null || !cards.has(parent)) counts.messages += 1;
+      }
+      const rows = matching
+        .filter((entry) => entry.seq < before)
+        .filter((entry) => !categories?.length || categories.includes(timelineCategoryOf(entry.type)) || (categories.includes('messages') && entry.type === 'DeliveryHanded' && entry.ship?.id === shipId && entry.message?.recipient.kind === 'type'))
+        .slice(0, limit + 1);
+      return Promise.resolve({ ...pageOf(rows, { limit, cursorOf: (entry) => entry.id }), counts, ships: [...ships.values()], crewStatusChangedAt: visible.find((entry) => entry.type === 'CrewStatusChanged')?.occurredAt ?? null });
     },
     messages: (fleetId, { shipId, cursor, limit }) => {
       if (!ship(fleetId, shipId)) {
@@ -2749,6 +2771,19 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
         }),
         nextCursor: page.nextCursor,
       };
+    },
+    openQuestionSummary: async (fleetId, { shipId, askedShipIds }) => {
+      if (!ship(fleetId, shipId)) return undefined;
+      const rows = await tx.messages.listOpenQuestionsOf(fleetId, { shipId, limit: Number.MAX_SAFE_INTEGER });
+      const candidates = rows.flatMap(({ messageId, questionId, askedShipId }) => {
+        const message = messageOf(fleetId, messageId);
+        return !message || (askedShipIds !== undefined && !askedShipIds.has(askedShipId)) ? [] : [{ id: messageId, messageId, questionId, asked: partyOf(fleetId, askedShipId), askedAt: message.createdAt, contentType: message.contentType, payload: message.payload }];
+      });
+      return { knownQuestions: { count: 0, oldest: null, isOneShip: false }, candidates };
+    },
+    messageCards: async (fleetId, messageIds) => {
+      const found = await Promise.all(messageIds.map((id) => history.message(fleetId, id)));
+      return found.flatMap((entry) => entry === undefined ? [] : [{ ...entry, delivery: { ...entry.delivery, since: deliverySinceOf(entry.history) } }]);
     },
     message: (fleetId, messageId) => {
       const message = messageOf(fleetId, messageId);
