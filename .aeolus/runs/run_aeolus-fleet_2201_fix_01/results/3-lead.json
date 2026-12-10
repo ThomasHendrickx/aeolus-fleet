@@ -1,0 +1,98 @@
+{
+  "task": "run-aeolus-fleet-2201-fix-01-78ae56-3-lead",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2201",
+  "status": "needs-decision",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Timeline accepts Show kinds and With ship at the fleet read; filters intersect before pagination, including rare older matches, with stable newest-first pages and no missing or duplicate displayed entries.",
+      "met": false,
+      "evidence": "No product changes or verification made while the conflicting read requirements remain unresolved."
+    },
+    {
+      "id": "AC2",
+      "criterion": "Show counts are exact across retained readable history, independent of loaded pages and selections, preserving the existing message-card/event counting semantics and zero counts.",
+      "met": false,
+      "evidence": "No product changes or verification made while the conflicting read requirements remain unresolved."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The header uses an exact server-derived count of outstanding questions even beyond the first questions page; answered, withdrawn, replaced and retired-recipient questions are excluded as today, and ordinary questions and approval requests are not double counted.",
+      "met": false,
+      "evidence": "Exact database classification cannot use the existing metadata: Message stores question UUIDs but no approval discriminator, and shipMessageCardOf derives isApproval from the payload. Historical sealed payloads may be unreadable by decision 0068. See note."
+    },
+    {
+      "id": "AC4",
+      "criterion": "A timeline page of up to 20 distinct message cards is retrieved in one bounded batch, keyed by message ID, without one console or core read per message; repeated IDs are deduplicated.",
+      "met": false,
+      "evidence": "No product changes or verification made while the conflicting read requirements remain unresolved."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Filter changes, live events and Load older update the matching stream and counts without stale results; clearing the filter restores folding, message jumps and neighboring header/setup state remain correct.",
+      "met": false,
+      "evidence": "No product changes or verification made while the conflicting read requirements remain unresolved."
+    },
+    {
+      "id": "AC6",
+      "criterion": "Filtering, aggregation and batched cards retain fleet and read-reach boundaries, existing sealed payload handling and message-sheet behavior; hidden entries contribute neither to counts nor visible choices.",
+      "met": false,
+      "evidence": "No product changes or verification made while the conflicting read requirements remain unresolved."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Database-side predicates, aggregates and bounded batch hydration are verified by integration tests against real Postgres with representative history; no client counting of loaded pages or N+1 backend query path.",
+      "met": false,
+      "evidence": "No product changes or verification made while the conflicting read requirements remain unresolved."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2201_fix_01",
+  "step": 3,
+  "stage": "lead",
+  "decision": "ask",
+  "summary": "Owner decision needed: exact open-question totals versus the approval split under sealing.",
+  "situation": "blocked",
+  "why": "The ticket asks for an exact count of open questions; AC3 and requirements.md also preserve the separate approval chip. The latter cannot be derived exactly from existing metadata: read-ship-open-questions.ts returns the UUID and recipient without the payload, and ship-needs.ts derives isApproval from the card. ADR 0068 identifies UUID as metadata, protects the payload and permits permanent key loss. The blocker is sound. A combined exact total counts each outstanding question once with no payload access; preserving an exact historical split is not possible for unreadable payloads. AGENTS.md requires the owner to approve new core functionality and forbids deciding undocumented product behavior. My recommendation is to replan with an exact combined count and no new readable classification metadata, preserving the separate trierarch approval indicator where independently available; any presentation change and revised AC3 must be explicitly authorized by the owner. No implementation should proceed until a design is approved.",
+  "note": "Choose the intended behavior of the header when question subtype is unavailable, and authorize a design round before changes to core reads. The rest of AC1-AC7 remain in scope.",
+  "pick": "Exact combined count; preserve sealing",
+  "choices": [
+    {
+      "label": "Exact combined count; preserve sealing",
+      "detail": "Replan AC3/presentation: count all readable-metadata outstanding question UUIDs once, irrespective of subtype, retaining lifecycle and reach constraints. Do not expose subtype metadata outside sealing; show the existing independently available trierarch approval state without adding it to the total. Design how to present this without implying disjoint exact subtype counts.",
+      "decision": "replan"
+    },
+    {
+      "label": "Separate counts with explicit unknown historical subtype",
+      "detail": "Replan only if you explicitly approve approval classification as new readable metadata outside payload sealing. Design the metadata contract and migration for known historical rows, while leaving unreadable rows unknown; report exact total and separate known subtype counts plus unknown count. Do not guess from unavailable payloads. This changes the current sealing metadata contract and needs an approved design.",
+      "decision": "replan"
+    },
+    {
+      "label": "Stop until exact historical subtype counts are possible",
+      "detail": "Keep the subtype requirement and existing sealing contract unchanged. The exact historical split cannot be guaranteed when a payload is permanently unreadable.",
+      "decision": "stop"
+    }
+  ],
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "tail": "npm ci completed successfully; Prisma Client generated; added 902 packages in 21s. Deprecation and install-script warnings only.",
+      "attempts": 1
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
