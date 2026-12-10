@@ -1,0 +1,83 @@
+{
+  "task": "run-aeolus-fleet-2201-fix-01-78ae56-1-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2201",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Timeline accepts Show kinds and With ship at the fleet read; filters intersect before pagination, including rare older matches, with stable newest-first pages and no missing or duplicate displayed entries.",
+      "met": false,
+      "evidence": "Analysis only; current implementation and test target: packages/core/src/domain/shared/read-ship-timeline.ts; packages/core/src/adapters/prisma/history.ts"
+    },
+    {
+      "id": "AC2",
+      "criterion": "Show counts are exact across retained readable history, independent of loaded pages and selections, preserving the existing message-card/event counting semantics and zero counts.",
+      "met": false,
+      "evidence": "Analysis only; current implementation and test target: packages/console/features/ship/services/timeline-stream.ts"
+    },
+    {
+      "id": "AC3",
+      "criterion": "The header uses an exact server-derived count of outstanding questions even beyond the first questions page; answered, withdrawn, replaced and retired-recipient questions are excluded as today, and ordinary questions and approval requests are not double counted.",
+      "met": false,
+      "evidence": "Analysis only; current implementation and test target: packages/core/src/domain/shared/read-ship-open-questions.ts; packages/console/features/ship/services/ship-needs.ts"
+    },
+    {
+      "id": "AC4",
+      "criterion": "A timeline page of up to 20 distinct message cards is retrieved in one bounded batch, keyed by message ID, without one console or core read per message; repeated IDs are deduplicated.",
+      "met": false,
+      "evidence": "Analysis only; current implementation and test target: packages/console/features/ship/hooks/use-ship-message-cards.ts; packages/console/lib/ship-message-card-read.ts"
+    },
+    {
+      "id": "AC5",
+      "criterion": "Filter changes, live events and Load older update the matching stream and counts without stale results; clearing the filter restores folding, message jumps and neighboring header/setup state remain correct.",
+      "met": false,
+      "evidence": "Analysis only; current implementation and test target: packages/console/app/(console)/ships/[shipId]/ship-page.tsx; packages/console/lib/live-fleet.ts"
+    },
+    {
+      "id": "AC6",
+      "criterion": "Filtering, aggregation and batched cards retain fleet and read-reach boundaries, existing sealed payload handling and message-sheet behavior; hidden entries contribute neither to counts nor visible choices.",
+      "met": false,
+      "evidence": "Analysis only; current implementation and test target: packages/core/src/domain/shared/read-ship-timeline.ts; packages/core/src/domain/shared/read-ship-open-questions.ts"
+    },
+    {
+      "id": "AC7",
+      "criterion": "Database-side predicates, aggregates and bounded batch hydration are verified by integration tests against real Postgres with representative history; no client counting of loaded pages or N+1 backend query path.",
+      "met": false,
+      "evidence": "Analysis only; current implementation and test target: packages/core/test/history-read-audit-ship-history.integration.test.ts; packages/core/test/open-questions-plan.integration.test.ts"
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2201_fix_01",
+  "step": 1,
+  "stage": "analyse",
+  "decision": "ready",
+  "summary": "Requirements established for server-side Timeline filtering/counts, exact question totals and batched card reads; standard design required.",
+  "cause": "Timeline pages are selected before console filtering and counts; separate question read still exposes a page and lower-bound count; useShipMessageCards performs singleton console and fleet reads.",
+  "plan": "Design the read contracts and shared counting semantics with read reach, sealed payload constraints, stable pagination and independent header state. Test rare matches and exact counts first in core Postgres integration, then batched card reads and console live/filter behavior through browser scenarios; retain existing regressions.",
+  "size": "standard",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm ci completed successfully; Prisma Client generated; added 902 packages in 19s. Deprecation and install-script warnings only."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_2201_fix_01/requirements.md"
+  ]
+}
