@@ -1,0 +1,96 @@
+{
+  "task": "run-aeolus-fleet-2201-fix-02-78ae56-2-implement",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2201",
+  "status": "blocked",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Show and With filter eligible timeline events at the server before pagination, so a rare kind or ship appearing only in older history is returned on its first filtered page; subsequent pages keep the same filters and newest-first order.",
+      "met": true,
+      "evidence": "read-ship-timeline.test.ts: older matching event before the limit and newest-first filtered pages; api.integration.test.ts: With and Show after 25 newer messages; read-reach.integration.test.ts: readable page behind inaccessible events."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The Show menu displays accurate per-kind counts across all retained readable history for the relevant timeline, not just events loaded in the browser; loading another page does not inflate or change totals.",
+      "met": true,
+      "evidence": "read-ship-timeline.test.ts: all retained kinds, With counts and alternatives, reply roots, multi-recipient message and ping; history-read-audit-ship-history.integration.test.ts: first and older pages retain identical totals."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The header gets the exact server count of open questions independently of the timeline and its filters, including older unanswered questions and more than one page; answered, withdrawn or superseded questions and approval requests retain the established distinctions.",
+      "met": true,
+      "evidence": "read-ship-question-summary.test.ts: 25 ordinary questions and an approval in both plain and sealed fleets, exclusions for answer/withdrawal/replacement, and restricted reach; API integration covers plain aggregate and an escaped approval key."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The cards associated with one timeline page are obtained by one batched read rather than a separate console read per message ID; the visible cards still render the correct message, payload and delivery information.",
+      "met": true,
+      "evidence": "read-message-cards.test.ts: two messages preserve distinct payload, reply and delivery state; history-read-audit-ship-history.integration.test.ts: one and twenty requested cards use the same number of indexed statements; the console queries one card batch for each loaded page."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Counts, filtered pages and batches obey fleet scope, read reach, retention and sealed payload handling; they disclose no unreadable message or event.",
+      "met": true,
+      "evidence": "read-reach.integration.test.ts and read-message-cards.test.ts: no hidden or cross-fleet cards or counts; history-lists-key-cut-off.test.ts: batch keeps envelopes and marks unavailable sealed payload unreadable. A stale timeline cursor retains totals without serving a removed event."
+    },
+    {
+      "id": "AC6",
+      "criterion": "With, Show, URL filter state, Load older, event folds, nested replies, jump-to-message/sheet fallback, and current-turn display continue to work; live events update affected loaded cards, totals and questions without resetting unrelated state.",
+      "met": true,
+      "evidence": "timeline-stream.test.ts, ship-needs.test.ts and live-fleet.test.ts cover server totals, nested-card rendering, exact chips and concerned filtered-query/batch invalidation; current-turn and jump use the loaded card or full-message sheet. Browser E2E execution remains QA's stage."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Keep a single classification rule and reuse existing histories/paging and question lifecycle predicates; prove bounded page-level database/read work rather than a query per referenced message or scanning the entire result in the console.",
+      "met": true,
+      "evidence": "One shared timeline category rule generates the SQL classification. The unresolved-question predicate and deliverySinceOf are reused; indexed Postgres plan tests cover retained timeline, question summary and card reads, with equal statement counts for one vs twenty cards. Browser receives summaries, not history-wide lists."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2201_fix_02",
+  "step": 3,
+  "stage": "implement",
+  "decision": "blocked",
+  "summary": "Size gate requires a split or revised approved limits",
+  "tests": [
+    {
+      "project": "unit",
+      "outcome": "passed",
+      "count": "7915/7916",
+      "skipped": 1
+    }
+  ],
+  "description": "## Summary\n\n```text\nshipTimeline (ship, Show, With, cursor)\n  readable retained events -> counts and With choices\n  matching events -> newest-first cursor page -> card batch\nshipQuestionSummary (ship)\n  unresolved questions -> exact counts and oldest jump targets\n```\n\nThe Timeline no longer counts or searches only the pages that the browser has loaded. It uses the existing category rules, read reach and question lifecycle, and reads each page's message cards as a batch. Header counts are independent of Timeline filters. Approval classification uses the existing question convention and authorized unsealing rather than adding approval contents to readable metadata.\n\n## Evidence\n\nThe red scenarios found an older matching message hidden behind more recent events and a short page caused by unreadable events. The green scenarios cover filtering before pagination, stable totals, label and ping counts, question and approval totals beyond one page, lifecycle and read reach, sealed card handling, and affected-batch live refresh. Indexed Postgres tests exercise both the history summary and card projection, including the same number of statements for one message and twenty.\n\n## Walk\n\nStart state: a signed-in Console reader with access to a ship with more than 20 retained events, an older event of a rare kind and an older message with another ship, as well as an unanswered question older than the first Timeline page.\n\n1. Open that ship in Fleet.\n   Shows: the newest Timeline page and an open-question chip with the exact count.\n2. In Show, select the rare event kind.\n   Shows: the matching older events on the first filtered page.\n3. Select Clear filter.\n   Shows: the newest unfiltered Timeline page and all With choices.\n4. In With, select the other ship.\n   Shows: matching history for that ship, and accurate per-kind totals in Show for that selection.\n5. Select Load older when more matching events exist.\n   Shows: the next matching page, with the same filter and totals.\n6. Click the open-question chip for the question not in the current filtered page.\n   Shows: its message sheet, without fetching every older page.\n7. Have the asked ship answer the question.\n   Shows: the header count updates live; unrelated Timeline cards and open folds remain in place.\n\n## Plans\n\nThe ship history plan tests use 120,000 messages and assert indexed reads for the filtered window and the card batch. The open-question plan test uses the existing indexed unresolved-question predicate. Plain questions that cannot be approvals are aggregated in SQL; only possible approvals and sealed candidates require the established payload parser. Staging latency measurement belongs to the merged read, not this stage.\n\n## Breaking\n\n`fleet.shipTimeline` accepts the optional Show categories and With ship, applies read reach before paging, and returns full-history `counts`, `ships`, and `crewStatusChangedAt` alongside the page. Existing callers may omit the filters. The console's single-card read is replaced by its page batch; the message sheet still reads the full message separately.\n\n## Merge danger\n\n- Door: two-way. No schema migration or write-side change.\n- Blast radius: ship-history reads. The ship page, live Timeline, and its two new console reads may be affected; send, receive and delivery state transitions are unchanged.\n\nCloses #2201",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting [redacted contact address]\n\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n\n\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\n\nLoaded Prisma config from prisma.config.ts.\n\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\n┌─────────────────────────────────────────────────────────┐\n│  Update available 7.10.1 -> 8.0.0-rc.42                 │\n│                                                         │\n│  This is a major update - please follow the guide at    │\n│  https://pris.ly/d/major-version-upgrade                │\n│                                                         │\n│  Run the following to update                            │\n│    npm i --save-dev prisma@latest                       │\n│    npm i @prisma/client@latest                          │\n└─────────────────────────────────────────────────────────┘\n\n✔ Generated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 568ms\n\n\nadded 902 packages in 29s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts:\nnpm warn install-scripts   @prisma/engines@7.10.1 (postinstall: node scripts/postinstall.js)\nnpm warn install-scripts   esbuild@0.28.2 (postinstall: node install.js)\nnpm warn install-scripts   prisma@7.10.1 (preinstall: node scripts/preinstall-entry.js)\nnpm warn install-scripts   protobufjs@7.6.6 (postinstall: node scripts/postinstall)\nnpm warn install-scripts   ssh2@1.17.0 (install: node install.js)\nnpm warn install-scripts\nnpm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.",
+      "attempts": 1
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  },
+  "notes": [
+    "Repository check:push passed: 325 database/API integration tests, typecheck, lint, 7,915 unit tests (one PR-body-specific replay skipped before its explicit run), and query-plan guard.",
+    "Additional indexed Postgres history/open-question suite: 20 passed. The restricted timeline plan was run again and passed. The PR body Walk guard, all six Walk replay tests, the query-plan guard and TDD evidence guard passed against the work commit.",
+    "End-to-end scenarios were not run or edited in this implement stage. The existing older-question and live-card scenarios belong to QA; the Storybook fixture behavior and empty-filter wording were updated.",
+    "No new readable approval metadata was stored: ordinary plain questions are aggregated in SQL, while possible/escaped approvals and sealed unresolved candidates use the existing authorized parser and batch unsealing. The database does not return ordinary plain question payloads to the application.",
+    "The cross-layer work covers all seven accepted criteria and is limited to the issue. The production diff, with the category move recognized as a rename and tests excluded, is 431 additions and 184 deletions (615 combined), above the profile's 400-line size gate; the runner may need its split/size decision. No commits were rewritten.",
+    "Step 3 is blocked only on the reported size gate. Step 2's successful verification applies to the unchanged product tree; setup was rerun successfully, no test rerun is claimed for this retry."
+  ],
+  "cause": "size",
+  "note": "The runner measured 897 changed lines (limit 400) and 30 changed files (limit 10) against the fixed run base. All seven acceptance criteria require coordinated common contracts, core domain and database reads, transport wiring, console state and rendering, and their regression coverage. Reducing the existing complete diff to these limits would require dropping accepted criteria or collapsing established package and responsibility boundaries. Commits have already been pushed and may not be rewritten, and splitting commits alone cannot reduce a cumulative base-to-head gate. No product changes were made in this retry. The runner should arrange separately based, independently verified slices for timeline filtering/counts, question summaries, and card batching (with smaller cross-layer steps where necessary), or obtain an explicit size-limit decision for this run."
+}
