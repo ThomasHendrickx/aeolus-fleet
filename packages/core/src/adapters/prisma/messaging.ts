@@ -44,7 +44,7 @@ interface CountedMessage {
  * the asked ship, and a withdrawal or replacement from the ship itself to it,
  * settles a question; a ship that is retired is never asked again.
  */
-export function openQuestionsStatement(fleetId: FleetId, { shipId, after, limit }: { shipId: ShipId; after?: MessageId; limit: number }): Prisma.Sql {
+export function openQuestionsStatement(fleetId: FleetId, { shipId, after, limit, askedShipIds }: { shipId: ShipId; after?: MessageId; limit?: number; askedShipIds?: ReadonlySet<ShipId> }): Prisma.Sql {
   return Prisma.sql`
     SELECT q.id AS "messageId", q.selector_ship_id AS "askedShipId", q.effective_question_id AS "questionId"
     FROM (
@@ -62,6 +62,7 @@ export function openQuestionsStatement(fleetId: FleetId, { shipId, after, limit 
       AND q.effective_question_id IS NOT NULL
       AND q.selector_kind = 'ship'
       AND q.selector_ship_id <> ${shipId}
+      ${askedShipIds === undefined ? Prisma.empty : Prisma.sql`AND q.selector_ship_id = ANY(${[...askedShipIds]}::text[])`}
       AND s.retired_at IS NULL
       ${after === undefined ? Prisma.empty : Prisma.sql`AND q.id > ${after}`}
       AND NOT EXISTS (
@@ -80,7 +81,7 @@ export function openQuestionsStatement(fleetId: FleetId, { shipId, after, limit 
           AND w.selector_kind = 'ship'
           AND w.selector_ship_id = q.selector_ship_id)
     ORDER BY q.id ASC
-    LIMIT ${limit}`;
+    ${limit === undefined ? Prisma.empty : Prisma.sql`LIMIT ${limit}`}`;
 }
 
 export function createPrismaMessageRepository(db: Db): BufferedMessageRepository {

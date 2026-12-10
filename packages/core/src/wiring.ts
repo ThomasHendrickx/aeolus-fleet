@@ -237,6 +237,7 @@ import { createReadInboxMessage, type ReadInboxMessage } from './domain/shared/r
 import { createReadInboxWithdrawals, type ReadInboxWithdrawals } from './domain/shared/read-inbox-withdrawals.js';
 import { createReadReportTasks, type ReadReportTasks } from './domain/shared/read-report-tasks.js';
 import { createReadMessage, type ReadMessage } from './domain/shared/read-message.js';
+import { createReadMessageCards, type ReadMessageCards } from './domain/shared/read-message-cards.js';
 import { createReadMessageDeliveries, type ReadMessageDeliveries } from './domain/shared/read-message-deliveries.js';
 import { createReadSentMessage, type ReadSentMessage } from './domain/shared/read-sent-message.js';
 import { createReadShipWay, type ReadShipWay } from './domain/shared/read-ship-way.js';
@@ -254,6 +255,7 @@ import { createRemoveMediaWithoutRows, type RemoveMediaWithoutRows } from './dom
 import { createPruneHistory, type PruneHistory } from './domain/shared/prune-history.js';
 import { createReadShipMessages, type ReadShipMessages } from './domain/shared/read-ship-messages.js';
 import { createReadShipOpenQuestions, type ReadShipOpenQuestions } from './domain/shared/read-ship-open-questions.js';
+import { createReadShipQuestionSummary, type ReadShipQuestionSummary } from './domain/shared/read-ship-question-summary.js';
 import { createReadShipTimeline, type ReadShipTimeline } from './domain/shared/read-ship-timeline.js';
 
 export interface UseCases {
@@ -403,7 +405,9 @@ export interface UseCases {
   readShipTimeline: ReadShipTimeline;
   readShipMessages: ReadShipMessages;
   readShipOpenQuestions: ReadShipOpenQuestions;
+  readShipQuestionSummary: ReadShipQuestionSummary;
   readMessage: ReadMessage;
+  readMessageCards: ReadMessageCards;
   readReportTasks: ReadReportTasks;
   readMessageDeliveries: ReadMessageDeliveries;
   sentMessage: ReadSentMessage;
@@ -728,8 +732,10 @@ export function createUseCases(options: {
     readShipTimeline: createReadShipTimeline({ history: createPrismaShipHistory(prisma), readReach }),
     readShipMessages: createReadShipMessages({ history: createPrismaShipHistory(prisma), readReach , sealing }),
     readShipOpenQuestions: createReadShipOpenQuestions({ history: createPrismaShipHistory(prisma), readReach }),
+    readShipQuestionSummary: createReadShipQuestionSummary({ history: createPrismaShipHistory(prisma), readReach, sealing }),
     readReportTasks: createReadReportTasks({ history: createPrismaShipHistory(prisma), readReach }),
     readMessage: createReadMessage({ mediaFiles: createPrismaMediaFileRepository(prisma), history: createPrismaShipHistory(prisma), readReach , sealing }),
+    readMessageCards: createReadMessageCards({ history: createPrismaShipHistory(prisma), readReach, sealing }),
     readMessageDeliveries: createReadMessageDeliveries({ history: createPrismaShipHistory(prisma), readReach }),
     sentMessage: createReadSentMessage({ history: createPrismaShipHistory(prisma) }),
     readShipWay: createReadShipWay({ history: createPrismaShipHistory(prisma), uow, clock, ids }),

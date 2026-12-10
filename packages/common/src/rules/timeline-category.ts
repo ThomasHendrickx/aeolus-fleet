@@ -1,4 +1,4 @@
-import type { EventType } from '@aeolus-fleet/common';
+import type { EventType } from '../fleet/index.js';
 
 /**
  * The kinds the Timeline's Show filter offers (docs/design/ship-page, view 2),
@@ -15,6 +15,10 @@ export const TIMELINE_CATEGORIES = [
 ] as const;
 
 export type TimelineCategory = (typeof TIMELINE_CATEGORIES)[number]['key'];
+
+export function emptyTimelineCounts(): Record<TimelineCategory, number> {
+  return { messages: 0, turns: 0, tools: 0, deliveries: 0, crew: 0, setup: 0, alerts: 0 };
+}
 
 /**
  * The kind of an event: what a ship said, scheduled or put as a media file

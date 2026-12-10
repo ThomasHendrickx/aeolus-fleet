@@ -15,31 +15,33 @@ export interface CardRead {
 }
 
 /**
- * The cards of the messages a ship's Timeline shows, each read by its id on
- * its own (lib/ship-message-card-read.ts), so each shows its own loading and
- * one slow read holds up no other. A card stays as read until a live event
- * concerns its message (its delivery moved on), which reloads it
- * (lib/live-fleet.ts); it shows what was read before meanwhile.
+ * The cards of the messages a page of the Timeline shows, in one read per
+ * page. Loading another page leaves the earlier pages' cards in their cache.
+ * A live event reloads only the batches containing its message.
  */
-export function useShipMessageCards(messageIds: readonly MessageId[]): ReadonlyMap<MessageId, CardRead> {
+export function useShipMessageCards(pages: readonly (readonly MessageId[])[]): ReadonlyMap<MessageId, CardRead> {
+  const seen = new Set<MessageId>();
+  const batches = pages.map((page) => page.filter((id) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  })).filter((page) => page.length > 0);
   const reads = useQueries({
-    queries: messageIds.map((messageId) => ({
-      queryKey: [SHIP_MESSAGE_CARD_KEY, messageId] as const,
-      queryFn: () => fetchConsoleRead({ read: 'ship-message-card', input: { messageId } }),
+    queries: batches.map((messageIds) => ({
+      queryKey: [SHIP_MESSAGE_CARD_KEY, ...messageIds] as const,
+      queryFn: () => fetchConsoleRead({ read: 'ship-message-cards', input: { messageIds } }),
     })),
   });
   useSignInWhenSessionEnds(reads.map((read) => read.error));
   const cards = new Map<MessageId, CardRead>();
-  messageIds.forEach((messageId, index) => {
+  batches.forEach((messageIds, index) => {
     const read = reads[index];
     if (read !== undefined) {
-      cards.set(messageId, {
-        card: read.data,
-        isFailed: read.isError && read.data === undefined,
-        retry: () => {
-          void read.refetch();
-        },
-      });
+      const byId = new Map(read.data?.map((card) => [card.id, card]));
+      for (const messageId of messageIds) {
+        const card = byId.get(messageId);
+        cards.set(messageId, { card, isFailed: card === undefined && (read.isError || read.isSuccess), retry: () => { void read.refetch(); } });
+      }
     }
   });
   return cards;

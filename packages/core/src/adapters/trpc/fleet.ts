@@ -75,9 +75,12 @@ import {
   shipMessagesOutputSchema,
   shipOpenQuestionsInputSchema,
   shipOpenQuestionsOutputSchema,
+  shipQuestionSummaryOutputSchema,
   shipWayOutputSchema,
   shipTimelineInputSchema,
   shipTimelineOutputSchema,
+  messageCardsInputSchema,
+  messageCardsOutputSchema,
   type FleetStreamItem,
   getStartingPromptInputSchema,
   recrewShipInputSchema,
@@ -1339,8 +1342,8 @@ export const fleetRouter = router({
     .input(shipTimelineInputSchema)
     .output(shipTimelineOutputSchema)
     .query(async ({ ctx, input }) => {
-      const { items, nextCursor } = okOrThrow(await ctx.useCases.readShipTimeline(ctx.caller, input));
-      return { items: items.map((entry) => ({ ...entry, occurredAt: entry.occurredAt.toISOString() })), nextCursor };
+      const timeline = okOrThrow(await ctx.useCases.readShipTimeline(ctx.caller, input));
+      return { ...timeline, crewStatusChangedAt: timeline.crewStatusChangedAt?.toISOString() ?? null, items: timeline.items.map((entry) => ({ ...entry, occurredAt: entry.occurredAt.toISOString() })) };
     }),
 
   /** A page of the messages a ship sent, was sent, or claimed as a ship of their type, newest first. */
@@ -1361,6 +1364,16 @@ export const fleetRouter = router({
       return { items: items.map((question) => ({ ...question, askedAt: question.askedAt.toISOString() })), nextCursor };
     }),
 
+  /** Exact header counts and the oldest jump targets, independent of the Timeline. */
+  shipQuestionSummary: actorScopedProcedure('fleet:read')
+    .input(shipInputSchema)
+    .output(shipQuestionSummaryOutputSchema)
+    .query(async ({ ctx, input }) => {
+      const summary = okOrThrow(await ctx.useCases.readShipQuestionSummary(ctx.caller, input));
+      const output = (count: typeof summary.questions) => ({ ...count, oldest: count.oldest && { ...count.oldest, askedAt: count.oldest.askedAt.toISOString() } });
+      return { questions: output(summary.questions), approvals: output(summary.approvals) };
+    }),
+
   /** Whether this viewer may open each message task, without fetching its payload. */
   messageTaskAccess: actorScopedProcedure('fleet:read')
     .input(messageTaskAccessInputSchema)
@@ -1368,6 +1381,15 @@ export const fleetRouter = router({
     .query(async ({ ctx, input }) => {
       const tasks = await ctx.useCases.readReportTasks(ctx.caller, input.messageIds.map((messageId) => ({ kind: 'message', fleetId: ctx.caller.fleetId, messageId })));
       return { items: input.messageIds.map((messageId, index) => ({ messageId, canOpen: tasks[index]?.canOpen === true })) };
+    }),
+
+  /** Read one page's message cards without a separate read for each id. */
+  messageCards: actorScopedProcedure('fleet:read')
+    .input(messageCardsInputSchema)
+    .output(messageCardsOutputSchema)
+    .query(async ({ ctx, input }) => {
+      const cards = await ctx.useCases.readMessageCards(ctx.caller, input);
+      return cards.map((card) => ({ ...card, ...listedPayloadOutputOf(card.payload), sentAt: card.sentAt.toISOString(), delivery: { state: card.delivery.state, since: card.delivery.since.toISOString() } }));
     }),
 
   media: actorScopedProcedure('fleet:read')

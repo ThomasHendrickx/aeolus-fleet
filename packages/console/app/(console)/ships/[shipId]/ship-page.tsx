@@ -31,7 +31,6 @@ import { useSignedInAccountNames } from '../../../../features/ship/hooks/use-sig
 import { useTimelineOwnerNames } from '../../../../features/ship/hooks/use-timeline-owner-names';
 import { DetailPage } from '../../../../components/organisms/detail-page';
 import { useConsoleFrame } from '../../../../lib/console-frame';
-import { statusChangedAt } from '../../../../lib/crew-request';
 import { lazyDialog } from '../../../../lib/lazy-dialog';
 import { useAccess } from '../../../../lib/access';
 import { trpcErrorCode } from '../../../../lib/errors';
@@ -42,17 +41,17 @@ import { usePluginShipIds } from '../../../../lib/plugin-ships';
 import { useGatewaySettings } from '../../../../lib/gateway';
 import { useFleetSealing } from '../../../../lib/sealing';
 import { useSignInWhenSessionEnds } from '../../../../lib/session';
-import { useMessage, useMessageDeliveries, useShip, useShipOpenQuestions, useShipTimeline, useShipWay } from '../../../../lib/ship';
+import { useMessage, useMessageDeliveries, useShip, useShipQuestionSummary, useShipTimeline, useShipWay } from '../../../../lib/ship';
 import type { ShipMessageCard } from '../../../../lib/ship-message-card';
 import { useSquadrons } from '../../../../lib/squadrons-api';
 import { NotHandled } from './not-handled';
 import { useMachines, useTrierarchPluginSettings } from '../../../../lib/trierarch-plugin';
 import { shipsInSquadrons } from '../../../../lib/squadrons-view';
 import { usageLinkOf } from '../../../../lib/usage-link';
-import { openQuestionsOf, shipNeedsOf, type NeedTarget } from '../../../../features/ship/services/ship-needs';
+import { shipNeedsOf, type NeedTarget } from '../../../../features/ship/services/ship-needs';
 import { shipProblemsOf } from '../../../../features/ship/services/ship-problem';
 import { SHIP_TABS, shipTabOf, type ShipTab } from '../../../../features/ship/services/ship-tab';
-import type { TimelineCategory } from '../../../../features/ship/services/timeline-category';
+import type { TimelineCategory } from '@aeolus-fleet/common/rules';
 import { showValueOf } from '../../../../features/ship/services/timeline-filter';
 import { streamMessageIds, timelineStream, type StreamFilter } from '../../../../features/ship/services/timeline-stream';
 import { ShipPageSchedules } from '../../../../features/ship/state/ship-page-schedules';
@@ -108,14 +107,13 @@ export function ShipPageFor({ shipId, view }: { shipId: ShipId; view: ShipPageVi
   const { tab, messageId } = shown;
 
   const ship = useShip(shipId);
-  const timeline = useShipTimeline(shipId);
+  const timeline = useShipTimeline(shipId, shown);
   const entries = timeline.items ?? [];
   const accountNames = useSignedInAccountNames(entries);
   const ownerNames = useTimelineOwnerNames(entries);
   // The questions it asked that wait come from a read of their own: one asked before the events loaded so far still counts.
-  const asked = useShipOpenQuestions(shipId);
-  const askedMessageIds = (asked.data?.items ?? []).map(({ messageId }) => messageId);
-  const cardReads = useShipMessageCards([...new Set([...streamMessageIds(entries, shipId), ...askedMessageIds])]);
+  const asked = useShipQuestionSummary(shipId);
+  const cardReads = useShipMessageCards((timeline.pages ?? []).map((page) => streamMessageIds(page.items, shipId)));
   const message = useMessage(messageId);
   // Only a send to a label lists its deliveries; each other message has one, on its way.
   const deliveries = useMessageDeliveries((message.data?.recipient.kind === 'label' || message.data?.recipient.kind === 'meeting') ? message.data.id : undefined);
@@ -177,26 +175,23 @@ export function ShipPageFor({ shipId, view }: { shipId: ShipId; view: ShipPageVi
     }
   }
   const filter: StreamFilter = { categories: new Set(shown.categories), withShipId: shown.withShipId ?? null };
-  const stream = timelineStream(entries, { shipId, cards, isWorking: shipWay?.lease?.turn?.turn === 'busy', filter, ownerNames });
-  const problems = ship.data ? shipProblemsOf(ship.data, { way: shipWay, crewStatusChangedAt: statusChangedAt(entries), now }) : [];
-  // Its card tells a question from an approval request: the chips count them once every card is read, or its read failed.
-  const hasReadAskedCards = askedMessageIds.every((id) => cardReads.get(id)?.card !== undefined || cardReads.get(id)?.isFailed === true);
-  const openQuestions = hasReadAskedCards ? openQuestionsOf(asked.data?.items ?? [], cards) : [];
+  const stream = timelineStream(entries, { shipId, cards, isWorking: shipWay?.lease?.turn?.turn === 'busy', filter, ownerNames, counts: timeline.counts, ships: timeline.ships });
+  const problems = ship.data ? shipProblemsOf(ship.data, { way: shipWay, crewStatusChangedAt: timeline.crewStatusChangedAt, now }) : [];
   const needs = ship.data
-    ? shipNeedsOf({ way: shipWay, openQuestions, hasMoreOpenQuestions: asked.data?.nextCursor != null, openApprovals: ship.data.crewRequest?.approvals?.open ?? 0, now })
+    ? shipNeedsOf({ way: shipWay, summary: asked.data, openApprovals: ship.data.crewRequest?.approvals?.open ?? 0, now })
     : [];
 
-  /** Shows the card a message sits in: the Timeline, its filter cleared, the card opened and scrolled to. A message the events loaded so far do not hold opens in its sheet. */
+  /** Opens and scrolls to a visible card. A card outside this server-filtered page opens in its sheet. */
   const jumpToMessage = (id: MessageId) => {
     const cardId = stream.cardOf.get(id);
-    if (cardId === undefined) {
+    if (cardId === undefined || !stream.items.some((item) => item.kind === 'message' && item.key === cardId)) {
       openMessageAt(id);
       return;
     }
     setOpenKeys((open) => new Set([...open, cardId]));
     jump.jumpTo(cardId);
-    if (shownTab !== SHIP_TABS.timeline || stream.isFiltering) {
-      show({ tab: SHIP_TABS.timeline, messageId, categories: [] });
+    if (shownTab !== SHIP_TABS.timeline) {
+      show({ ...shown, tab: SHIP_TABS.timeline });
     }
   };
   const jumpTo = (target: NeedTarget) => {
@@ -373,7 +368,7 @@ export function ShipPageFor({ shipId, view }: { shipId: ShipId; view: ShipPageVi
                 ship.data ? (
                   <ShipCrewRequest
                     ship={ship.data}
-                    timeline={entries}
+                    crewStatusChangedAt={timeline.crewStatusChangedAt}
                     now={now}
                     servedBy={way.data?.lease?.by}
                     {...(shipWay?.lease ? { deliveryWay: <ShipWayLines lines={deliveryWayLines(shipWay, { now, machines: machines.data ?? [] })} /> } : {})}

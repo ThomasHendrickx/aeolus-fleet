@@ -1,12 +1,12 @@
 'use client';
 
-import type { ComputerSide, ShipDetail, TimelineEntry } from '@aeolus-fleet/common';
+import type { ComputerSide, ShipDetail } from '@aeolus-fleet/common';
 import { useState, type ReactNode } from 'react';
 
 import { shipLoginOf } from '../../../lib/api-key-logins';
 import { lazyDialog } from '../../../lib/lazy-dialog';
 import { useAccess } from '../../../lib/access';
-import { crewRequestStage, releaseSteps, statusChangedAt, type CrewRequestStage } from '../../../lib/crew-request';
+import { crewRequestStage, releaseSteps, type CrewRequestStage } from '../../../lib/crew-request';
 import { settingsRows } from '../../../lib/crew-settings-form';
 import { useGetStartingPrompt, useLabelContext, useReleaseShip, useRemoveCrewRequest, useRequestCrew } from '../../../lib/fleet';
 import { pickedChips } from '../../../lib/labels';
@@ -37,7 +37,7 @@ function sessionLocationOf(ship: ShipDetail, servedBy: ComputerSide | null | und
  * messages reach it, shown as the card's Delivery row. Nothing for argo, the
  * viewer ship or a retired ship, which never hold one.
  */
-export function ShipCrewRequest({ ship, timeline, now, servedBy, deliveryWay }: { ship: ShipDetail; timeline: readonly TimelineEntry[]; now: Date; servedBy?: ComputerSide | null; deliveryWay?: ReactNode }) {
+export function ShipCrewRequest({ ship, crewStatusChangedAt, now, servedBy, deliveryWay }: { ship: ShipDetail; crewStatusChangedAt?: string; now: Date; servedBy?: ComputerSide | null; deliveryWay?: ReactNode }) {
   const access = useAccess();
   const plugin = useTrierarchPluginSettings();
   const hasTrierarchs = plugin.data !== undefined && plugin.data.state !== 'none';
@@ -138,7 +138,7 @@ export function ShipCrewRequest({ ship, timeline, now, servedBy, deliveryWay }: 
       <CrewRequestCard
         stage={stage}
         requestedBy={request?.requestedBy ?? null}
-        statusChangedAt={statusChangedAt(timeline)}
+        statusChangedAt={crewStatusChangedAt}
         now={now}
         canManage={access.canManage}
         isAwaitingCrew={ship.status === 'awaitingCrew'}

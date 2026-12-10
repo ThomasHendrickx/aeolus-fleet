@@ -1,4 +1,4 @@
-import { accountIdSchema, idSchema, inboxFilterSchema } from '@aeolus-fleet/common';
+import { accountIdSchema, idSchema, inboxFilterSchema, messageCardsInputSchema } from '@aeolus-fleet/common';
 import { z } from 'zod';
 
 import { readAccountName, readAccountNames } from './account-name-read';
@@ -8,7 +8,7 @@ import { consoleRead } from './console-read';
 import { parseCrewSettings } from './crew-settings-read';
 import { readGatewayConnection } from './gateway-reads';
 import { readInbox, readInboxEntry, readThread } from './inbox-reads';
-import { readShipMessageCard } from './ship-message-card-read';
+import { readShipMessageCards } from './ship-message-card-read';
 import { listRepositories, listSquadrons, readBlueprintCrew, readCatalogue, readKeptMessages, readSquadronsConnection } from './squadrons-reads';
 import { checkCrewSettings, listEnabledModels, listMachines, readTrierarchPluginConnection, readTrierarchPluginVersion, readUsageTokens, readUsageValues, readUsageWindows } from './trierarch-plugin-reads';
 import { usageTokensRequestSchema, usageValuesRequestSchema, usageWindowsRequestSchema } from './trierarch-plugin-schemas';
@@ -44,7 +44,7 @@ export const CONSOLE_READS = {
   inbox: consoleRead(z.object({ filter: inboxFilterSchema, size: z.int().positive() }), readInbox),
   'inbox-entry': consoleRead(z.object({ deliveryId: idSchema('delivery') }), ({ deliveryId }) => readInboxEntry(deliveryId)),
   'inbox-thread': consoleRead(z.object({ messageId: idSchema('message') }), ({ messageId }) => readThread(messageId)),
-  'ship-message-card': consoleRead(z.object({ messageId: idSchema('message') }), ({ messageId }) => readShipMessageCard(messageId)),
+  'ship-message-cards': consoleRead(messageCardsInputSchema, ({ messageIds }) => readShipMessageCards(messageIds)),
   'crew-settings-check': consoleRead(z.object({ settings: z.unknown() }), ({ settings }) => checkCrewSettings(settings)),
   'account-name': consoleRead(z.undefined(), readAccountName),
   'apps-list': consoleRead(z.undefined(), readAppsList),

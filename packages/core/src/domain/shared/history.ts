@@ -18,7 +18,8 @@ import {
 } from '@aeolus-fleet/common';
 
 import type { OverdueClock, StoredPayload } from '../messaging/public.js';
-import type { ShipReport, Location, MessageParties } from '../registry/public.js';
+import type { ShipReport, Location, MessageParties, ReadReach } from '../registry/public.js';
+import type { TimelineCategory } from '@aeolus-fleet/common/rules';
 import type { DeliveryStateStep, StandingOverdue, WayCrew, WayLease } from './delivery-way.js';
 import type { EventDetails } from './events.js';
 import type { Page, PageQuery } from './page.js';
@@ -104,6 +105,11 @@ export function withPing<T extends { contentType: string }>(message: T): WithPin
 
 /** A timeline entry as the read answers it, its message telling whether it is a ping. */
 export type ShownTimelineEntry = Omit<TimelineEntry, 'message'> & { message: WithPing<NonNullable<TimelineEntry['message']>> | null };
+
+/** Timeline filters applied before paging, not to the page returned. */
+export type TimelineQuery = { shipId: ShipId; categories?: readonly TimelineCategory[]; withShipId?: ShipId; reach?: ReadReach } & PageQuery<EventId>;
+
+export type TimelinePage<Entry = TimelineEntry> = Page<Entry, EventId> & { counts: Record<TimelineCategory, number>; ships: HistoryParty[]; crewStatusChangedAt: Date | null };
 
 /** A delivery in Needs attention as it is answered, its message telling whether it is a ping. */
 export type ShownNeedsAttentionEntry<Payload = string> = Omit<NeedsAttentionEntry<Payload>, 'message'> & { message: WithPing<NeedsAttentionEntry<Payload>['message'] & MessageMediaRead> };
@@ -204,6 +210,12 @@ export type MessageRead<Payload = string> = HistoryMessage<Payload> & {
   crew: WayCrew | null;
 };
 
+/** The small projection a Timeline card needs, without the sheet's replies, media or full delivery way. */
+export type MessageCardRead<Payload = string> = HistoryMessage<Payload> & {
+  deliveryCount: number;
+  delivery: HistoryMessage<Payload>['delivery'] & { since: Date };
+};
+
 /**
  * What a ship's side of the way is read from (#756): the open lease of the
  * session crewing it, and the messages whose deliveries wait for it, oldest
@@ -292,15 +304,35 @@ export interface ShipOpenQuestion {
   askedAt: Date;
 }
 
+/** The open-question projection used to distinguish requests from approvals only after read reach and unsealing. */
+export type OpenQuestionPayload = ShipOpenQuestion & { id: MessageId; contentType: string; payload: StoredPayload };
+
+export interface ShipQuestionCount {
+  count: number;
+  oldest: ShipOpenQuestion | null;
+  isOneShip: boolean;
+}
+
+export interface OpenQuestionSummaryRead {
+  /** Ordinary plain questions, counted in the query without returning their payloads. */
+  knownQuestions: ShipQuestionCount;
+  /** Questions that may be approvals, or whose payload is sealed. */
+  candidates: OpenQuestionPayload[];
+}
+
 export interface ShipHistory {
   /** A page newest first, by the stream's order, after the event the cursor names. */
-  timeline(fleetId: FleetId, query: { shipId: ShipId } & PageQuery<EventId>): Promise<Page<TimelineEntry, EventId> | undefined>;
+  timeline(fleetId: FleetId, query: TimelineQuery): Promise<TimelinePage | undefined>;
   /** A page newest first, by id, after the message the cursor names. */
   messages(fleetId: FleetId, query: { shipId: ShipId } & PageQuery<MessageId>): Promise<Page<HistoryMessage<StoredPayload>, MessageId> | undefined>;
   /** A page of the questions the ship asked another ship that wait for their answer (decision 0038), oldest first by message id, after the message the cursor names. */
   openQuestions(fleetId: FleetId, query: { shipId: ShipId } & PageQuery<MessageId>): Promise<Page<ShipOpenQuestion, MessageId> | undefined>;
+  /** Counts the readable unresolved questions, returning only potential approval payloads to classify. */
+  openQuestionSummary(fleetId: FleetId, query: { shipId: ShipId; askedShipIds?: ReadonlySet<ShipId> }): Promise<OpenQuestionSummaryRead | undefined>;
   /** The message, with its delivery's steps newest first and what its way is read from. */
   message(fleetId: FleetId, messageId: MessageId): Promise<MessageRead<StoredPayload> | undefined>;
+  /** The readable card projections for the requested ids, fetched in batches. */
+  messageCards(fleetId: FleetId, messageIds: readonly MessageId[]): Promise<MessageCardRead<StoredPayload>[]>;
   /** A page of the message's deliveries by id, after the delivery the cursor names; empty when the fleet has no such message. */
   messageDeliveries(fleetId: FleetId, query: { messageId: MessageId } & PageQuery<DeliveryId>): Promise<Page<MessageDelivery, DeliveryId>>;
   /**

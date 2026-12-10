@@ -9,10 +9,11 @@ import { listedShipSchema, shipOutsideReadReachSchema } from './fleet.js';
 import { crewRequestSchema, crewStatusSchema } from './crew-request.js';
 import { shipReleaseReportSchema } from './release-report.js';
 import { reportSchema } from './report.js';
-import { pageInputOf, pageOutputOf } from './page.js';
+import { PAGE_SIZE_MAX, pageInputOf, pageOutputOf } from './page.js';
 import { discoveredStatementSchema } from './statement.js';
 import { turnStateSchema } from './turn.js';
 import { messageMediaSchema } from './media.js';
+import { TIMELINE_CATEGORIES } from '../rules/timeline-category.js';
 
 /**
  * Inputs and outputs of the history procedures, for the ship page: one ship,
@@ -119,10 +120,17 @@ export const timelineEntrySchema = z.object({
 export type TimelineEntry = z.infer<typeof timelineEntrySchema>;
 
 /** Input of `fleet.shipTimeline`: the ship, and the cursor and size of a page of its events. */
-export const shipTimelineInputSchema = shipInputSchema.extend(pageInputOf(idSchema('event')).shape);
+export const shipTimelineInputSchema = shipInputSchema.extend(pageInputOf(idSchema('event')).shape).extend({
+  categories: z.array(z.enum(TIMELINE_CATEGORIES.map(({ key }) => key))).max(TIMELINE_CATEGORIES.length).optional(),
+  withShipId: idSchema('ship').optional(),
+});
 
 /** Output of `fleet.shipTimeline`: a page of the events that concern the ship, newest first. */
-export const shipTimelineOutputSchema = pageOutputOf(timelineEntrySchema, idSchema('event'));
+export const shipTimelineOutputSchema = pageOutputOf(timelineEntrySchema, idSchema('event')).extend({
+  counts: z.record(z.enum(TIMELINE_CATEGORIES.map(({ key }) => key)), z.int().nonnegative()),
+  ships: z.array(partySchema),
+  crewStatusChangedAt: isoTime.nullable(),
+});
 
 /** One message as the ship page lists it: parties, thread link, a preview of its payload and its delivery now. */
 export const listedMessageSchema = z.object({
@@ -176,6 +184,10 @@ export const shipOpenQuestionsInputSchema = shipInputSchema.extend(pageInputOf(i
 
 /** Output of `fleet.shipOpenQuestions`: a page of the questions the ship asked that wait for an answer, oldest first. */
 export const shipOpenQuestionsOutputSchema = pageOutputOf(shipOpenQuestionSchema, idSchema('message'));
+
+const questionCountSchema = z.object({ count: z.int().nonnegative(), oldest: shipOpenQuestionSchema.omit({ questionId: true }).nullable(), isOneShip: z.boolean() });
+export const shipQuestionSummaryOutputSchema = z.object({ questions: questionCountSchema, approvals: questionCountSchema });
+export type ShipQuestionSummary = z.infer<typeof shipQuestionSummaryOutputSchema>;
 
 /** Input of `fleet.message`. */
 export const messageInputSchema = z.object({ messageId: idSchema('message') });
@@ -337,6 +349,14 @@ export const messageOutputSchema = listedMessageSchema.omit({ preview: true, del
 });
 
 export type MessageDetail = z.infer<typeof messageOutputSchema>;
+
+/** One bounded batch of card projections, with no reply history or full delivery way. */
+export const messageCardsInputSchema = z.object({ messageIds: z.array(idSchema('message')).max(PAGE_SIZE_MAX) });
+export const messageCardOutputSchema = messageOutputSchema.pick({ id: true, sender: true, recipient: true, inReplyTo: true, sentAt: true, contentType: true, model: true, payload: true, isPayloadSealed: true, isPayloadUnreadable: true, deliveryCount: true }).extend({
+  delivery: z.object({ state: deliveryStateSchema, since: isoTime }),
+});
+export const messageCardsOutputSchema = z.array(messageCardOutputSchema);
+export type MessageCardDetail = z.infer<typeof messageCardOutputSchema>;
 
 /** Input of `fleet.messageDeliveries`: the message, and the cursor and size of a page of its deliveries. */
 export const messageDeliveriesInputSchema = messageInputSchema.extend(pageInputOf(idSchema('delivery')).shape);

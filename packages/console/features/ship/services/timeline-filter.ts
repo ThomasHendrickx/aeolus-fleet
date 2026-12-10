@@ -1,4 +1,4 @@
-import { TIMELINE_CATEGORIES, type TimelineCategory } from './timeline-category';
+import { TIMELINE_CATEGORIES, type TimelineCategory } from '@aeolus-fleet/common/rules';
 
 /**
  * The kinds a URL's `show` value keeps, comma separated ("turns,tools"), in

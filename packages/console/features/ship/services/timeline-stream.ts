@@ -1,9 +1,9 @@
 import type { MessageId, Party, ShipId, TimelineEntry } from '@aeolus-fleet/common';
+import { emptyTimelineCounts, timelineCategoryOf, type TimelineCategory } from '@aeolus-fleet/common/rules';
 
 import { duration } from '../../../lib/relative-time';
 import { counted } from '../../../lib/sentence';
 import type { ShipMessageCard } from '../../../lib/ship-message-card';
-import { timelineCategoryOf, type TimelineCategory } from './timeline-category';
 import { timelineSentence } from './timeline-sentence';
 
 /**
@@ -97,7 +97,7 @@ export const NO_FILTER: StreamFilter = { categories: new Set(), withShipId: null
 
 export interface TimelineStream {
   items: StreamItem[];
-  /** How many rows of each kind the events loaded so far hold; of messages, the cards. */
+  /** How many rows of each kind the readable history holds; of messages, the cards. */
   counts: Record<TimelineCategory, number>;
   /** The other ships the rows name, by name: what With offers. */
   ships: Party[];
@@ -396,7 +396,7 @@ function filtered(units: readonly Unit[], { filter, shipId }: { filter: StreamFi
  */
 export function timelineStream(
   entries: readonly TimelineEntry[],
-  context: { shipId: ShipId; cards: ReadonlyMap<MessageId, ShipMessageCard>; isWorking: boolean; filter?: StreamFilter; ownerNames?: ReadonlyMap<ShipId, string> },
+  context: { shipId: ShipId; cards: ReadonlyMap<MessageId, ShipMessageCard>; isWorking: boolean; filter?: StreamFilter; ownerNames?: ReadonlyMap<ShipId, string>; counts?: Record<TimelineCategory, number>; ships?: Party[] },
 ): TimelineStream {
   const { shipId, cards, isWorking, filter = NO_FILTER, ownerNames } = context;
   const { messages, parentOf } = messageTree(messageEntriesOf(entries, shipId), cards);
@@ -424,25 +424,13 @@ export function timelineStream(
     }
   }
 
-  const counts: Record<TimelineCategory, number> = { messages: 0, turns: 0, tools: 0, deliveries: 0, crew: 0, setup: 0, alerts: 0 };
-  const ships = new Map<ShipId, Party>();
-  for (const unit of units) {
-    // A reply's row points at a message that is counted already, inside its card or as one.
-    if (unit.kind === 'message' || unit.event.reply === null) {
-      counts[unit.kind === 'message' ? 'messages' : unit.event.category] += 1;
-    }
-    for (const party of unit.others) {
-      ships.set(party.id, party);
-    }
-  }
-
   const isFiltering = filter.categories.size > 0 || filter.withShipId !== null;
   const items = isFiltering ? filtered(units, { filter, shipId }).map(itemOf) : folded(units, isWorking);
 
   return {
     items,
-    counts,
-    ships: [...ships.values()].toSorted((one, other) => one.name.localeCompare(other.name)),
+    counts: context.counts ?? emptyTimelineCounts(),
+    ships: context.ships ?? [],
     isFiltering,
     messages,
     cardOf: new Map([...messages.keys()].map((messageId) => [messageId, topOf(messageId, parentOf)])),

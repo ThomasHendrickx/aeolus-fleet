@@ -469,12 +469,15 @@ export function createLiveFleetHandler(input: {
         if (event.type === 'MessageAccepted') {
           // A question it asked, its answer or its withdrawal changes which of its questions wait.
           reload(trpc.fleet.shipOpenQuestions.queryKey({ shipId: concerned }));
+          reload(trpc.fleet.shipQuestionSummary.queryKey({ shipId: concerned }));
         }
       }
     }
     if (event.messageId !== null) {
       // Its card on a ship's Timeline: its delivery moved on.
-      reload([SHIP_MESSAGE_CARD_KEY, event.messageId]);
+      for (const query of queryClient.getQueryCache().findAll({ queryKey: [SHIP_MESSAGE_CARD_KEY] })) {
+        if (query.queryKey.includes(event.messageId)) reload(query.queryKey);
+      }
       // A delivery to a type waits for every ship of the type; an overdue one clears as its delivery moves on.
       reload(trpc.fleet.shipWay.pathKey());
       reload(trpc.fleet.message.queryKey({ messageId: event.messageId }));
@@ -496,6 +499,8 @@ export function createLiveFleetHandler(input: {
     }
     if (isSealingChange(event.type)) {
       reload(trpc.fleet.sealing.queryKey());
+      reload(trpc.fleet.shipQuestionSummary.pathKey());
+      reload([SHIP_MESSAGE_CARD_KEY]);
     }
     if (isFeatureFlagChange(event.type)) {
       reload(trpc.console.session.queryKey());
@@ -510,7 +515,16 @@ export function createLiveFleetHandler(input: {
       reload(trpc.fleet.networkRules.queryKey());
       reload(trpc.fleet.networkRulesDraftChanges.queryKey());
       reload(trpc.fleet.explainReach.pathKey());
+      reload(trpc.fleet.shipTimeline.pathKey());
+      reload(trpc.fleet.shipQuestionSummary.pathKey());
+      reload([SHIP_MESSAGE_CARD_KEY]);
     }
+    if (event.type === 'HistoryPruned') {
+      reload(trpc.fleet.shipTimeline.pathKey());
+      reload(trpc.fleet.shipQuestionSummary.pathKey());
+      reload([SHIP_MESSAGE_CARD_KEY]);
+    }
+    if (event.type === 'ShipRetired') reload(trpc.fleet.shipQuestionSummary.pathKey());
     if (!isShipChange(event.type)) {
       return;
     }

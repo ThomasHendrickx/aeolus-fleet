@@ -39,7 +39,7 @@ import { LoadingSkeleton, Button, classNames, EmptyState, InlineError } from '@a
 import { ShipName } from '../../../../components/molecules/ship-name';
 import { fullDateTime, sinceTime } from '../../../../lib/relative-time';
 import { OPERATOR_NAME } from '../../../../lib/sentence';
-import type { TimelineCategory } from '../../services/timeline-category';
+import type { TimelineCategory } from '@aeolus-fleet/common/rules';
 import { timelineSentence, type TimelineIcon } from '../../services/timeline-sentence';
 import type { StreamEvent, StreamFilter, StreamItem, TimelineStream } from '../../services/timeline-stream';
 import { MessageCard, type CardState } from '../molecules/message-card';
@@ -337,7 +337,7 @@ export function ShipTimeline({ shipId, stream, state, onRetry, more, now, onOpen
         onClear={clear}
       />
       {stream.items.length === 0 && stream.isFiltering ? (
-        <EmptyState variant="no-results" title="No row loaded so far matches the filter." />
+        <EmptyState variant="no-results" title="No row matches the filter." />
       ) : null}
       {stream.items.length === 0 && !stream.isFiltering && !more && !isShipRemoved ? <EmptyState variant="section" title="Nothing yet." description="Claims, releases and messages appear here as they happen." /> : null}
       {stream.items.length === 0 ? null : (

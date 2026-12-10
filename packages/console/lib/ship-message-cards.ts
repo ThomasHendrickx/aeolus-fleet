@@ -1,4 +1,4 @@
-import { answerSchema, isAnswerContentType, isQuestionContentType, isReplacementContentType, isWithdrawalContentType, questionSchema, replacementSchema, withdrawalSchema, type MessageDetail, type Question } from '@aeolus-fleet/common';
+import { answerSchema, isAnswerContentType, isQuestionContentType, isReplacementContentType, isWithdrawalContentType, questionSchema, replacementSchema, withdrawalSchema, type MessageCardDetail, type MessageDetail, type Question } from '@aeolus-fleet/common';
 
 import { messageTextOf } from './message-text';
 import { payloadSealingOf } from './payload-sealing';
@@ -77,7 +77,7 @@ function contentOf(message: Pick<MessageDetail, 'contentType' | 'payload' | 'isP
 }
 
 /** The card of one message as `fleet.message` answers it. */
-export function shipMessageCardOf(message: MessageDetail): ShipMessageCard {
+export function shipMessageCardOf(message: MessageDetail | MessageCardDetail): ShipMessageCard {
   return {
     id: message.id,
     sender: message.sender,
@@ -85,7 +85,7 @@ export function shipMessageCardOf(message: MessageDetail): ShipMessageCard {
     inReplyTo: message.inReplyTo,
     sentAt: message.sentAt,
     model: message.model,
-    delivery: message.deliveryCount > 1 ? null : { state: message.delivery.state, since: message.delivery.way.since },
+    delivery: message.deliveryCount > 1 ? null : { state: message.delivery.state, since: 'since' in message.delivery ? message.delivery.since : message.delivery.way.since },
     sealing: payloadSealingOf(message),
     content: contentOf(message),
   };

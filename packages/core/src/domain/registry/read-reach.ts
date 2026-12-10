@@ -120,7 +120,7 @@ export function readsMessage(reach: ReadReach, message: MessageParties): boolean
 }
 
 /** The events about the rules: they concern no ship, whichever ship set or declared them, so every reader reads them. */
-const RULES_EVENTS: ReadonlySet<EventType> = new Set(['NetworkRulesDeclared', 'NetworkRulesSet', 'NetworkRulesDraftSaved', 'NetworkRulesDraftDiscarded', 'BuiltInRuleChanged']);
+export const RULES_EVENTS: ReadonlySet<EventType> = new Set(['NetworkRulesDeclared', 'NetworkRulesSet', 'NetworkRulesDraftSaved', 'NetworkRulesDraftDiscarded', 'BuiltInRuleChanged']);
 
 /**
  * Whether the reach reads an event: through the message it concerns, else

@@ -154,6 +154,7 @@ import type { ReadInboxMessage } from '../../domain/shared/read-inbox-message.js
 import type { ReadInboxWithdrawals } from '../../domain/shared/read-inbox-withdrawals.js';
 import type { ReadReportTasks } from '../../domain/shared/read-report-tasks.js';
 import type { ReadMessage } from '../../domain/shared/read-message.js';
+import type { ReadMessageCards } from '../../domain/shared/read-message-cards.js';
 import type { ReadMessageDeliveries } from '../../domain/shared/read-message-deliveries.js';
 import type { ReadSentMessage } from '../../domain/shared/read-sent-message.js';
 import type { ReadNeedsAttention } from '../../domain/shared/read-needs-attention.js';
@@ -170,6 +171,7 @@ import type { ReadStuckSummary } from '../../domain/shared/read-stuck-summary.js
 import type { ReadShipWay } from '../../domain/shared/read-ship-way.js';
 import type { ReadShipMessages } from '../../domain/shared/read-ship-messages.js';
 import type { ReadShipOpenQuestions } from '../../domain/shared/read-ship-open-questions.js';
+import type { ReadShipQuestionSummary } from '../../domain/shared/read-ship-question-summary.js';
 import type { ReadShipTimeline } from '../../domain/shared/read-ship-timeline.js';
 import type { TurnOnSealing } from '../../domain/messaging/turn-on-sealing.js';
 import type { ChangeCompanyKey } from '../../domain/messaging/change-company-key.js';
@@ -327,7 +329,9 @@ export interface UseCases {
   readShipTimeline: ReadShipTimeline;
   readShipMessages: ReadShipMessages;
   readShipOpenQuestions: ReadShipOpenQuestions;
+  readShipQuestionSummary: ReadShipQuestionSummary;
   readMessage: ReadMessage;
+  readMessageCards: ReadMessageCards;
   readReportTasks: ReadReportTasks;
   readMessageDeliveries: ReadMessageDeliveries;
   sentMessage: ReadSentMessage;

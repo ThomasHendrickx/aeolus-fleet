@@ -2721,7 +2721,7 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
         const message = entry.message;
         const isAccept = entry.type === 'MessageAccepted' && message !== null && !withPing(message).isPing;
         const isClaim = entry.type === 'DeliveryHanded' && entry.ship?.id === shipId && message?.recipient.kind === 'type' && !withPing(message).isPing;
-        if ((isAccept || isClaim) && message !== null) cards.add(message.id);
+        if (isAccept || isClaim) cards.add(message.id);
         if (!isAccept) counts[timelineCategoryOf(entry.type)] += 1;
       }
       for (const id of cards) {

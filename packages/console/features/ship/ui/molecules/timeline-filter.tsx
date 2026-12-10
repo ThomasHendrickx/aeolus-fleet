@@ -5,7 +5,7 @@ import { ListFilter } from 'lucide-react';
 
 import { Select, SelectContent, SelectItem, SelectTrigger } from '../../../../components/atoms/select';
 import { FilterSelect } from '../../../../components/molecules/filter-select';
-import { TIMELINE_CATEGORIES, type TimelineCategory } from '../../services/timeline-category';
+import { TIMELINE_CATEGORIES, type TimelineCategory } from '@aeolus-fleet/common/rules';
 
 const CATEGORY_WORDS: Readonly<Record<string, string>> = Object.fromEntries(TIMELINE_CATEGORIES.map(({ key, label }) => [key, label]));
 
@@ -19,11 +19,11 @@ function isCategory(value: string): value is TimelineCategory {
 export interface TimelineFilterProps {
   /** The kinds picked; none is every kind. */
   categories: readonly TimelineCategory[];
-  /** How many rows of each kind the events loaded so far hold. */
+  /** How many rows of each kind the retained readable history holds for With. */
   counts: Readonly<Record<TimelineCategory, number>>;
   /** The one ship picked; null is any ship. */
   withShipId: ShipId | null;
-  /** The other ships the loaded rows name, by name. */
+  /** The other ships the retained readable history names, by name. */
   ships: readonly Party[];
   onCategoriesChange: (categories: TimelineCategory[]) => void;
   onWithShipChange: (shipId: ShipId | null) => void;
@@ -32,9 +32,9 @@ export interface TimelineFilterProps {
 
 /**
  * The Timeline's filter (docs/design/ship-page, view 2), to dive deep when
- * needed: Show picks several kinds, each with how many rows the loaded events
- * hold; With picks one ship. With either on, a line says every row shows on
- * its own, with Clear filter. A ship picked that the loaded rows no longer
+ * needed: Show picks several kinds, each with its server total; With picks
+ * one ship. With either on, a line says every row shows on its own, with
+ * Clear filter. A ship picked that the retained history no longer
  * name still shows as picked, by its id.
  */
 export function TimelineFilter({ categories, counts, withShipId, ships, onCategoriesChange, onWithShipChange, onClear }: TimelineFilterProps) {

@@ -1,5 +1,6 @@
 import type { MessageId, ShipDetail, ShipId } from '@aeolus-fleet/common';
 import { isInReadReach } from '@aeolus-fleet/common/rules';
+import type { TimelineCategory } from '@aeolus-fleet/common/rules';
 import { skipToken, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 
 import { LAST_SEEN_REFRESH_MS } from './fleet';
@@ -39,9 +40,11 @@ export function useShips(shipIds: readonly ShipId[]): ReadonlyMap<string, ShipDe
 }
 
 /** Every change to the ship, newest first, a page at a time. */
-export function useShipTimeline(shipId: ShipId) {
+export function useShipTimeline(shipId: ShipId, filter: { categories: readonly TimelineCategory[]; withShipId?: ShipId }) {
   const trpc = useTRPC();
-  return pagedListOf(useInfiniteQuery(trpc.fleet.shipTimeline.infiniteQueryOptions({ shipId, limit: CONSOLE_PAGE_SIZE }, { getNextPageParam: nextCursorOf })));
+  const query = useInfiniteQuery(trpc.fleet.shipTimeline.infiniteQueryOptions({ shipId, limit: CONSOLE_PAGE_SIZE, categories: [...filter.categories], withShipId: filter.withShipId }, { getNextPageParam: nextCursorOf }));
+  const first = query.data?.pages[0];
+  return { ...pagedListOf(query), counts: first?.counts, ships: first?.ships, crewStatusChangedAt: first?.crewStatusChangedAt ?? undefined, pages: query.data?.pages };
 }
 
 /** One message with its delivery's history; idle while no message is open. */
@@ -60,16 +63,10 @@ export function useMessageDeliveries(messageId: MessageId | undefined) {
   );
 }
 
-/**
- * The questions a ship asked that wait for an answer, oldest first: the first
- * page, and whether more follow. A read of its own, so a question asked
- * before the events its Timeline has loaded still counts. Read again when a
- * message of the ship is accepted (lib/live-fleet.ts), and as often as its
- * last seen, for a ship it asked that was retired meanwhile.
- */
-export function useShipOpenQuestions(shipId: ShipId) {
+/** The exact unanswered-question and approval totals and oldest jump targets, independently of the Timeline. */
+export function useShipQuestionSummary(shipId: ShipId) {
   const trpc = useTRPC();
-  return useQuery(trpc.fleet.shipOpenQuestions.queryOptions({ shipId, limit: CONSOLE_PAGE_SIZE }, { refetchInterval: LAST_SEEN_REFRESH_MS }));
+  return useQuery(trpc.fleet.shipQuestionSummary.queryOptions({ shipId }, { refetchInterval: LAST_SEEN_REFRESH_MS }));
 }
 
 /** A ship's side of the way: the part that serves it, its turn and its oldest delivery waiting (#756). */

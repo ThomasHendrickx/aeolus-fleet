@@ -6,6 +6,8 @@
  */
 import {
   crewStatusSchema,
+  EVENT_TYPES,
+  PING_CONTENT_TYPE,
   DELIVERY_HISTORY_TYPES,
   DELIVERY_STATES,
   deliveryStateSchema,
@@ -22,9 +24,10 @@ import {
   type MessageId,
   type ShipId,
 } from '@aeolus-fleet/common';
+import { emptyTimelineCounts, TIMELINE_CATEGORIES, timelineCategoryOf } from '@aeolus-fleet/common/rules';
 import { z } from 'zod';
 
-import { deliveryStepOf, type StandingOverdue, type WayCrew, type WayLease } from '../../domain/shared/delivery-way.js';
+import { deliverySinceOf, deliveryStepOf, type DeliveryStateStep, type StandingOverdue, type WayCrew, type WayLease } from '../../domain/shared/delivery-way.js';
 import type { StoredPayload } from '../../domain/messaging/sealed-payload.js';
 import {
   isDeliveryChangeType,
@@ -34,14 +37,16 @@ import {
   type HistoryRecipient,
   type InboxEntry,
   type ShipHistory,
+  type TimelineQuery,
 } from '../../domain/shared/history.js';
+import { RULES_EVENTS } from '../../domain/registry/public.js';
 import type { Message } from '../../domain/messaging/message.js';
 import type { Addressee } from '../../domain/shared/selector.js';
 import { pageOf, type PageQuery } from '../../domain/shared/page.js';
 import type { Db } from './client.js';
 import { Prisma } from './generated/client.js';
 import { openQuestionsStatement } from './messaging.js';
-import { toMessage, toSequencedEvent, toShipReport } from './rows.js';
+import { storedPayloadOf, toMessage, toSequencedEvent, toShipReport } from './rows.js';
 
 /** What argo was told is overdue, as the clocks stored it (overdue.ts). */
 const overdueRow = z.object({
@@ -198,6 +203,37 @@ export function shipOpenQuestionsStatement(fleetId: FleetId, { shipId, cursor, l
 
 const shipOpenQuestionRows = z.array(z.object({ messageId: idSchema('message'), questionId: z.string(), askedShipId: idSchema('ship'), askedName: z.string(), askedAt: z.date() }));
 
+/** Count ordinary plain questions in SQL. The payload rule merely selects possible approvals:
+ * an escaped JSON key may contain a unicode escape, and a sealed payload may contain anything.
+ * The domain checks the actual question convention for these candidates after unsealing. */
+export function shipQuestionSummaryStatement(fleetId: FleetId, query: { shipId: ShipId; askedShipIds?: ReadonlySet<ShipId> }): Prisma.Sql {
+  return Prisma.sql`
+    WITH unresolved AS (
+      SELECT waiting."messageId", waiting."questionId", waiting."askedShipId", asked.name AS "askedName", asking.created_at AS "askedAt",
+        asking.content_type AS "contentType", asking.payload, asking.sealed_data_key_id AS "sealedDataKeyId", asking.sealed_nonce AS "sealedNonce",
+        asking.sealed_ciphertext AS "sealedCiphertext", asking.sealed_payload_bytes AS "sealedPayloadBytes",
+        (asking.payload IS NULL OR position('approval' IN asking.payload) > 0 OR position(chr(92) || 'u' IN asking.payload) > 0) AS "isCandidate"
+      FROM (${openQuestionsStatement(fleetId, query)}) waiting
+      JOIN messages asking ON asking.fleet_id = ${fleetId} AND asking.id = waiting."messageId"
+      JOIN ships asked ON asked.fleet_id = ${fleetId} AND asked.id = waiting."askedShipId"
+    ), known AS (
+      SELECT count(*)::int AS total, min("messageId") AS oldest_id, count(DISTINCT "askedShipId") = 1 AS "isOneShip"
+      FROM unresolved WHERE NOT "isCandidate"
+    )
+    SELECT 'known' AS kind, known.total, known."isOneShip", q."messageId", q."questionId", q."askedShipId", q."askedName", q."askedAt",
+      NULL::text AS "contentType", NULL::text AS payload, NULL::text AS "sealedDataKeyId", NULL::bytea AS "sealedNonce", NULL::bytea AS "sealedCiphertext", NULL::int AS "sealedPayloadBytes"
+    FROM known LEFT JOIN unresolved q ON q."messageId" = known.oldest_id
+    UNION ALL
+    SELECT 'candidate', NULL, NULL, q."messageId", q."questionId", q."askedShipId", q."askedName", q."askedAt",
+      q."contentType", q.payload, q."sealedDataKeyId", q."sealedNonce", q."sealedCiphertext", q."sealedPayloadBytes"
+    FROM unresolved q WHERE q."isCandidate"`;
+}
+
+const questionSummaryRows = z.array(z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('known'), total: z.int().nonnegative(), isOneShip: z.boolean(), messageId: idSchema('message').nullable(), questionId: z.string().nullable(), askedShipId: idSchema('ship').nullable(), askedName: z.string().nullable(), askedAt: z.date().nullable() }),
+  shipOpenQuestionRows.element.extend({ kind: z.literal('candidate'), contentType: z.string(), payload: z.unknown(), sealedDataKeyId: z.unknown(), sealedNonce: z.unknown(), sealedCiphertext: z.unknown(), sealedPayloadBytes: z.unknown() }),
+]));
+
 /** What the inbox reads of a delivery to list it. */
 const INBOX_ROW = { id: true, state: true, readAt: true, message: true } as const;
 
@@ -288,27 +324,76 @@ async function claimTrierarchs(db: Db, of: { fleetId: FleetId; claimIds: readonl
   return new Map(rows.map((row) => [row.id, row.name]));
 }
 
+/** The same parties as readsEvent, before either the page or its totals are read. */
+function timelineReachWhere(reach: TimelineQuery['reach']): Prisma.Sql {
+  if (reach === undefined || reach.kind === 'every') return Prisma.sql`TRUE`;
+  const ships = [...reach.shipIds];
+  return Prisma.sql`(m.id IS NULL AND (e.ship_id IS NULL OR e.ship_id = ANY(${ships}::text[]) OR e.type = ANY(${[...RULES_EVENTS]}::text[])))
+    OR m.sender_ship_id = ANY(${ships}::text[])
+    OR (m.selector_kind = 'ship' AND m.selector_ship_id = ANY(${ships}::text[]))
+    OR (m.selector_kind IN ('type', 'meeting', 'label') AND e.ship_id = ANY(${ships}::text[]))
+    OR (m.selector_kind = 'type' AND e.ship_id IS NULL AND m.selector_type = ANY(${[...reach.types]}::text[]))`;
+}
+
+const timelineCategorySchema = z.enum(TIMELINE_CATEGORIES.map(({ key }) => key));
+const timelineWindowRows = z.array(z.object({
+  ids: z.array(idSchema('event')),
+  counts: z.array(z.object({ category: timelineCategorySchema, total: z.int().nonnegative() })),
+  ships: z.array(idSchema('ship')),
+  crewStatusChangedAt: z.date().nullable(),
+}));
+
+/** One indexed history window: With and reach affect the summary; Show and the cursor affect only the page. */
+export function timelineWindowStatement(fleetId: FleetId, query: TimelineQuery & { before?: bigint }): Prisma.Sql {
+  const { shipId, withShipId, categories, limit, before } = query;
+  const classification = TIMELINE_CATEGORIES.map(({ key }) => Prisma.sql`WHEN e.type = ANY(${EVENT_TYPES.filter((type) => timelineCategoryOf(type) === key)}::text[]) THEN ${key}`);
+  const withFilter = withShipId === undefined ? Prisma.sql`TRUE` : withShipId === shipId ? Prisma.sql`FALSE` : Prisma.sql`${withShipId} = ANY(parties)`;
+  const showFilter = !categories?.length ? Prisma.sql`TRUE` : Prisma.sql`(category = ANY(${categories}::text[]) OR (is_claim AND 'messages' = ANY(${categories}::text[])))`;
+  const cursorFilter = before === undefined ? Prisma.sql`TRUE` : Prisma.sql`seq < ${before}`;
+  return Prisma.sql`
+    WITH relevant AS (
+      SELECT id, seq, type, occurred_at, ship_id, actor_ship_id, message_id FROM events WHERE fleet_id = ${fleetId} AND ship_id = ${shipId}
+      UNION ALL
+      SELECT id, seq, type, occurred_at, ship_id, actor_ship_id, message_id FROM events WHERE fleet_id = ${fleetId} AND actor_ship_id = ${shipId} AND ship_id IS DISTINCT FROM ${shipId}
+    ), visible AS (
+      SELECT e.id, e.seq, e.type, e.occurred_at, m.id AS message_id, m.in_reply_to_message_id AS parent_id,
+        CASE ${Prisma.join(classification, ' ')} END AS category,
+        ARRAY[e.ship_id, e.actor_ship_id, m.sender_ship_id, m.selector_ship_id] AS parties,
+        COALESCE(e.type = 'MessageAccepted' AND lower(btrim(split_part(m.content_type, ';', 1))) <> ${PING_CONTENT_TYPE}, FALSE) AS is_accept,
+        COALESCE(e.type = 'DeliveryHanded' AND e.ship_id = ${shipId} AND m.selector_kind = 'type' AND lower(btrim(split_part(m.content_type, ';', 1))) <> ${PING_CONTENT_TYPE}, FALSE) AS is_claim
+      FROM relevant e LEFT JOIN messages m ON m.fleet_id = ${fleetId} AND m.id = e.message_id
+      WHERE ${timelineReachWhere(query.reach)}
+    ), matching AS (
+      SELECT * FROM visible WHERE ${withFilter}
+    ), cards AS (
+      SELECT DISTINCT message_id, parent_id FROM matching WHERE is_accept OR is_claim
+    ), row_counts AS (
+      SELECT category, count(*) AS total FROM matching WHERE NOT is_accept GROUP BY category
+      UNION ALL
+      SELECT 'messages', count(*) FROM cards c WHERE NOT EXISTS (SELECT 1 FROM cards parent WHERE parent.message_id = c.parent_id)
+    ), totals AS (
+      SELECT category, sum(total)::int AS total FROM row_counts GROUP BY category
+    )
+    SELECT ARRAY(SELECT id FROM matching WHERE ${showFilter} AND ${cursorFilter} ORDER BY seq DESC LIMIT ${limit + 1}) AS ids,
+      COALESCE((SELECT json_agg(totals) FROM totals), '[]'::json) AS counts,
+      ARRAY(SELECT DISTINCT party FROM visible CROSS JOIN LATERAL unnest(parties) AS party WHERE party IS NOT NULL AND party <> ${shipId}) AS ships,
+      (SELECT occurred_at FROM visible WHERE type = 'CrewStatusChanged' ORDER BY seq DESC LIMIT 1) AS "crewStatusChangedAt"`;
+}
+
 export function createPrismaShipHistory(db: Db): ShipHistory {
   return {
-    timeline: async (fleetId, { shipId, cursor, limit }) => {
+    timeline: async (fleetId, query) => {
+      const { shipId, cursor, limit } = query;
       if (!(await shipExists(db, { fleetId, shipId }))) {
         return undefined;
       }
       const before = cursor === undefined ? undefined : (await db.event.findFirst({ where: { fleetId, id: cursor }, select: { seq: true } }))?.seq;
-      if (cursor !== undefined && before === undefined) {
-        // An event the fleet does not have starts no page: nothing comes after it.
-        return { items: [], nextCursor: null };
-      }
-      // The events naming the ship and those it caused, each read in stream
-      // order through its own index, then merged: an OR would read every
-      // event of the ship to sort them.
-      const page = { seq: before === undefined ? undefined : { lt: before } };
-      const [naming, caused] = await Promise.all([
-        db.event.findMany({ where: { fleetId, shipId, ...page }, orderBy: { seq: 'desc' }, take: limit + 1 }),
-        db.event.findMany({ where: { fleetId, actorShipId: shipId, ...page }, orderBy: { seq: 'desc' }, take: limit + 1 }),
-      ]);
-      const merged = new Map([...naming, ...caused].map((row) => [row.id, row]));
-      const newestFirst = [...merged.values()].sort((first, second) => (first.seq < second.seq ? 1 : -1));
+      // An unknown or pruned cursor begins no page, but does not erase the history's totals.
+      const upper = cursor !== undefined && before === undefined ? 0n : before;
+      const [window] = timelineWindowRows.parse(await db.$queryRaw(timelineWindowStatement(fleetId, { ...query, before: upper })));
+      const counts = emptyTimelineCounts();
+      for (const count of window?.counts ?? []) counts[count.category] = count.total;
+      const newestFirst = await db.event.findMany({ where: { fleetId, id: { in: window?.ids ?? [] } }, orderBy: { seq: 'desc' } });
       const { items: rows, nextCursor } = pageOf(newestFirst, { limit, cursorOf: (row) => idSchema('event').parse(row.id) });
       const events = rows.map(toSequencedEvent);
       const messageIds = [...new Set(events.flatMap((event) => (event.messageId === undefined ? [] : [event.messageId])))];
@@ -324,6 +409,7 @@ export function createPrismaShipHistory(db: Db): ShipHistory {
       const party = await partiesOf(db, {
         fleetId,
         shipIds: [
+          ...(window?.ships ?? []),
           ...events.flatMap((event) => [
             ...(event.actor.kind === 'ship' ? [event.actor.shipId] : []),
             ...(event.shipId === undefined ? [] : [event.shipId]),
@@ -355,7 +441,7 @@ export function createPrismaShipHistory(db: Db): ShipHistory {
           details: trierarchName == null ? event.details : { ...event.details, trierarchName },
         };
       });
-      return { items: entries, nextCursor };
+      return { items: entries, nextCursor, counts, ships: (window?.ships ?? []).map(party).sort((first, second) => first.name.localeCompare(second.name)), crewStatusChangedAt: window?.crewStatusChangedAt ?? null };
     },
 
     messages: async (fleetId, { shipId, cursor, limit }) => {
@@ -411,6 +497,54 @@ export function createPrismaShipHistory(db: Db): ShipHistory {
         items: page.items.map(({ messageId, questionId, askedShipId, askedName, askedAt }) => ({ messageId, questionId, asked: { id: askedShipId, name: askedName }, askedAt })),
         nextCursor: page.nextCursor,
       };
+    },
+
+    openQuestionSummary: async (fleetId, query) => {
+      if (!(await shipExists(db, { fleetId, shipId: query.shipId }))) return undefined;
+      const rows = questionSummaryRows.parse(await db.$queryRaw(shipQuestionSummaryStatement(fleetId, query)));
+      const known = rows.find((row) => row.kind === 'known');
+      const oldest = known?.messageId != null && known.questionId !== null && known.askedShipId !== null && known.askedName !== null && known.askedAt !== null
+        ? { messageId: known.messageId, questionId: known.questionId, asked: { id: known.askedShipId, name: known.askedName }, askedAt: known.askedAt } : null;
+      return {
+        knownQuestions: { count: known?.total ?? 0, oldest, isOneShip: known?.isOneShip ?? false },
+        candidates: rows.flatMap((row) => row.kind === 'candidate' ? [{ id: row.messageId, messageId: row.messageId, questionId: row.questionId, asked: { id: row.askedShipId, name: row.askedName }, askedAt: row.askedAt, contentType: row.contentType, payload: storedPayloadOf(row) }] : []),
+      };
+    },
+
+    messageCards: async (fleetId, messageIds) => {
+      if (messageIds.length === 0) return [];
+      const [rows, deliveryIds, counts] = await Promise.all([
+        db.message.findMany({ where: { fleetId, id: { in: [...messageIds] } } }),
+        firstDeliveryIds(db, { fleetId, messageIds }),
+        db.delivery.groupBy({ by: ['messageId'], where: { fleetId, messageId: { in: [...messageIds] } }, _count: { _all: true } }),
+      ]);
+      const [deliveries, events] = await Promise.all([
+        db.delivery.findMany({ where: { fleetId, id: { in: deliveryIds } }, select: { ...DELIVERY_SELECT, messageId: true } }),
+        deliveryHistory(db, { fleetId, deliveryIds }),
+      ]);
+      const byMessage = new Map(deliveries.map((row) => [row.messageId, row]));
+      const countsByMessage = new Map(counts.map((row) => [row.messageId, row._count._all]));
+      const byId = new Map(rows.map((row) => [row.id, toMessage(row)]));
+      const found = messageIds.flatMap((id) => {
+        const message = byId.get(id);
+        const delivery = byMessage.get(id);
+        return message === undefined || delivery === undefined ? [] : [{ message, delivery: deliveryRow.parse(delivery) }];
+      });
+      const [party, labelTexts] = await Promise.all([
+        partiesOf(db, { fleetId, shipIds: found.flatMap(({ message, delivery }) => [...shipsNamedBy(message), ...(delivery.claimedByShipId === null ? [] : [delivery.claimedByShipId])]) }),
+        labelTextsOf(db, { fleetId, messages: found.map(({ message }) => message) }),
+      ]);
+      const stepsByDelivery = new Map<DeliveryId, DeliveryStateStep[]>();
+      for (const event of events) {
+        if (event.deliveryId === undefined || !isDeliveryChangeType(event.type)) continue;
+        const steps = stepsByDelivery.get(event.deliveryId) ?? [];
+        steps.push({ type: event.type, occurredAt: event.occurredAt, isAgain: event.details.again === true, isOnceMore: event.details.onceMore === true });
+        stepsByDelivery.set(event.deliveryId, steps);
+      }
+      return found.map(({ message, delivery }) => {
+        const card = historyMessageOf({ message, delivery }, { party, labelTexts });
+        return { ...card, deliveryCount: countsByMessage.get(message.id) ?? 0, delivery: { ...card.delivery, since: deliverySinceOf(stepsByDelivery.get(delivery.id) ?? []) } };
+      });
     },
 
     message: async (fleetId, messageId) => {

@@ -12,7 +12,7 @@ export function messageCardElementId(messageId: MessageId): string {
  * A jump to a message's card in a ship's Timeline (docs/design/ship-page: a
  * header chip and a reply's row each jump to their card): the card scrolls
  * into view, takes the keyboard and shows the highlight until it fades. The
- * card may show only after the tab has changed or its filter has cleared, so
+ * card may show only after the tab has changed, so
  * the jump waits for it to be in the page.
  */
 export function useMessageJump(): { highlightedId: MessageId | undefined; jumpTo: (messageId: MessageId) => void; endHighlight: () => void } {
