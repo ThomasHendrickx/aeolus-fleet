@@ -117,6 +117,21 @@ describe("reading a ship's timeline", () => {
     expect(page.nextCursor).toBe(whole[1]?.id);
   });
 
+  it('filters an older message before pagination by kind and by the other ship', async () => {
+    const first = await scene.send(scene.scout, { to: { kind: 'ship', shipId: scene.planner.shipId } });
+    await scene.send(scene.scout, { to: { kind: 'ship', shipId: scene.lookout.shipId } });
+    const newest = await scene.send(scene.scout, { to: { kind: 'ship', shipId: scene.planner.shipId } });
+    await issueStartingPrompts(PAGE_SIZE_DEFAULT);
+
+    const query = { shipId: scene.scout.shipId, categories: ['messages'], withShipId: scene.planner.shipId, limit: 1 };
+    const page = unwrap(await scene.history.readShipTimeline(scene.argo, query));
+    const older = unwrap(await scene.history.readShipTimeline(scene.argo, { ...query, cursor: page.nextCursor ?? undefined }));
+
+    expect(page.items.map((entry) => entry.message?.id)).toEqual([newest]);
+    expect(older.items.map((entry) => entry.message?.id)).toEqual([first]);
+    expect(older.nextCursor).toBeNull();
+  });
+
   it('answers the events older than the cursor on the next page, and no cursor after the last', async () => {
     await issueStartingPrompts(1);
     const whole = await timelineOf();
@@ -171,14 +186,13 @@ describe("reading the timeline of a ship outside read reach (decision 0034)", ()
     expect(new Set(timeline.map((entry) => entry.message?.id ?? null))).toEqual(new Set([withNear]));
   });
 
-  it('pages past the events it leaves out: a page can come short, with the cursor of the last event it read', async () => {
+  it('pages readable events without losing older events behind unreadable ones', async () => {
     const withNear = await fleet.send(fleet.far, { kind: 'ship', shipId: fleet.near.shipId });
     await fleet.send(fleet.far, { kind: 'ship', shipId: fleet.argo.shipId });
     const first = unwrap(await fleet.history.readShipTimeline(fleet.reader, { shipId: fleet.far.shipId, limit: 1 }));
 
-    const next = unwrap(await fleet.history.readShipTimeline(fleet.reader, { shipId: fleet.far.shipId, limit: 1, cursor: first.nextCursor ?? undefined }));
-
-    expect([first.items.length, next.items.map((entry) => entry.message?.id)]).toEqual([0, [withNear]]);
+    expect(first.items.map((entry) => entry.message?.id)).toEqual([withNear]);
+    expect(first.nextCursor).toBeNull();
   });
 
   it("gives argo every event of the ship's timeline", async () => {
