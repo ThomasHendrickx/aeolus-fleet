@@ -1,0 +1,93 @@
+{
+  "task": "run-aeolus-fleet-2201-fix-02-78ae56-4-lead",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/2201",
+  "status": "needs-decision",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "Show and With filter eligible timeline events at the server before pagination, so a rare kind or ship appearing only in older history is returned on its first filtered page; subsequent pages keep the same filters and newest-first order.",
+      "met": false,
+      "evidence": "Lead decision addresses the size gate only; not an independent acceptance verdict. See the implement result for reported coverage; review and QA remain."
+    },
+    {
+      "id": "AC2",
+      "criterion": "The Show menu displays accurate per-kind counts across all retained readable history for the relevant timeline, not just events loaded in the browser; loading another page does not inflate or change totals.",
+      "met": false,
+      "evidence": "Lead decision addresses the size gate only; not an independent acceptance verdict. See the implement result for reported coverage; review and QA remain."
+    },
+    {
+      "id": "AC3",
+      "criterion": "The header gets the exact server count of open questions independently of the timeline and its filters, including older unanswered questions and more than one page; answered, withdrawn or superseded questions and approval requests retain the established distinctions.",
+      "met": false,
+      "evidence": "Lead decision addresses the size gate only; not an independent acceptance verdict. See the implement result for reported coverage; review and QA remain."
+    },
+    {
+      "id": "AC4",
+      "criterion": "The cards associated with one timeline page are obtained by one batched read rather than a separate console read per message ID; the visible cards still render the correct message, payload and delivery information.",
+      "met": false,
+      "evidence": "Lead decision addresses the size gate only; not an independent acceptance verdict. See the implement result for reported coverage; review and QA remain."
+    },
+    {
+      "id": "AC5",
+      "criterion": "Counts, filtered pages and batches obey fleet scope, read reach, retention and sealed payload handling; they disclose no unreadable message or event.",
+      "met": false,
+      "evidence": "Lead decision addresses the size gate only; not an independent acceptance verdict. See the implement result for reported coverage; review and QA remain."
+    },
+    {
+      "id": "AC6",
+      "criterion": "With, Show, URL filter state, Load older, event folds, nested replies, jump-to-message/sheet fallback, and current-turn display continue to work; live events update affected loaded cards, totals and questions without resetting unrelated state.",
+      "met": false,
+      "evidence": "Lead decision addresses the size gate only; not an independent acceptance verdict. See the implement result for reported coverage; review and QA remain."
+    },
+    {
+      "id": "AC7",
+      "criterion": "Keep a single classification rule and reuse existing histories/paging and question lifecycle predicates; prove bounded page-level database/read work rather than a query per referenced message or scanning the entire result in the console.",
+      "met": false,
+      "evidence": "Lead decision addresses the size gate only; not an independent acceptance verdict. See the implement result for reported coverage; review and QA remain."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_2201_fix_02",
+  "step": 4,
+  "stage": "lead",
+  "decision": "ask",
+  "situation": "blocked",
+  "summary": "Owner decision needed: split the design or authorize a larger replacement run",
+  "why": "The same fixed-base size gate blocked two implement attempts (897 changed lines vs 400 and 30 files vs 10). The actual worktree diff spans the common contract, shared core reads, Prisma, transport, console and regression coverage. Splitting commits without changing the base cannot reduce a cumulative gate; replan within this work branch or another round without changed limits would repeat the failure. The issue explicitly says the core read needs design first, and the fix workflow produced requirements but no design stage result. My choice is to preserve this work as reference, stop this run and start separately based, design-led slices; split is not offered for blocked. Only the owner can approve an exception to the existing size policy or choose the replacement workflow. Do not drop criteria or compress package boundaries to fit the gate. Review and QA are still required; no passing acceptance decision is made by the Lead.",
+  "pick": "Stop and restart as designed slices",
+  "choices": [
+    {
+      "label": "Stop and restart as designed slices",
+      "detail": "Stop the present run without rewriting its commits. Plan/design separate independently releasable runs from the latest merged base: timeline filtering and counts (AC1/AC2), exact question summary (AC3), then page-level card batching (AC4); subdivide further as needed. Each slice retains its applicable AC5-AC7 protections and tests. Keep the original issue open until every original criterion has been delivered and verified.",
+      "decision": "stop"
+    },
+    {
+      "label": "Stop and restart with approved larger limits",
+      "detail": "Stop the present run; explicitly authorize a larger design-led replacement run through the normal workflow configuration/approval mechanism. Preserve the current implementation as reference only, retain all seven criteria, and require review and QA and applicable query-plan checks. Do not bypass or weaken the current run gate or rewrite the existing work branch.",
+      "decision": "stop"
+    }
+  ],
+  "note": "Which replacement approach should be used? A repeat of the unchanged run cannot solve the cumulative size gate.",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1,
+      "tail": "npm warn deprecated tsconfck@3.1.6: unmaintained\nnpm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version.\n> postinstall\n> npm run generate --workspace @aeolus-fleet/core\n> @aeolus-fleet/core@0.0.0 generate\n> prisma generate\nLoaded Prisma config from prisma.config.ts.\nPrisma schema loaded from src/adapters/prisma/schema.prisma.\nGenerated Prisma Client (7.10.1) to ./src/adapters/prisma/generated in 463ms\nadded 902 packages in 26s\nnpm warn install-scripts 5 packages have install scripts not yet covered by allowScripts."
+    }
+  ],
+  "pitfalls": {
+    "applied": [],
+    "repeated": []
+  }
+}
