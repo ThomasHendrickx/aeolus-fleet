@@ -6,6 +6,8 @@ import { idSchema } from '@aeolus-fleet/common';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createPrismaShipHistory, timelineWindowStatement } from '../src/adapters/prisma/history.js';
+import { readsEvent, type ReadReach } from '../src/domain/registry/read-reach.js';
+import { partiesOf } from '../src/domain/shared/history.js';
 import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 import { createPostgresCore, type PostgresCore } from './support/postgres-core.js';
 import { SCALE_MESSAGES, seedScaleHistory, type ScaleHistory } from './support/scale-history.js';
@@ -48,6 +50,12 @@ describe('the ship history reads on a fleet with 120,000 messages', () => {
     expect(first?.counts.messages).toBeGreaterThanOrEqual(first?.items.length ?? 0);
     const older = await history.timeline(scale.fleetId, { ...query, cursor: first?.nextCursor ?? undefined });
     expect(older?.counts).toEqual(first?.counts);
+
+    const reach: ReadReach = { kind: 'some', shipIds: new Set([ship()]), types: new Set() };
+    const restricted = { ...query, reach };
+    await assertIndexedPlan(core.prisma, timelineWindowStatement(scale.fleetId, restricted));
+    const readable = await history.timeline(scale.fleetId, restricted);
+    expect(readable?.items.every((entry) => readsEvent(reach, { type: entry.type, shipId: entry.ship?.id ?? null, message: entry.message && partiesOf(entry.message, entry.ship) }))).toBe(true);
   });
 
   it('fleet.shipMessages pages a ship\'s messages through its indexes', async () => {
