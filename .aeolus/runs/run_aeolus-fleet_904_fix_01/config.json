@@ -1,0 +1,313 @@
+[
+  {
+    "key": "branch",
+    "value": "run/{runId}",
+    "source": "built-in"
+  },
+  {
+    "key": "key",
+    "value": null,
+    "source": "built-in"
+  },
+  {
+    "key": "tests",
+    "value": [
+      "unit"
+    ],
+    "source": "ThomasHendrickx/aeolus-fleet@054633eaffc1e7947e283e7d89a5c84140bba915:.aeolus/workflow.yml:4"
+  },
+  {
+    "key": "qaTests",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "qa.setup",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "qa.suitePaths",
+    "value": [],
+    "source": "ThomasHendrickx/aeolus-fleet@054633eaffc1e7947e283e7d89a5c84140bba915:.aeolus/workflow.yml:70"
+  },
+  {
+    "key": "qa.looks",
+    "value": "attach",
+    "source": "ThomasHendrickx/aeolus-fleet@054633eaffc1e7947e283e7d89a5c84140bba915:.aeolus/workflow.yml:71"
+  },
+  {
+    "key": "qa.automation",
+    "value": null,
+    "source": "built-in"
+  },
+  {
+    "key": "expert",
+    "value": {
+      "costLimit": 10
+    },
+    "source": "aeolus-guard-rules@16133cd0ca1a0e03812f745c16852d843b9badd5:defaults/profile.yml:2"
+  },
+  {
+    "key": "testPaths",
+    "value": [
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "**/*.stories.tsx",
+      "**/test/**",
+      "**/e2e/**",
+      "packages/**/*.fixtures.ts",
+      "packages/**/fixtures/**"
+    ],
+    "source": "ThomasHendrickx/aeolus-fleet@054633eaffc1e7947e283e7d89a5c84140bba915:.aeolus/workflow.yml:6"
+  },
+  {
+    "key": "redFirst",
+    "value": true,
+    "source": "ThomasHendrickx/aeolus-fleet@054633eaffc1e7947e283e7d89a5c84140bba915:.aeolus/workflow.yml:14"
+  },
+  {
+    "key": "changeLines",
+    "value": 400,
+    "source": "aeolus-guard-rules@16133cd0ca1a0e03812f745c16852d843b9badd5:defaults/profile.yml:1"
+  },
+  {
+    "key": "changeFiles",
+    "value": null,
+    "source": "built-in"
+  },
+  {
+    "key": "ignorePaths",
+    "value": null,
+    "source": "built-in"
+  },
+  {
+    "key": "installCommand",
+    "value": [
+      "npm",
+      "exec",
+      "--yes",
+      "--package=node@26",
+      "--",
+      "npm",
+      "ci",
+      "--no-audit",
+      "--no-fund"
+    ],
+    "source": "ThomasHendrickx/aeolus-fleet@054633eaffc1e7947e283e7d89a5c84140bba915:.aeolus/workflow.yml:17"
+  },
+  {
+    "key": "testCommand",
+    "value": [
+      "npm",
+      "exec",
+      "--yes",
+      "--package=node@26",
+      "--",
+      "node",
+      "./node_modules/vitest/vitest.mjs",
+      "run",
+      "--project",
+      "*:unit"
+    ],
+    "source": "ThomasHendrickx/aeolus-fleet@054633eaffc1e7947e283e7d89a5c84140bba915:.aeolus/workflow.yml:18"
+  },
+  {
+    "key": "testTimeoutMs",
+    "value": 600000,
+    "source": "ThomasHendrickx/aeolus-fleet@054633eaffc1e7947e283e7d89a5c84140bba915:.aeolus/workflow.yml:19"
+  },
+  {
+    "key": "models",
+    "value": null,
+    "source": "built-in"
+  },
+  {
+    "key": "review",
+    "value": null,
+    "source": "built-in"
+  },
+  {
+    "key": "branches",
+    "value": {},
+    "source": "built-in"
+  },
+  {
+    "key": "integrations",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "vars",
+    "value": {},
+    "source": "built-in"
+  },
+  {
+    "key": "settings",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "worktree.setup",
+    "value": [
+      [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ]
+    ],
+    "source": "ThomasHendrickx/aeolus-fleet@054633eaffc1e7947e283e7d89a5c84140bba915:.aeolus/workflow.yml:22"
+  },
+  {
+    "key": "worktree.skip",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "pullRequest.mode",
+    "value": "pr",
+    "source": "built-in"
+  },
+  {
+    "key": "pullRequest.byWorkflow",
+    "value": {},
+    "source": "built-in"
+  },
+  {
+    "key": "pullRequest.sections",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "pullRequest.checks",
+    "value": [
+      {
+        "name": "Walk section",
+        "run": [
+          "npm",
+          "exec",
+          "--yes",
+          "--package=node@26",
+          "--",
+          "node",
+          "scripts/check-walk-section.ts",
+          "{base}",
+          "{head}"
+        ]
+      },
+      {
+        "name": "Walk section API steps replay",
+        "run": [
+          "npm",
+          "exec",
+          "--yes",
+          "--package=node@26",
+          "--",
+          "npx",
+          "vitest",
+          "run",
+          "--project",
+          "scripts:unit",
+          "scripts/replay-walk-section.test.ts"
+        ]
+      },
+      {
+        "name": "Fleet query plans",
+        "run": [
+          "npm",
+          "exec",
+          "--yes",
+          "--package=node@26",
+          "--",
+          "node",
+          "scripts/check-query-plans.ts",
+          "{base}",
+          "{head}"
+        ]
+      }
+    ],
+    "source": "ThomasHendrickx/aeolus-fleet@054633eaffc1e7947e283e7d89a5c84140bba915:.aeolus/workflow.yml:29"
+  },
+  {
+    "key": "suites",
+    "value": {
+      "unit": {
+        "minutes": 9
+      },
+      "integration": {
+        "minutes": 21,
+        "command": [
+          "npm",
+          "run",
+          "test:integration"
+        ]
+      },
+      "e2e": {
+        "minutes": 13,
+        "command": [
+          "npm",
+          "run",
+          "test:e2e"
+        ]
+      }
+    },
+    "source": "ThomasHendrickx/aeolus-fleet@054633eaffc1e7947e283e7d89a5c84140bba915:.aeolus/workflow.yml:36"
+  },
+  {
+    "key": "ci",
+    "value": {
+      "minutes": 21
+    },
+    "source": "ThomasHendrickx/aeolus-fleet@054633eaffc1e7947e283e7d89a5c84140bba915:.aeolus/workflow.yml:40"
+  },
+  {
+    "key": "protectedPaths",
+    "value": [],
+    "source": "built-in"
+  },
+  {
+    "key": "qa.platforms.web",
+    "value": {
+      "name": "web",
+      "qaTests": [
+        "unit",
+        "integration",
+        "e2e"
+      ],
+      "e2eCommands": [
+        "npm exec --yes --package=node@26 -- npm run build:e2e",
+        "npm exec --yes --package=node@26 -- npm run test:e2e"
+      ],
+      "setup": [
+        {
+          "name": "Node 26",
+          "run": "npm exec --yes --package=node@26 -- node --version",
+          "expect": "match:^v26\\.",
+          "severity": "stop",
+          "fix": "Give the host network access to the npm registry, so npm exec can fetch node@26."
+        },
+        {
+          "name": "Docker",
+          "run": "docker info --format '{{.ServerVersion}}'",
+          "expect": "exit0",
+          "severity": "stop",
+          "fix": "Start Docker. Integration and end-to-end tests run Postgres in Testcontainers."
+        },
+        {
+          "name": "Playwright Chromium",
+          "run": "npm exec --yes --package=node@26 -- node -e \"require('node:fs').accessSync(require('playwright').chromium.executablePath())\"",
+          "expect": "exit0",
+          "severity": "stop",
+          "fix": "npx playwright install chromium"
+        }
+      ]
+    },
+    "source": "ThomasHendrickx/aeolus-fleet@054633eaffc1e7947e283e7d89a5c84140bba915:.aeolus/workflow.yml:48"
+  }
+]
