@@ -1,0 +1,41 @@
+{
+  "task": "run-aeolus-fleet-904-fix-01-78ae56-2-analyse",
+  "issue": "https://github.com/ThomasHendrickx/aeolus-fleet/issues/904",
+  "status": "done",
+  "criteria": [
+    {
+      "id": "AC1",
+      "criterion": "A container session crewed by a macOS Trierarch using Colima reaches the fleet through its own ship socket only, as proven by an automated test.",
+      "met": false,
+      "evidence": "R5 #901 documents the historical 403. The assigned Fleet worktree excludes the Trierarch implementation, and this stage did not run a macOS Colima test."
+    }
+  ],
+  "findings": [],
+  "runId": "run_aeolus-fleet_904_fix_01",
+  "step": 2,
+  "stage": "analyse",
+  "decision": "out-of-scope",
+  "summary": "Issue #904 requires a fix in the Trierarch repository, outside this Fleet run.",
+  "cause": "R5 used macOS host process ancestry to authorize a guest container's calls. The host cannot attribute a guest process to its own ship through that ancestry check. Current Trierarch code uses LOCAL_PEERPID instead of lsof but still gates the socket on host peer identity. The current Colima behavior was not reproduced.",
+  "plan": "Route the issue to the Trierarch repository. Start with a macOS Colima contract test for the own-socket call and isolation between two ships. Confirm the current failure point, then address it in the Trierarch while preserving caller authorization and credential custody.",
+  "worktree": [
+    {
+      "command": [
+        "npm",
+        "exec",
+        "--yes",
+        "--package=node@26",
+        "--",
+        "npm",
+        "ci",
+        "--no-audit",
+        "--no-fund"
+      ],
+      "ok": true,
+      "attempts": 1
+    }
+  ],
+  "files": [
+    ".aeolus/runs/run_aeolus-fleet_904_fix_01/requirements.md"
+  ]
+}
