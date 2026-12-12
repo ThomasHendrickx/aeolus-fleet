@@ -32,4 +32,18 @@ describe('stopping a test container', () => {
     expect(failure.cause).toBe(PID_TIMEOUT);
     expect(calls).toBe(3);
   });
+
+  it('fails at once on any other answer, since only a slow runtime is worth another try', async () => {
+    let calls = 0;
+    const refused = new Error('(HTTP code 404) no such container');
+    const stop = (): Promise<void> => {
+      calls += 1;
+      return Promise.reject(refused);
+    };
+
+    const failure = await stopContainer({ name: 'Postgres', stop, delayMs: 0 }).catch((e: unknown) => e);
+
+    expect(failure).toBe(refused);
+    expect(calls).toBe(1);
+  });
 });

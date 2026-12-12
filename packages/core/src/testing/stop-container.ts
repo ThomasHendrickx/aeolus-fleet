@@ -25,11 +25,15 @@ export interface StopContainerInput {
   readonly delayMs?: number;
 }
 
+/** The runtime's answer when the container's process outlived the stop: a slow runtime, not a broken stop. */
+const SLOW_STOP = 'did not die within timeout';
+
 /**
- * Stops a container, trying again when the runtime answers that the container's
- * process did not die in time (HTTP 500 `given PID did not die within timeout`):
- * under a loaded full run the runtime is slow, not broken. Once the attempts run
- * out the failure is a ContainerCleanupError, so it reads as cleanup.
+ * Stops a container, trying again only when the runtime answers that the
+ * container's process did not die in time (HTTP 500 `given PID did not die
+ * within timeout`): under a loaded full run the runtime is slow, not broken.
+ * Any other answer is thrown at once. Once the attempts run out the failure is
+ * a ContainerCleanupError, so it reads as cleanup.
  */
 export async function stopContainer({
   name,
@@ -43,6 +47,9 @@ export async function stopContainer({
       await stop();
       return;
     } catch (error) {
+      if (!(error instanceof Error && error.message.includes(SLOW_STOP))) {
+        throw error;
+      }
       last = error;
       if (attempt < attempts) {
         await new Promise((resolve) => setTimeout(resolve, delayMs));

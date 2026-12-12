@@ -8,12 +8,18 @@ import { describe, expect, inject, it, onTestFinished } from 'vitest';
 import { POSTGRES_IMAGE } from '../src/testing/container-images.js';
 import { TEST_RUN_LABEL } from '../src/testing/container-sweeper.js';
 import { TestPostgres } from '../src/testing/postgres-container.js';
+import { stopContainer } from '../src/testing/stop-container.js';
 import { startRunProcess } from './support/test-run-process.js';
 
 const RUN_PROCESS = new URL('./support/test-run-process.ts', import.meta.url).href;
 
-/** Waits long enough for a Postgres to start on a loaded machine, and for the sweeper to remove it. */
-const CONTAINER_TIMEOUT = 120_000;
+/** Waits for a Postgres to start on a loaded machine: the budget of the global setup's start. */
+const START_TIMEOUT = 120_000;
+/** Waits for the sweeper to remove a killed run's containers, then their volumes. */
+const SWEEP_TIMEOUT = 60_000;
+const VOLUME_TIMEOUT = 30_000;
+/** A test holds a start and both waits, so its own time is their sum: a wait never outlasts the test that runs it. */
+const CONTAINER_TIMEOUT = START_TIMEOUT + SWEEP_TIMEOUT + VOLUME_TIMEOUT;
 
 async function dockerode() {
   return (await getContainerRuntimeClient()).container.dockerode;
@@ -85,8 +91,8 @@ describe('the containers of a test run', () => {
 
       runProcess.kill('SIGKILL');
 
-      await expect.poll(() => containersOf(run), { timeout: 60_000, interval: 500 }).toEqual([]);
-      await expect.poll(() => existingVolumes(volumes), { timeout: 30_000, interval: 500 }).toEqual([]);
+      await expect.poll(() => containersOf(run), { timeout: SWEEP_TIMEOUT, interval: 500 }).toEqual([]);
+      await expect.poll(() => existingVolumes(volumes), { timeout: VOLUME_TIMEOUT, interval: 500 }).toEqual([]);
     },
     CONTAINER_TIMEOUT,
   );
@@ -106,8 +112,8 @@ describe('the containers of a test run', () => {
 
       killIfRunning(testPid);
 
-      await expect.poll(() => containersOf(run), { timeout: 60_000, interval: 500 }).toEqual([]);
-      await expect.poll(() => existingVolumes(volumes), { timeout: 30_000, interval: 500 }).toEqual([]);
+      await expect.poll(() => containersOf(run), { timeout: SWEEP_TIMEOUT, interval: 500 }).toEqual([]);
+      await expect.poll(() => existingVolumes(volumes), { timeout: VOLUME_TIMEOUT, interval: 500 }).toEqual([]);
     },
     CONTAINER_TIMEOUT,
   );
@@ -124,7 +130,7 @@ describe('the containers of a test run', () => {
       const volumes = await volumesOf(postgres.getId());
       expect(volumes).not.toEqual([]);
 
-      await postgres.stop();
+      await stopContainer({ name: 'Postgres', stop: () => postgres.stop() });
 
       expect(await containersOf(run)).toEqual([]);
       expect(await existingVolumes(volumes)).toEqual([]);
