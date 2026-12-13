@@ -59,7 +59,7 @@ export const Menu: Story = {
   },
 };
 
-/** The Aeolus app open: its tile, with the Aeolus mark, is the one marked Current, Gateway one more app. */
+/** The Aeolus app open: its tile, App with the Aeolus mark, is the one marked Current, Gateway one more app. */
 export const InTheAeolusApp: Story = {
   args: {
     switcher: appSwitcherOf({
@@ -71,8 +71,8 @@ export const InTheAeolusApp: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.click(within(canvasElement).getByTestId('app-switcher-launcher'));
     const panel = await screen.findByTestId('app-switcher-panel');
-    await expect(within(panel).getAllByTestId('app-switcher-app').map((tile) => tile.dataset.name)).toEqual(['Console', 'Gateway', 'Aeolus', 'Account']);
-    const current = within(panel).getByRole('link', { name: 'Aeolus, current app' });
+    await expect(within(panel).getAllByTestId('app-switcher-app').map((tile) => tile.dataset.name)).toEqual(['Console', 'Gateway', 'App', 'Account']);
+    const current = within(panel).getByRole('link', { name: 'App, current app' });
     await expect(current).toHaveAttribute('aria-current', 'page');
     await expect(within(current).getByTestId('aeolus-mark')).toBeInTheDocument();
   },
