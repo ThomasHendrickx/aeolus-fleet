@@ -141,8 +141,11 @@ describe('Harbour on the fleet overview', () => {
     await expect.poll(() => harbour.getByRole('region', { name: 'Open alerts · 1', exact: true }).count()).toBe(0);
   });
 
-  it('counts the active ships by state and shows one tile per ship, grouped by kind, alerts first', async () => {
+  it("counts the active ships by state and shows one tile per ship, grouped by kind, alerts first, while none of the console's own reads answers (#2149)", async () => {
     const page = await signedIn();
+    // The console's own reads (plugin connections, apps list) are held: no tile waits on them.
+    await page.route('**/api/reads/**', () => undefined);
+    await page.reload();
     const harbour = page.getByTestId('harbour');
     await tileOf(page, 'builder').getByText('Working', { exact: true }).waitFor();
 

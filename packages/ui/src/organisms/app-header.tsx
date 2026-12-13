@@ -4,13 +4,15 @@ import type { ReactNode } from 'react';
 import type { AppSwitcherModel } from '@aeolus-fleet/common/rules';
 import { Button } from '../atoms/button.js';
 import { Kbd } from '../atoms/kbd.js';
-import { AppSwitcher, type AppsAndFleetsState, type FleetlessSwitcher } from '../molecules/app-switcher.js';
+import { AppSwitcher, type AeolusHome, type AppsAndFleetsState, type FleetlessSwitcher } from '../molecules/app-switcher.js';
 import { AvatarMenu, AvatarMenuSheet, type AvatarMenuProps } from '../molecules/avatar-menu.js';
 import { classNames } from '../class-names.js';
 
 interface AppHeaderProps {
   /** Undefined while the app open and the fleet in view are not known yet: their shape stands in. */
   switcher: AppSwitcherModel | FleetlessSwitcher | undefined;
+  /** The app named Aeolus passes its home: the bar then shows the Aeolus wordmark as its name, the link "Aeolus home". Every other app leaves it unset. */
+  home?: AeolusHome;
   /** What the app knows about the apps and fleets beyond the list, and its handlers. */
   switcherState?: AppsAndFleetsState;
   /** desktop: 56 px, the panels under their buttons. phone: 64 px, 44 px targets, the panels as bottom Sheets. */
@@ -33,11 +35,12 @@ interface AppHeaderProps {
 /**
  * The bar every Aeolus working page opens with (docs/design/app-navigation,
  * section 4), across the full width: at the start the launcher of the Apps
- * and fleets panel, the app open and the fleet in view, then the page's own
+ * and fleets panel, the app open (the Aeolus wordmark as the link to Aeolus
+ * home in the app named Aeolus) and the fleet in view, then the page's own
  * part; at the end the app's controls and the account button. The same bar on
  * phone, with 44 px targets and its panels as bottom Sheets.
  */
-export function AppHeader({ switcher, switcherState, layout = 'desktop', account, onSearch, searchLabel = 'Search or jump to', search = 'trigger', children, actions, className }: AppHeaderProps) {
+export function AppHeader({ switcher, home, switcherState, layout = 'desktop', account, onSearch, searchLabel = 'Search or jump to', search = 'trigger', children, actions, className }: AppHeaderProps) {
   const isPhone = layout === 'phone';
   const searchTrigger =
     onSearch === undefined || isPhone ? null : search === 'field' ? (
@@ -71,7 +74,12 @@ export function AppHeader({ switcher, switcherState, layout = 'desktop', account
         {switcher === undefined ? (
           <span data-testid="app-switcher-loading" aria-hidden className="h-4 w-36 shrink-0 animate-pulse rounded bg-muted motion-reduce:animate-none" />
         ) : (
-          <AppSwitcher switcher={switcher} layout={isPhone ? 'sheet' : 'menu'} {...(switcherState === undefined ? {} : { state: switcherState })} />
+          <AppSwitcher
+            switcher={switcher}
+            layout={isPhone ? 'sheet' : 'menu'}
+            {...(home === undefined ? {} : { home })}
+            {...(switcherState === undefined ? {} : { state: switcherState })}
+          />
         )}
         {children}
       </div>

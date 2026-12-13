@@ -5,6 +5,7 @@
  * package for Tailwind classes.
  */
 export * from './atoms/aeolus-mark.js';
+export * from './atoms/aeolus-wordmark.js';
 export * from './atoms/alert-dialog.js';
 export * from './atoms/avatar.js';
 export * from './atoms/badge.js';
