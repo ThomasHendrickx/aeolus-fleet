@@ -44,3 +44,35 @@ describe('a report and its other-fleet message task in the same read', () => {
     }
   });
 });
+
+describe('a report read and the session it is read for (#2149)', () => {
+  it('asks whose session it is while the fleet list is read, not after it', async () => {
+    // Given a list with another fleet's message task, which the fleet answers only once the session is being asked.
+    const sessionAsked = Promise.withResolvers<undefined>();
+    const fetchImplementation: typeof fetch = async (input) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.pathname === '/trpc/fleet.list') {
+        await sessionAsked.promise;
+        return Response.json({ result: { data: { items: [{ ...CREWED_SHIP, report: REPORT }], nextCursor: null } } });
+      }
+      if (url.pathname === '/trpc/console.session') {
+        sessionAsked.resolve(undefined);
+        return Response.json({ result: { data: { fleetId: CURRENT, fleetName: 'Home', kind: 'operator', scopes: ['fleet:read'], featureFlags: [], expiresAt: '2026-11-01T00:00:00.000Z' } } });
+      }
+      if (url.pathname === '/api/apps') {
+        return Response.json({ fleets: [{ id: OTHER, name: 'Other fleet', argo: false, apps: [{ app: 'console' }] }] });
+      }
+      if (url.pathname === '/oauth/token') {
+        return Response.json({ access_token: 'other-viewer-token', expires_in: 600 });
+      }
+      return Response.json({ result: { data: { items: [{ messageId: MESSAGE, canOpen: true }] } } });
+    };
+
+    // When the console reads the list with its sign-in.
+    const response = await answerReportRead(new Request('https://console.example/api/reports/fleet.list', { headers: { cookie: 'aeolus_session=viewer; aeolus_account_session=shared' } }), { procedure: 'fleet.list', environment: ENVIRONMENT, fetchImplementation });
+    const body: unknown = await response.json();
+
+    // Then the list carries the other fleet's task as the viewer may open it.
+    expect(body).toMatchObject({ result: { data: { items: [{ report: { task: REPORT.task, taskView: { fleetName: 'Other fleet', canOpen: true } } }] } } });
+  }, 2000);
+});
