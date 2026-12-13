@@ -70,8 +70,8 @@ function stayOnPage(event: MouseEvent) {
 
 interface BarProps {
   layout: 'desktop' | 'phone';
-  /** Console with "/ Fleet" after the fleet, or Gateway with Bridge's tabs. */
-  surface: 'console' | 'bridge';
+  /** Console with "/ Fleet" after the fleet, Gateway with Bridge's tabs, or the app named Aeolus with its wordmark and "/ Home". */
+  surface: 'console' | 'bridge' | 'aeolus';
   fleets: Fleets;
   /** Argo's sign-in, the viewer and a single-app installation reach the app open alone. */
   limit?: AppsAndFleetsLimit;
@@ -96,7 +96,8 @@ const SIGNED_IN_AS: Record<AppsAndFleetsLimit, SignedInAs> = { argo: 'argo', vie
 /** The story's app: the bar, then the top of the page under it. */
 function Bar(props: BarProps) {
   const { layout, surface, fleets, limit, appAccess, shouldFailFirstSwitch = false, isDetail = false, isFleetless = false } = props;
-  const app: HeaderApp = surface === 'bridge' ? 'gateway' : 'console';
+  const app: HeaderApp = surface === 'console' ? 'console' : 'gateway';
+  const isAeolus = surface === 'aeolus';
   const [fleet, setFleet] = useState(props.fleet ?? FLEET_NAMES[fleets][0] ?? 'Aeolus');
   const [switching, setSwitching] = useState(props.switching);
   const [hasFailed, setHasFailed] = useState(false);
@@ -105,7 +106,8 @@ function Bar(props: BarProps) {
   const [access, setAccess] = useState(appAccess);
   const [isSigningIn, setIsSigningIn] = useState(props.isSigningIn ?? false);
   const [isSigningOut, setIsSigningOut] = useState(props.isSigningOut ?? false);
-  const model = appSwitcherOf({ list: limit === undefined ? listOf(fleets) : undefined, fleet: { id: fleetIdOf(fleet), name: fleet }, app });
+  const listed = appSwitcherOf({ list: limit === undefined ? listOf(fleets) : undefined, fleet: { id: fleetIdOf(fleet), name: fleet }, app });
+  const model = isAeolus ? { ...listed, appLabel: 'Aeolus' } : listed;
   const switcher: AppSwitcherModel | FleetlessSwitcher = isFleetless
     ? { fleet: undefined, app, appLabel: model.appLabel, apps: [{ app: 'console', label: 'Console' }], heldIn: { appLabel: 'Console', fleetName: fleet } }
     : model;
@@ -121,6 +123,7 @@ function Bar(props: BarProps) {
       <AppHeader
         layout={layout}
         switcher={switcher}
+        {...(isAeolus ? { home: { href: '#home' } } : {})}
         switcherState={{
           read,
           ...(limit === undefined ? {} : { limit }),
@@ -168,6 +171,8 @@ function Bar(props: BarProps) {
             <span className="font-medium text-foreground">Bridge</span>
             <span>Outside parties</span>
           </span>
+        ) : isAeolus ? (
+          layout === 'desktop' ? <span className="text-body text-muted-foreground">/ Home</span> : null
         ) : layout === 'desktop' ? (
           <span className="text-body text-muted-foreground">{isDetail ? '/ Fleet / builder-console' : '/ Fleet'}</span>
         ) : null}
@@ -234,6 +239,7 @@ export const Closed: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: 'Apps and fleets' })).toBeInTheDocument();
     await expect(canvas.getByTestId('app-switcher-app-name')).toHaveTextContent('Console');
+    await expect(canvas.queryByRole('link', { name: 'Aeolus home' })).not.toBeInTheDocument();
     await expect(canvas.getByTestId('app-switcher-fleet-pill')).toHaveTextContent('Fleet: Aeolus');
     await expect(canvas.getByTestId('avatar-menu')).toHaveAccessibleName('Account: Your account');
   },
@@ -252,6 +258,40 @@ export const BridgeClosed: Story = {
 export const BridgeClosedDark = inDark(BridgeClosed);
 export const BridgeClosedPhone = onPhone(BridgeClosed);
 export const BridgeClosedPhoneDark = inDark(onPhone(BridgeClosed));
+
+/** The ink the wordmark takes in each theme (brand/: Slate on light, light slate on dark). */
+const WORDMARK_INK = { light: 'rgb(26, 56, 96)', dark: 'rgb(182, 213, 244)' };
+
+function aeolusClosed(theme: keyof typeof WORDMARK_INK): Story['play'] {
+  return async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const home = canvas.getByRole('link', { name: 'Aeolus home' });
+    await expect(home).toHaveAttribute('href', '#home');
+    await expect(canvas.queryByTestId('app-switcher-app-name')).not.toBeInTheDocument();
+    const wordmark = within(home).getByTestId('aeolus-wordmark');
+    await expect(wordmark.getBoundingClientRect().height).toBe(28);
+    await expect(getComputedStyle(wordmark).color).toBe(WORDMARK_INK[theme]);
+    await expect(canvas.getByTestId('app-switcher-fleet-pill')).toHaveTextContent('Fleet: Aeolus');
+  };
+}
+
+/** The app named Aeolus: the wordmark is its name, the link to Aeolus home, then the fleet. */
+export const AeolusClosed: Story = { args: { surface: 'aeolus' }, play: aeolusClosed('light') };
+export const AeolusClosedDark: Story = inDark({ ...AeolusClosed, play: aeolusClosed('dark') });
+export const AeolusClosedPhone = onPhone(AeolusClosed);
+export const AeolusClosedPhoneDark = inDark(onPhone(AeolusClosedDark));
+
+/** Keyboard: Aeolus home is the stop after the launcher, with the focus ring. */
+export const AeolusHomeFocus: Story = {
+  args: { surface: 'aeolus' },
+  play: async ({ canvasElement }) => {
+    await userEvent.tab();
+    await userEvent.tab();
+    await expect(within(canvasElement).getByRole('link', { name: 'Aeolus home' })).toHaveFocus();
+  },
+};
+export const AeolusHomeFocusDark = inDark(AeolusHomeFocus);
+export const AeolusHomeFocusPhone = onPhone(AeolusHomeFocus);
 
 /** Keyboard focus on the launcher: the bar's first stop. */
 export const LauncherFocus: Story = {
