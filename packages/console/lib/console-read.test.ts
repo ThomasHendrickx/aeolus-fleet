@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { answerConsoleRead, consoleRead } from './console-read';
+import { answerConsoleRead, consoleRead, consoleReadWithoutSideEffects } from './console-read';
 import { CONSOLE_READS } from './console-reads';
 
 const reads = {
@@ -93,7 +93,7 @@ describe('a console read and its session check (#2149)', () => {
     const readAnswered = Promise.withResolvers<undefined>();
     const sessionAfterRead = { sessionOf: async () => (await readAnswered.promise, 'live' as const) };
     const readAlongside = {
-      squadrons: consoleRead(z.undefined(), () => {
+      squadrons: consoleReadWithoutSideEffects(z.undefined(), () => {
         readAnswered.resolve(undefined);
         return Promise.resolve({ kind: 'answered', data: ['Docs crew'] });
       }),
@@ -111,7 +111,7 @@ describe('a console read and its session check (#2149)', () => {
   it("never answers a read's data to a session that ended while it was read", async () => {
     // Given a signed-in cookie the session check finds ended, and a read that answers first.
     const request = new Request('http://console/api/reads/squadrons', { headers: { cookie: 'aeolus_session=ended' } });
-    const readFirst = { squadrons: consoleRead(z.undefined(), () => Promise.resolve({ kind: 'answered', data: ['Docs crew'] })) };
+    const readFirst = { squadrons: consoleReadWithoutSideEffects(z.undefined(), () => Promise.resolve({ kind: 'answered', data: ['Docs crew'] })) };
 
     // When the console answers the read.
     const response = await answerConsoleRead(request, { name: 'squadrons', reads: readFirst, ...sessionEnded });
@@ -119,5 +119,60 @@ describe('a console read and its session check (#2149)', () => {
     // Then the page goes to sign in and sees nothing of the read.
     const body: unknown = await response.json();
     expect({ status: response.status, body }).toEqual({ status: 401, body: { kind: 'refused', message: 'Your console session ended: sign in again' } });
+  });
+
+  it('starts no read that writes shared state until the session is live: a refused session leaves its cache untouched', async () => {
+    // Given a signed-in cookie, and a read that keeps what it read in a cache every request shares.
+    const cache = new Map<string, string[]>();
+    const cachingRead = {
+      'apps-list': consoleRead(z.undefined(), () => {
+        cache.set('shared sign-in', ['Docs crew']);
+        return Promise.resolve({ kind: 'answered', data: ['Docs crew'] });
+      }),
+    };
+    const request = (): Request => new Request('http://console/api/reads/apps-list', { headers: { cookie: 'aeolus_session=refused' } });
+
+    // When the console answers it for a session that ended, ended by a sign-in elsewhere, or that the check could not tell.
+    const statuses: number[] = [];
+    for (const session of [sessionEnded, signedInElsewhere, sessionUnknown]) {
+      statuses.push((await answerConsoleRead(request(), { name: 'apps-list', reads: cachingRead, ...session })).status);
+    }
+
+    // Then each is refused and the cache holds nothing.
+    expect({ statuses, cached: [...cache.keys()] }).toEqual({ statuses: [401, 401, 404], cached: [] });
+  });
+
+  it('starts a read that writes shared state once the session is live', async () => {
+    // Given a session check that answers live only after a while, and a read that keeps what it read in a shared cache.
+    const order: string[] = [];
+    const liveLater = {
+      sessionOf: async () => {
+        await Promise.resolve();
+        order.push('session checked');
+        return 'live' as const;
+      },
+    };
+    const cachingRead = {
+      'apps-list': consoleRead(z.undefined(), () => {
+        order.push('read started');
+        return Promise.resolve({ kind: 'answered', data: ['Docs crew'] });
+      }),
+    };
+    const request = new Request('http://console/api/reads/apps-list', { headers: { cookie: 'aeolus_session=operator' } });
+
+    // When the console answers it.
+    const response = await answerConsoleRead(request, { name: 'apps-list', reads: cachingRead, ...liveLater });
+
+    // Then it read only after the check, and answers what it read.
+    const body: unknown = await response.json();
+    expect({ order, body }).toEqual({ order: ['session checked', 'read started'], body: { kind: 'answered', data: ['Docs crew'] } });
+  });
+
+  it("waits for the session before the console's reads that write shared caches: the apps list and the palette across apps", () => {
+    const waiting = Object.entries(CONSOLE_READS)
+      .filter(([, read]) => read.sideEffects !== 'none')
+      .map(([name]) => name);
+
+    expect(waiting).toEqual(['apps-list', 'palette-across-apps']);
   });
 });
