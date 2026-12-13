@@ -5,7 +5,7 @@ import { useEffect, useState, type ComponentType, type KeyboardEvent, type Mouse
 
 import type { FleetId, HeaderApp } from '@aeolus-fleet/common';
 import type { AppSwitcherModel, SwitcherApp, SwitcherFleet } from '@aeolus-fleet/common/rules';
-import { AeolusMark } from '../atoms/aeolus-mark.js';
+import { AeolusMark, type AeolusMarkProps } from '../atoms/aeolus-mark.js';
 import { Button } from '../atoms/button.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../atoms/dropdown-menu.js';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '../atoms/sheet.js';
@@ -68,7 +68,7 @@ interface AppSwitcherProps {
 }
 
 /** An app's icon: a Lucide icon, or the Aeolus app's own mark. */
-type AppIcon = LucideIcon | ComponentType<{ 'aria-hidden'?: boolean }>;
+type AppIcon = LucideIcon | ComponentType<AeolusMarkProps>;
 
 const APP_ICONS: Record<HeaderApp, AppIcon> = { console: Ship, gateway: DoorOpen, aeolus: AeolusMark, account: Box, admin: Box };
 

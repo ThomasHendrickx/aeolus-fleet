@@ -3,12 +3,10 @@
  * the current text colour and sized by its container, as the app icons
  * beside it are. The Aeolus app's own icon in the apps and fleets picker.
  */
-import { useId } from 'react';
+import { useId, type SVGProps } from 'react';
 
-export interface AeolusMarkProps {
-  className?: string;
-  'aria-hidden'?: boolean;
-}
+/** What an app icon takes: a class, and whether it is hidden from assistive technology. */
+export type AeolusMarkProps = Pick<SVGProps<SVGSVGElement>, 'className' | 'aria-hidden'>;
 
 export function AeolusMark({ className, 'aria-hidden': isHidden }: AeolusMarkProps) {
   // The mark shows in the bar and in the panel at once: each copy keeps its own mask.
