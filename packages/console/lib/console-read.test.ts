@@ -86,3 +86,36 @@ describe("a console read, answered by the web app's server", () => {
     expect(answers).toEqual(names.map(() => ({ status: 404, body: { kind: 'refused', message: 'The console has no such read' } })));
   });
 });
+
+describe('a console read and its session check (#2149)', () => {
+  it('reads while the session is checked, so a read answers in the time of the slower of the two, not of both one after the other', async () => {
+    // Given a signed-in request, and a session check that answers only once the read has answered.
+    const readAnswered = Promise.withResolvers<undefined>();
+    const sessionAfterRead = { sessionOf: async () => (await readAnswered.promise, 'live' as const) };
+    const readAlongside = {
+      squadrons: consoleRead(z.undefined(), () => {
+        readAnswered.resolve(undefined);
+        return Promise.resolve({ kind: 'answered', data: ['Docs crew'] });
+      }),
+    };
+    const request = new Request('http://console/api/reads/squadrons', { headers: { cookie: 'aeolus_session=operator' } });
+
+    // When the console answers the read.
+    const response = await answerConsoleRead(request, { name: 'squadrons', reads: readAlongside, ...sessionAfterRead });
+
+    // Then it answers what the read answered.
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: { kind: 'answered', data: ['Docs crew'] } });
+  }, 2000);
+
+  it("never answers a read's data to a session that ended while it was read", async () => {
+    // Given a signed-in cookie the session check finds ended, and a read that answers first.
+    const request = new Request('http://console/api/reads/squadrons', { headers: { cookie: 'aeolus_session=ended' } });
+    const readFirst = { squadrons: consoleRead(z.undefined(), () => Promise.resolve({ kind: 'answered', data: ['Docs crew'] })) };
+
+    // When the console answers the read.
+    const response = await answerConsoleRead(request, { name: 'squadrons', reads: readFirst, ...sessionEnded });
+
+    // Then the page goes to sign in and sees nothing of the read.
+    expect({ status: response.status, body: await response.json() }).toEqual({ status: 401, body: { kind: 'refused', message: 'Your console session ended: sign in again' } });
+  });
+});
