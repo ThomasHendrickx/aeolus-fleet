@@ -11,7 +11,7 @@ import type { AppsList, HeaderApp } from '../schemas/apps-list.js';
  */
 
 /** How the header names each app. */
-export const APP_LABELS: Record<HeaderApp, string> = { console: 'Console', gateway: 'Gateway', account: 'Account', admin: 'Admin' };
+export const APP_LABELS: Record<HeaderApp, string> = { console: 'Console', gateway: 'Gateway', aeolus: 'Aeolus', account: 'Account', admin: 'Admin' };
 
 /** Where an app of a fleet opens for that fleet. */
 function inFleet(url: string, fleetId: FleetId): string {

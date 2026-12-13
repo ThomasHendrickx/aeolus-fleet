@@ -72,8 +72,8 @@ export const InTheAeolusApp: Story = {
     await userEvent.click(within(canvasElement).getByTestId('app-switcher-launcher'));
     const panel = await screen.findByTestId('app-switcher-panel');
     await expect(within(panel).getAllByTestId('app-switcher-app').map((tile) => tile.dataset.name)).toEqual(['Console', 'Gateway', 'Aeolus', 'Account']);
-    const current = within(panel).getByRole('link', { current: 'page' });
-    await expect(current.dataset.name).toBe('Aeolus');
+    const current = within(panel).getByRole('link', { name: 'Aeolus, current app' });
+    await expect(current).toHaveAttribute('aria-current', 'page');
     await expect(within(current).getByTestId('aeolus-mark')).toBeInTheDocument();
   },
 };

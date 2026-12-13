@@ -1,10 +1,11 @@
 'use client';
 
 import { Box, CircleCheck, DoorOpen, Layers, LayoutGrid, LoaderCircle, Ship, TriangleAlert, type LucideIcon } from 'lucide-react';
-import { useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useState, type ComponentType, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 
 import type { FleetId, HeaderApp } from '@aeolus-fleet/common';
 import type { AppSwitcherModel, SwitcherApp, SwitcherFleet } from '@aeolus-fleet/common/rules';
+import { AeolusMark } from '../atoms/aeolus-mark.js';
 import { Button } from '../atoms/button.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../atoms/dropdown-menu.js';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '../atoms/sheet.js';
@@ -66,7 +67,10 @@ interface AppSwitcherProps {
   className?: string;
 }
 
-const APP_ICONS: Record<HeaderApp, LucideIcon> = { console: Ship, gateway: DoorOpen, account: Box, admin: Box };
+/** An app's icon: a Lucide icon, or the Aeolus app's own mark. */
+type AppIcon = LucideIcon | ComponentType<{ 'aria-hidden'?: boolean }>;
+
+const APP_ICONS: Record<HeaderApp, AppIcon> = { console: Ship, gateway: DoorOpen, aeolus: AeolusMark, account: Box, admin: Box };
 
 /** What a tile with no link says: why it does not open, or that it is configured where no one is signed in. */
 type TileAccess = AppAccess | 'configured';
