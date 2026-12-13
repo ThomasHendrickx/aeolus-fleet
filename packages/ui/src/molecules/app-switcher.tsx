@@ -1,10 +1,12 @@
 'use client';
 
 import { Box, CircleCheck, DoorOpen, Layers, LayoutGrid, LoaderCircle, Ship, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { useRender } from '@base-ui/react/use-render';
 import { useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 
 import type { FleetId, HeaderApp } from '@aeolus-fleet/common';
 import type { AppSwitcherModel, SwitcherApp, SwitcherFleet } from '@aeolus-fleet/common/rules';
+import { AeolusWordmark } from '../atoms/aeolus-wordmark.js';
 import { Button } from '../atoms/button.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../atoms/dropdown-menu.js';
 import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '../atoms/sheet.js';
@@ -58,8 +60,21 @@ export interface FleetlessSwitcher {
   heldIn: { appLabel: string; fleetName: string };
 }
 
+/**
+ * The home of the app named Aeolus: given, the bar draws the Aeolus wordmark
+ * as the app's name, the link "Aeolus home", in place of its icon and name.
+ * Only the app whose name is Aeolus passes it; every other app's bar keeps its
+ * icon and name.
+ */
+export interface AeolusHome {
+  href: string;
+  /** The app's link, such as Next.js's Link, through Base UI's render prop; a plain anchor without one. */
+  link?: useRender.RenderProp;
+}
+
 interface AppSwitcherProps {
   switcher: AppSwitcherModel | FleetlessSwitcher;
+  home?: AeolusHome;
   /** menu: the panel under the launcher (desktop). sheet: a bottom Sheet with 44 px targets and Cancel (phone). */
   layout: 'menu' | 'sheet';
   state?: AppsAndFleetsState;
@@ -504,16 +519,35 @@ function appLabelOf(apps: readonly SwitcherApp[], app: HeaderApp): string {
 }
 
 /** The app open and the fleet in view, after the launcher: the fleet in a quiet pill, busy while another fleet opens. */
-function WhereYouAre({ switcher, isSwitching, isPhone }: { switcher: AppSwitcherModel | FleetlessSwitcher; isSwitching: boolean; isPhone: boolean }) {
+/** The app named Aeolus: the wordmark is its name and the link to its home, 28 px high in both layouts. */
+function AeolusHomeLink({ home }: { home: AeolusHome }) {
+  return useRender({
+    defaultTagName: 'a',
+    render: home.link,
+    props: {
+      href: home.href,
+      'aria-label': 'Aeolus home',
+      'data-testid': 'app-switcher-home',
+      className: 'inline-flex shrink-0 items-center rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+      children: <AeolusWordmark className="h-7" />,
+    },
+  });
+}
+
+function WhereYouAre({ switcher, home, isSwitching, isPhone }: { switcher: AppSwitcherModel | FleetlessSwitcher; home: AeolusHome | undefined; isSwitching: boolean; isPhone: boolean }) {
   const app = switcher.fleet === undefined ? switcher.app : switcher.apps.find((choice) => choice.isCurrent)?.app;
   const Icon = app === undefined ? Box : APP_ICONS[app];
   const fleetName = switcher.fleet?.name ?? 'No fleet';
   return (
     <>
-      <span data-testid="app-switcher-app-name" className={classNames('inline-flex min-w-0 shrink-0 items-center gap-2 font-semibold text-foreground [&_svg]:size-(--size-icon) [&_svg]:text-primary', isPhone ? 'text-body-touch' : 'text-body')}>
-        {isPhone ? null : <Icon aria-hidden />}
-        <span>{switcher.appLabel}</span>
-      </span>
+      {home === undefined ? (
+        <span data-testid="app-switcher-app-name" className={classNames('inline-flex min-w-0 shrink-0 items-center gap-2 font-semibold text-foreground [&_svg]:size-(--size-icon) [&_svg]:text-primary', isPhone ? 'text-body-touch' : 'text-body')}>
+          {isPhone ? null : <Icon aria-hidden />}
+          <span>{switcher.appLabel}</span>
+        </span>
+      ) : (
+        <AeolusHomeLink home={home} />
+      )}
       <span
         data-testid="app-switcher-fleet-pill"
         title={`Fleet: ${fleetName}`}
@@ -531,7 +565,8 @@ function WhereYouAre({ switcher, isSwitching, isPhone }: { switcher: AppSwitcher
 /**
  * The start of every Aeolus bar (docs/design/app-navigation, section 4): the
  * launcher, which opens the one Apps and fleets panel, then the app open and
- * the fleet in view. The panel holds the apps as tiles, the current one
+ * the fleet in view (the app named Aeolus shows its wordmark as its name, the
+ * link to Aeolus home). The panel holds the apps as tiles, the current one
  * marked, and the fleets as rows, the current one checked. Choosing an app
  * follows its link and says "Opening" until the browser leaves; choosing a
  * fleet hands it to the app, which says through `state` whether it opens,
@@ -539,7 +574,7 @@ function WhereYouAre({ switcher, isSwitching, isPhone }: { switcher: AppSwitcher
  * panel closes. Desktop opens the panel under the launcher, phone as a
  * bottom Sheet.
  */
-export function AppSwitcher({ switcher, layout, state = {}, className }: AppSwitcherProps) {
+export function AppSwitcher({ switcher, home, layout, state = {}, className }: AppSwitcherProps) {
   // The fleet the panel was opened in: open while it is still the fleet in view, so arriving in another fleet closes it.
   const [openedIn, setOpenedIn] = useState<FleetId | 'no fleet' | undefined>(undefined);
   const [openingApp, setOpeningApp] = useState<HeaderApp | undefined>(undefined);
@@ -634,7 +669,7 @@ export function AppSwitcher({ switcher, layout, state = {}, className }: AppSwit
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      <WhereYouAre switcher={switcher} isSwitching={isSwitching} isPhone={isPhone} />
+      <WhereYouAre switcher={switcher} home={home} isSwitching={isSwitching} isPhone={isPhone} />
       <span role="status" className="sr-only">
         {announcement}
       </span>

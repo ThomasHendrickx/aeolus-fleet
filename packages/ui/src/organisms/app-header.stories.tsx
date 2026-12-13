@@ -179,7 +179,7 @@ function Bar(props: BarProps) {
       </AppHeader>
       <main className="flex flex-col gap-3 p-4">
         {hasArrived ? <ArrivalLine appLabel={model.appLabel} fleetName={fleet} /> : null}
-        <h1 className="text-title font-semibold text-foreground">{isDetail ? 'builder-console' : surface === 'bridge' ? 'Waiting on you' : 'Fleet'}</h1>
+        <h1 className="text-title font-semibold text-foreground">{isDetail ? 'builder-console' : surface === 'bridge' ? 'Waiting on you' : isAeolus ? 'Home' : 'Fleet'}</h1>
       </main>
     </div>
   );
