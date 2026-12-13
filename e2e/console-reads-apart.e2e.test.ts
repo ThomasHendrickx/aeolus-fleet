@@ -79,3 +79,24 @@ describe('a slow read', () => {
     await page.getByTestId('harbour-number-ships').getByText('2', { exact: true }).waitFor();
   });
 });
+
+describe("the console's own reads (#2149)", () => {
+  it('hold up no Harbour card: the first ship shows while no console read answers', async () => {
+    // Given a signed-in operator whose console reads (plugin connections, apps list) never answer.
+    const { ticket } = await installation().operators.issueSignInTicket.mutate({ fleetId });
+    const signedIn = await browser.newContext({ baseURL: web.url });
+    const page = await signedIn.newPage();
+    await page.goto(`/sign-in/ticket?ticket=${encodeURIComponent(ticket)}`);
+    await page.getByRole('heading', { name: 'Fleet overview' }).waitFor();
+    await signedIn.route('**/api/reads/**', (route) => {
+      held.push(route);
+    });
+
+    // When the overview opens.
+    await page.goto('/');
+
+    // Then Harbour shows the ship.
+    await page.getByTestId('harbour').getByTestId('harbour-tile').filter({ has: page.getByText('builder', { exact: true }) }).waitFor();
+    await signedIn.close();
+  });
+});
