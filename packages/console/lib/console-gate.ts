@@ -96,12 +96,16 @@ async function askedSessionOf(request: { serverUrl: string; cookie: string }, fe
   }
 }
 
+/** Whether the request carries a console sign-in cookie at all: without one its session is ended, and nothing is asked for it. */
+export function hasSessionCookie(request: Request): boolean {
+  const cookie = request.headers.get('cookie') ?? '';
+  return cookie.split(';').some((part) => part.trim().startsWith(`${SESSION_COOKIE}=`) || part.trim().startsWith(`${ACCOUNT_TOKEN_COOKIE}=`));
+}
+
 /** The request's session as the server knows it; without a session cookie it is ended, and the server is asked nothing. */
 export async function sessionOf(request: Request, at: { serverUrl: string; fetchImplementation?: typeof fetch }): Promise<SessionState> {
-  const cookie = request.headers.get('cookie') ?? '';
-  const hasSessionCookie = cookie.split(';').some((part) => part.trim().startsWith(`${SESSION_COOKIE}=`) || part.trim().startsWith(`${ACCOUNT_TOKEN_COOKIE}=`));
-  if (!hasSessionCookie) {
+  if (!hasSessionCookie(request)) {
     return 'ended';
   }
-  return askedSessionOf({ serverUrl: at.serverUrl, cookie }, at.fetchImplementation ?? fetch);
+  return askedSessionOf({ serverUrl: at.serverUrl, cookie: request.headers.get('cookie') ?? '' }, at.fetchImplementation ?? fetch);
 }

@@ -104,7 +104,8 @@ describe('a console read and its session check (#2149)', () => {
     const response = await answerConsoleRead(request, { name: 'squadrons', reads: readAlongside, ...sessionAfterRead });
 
     // Then it answers what the read answered.
-    expect({ status: response.status, body: await response.json() }).toEqual({ status: 200, body: { kind: 'answered', data: ['Docs crew'] } });
+    const body: unknown = await response.json();
+    expect({ status: response.status, body }).toEqual({ status: 200, body: { kind: 'answered', data: ['Docs crew'] } });
   }, 2000);
 
   it("never answers a read's data to a session that ended while it was read", async () => {
@@ -116,6 +117,7 @@ describe('a console read and its session check (#2149)', () => {
     const response = await answerConsoleRead(request, { name: 'squadrons', reads: readFirst, ...sessionEnded });
 
     // Then the page goes to sign in and sees nothing of the read.
-    expect({ status: response.status, body: await response.json() }).toEqual({ status: 401, body: { kind: 'refused', message: 'Your console session ended: sign in again' } });
+    const body: unknown = await response.json();
+    expect({ status: response.status, body }).toEqual({ status: 401, body: { kind: 'refused', message: 'Your console session ended: sign in again' } });
   });
 });
