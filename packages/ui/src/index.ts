@@ -4,6 +4,7 @@
  * imports its styles from `@aeolus-fleet/ui/tokens.css` and scans this
  * package for Tailwind classes.
  */
+export * from './atoms/aeolus-mark.js';
 export * from './atoms/aeolus-wordmark.js';
 export * from './atoms/alert-dialog.js';
 export * from './atoms/avatar.js';
