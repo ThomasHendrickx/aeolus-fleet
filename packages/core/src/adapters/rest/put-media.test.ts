@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { addAgentShip, crewShip, FLEET_URL, historyUseCases, identityUseCases, initialiseFleet, messagingUseCases, putMediaCarrying, putMediaWithoutStore, registryUseCases, withInstallationSettings } from '../../../test/support/core-fixtures.js';
+import { addAgentShip, crewShip, FLEET_URL, historyUseCases, identityUseCases, initialiseFleet, messagingUseCases, OPERATOR, putMediaCarrying, putMediaWithoutStore, registryUseCases, withInstallationSettings } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { someBytes } from '../../../test/support/media-bytes.js';
 import { buildHttpServer } from '../http/server.js';
@@ -462,5 +462,26 @@ describe('a fleet reader fetching named media (R8, R18, scenario 24)', () => {
     expect(got.statusCode).toBe(200);
     expect(new Uint8Array(got.rawPayload)).toEqual(bytes);
     expect(refused.statusCode).toBe(403);
+  });
+});
+
+describe('console image access', () => {
+  it('serves the named image only to a signed-in console viewer', async () => {
+    start();
+    const bytes = someBytes(400);
+    const mediaId = mediaIdOf(await put(bytes));
+    const sent = await server.inject({ method: 'POST', url: '/api/v1/ship/send', headers: { authorization: `Bearer ${crewToken}` }, payload: { selector: { kind: 'ship', name: 'argo' }, payload: '', media: [mediaId], idempotencyKey: freshKey(), model: 'test-model' } });
+    const { messageId } = z.object({ messageId: z.string() }).parse(sent.json());
+    const signIn = await server.inject({ method: 'POST', url: '/trpc/console.signIn', headers: { origin: 'https://fleet.example.com' }, payload: OPERATOR });
+    const cookie = z.string().parse(signIn.headers['set-cookie']).split(';')[0];
+    const url = '/api/v1/console/media';
+    const payload = { messageId, mediaId };
+
+    const signedIn = await server.inject({ method: 'GET', url, headers: { cookie }, query: payload });
+    const signedOut = await server.inject({ method: 'GET', url, query: payload });
+
+    expect(signedIn.statusCode).toBe(200);
+    expect(new Uint8Array(signedIn.rawPayload)).toEqual(bytes);
+    expect(signedOut.statusCode).toBe(401);
   });
 });
