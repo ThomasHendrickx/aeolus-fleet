@@ -1,6 +1,7 @@
 import { downloadInputSchema } from './media-download.js';
 import {
   ackInputSchema,
+  idSchema,
   askInputSchema,
   putMediaInputSchema,
   putMediaOutputSchema,
@@ -244,6 +245,12 @@ export const shipRouter = router({
     .input(putMediaInputSchema.extend({ bytes: mediaBytesSchema }))
     .output(putMediaOutputSchema)
     .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.putMedia(ctx.caller, input))),
+
+  registerOutsideCall: scopedCrewProcedure('messages:receive')
+    .meta({ description: 'Registers an outside call under the crew of the original delivery recipient. The original delivery must name the calling ship as sender and still await handling. Retry with the same call ID and origin.' })
+    .input(z.object({ callId: z.uuid(), deliveryId: idSchema('delivery'), callingShipId: idSchema('ship') }))
+    .output(z.object({ callId: z.uuid() }))
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.registerOutsideCall(ctx.crew, input))),
 
   /**
    * Asks one ship a question (docs/design/ask-and-step): the question's

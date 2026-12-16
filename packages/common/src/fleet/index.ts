@@ -231,6 +231,7 @@ export const EVENT_TYPES = [
   'DeliveryHanded',
   'DeliveryAcknowledged',
   'DeliveryHandled',
+  'OutsideCallRegistered',
   'DeliveryNotHandled',
   'DeliveryOverdue',
   'DeliveryUndeliverable',

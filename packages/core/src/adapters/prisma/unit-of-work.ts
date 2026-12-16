@@ -1,3 +1,5 @@
+import type { OutsideCallRepository } from '../../domain/messaging/register-outside-call.js';
+import { createPrismaOutsideCallRepository } from './outside-calls.js';
 import type { JourneyActivityExpiry } from '../../domain/shared/expire-journey-activity.js';
 import { createPrismaJourneyActivityExpiry } from './fleet-journeys.js';
 import type { Clock } from '../../domain/shared/clock.js';
@@ -108,6 +110,7 @@ export interface PrismaTx {
   messages: BufferedMessageRepository;
   deliveries: DeliveryRepository;
   meetings: MeetingRepository;
+  outsideCalls: OutsideCallRepository;
   mediaFiles: MediaFileRepository;
   mediaUsage: MediaUsageRepository;
   sealings: FleetSealingRepository;
@@ -131,6 +134,8 @@ export interface PrismaTx {
 
 export function createPrismaTx(db: Db, clock?: Clock): PrismaTx {
   const exchangeRollups = createPrismaExchangeRollups(db);
+  const messages = createPrismaMessageRepository(db);
+  const deliveries = createPrismaDeliveryRepository(db, exchangeRollups);
   return {
     journeyActivity: createPrismaJourneyActivityExpiry(db),
     exchangeRollups,
@@ -158,8 +163,9 @@ export function createPrismaTx(db: Db, clock?: Clock): PrismaTx {
     operatorAccounts: createPrismaOperatorAccountRepository(db),
     consoleSessions: createPrismaConsoleSessionRepository(db),
     signInTickets: createPrismaSignInTicketRepository(db),
-    messages: createPrismaMessageRepository(db),
-    deliveries: createPrismaDeliveryRepository(db, exchangeRollups),
+    messages,
+    deliveries,
+    outsideCalls: createPrismaOutsideCallRepository(db, { messages, deliveries }),
     meetings: createPrismaMeetingRepository(db),
     mediaFiles: createPrismaMediaFileRepository(db),
     mediaUsage: createPrismaMediaUsageRepository(db),

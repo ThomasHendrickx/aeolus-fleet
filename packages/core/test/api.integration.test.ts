@@ -337,6 +337,7 @@ describe('the migrations', () => {
       expect.stringMatching(/^\d{14}_message_media$/),
       expect.stringMatching(/^\d{14}_media_unnamed$/),
       expect.stringMatching(/^\d{14}_sealed_media$/),
+      expect.stringMatching(/^\d{14}_outside_calls$/),
     ]);
   });
 });

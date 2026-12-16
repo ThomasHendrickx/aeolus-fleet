@@ -1,3 +1,4 @@
+import { createRegisterOutsideCall, type RegisterOutsideCall } from './domain/messaging/register-outside-call.js';
 import { createFetchMedia, type FetchMedia, type LostMedia } from './domain/messaging/fetch-media.js';
 import { createAcknowledgeMeetingUpTo, type AcknowledgeMeetingUpTo } from './domain/messaging/acknowledge-meeting-up-to.js';
 import { createCloseCall, type CloseCall } from './domain/messaging/close-call.js';
@@ -343,6 +344,7 @@ export interface UseCases {
   removeUnusedMedia: RemoveUnusedMedia;
   removeMediaWithoutRows: RemoveMediaWithoutRows;
   sendFormattedMessage: SendFormattedMessage;
+  registerOutsideCall: RegisterOutsideCall;
   turnOnSealing: TurnOnSealing;
   changeCompanyKey: ChangeCompanyKey;
   changeRecoveryKey: ChangeRecoveryKey;
@@ -644,6 +646,7 @@ export function createUseCases(options: {
     removeMediaWithoutRows: createRemoveMediaWithoutRows({ store: options.mediaStore, mediaFiles: createPrismaMediaFileRepository(prisma) }),
     fetchMedia: createFetchMedia({ uow, readReach, store: options.mediaStore, transfers, sealing, sealer: aesGcmMediaSealer, ...(options.logLostMedia === undefined ? {} : { logLostMedia: options.logLostMedia }) }),
     putMedia: createPutMedia({ uow, clock, ids, store: options.mediaStore, checkValues: sha256MediaCheckValues, sealing, sealer: aesGcmMediaSealer, transfers }),
+    registerOutsideCall: createRegisterOutsideCall({ uow, clock, ids }),
     sendFormattedMessage: createSendFormattedMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ uow, clock, ids, vault: keyVault, sealer: aesGcmPayloadSealer, recoveryKeys: ageRecoveryKeys, sealings, featureFlags }),
     changeCompanyKey: createChangeCompanyKey({ uow, clock, ids, vault: keyVault, sealer: aesGcmPayloadSealer, sealings, featureFlags }),

@@ -17,14 +17,15 @@ function fixture() {
   const events: FleetEvent[] = [];
   const tx: RegisterOutsideCallTx = {
     outsideCalls: {
-      findOriginForUpdate: async (fleet, delivery) => fleet === fleetId && delivery === deliveryId ? {
+      findOriginForUpdate: (fleet, delivery) => Promise.resolve(fleet === fleetId && delivery === deliveryId ? {
         delivery: { fleetId, messageId, state: 'acknowledged', recipient: { kind: 'ship', shipId: proxyShipId }, claimedByShipId: proxyShipId },
         message: { fleetId, id: messageId, senderShipId: callingShipId },
-      } : undefined,
-      findForUpdate: async (fleet, proxy, callId) => calls.find((call) => call.fleetId === fleet && call.proxyShipId === proxy && call.callId === callId),
-      create: async (call) => { calls.push(call); },
+      } : undefined),
+      findForUpdate: (fleet, { proxyShipId, callId }) => Promise.resolve(calls.find((call) =>
+        call.fleetId === fleet && call.proxyShipId === proxyShipId && call.callId === callId)),
+      create: (call) => { calls.push(call); return Promise.resolve(); },
     },
-    events: { append: async (event) => { events.push(event); } },
+    events: { append: (event) => { events.push(event); return Promise.resolve(); } },
   };
   return {
     register: createRegisterOutsideCall({ uow: { run: (work) => work(tx) }, clock: { now: () => now }, ids }),

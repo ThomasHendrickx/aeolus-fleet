@@ -475,6 +475,8 @@ export function timelineSentence(entry: TimelineEntry, { shipId, ownerNames = ne
       return { parts: [text(`Labelled ${labelOf(entry)}=${stringDetail(entry, 'value') ?? ''}`), ...by(entry.actor)], tone: 'ended', icon: 'reported' };
     case 'LabelUnassigned':
       return { parts: [text(`Label ${labelOf(entry)}=${stringDetail(entry, 'value') ?? ''} removed`), ...by(entry.actor)], tone: 'ended', icon: 'reported' };
+    case 'OutsideCallRegistered':
+      return { parts: [text('Registered an outside call'), ...by(entry.actor)], tone: 'ok', icon: 'received' };
     case 'MessageAccepted':
       return {
         parts: messageAccepted(entry, shipId),

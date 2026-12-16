@@ -1,10 +1,12 @@
 import type { FleetScope, ShipId } from '@aeolus-fleet/common';
-import { createIdGenerator, meetingsOutputSchema, fleetLimitsOutputSchema, reportLogOutputSchema, requestMicOutputSchema, shipStatusSchema } from '@aeolus-fleet/common';
+import { createIdGenerator, idSchema, meetingsOutputSchema, fleetLimitsOutputSchema, reportLogOutputSchema, requestMicOutputSchema, shipStatusSchema } from '@aeolus-fleet/common';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { createPrismaClient, type PrismaClient } from '../src/adapters/prisma/client.js';
+import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
+import { createRegisterOutsideCall } from '../src/domain/messaging/register-outside-call.js';
 import { SHIP_CALLS } from '../src/adapters/trpc/ship-contract.js';
 import { createApp } from '../src/app.js';
 import type { ShipCaller } from '../src/domain/shared/caller.js';
@@ -132,6 +134,60 @@ describe('the ship calls at /api/v1', () => {
     await expect(database.lease.findMany({ where: { shipId, endedAt: null }, select: { harness: true } })).resolves.toEqual([{ harness: null }]);
   });
 
+  it('registers an original delivery once across concurrent requests from its recipient', async () => {
+    const sender = await commissioned();
+    const recipient = await commissioned();
+    const senderToken = await register(sender);
+    const recipientToken = await register(recipient);
+    await ok(request('send', { crewToken: senderToken, body: {
+      selector: { kind: 'ship', name: recipient.name }, payload: 'Invoke the outside call', model: 'claude-code', idempotencyKey: freshKey(),
+    } }), z.object({ messageId: z.string() }));
+    const received = await ok(request('receive', { crewToken: recipientToken }), deliveriesSchema);
+    const delivery = received.deliveries[0];
+    const originalDeliveryId = idSchema('delivery').parse(delivery?.deliveryId);
+    const callId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e18';
+    const body = { callId, deliveryId: originalDeliveryId, callingShipId: sender.shipId };
+
+    const wrongRecipient = await request('registerOutsideCall', { crewToken: senderToken, body });
+    const results = await Promise.all([
+      request('registerOutsideCall', { crewToken: recipientToken, body }),
+      request('registerOutsideCall', { crewToken: recipientToken, body }),
+    ]);
+
+    expect(wrongRecipient.status).toBe(404);
+    expect(results).toEqual([{ status: 200, body: { callId } }, { status: 200, body: { callId } }]);
+    expect(await database.outsideCall.count({ where: { fleetId: argo.fleetId, callId } })).toBe(1);
+    expect(await database.event.count({ where: { fleetId: argo.fleetId, type: 'OutsideCallRegistered', deliveryId: originalDeliveryId } })).toBe(1);
+
+    const restartedDatabase = createPrismaClient(databaseUrl);
+    try {
+      const persisted = await restartedDatabase.outsideCall.findUnique({
+        where: { fleetId_proxyShipId_callId: { fleetId: argo.fleetId, proxyShipId: recipient.shipId, callId } },
+      });
+      expect(persisted).toMatchObject(body);
+    } finally {
+      await restartedDatabase.$disconnect();
+    }
+
+    const rolledBackCallId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e19';
+    const uow = createPrismaUnitOfWork(database);
+    const interruptedRegistration = createRegisterOutsideCall({
+      ids: newId,
+      clock: { now: () => new Date() },
+      uow: {
+        run: (work) => uow.run(async (tx) => {
+          await work(tx);
+          throw new Error('registration interrupted before commit');
+        }),
+      },
+    });
+    await expect(interruptedRegistration({
+      fleetId: argo.fleetId, shipId: recipient.shipId, kind: 'app', scopes: [], leaseId: newId('lease'),
+    }, { ...body, callId: rolledBackCallId })).rejects.toThrow('registration interrupted before commit');
+    expect(await database.outsideCall.count({ where: { fleetId: argo.fleetId, callId: rolledBackCallId } })).toBe(0);
+    expect(await database.event.count({ where: { fleetId: argo.fleetId, type: 'OutsideCallRegistered', deliveryId: originalDeliveryId } })).toBe(1);
+  });
+
   it('serve an OpenAPI spec that lists every ship procedure, then the fleet actions, then the put of a media file, then the wake stream and the fleet events stream', async () => {
     const response = await fetch(`${address}/api/v1/openapi.json`);
 
@@ -146,6 +202,7 @@ describe('the ship calls at /api/v1', () => {
       '/ship/whoami',
       '/ship/isDirectChild',
       '/ship/send',
+      '/ship/registerOutsideCall',
       '/ship/ask',
       '/ship/step',
       '/ship/withdraw',
