@@ -55,7 +55,7 @@ export interface ShipMessageCard {
   model: string | null;
   /** Its one delivery as it stands, and since when; null for a send with several deliveries, which its sheet lists. */
   delivery: { state: DeliveryState; since: string } | null;
-  media?: readonly MediaMetadata[];
+  media?: readonly (MediaMetadata & { previewUrl?: string })[];
   sealing: PayloadSealing;
   content: MessageCardContent;
 }

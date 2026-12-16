@@ -13,7 +13,8 @@ import { failureForLog } from '../prisma/failure-log.js';
 import { FLEET_EVENTS_STREAM_ROUTE, registerRestApi, WAKE_STREAM_ROUTE } from '../rest/rest-api.js';
 import type { Context, FleetEventWatches, RequestCredentials, SessionCookie, UseCases } from '../trpc/context.js';
 import { appRouter, type AppRouter } from '../trpc/router.js';
-import { refusalBody, unexpectedFailure } from '../trpc/ship-contract.js';
+import { FLEET_MEDIA_DOWNLOAD, refusalBody, unexpectedFailure } from '../trpc/ship-contract.js';
+import { sendMedia } from './send-media.js';
 import { createRateLimiter, type RateLimit } from './rate-limiter.js';
 import {
   accountTokenCookie,
@@ -331,6 +332,20 @@ export function buildHttpServer(options: HttpServerOptions): FastifyInstance {
     scope.get('/trpc', { websocket: true }, (socket, request) => {
       onConnection(socket, request.raw);
       handleKeepAlive(socket, KEEP_ALIVE.pingMs, KEEP_ALIVE.pongWaitMs);
+    });
+  });
+
+  server.get('/api/v1/console/media', (request, reply) => {
+    const credentials = {
+      sessionToken: readSessionToken(request.headers.cookie),
+      accountTokenCookie: readAccountTokenCookie(request.headers.cookie),
+    };
+    return sendMedia({
+      download: FLEET_MEDIA_DOWNLOAD,
+      ctx: contextFor(request, { credentials, canUseConsoleSession: true, sessionCookie: NO_SESSION_COOKIE }),
+      input: request.query,
+      reply,
+      isImagePreview: true,
     });
   });
 
