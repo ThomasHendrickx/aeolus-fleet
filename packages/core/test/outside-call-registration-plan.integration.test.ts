@@ -4,7 +4,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createPrismaClient, type PrismaClient } from '../src/adapters/prisma/client.js';
 import { outsideCallByIdStatement } from '../src/adapters/prisma/outside-calls.js';
 import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
-import { ok } from '../src/domain/shared/result.js';
+import { createRegisterOutsideCall } from '../src/domain/messaging/register-outside-call.js';
 import { createMigratedDatabase } from '../src/testing/database.js';
 import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 
@@ -25,9 +25,13 @@ afterAll(async () => {
 it('looks up a registered outside call by fleet, proxy and call ID through the primary key', async () => {
   const plan = await assertIndexedPlan(prisma, outsideCallByIdStatement(fleetId, { proxyShipId, callId }));
 
-  const lookup = await createPrismaUnitOfWork(prisma).run(async (tx) =>
-    ok(await tx.outsideCalls.findForUpdate(fleetId, { proxyShipId, callId })));
+  const register = createRegisterOutsideCall({
+    uow: createPrismaUnitOfWork(prisma), ids, clock: { now: () => new Date() },
+  });
+  const result = await register({ fleetId, shipId: proxyShipId, kind: 'app', scopes: [], leaseId: ids('lease') }, {
+    callId, deliveryId: ids('delivery'), callingShipId: ids('ship'),
+  });
 
   expect(plan).toContain('outside_calls_pkey');
-  expect(lookup).toEqual(ok(undefined));
+  expect(result).toMatchObject({ isOk: false, error: { kind: 'DELIVERY_NOT_FOUND' } });
 });
