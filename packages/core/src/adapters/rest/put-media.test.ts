@@ -1,13 +1,14 @@
 import { connect } from 'node:net';
 
-import { MEDIA_FILE_MAX_BYTES, type FleetId, type MediaId } from '@aeolus-fleet/common';
+import { accountIdSchema, MEDIA_FILE_MAX_BYTES, type FleetId, type MediaId, type Scope } from '@aeolus-fleet/common';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { addAgentShip, crewShip, FLEET_URL, historyUseCases, identityUseCases, initialiseFleet, messagingUseCases, OPERATOR, putMediaCarrying, putMediaWithoutStore, registryUseCases, withInstallationSettings } from '../../../test/support/core-fixtures.js';
+import { addAgentShip, applyNetworkRules, argoAboard, crewShip, everyShipMay, FLEET_URL, historyUseCases, hostedFleet, identityUseCases, initialiseFleet, messagingUseCases, OPERATOR, putMediaCarrying, putMediaWithoutStore, registryUseCases, withInstallationSettings } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { someBytes } from '../../../test/support/media-bytes.js';
+import { createAuthenticateAccount } from '../../domain/identity/authenticate-account.js';
 import { buildHttpServer } from '../http/server.js';
 import type { UseCases } from '../trpc/context.js';
 
@@ -465,23 +466,102 @@ describe('a fleet reader fetching named media (R8, R18, scenario 24)', () => {
   });
 });
 
-describe('console image access', () => {
+const CONSOLE_MEDIA_URL = '/api/v1/console/media';
+
+async function nameMedia(mediaId: MediaId) {
+  const sent = await server.inject({ method: 'POST', url: '/api/v1/ship/send', headers: { authorization: `Bearer ${crewToken}` }, payload: { selector: { kind: 'ship', name: 'argo' }, payload: '', media: [mediaId], idempotencyKey: freshKey(), model: 'test-model' } });
+  expect(sent.statusCode).toBe(200);
+  return z.object({ messageId: z.string() }).parse(sent.json()).messageId;
+}
+
+async function operatorCookie() {
+  const signIn = await server.inject({ method: 'POST', url: '/trpc/console.signIn', headers: { origin: 'https://fleet.example.com' }, payload: OPERATOR });
+  return z.string().parse(signIn.headers['set-cookie']).split(';')[0];
+}
+
+function startWithAccount(accountFleetId: FleetId, scopes: Scope[]) {
+  const token = 'signed-console-test-account';
+  const authenticateAccount = createAuthenticateAccount({
+    signatures: {
+      verify: (presented) => Promise.resolve(presented === token ? {
+        accountId: accountIdSchema.parse('acc-reader'),
+        issuer: 'test-account-app',
+        organisationId: 'test-organisation',
+        fleetId: accountFleetId,
+        scopes,
+        groupValues: [],
+        personShipId: null,
+        isArgoAllowed: false,
+        issuedAt: core.clock.now(),
+        endsAt: new Date('2026-12-08T12:05:00.000Z'),
+      } : undefined),
+    },
+    cutOffs: { cutOffAt: () => Promise.resolve(undefined) },
+    fleets: { isHosted: (id) => Promise.resolve(core.state.fleets.some((fleet) => fleet.id === id)) },
+    clock: core.clock,
+  });
+  start({ useCases: useCasesOf({ authenticateAccount }) });
+  return `aeolus_account_token=${token}`;
+}
+
+describe('console media access', () => {
   it('serves the named image only to a signed-in console viewer', async () => {
     start();
     const bytes = someBytes(400);
     const mediaId = mediaIdOf(await put(bytes));
-    const sent = await server.inject({ method: 'POST', url: '/api/v1/ship/send', headers: { authorization: `Bearer ${crewToken}` }, payload: { selector: { kind: 'ship', name: 'argo' }, payload: '', media: [mediaId], idempotencyKey: freshKey(), model: 'test-model' } });
-    const { messageId } = z.object({ messageId: z.string() }).parse(sent.json());
-    const signIn = await server.inject({ method: 'POST', url: '/trpc/console.signIn', headers: { origin: 'https://fleet.example.com' }, payload: OPERATOR });
-    const cookie = z.string().parse(signIn.headers['set-cookie']).split(';')[0];
-    const url = '/api/v1/console/media';
-    const payload = { messageId, mediaId };
+    const messageId = await nameMedia(mediaId);
+    const cookie = await operatorCookie();
 
-    const signedIn = await server.inject({ method: 'GET', url, headers: { cookie }, query: payload });
-    const signedOut = await server.inject({ method: 'GET', url, query: payload });
+    const signedIn = await server.inject({ method: 'GET', url: CONSOLE_MEDIA_URL, headers: { cookie }, query: { messageId, mediaId } });
+    const signedOut = await server.inject({ method: 'GET', url: CONSOLE_MEDIA_URL, query: { messageId, mediaId } });
 
     expect(signedIn.statusCode).toBe(200);
+    expect(signedIn.headers['content-disposition']).toBe('inline');
     expect(new Uint8Array(signedIn.rawPayload)).toEqual(bytes);
     expect(signedOut.statusCode).toBe(401);
+  });
+
+  it.each([
+    { name: 'without fleet:read', scopes: [], status: 403, isOtherFleet: false },
+    { name: 'without reach to the message', scopes: ['fleet:read'], status: 404, isOtherFleet: false },
+    { name: 'in another fleet', scopes: ['fleet:read'], status: 404, isOtherFleet: true },
+  ] satisfies { name: string; scopes: Scope[]; status: number; isOtherFleet: boolean }[])('refuses a signed-in viewer $name', async ({ isOtherFleet, scopes, status }) => {
+    const accountFleetId = isOtherFleet ? (await hostedFleet(core, 'other@example.com')).fleetId : fleetId;
+    if (!isOtherFleet && scopes.includes('fleet:read')) {
+      await applyNetworkRules(registryUseCases(core), { by: await argoAboard(core), rules: [everyShipMay('send')] });
+    }
+    const cookie = startWithAccount(accountFleetId, scopes);
+    const mediaId = mediaIdOf(await put(someBytes(400)));
+    const messageId = await nameMedia(mediaId);
+
+    const response = await server.inject({ method: 'GET', url: CONSOLE_MEDIA_URL, headers: { cookie }, query: { messageId, mediaId } });
+
+    expect(response.statusCode).toBe(status);
+  });
+
+  it('refuses a signed-in viewer requesting a file the message does not name', async () => {
+    start();
+    const messageId = await nameMedia(mediaIdOf(await put(someBytes(400))));
+    const mediaId = mediaIdOf(await put(someBytes(400)));
+    const cookie = await operatorCookie();
+
+    const response = await server.inject({ method: 'GET', url: CONSOLE_MEDIA_URL, headers: { cookie }, query: { messageId, mediaId } });
+
+    expect(refusalOf(response)).toMatchObject({ status: 404, code: 'MEDIA_NOT_FOUND' });
+  });
+
+  it('downloads unsupported preview types as attachments', async () => {
+    start();
+    const bytes = Buffer.from('<html>attachment</html>');
+    const mediaId = mediaIdOf(await put(bytes, { 'content-type': 'text/html' }));
+    const messageId = await nameMedia(mediaId);
+    const cookie = await operatorCookie();
+
+    const response = await server.inject({ method: 'GET', url: CONSOLE_MEDIA_URL, headers: { cookie }, query: { messageId, mediaId } });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['content-disposition']).toBe('attachment');
+    expect(response.headers['x-content-type-options']).toBe('nosniff');
+    expect(response.rawPayload).toEqual(bytes);
   });
 });

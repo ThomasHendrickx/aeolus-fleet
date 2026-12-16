@@ -507,3 +507,24 @@ export const ImageAttachmentUnavailable: Story = {
     await expect(row.getByRole('button', { name: 'Try again: screenshot.jpg' })).toBeEnabled();
   },
 };
+
+const ATTACHMENT_DOWNLOAD_URL = '/api/v1/console/media?messageId=example&mediaId=example';
+
+export const DownloadsOtherAttachment: Story = {
+  render: (args) => {
+    const card = args.cards.get(CHECK_MESSAGE);
+    if (card === undefined) throw new globalThis.Error('Missing message for the attachment example');
+    const media = [{
+      id: idSchema('media').parse('med_01ma0fd9r1k41vrn84q47h38x5'),
+      name: 'report.pdf',
+      contentType: 'application/pdf',
+      bytes: 114027,
+      downloadUrl: ATTACHMENT_DOWNLOAD_URL,
+    }];
+    return <TimelineExample {...args} cards={new Map(args.cards).set(CHECK_MESSAGE, { ...card, media })} />;
+  },
+  play: async ({ canvasElement }) => {
+    const row = cardOf(canvasElement, CHECK_MESSAGE);
+    await expect(row.getByRole('link', { name: 'Download: report.pdf' })).toHaveAttribute('href', ATTACHMENT_DOWNLOAD_URL);
+  },
+};
