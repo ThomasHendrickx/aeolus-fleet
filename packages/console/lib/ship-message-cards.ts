@@ -86,6 +86,7 @@ export function shipMessageCardOf(message: MessageDetail): ShipMessageCard {
     sentAt: message.sentAt,
     model: message.model,
     delivery: message.deliveryCount > 1 ? null : { state: message.delivery.state, since: message.delivery.way.since },
+    ...(message.media === undefined ? {} : { media: message.media }),
     sealing: payloadSealingOf(message),
     content: contentOf(message),
   };

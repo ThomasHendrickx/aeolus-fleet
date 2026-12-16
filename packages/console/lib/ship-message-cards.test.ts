@@ -1,4 +1,4 @@
-import { ANSWER_CONTENT_TYPE, QUESTION_CONTENT_TYPE, REPLACEMENT_CONTENT_TYPE, WITHDRAWAL_CONTENT_TYPE, type MessageDetail } from '@aeolus-fleet/common';
+import { ANSWER_CONTENT_TYPE, QUESTION_CONTENT_TYPE, REPLACEMENT_CONTENT_TYPE, WITHDRAWAL_CONTENT_TYPE, idSchema, type MessageDetail } from '@aeolus-fleet/common';
 import { describe, expect, it } from 'vitest';
 
 import { DIRECT_MESSAGE, LABEL_MESSAGE } from './fixtures/ship-page.fixtures';
@@ -23,6 +23,15 @@ function aMessage(over: Partial<MessageDetail>): MessageDetail {
 }
 
 describe('a message of a ship’s Timeline, laid out on the web app’s server', () => {
+  it('carries the image attachment metadata into the ship timeline row', () => {
+    const media = [{ id: idSchema('media').parse('med_01ma0fd9r1k41vrn84q47h38x5'), name: 'screenshot.jpg', contentType: 'image/jpeg', bytes: 114027 }];
+    const message = aMessage({ media });
+
+    const card = shipMessageCardOf(message);
+
+    expect(card).toMatchObject({ media });
+  });
+
   it('shows a question by its title, context, numbered options and the ship’s pick with why', () => {
     // Given a message of the question content type
     const message = aMessage({ contentType: QUESTION_CONTENT_TYPE, payload: JSON.stringify(QUESTION) });

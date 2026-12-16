@@ -11,6 +11,7 @@ import { recipientGroupWords } from '../../../../lib/recipient';
 import { duration, fullDateTime, sinceTime } from '../../../../lib/relative-time';
 import type { CardQuestion, ShipMessageCard } from '../../../../lib/ship-message-card';
 import type { StreamMessage } from '../../services/timeline-stream';
+import { MessageAttachments } from './message-attachments';
 
 /** How a message's card stands: read, on its way, or its read failed. */
 export type CardState = 'ready' | 'loading' | 'failed';
@@ -278,6 +279,7 @@ function Replies({ replies, ...shared }: Shared & { replies: readonly StreamMess
       </div>
       <Body message={reply} state={stateOf(reply.messageId)} onRetry={onRetry}>
         <Content message={reply} isReply {...shared} />
+        <MessageAttachments media={reply.card?.media} />
       </Body>
       {/* A question shows its replies itself, under its answer. */}
       {reply.card?.content.kind === 'question' ? null : <Replies replies={reply.replies} {...shared} />}
@@ -339,6 +341,7 @@ export function MessageCard({ message, shipId, now, stateOf, onRetry, onOpenMess
       </div>
       <Body message={message} state={state} onRetry={onRetry}>
         <Content message={message} {...shared} />
+        <MessageAttachments media={card?.media} />
         {card?.content.kind === 'question' ? null : <Replies replies={message.replies} {...shared} />}
       </Body>
     </article>

@@ -1,4 +1,4 @@
-import type { AccountId, MessageId, ShipId, TimelineEntry } from '@aeolus-fleet/common';
+import { idSchema, type AccountId, type MessageId, type ShipId, type TimelineEntry } from '@aeolus-fleet/common';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
@@ -462,5 +462,23 @@ export const Error: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Try again' }));
     await expect(args.onRetry).toHaveBeenCalled();
+  },
+};
+
+function AttachmentExample(props: TimelineExampleProps) {
+  const card = props.cards.get(CHECK_MESSAGE);
+  if (card === undefined) throw new globalThis.Error('Missing message for the attachment example');
+  const media = [{ id: idSchema('media').parse('med_01ma0fd9r1k41vrn84q47h38x5'), name: 'screenshot.jpg', contentType: 'image/jpeg', bytes: 114027 }];
+  const cards = new Map(props.cards).set(CHECK_MESSAGE, { ...card, media });
+  return <TimelineExample {...props} cards={cards} />;
+}
+
+export const WithAttachment: Story = {
+  render: (args) => <AttachmentExample {...args} />,
+  play: async ({ canvasElement }) => {
+    const row = cardOf(canvasElement, CHECK_MESSAGE);
+    await expect(row.getByText('screenshot.jpg')).toBeVisible();
+    await expect(row.getByText('image/jpeg')).toBeVisible();
+    await expect(row.getByText('114,027 bytes')).toBeVisible();
   },
 };
