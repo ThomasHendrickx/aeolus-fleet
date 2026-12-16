@@ -10,6 +10,7 @@ import {
   isReplacementContentType,
   isWithdrawalContentType,
   QUESTION_CONTENT_TYPE,
+  confirmationRelayReplySchema,
   questionSchema,
   REPLACEMENT_CONTENT_TYPE,
   replacementSchema,
@@ -36,6 +37,24 @@ function aQuestion(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+describe('an outside-call confirmation relay reply', () => {
+  it('carries the stored question identity', () => {
+    const reply = { questionId: QUESTION_ID };
+
+    const result = confirmationRelayReplySchema.safeParse(reply);
+
+    expect(result).toMatchObject({ success: true, data: reply });
+  });
+
+  it('requires a question identity for correlation', () => {
+    const reply = {};
+
+    const result = confirmationRelayReplySchema.safeParse(reply);
+
+    expect(result.success).toBe(false);
+  });
+});
 
 describe('the content types', () => {
   it('names a question application/vnd.aeolus.question+json', () => {
