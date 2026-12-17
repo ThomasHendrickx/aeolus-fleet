@@ -26,6 +26,7 @@ export function timelineCategoryOf(type: EventType): TimelineCategory {
   switch (type) {
     case 'MessageAccepted':
     case 'OutsideCallRegistered':
+    case 'ConfirmationSendKeySealed':
     case 'MeetingOpened':
     case 'CallOpened':
     case 'CallAnswered':
