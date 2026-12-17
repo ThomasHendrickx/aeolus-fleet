@@ -568,6 +568,7 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
   };
   const tx: InMemoryTx = {
     confirmationSendKeys: {
+      hasAcceptedAnswer: () => Promise.resolve(false),
       hasQuestion: () => Promise.resolve(false),
       findQuestionForUpdate: () => Promise.resolve(undefined),
       recordAnswer: () => Promise.resolve(),

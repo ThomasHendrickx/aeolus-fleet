@@ -1896,5 +1896,6 @@ model ConfirmationSendKey {
   @@id([fleetId, senderShipId, idempotencyKey])
   @@unique([fleetId, senderShipId, messageId], map: "confirmation_send_keys_sender_message_key")
   @@index([fleetId, questionId], map: "confirmation_send_keys_question_idx", where: raw("(question_id IS NOT NULL)"))
+  @@index([fleetId, answerMessageId], map: "confirmation_send_keys_answer_message_idx", where: raw("(answer_message_id IS NOT NULL)"))
   @@map("confirmation_send_keys")
 }

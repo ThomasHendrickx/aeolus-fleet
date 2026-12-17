@@ -4,6 +4,11 @@ import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { aesGcmPayloadSealer } from '../src/adapters/crypto/payload-sealer.js';
+import { sha256Hasher } from '../src/adapters/crypto/secrets.js';
+import { acceptedConfirmationAnswerStatement } from '../src/adapters/prisma/confirmation-send-keys.js';
+import { createResendDelivery } from '../src/domain/messaging/resend-delivery.js';
+import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 import { createPrismaClient, type PrismaClient } from '../src/adapters/prisma/client.js';
 import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
 import { createRegisterOutsideCall } from '../src/domain/messaging/register-outside-call.js';
@@ -142,12 +147,13 @@ async function anOpenOutsideConfirmation(askingShip?: Awaited<ReturnType<typeof 
   } }), z.object({ callId: z.uuid() }));
   const questionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e32';
   const idempotencyKey = freshKey();
+  const deadline = new Date(Date.now() + 60_000);
   const confirmation = await ok(request('sendOutsideConfirmation', { crewToken: proxyToken, body: {
-    callId, idempotencyKey, model: 'claude-code', deadline: new Date(Date.now() + 60_000).toISOString(),
+    callId, idempotencyKey, model: 'claude-code', deadline: deadline.toISOString(),
     question: { id: questionId, title: 'Continue?', context: '', options: [{ key: 1, label: 'Yes' }] },
   } }), z.object({ messageId: idSchema('message') }));
   const body = { messageId: confirmation.messageId, questionId, model: 'claude-code' };
-  return { caller, callerToken, proxyToken, confirmation, questionId, idempotencyKey, body, callId };
+  return { caller, callerToken, proxyToken, confirmation, questionId, idempotencyKey, body, callId, deadline };
 }
 
 describe('the ship calls at /api/v1', () => {
@@ -541,16 +547,27 @@ describe('the ship calls at /api/v1', () => {
       where: { id: answerDelivery.id },
       data: { state: 'undeliverable', attempts: 5, claimedByLeaseId: null, claimedByShipId: null },
     });
-    const resend = await createUseCases({ prisma: database }).resendDelivery(argo, { deliveryId: idSchema('delivery').parse(answerDelivery.id) });
+    const resend = await createResendDelivery({
+      uow: createPrismaUnitOfWork(database), ids: newId, clock: { now: () => new Date() }, hasher: sha256Hasher,
+      readReach: () => Promise.resolve({ kind: 'every' }),
+      sealing: { sealer: aesGcmPayloadSealer, dataKeys: { unwrap: () => Promise.resolve(domainOk([])) } },
+    })(argo, { deliveryId: idSchema('delivery').parse(answerDelivery.id) });
     expect(resend).toMatchObject({ isOk: false, error: { kind: 'RESERVED_CONTENT_TYPE' } });
+    const resendPlan = await assertIndexedPlan(database, acceptedConfirmationAnswerStatement(argo.fleetId, messageId));
+    expect(resendPlan).toContain('confirmation_send_keys_answer_message_idx');
     expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(1);
-    const reconnected = createPrismaClient(databaseUrl);
+    const restarted = createApp({ databaseUrl, publicUrl: FLEET_URL, logger: false });
     try {
-      expect(await reconnected.confirmationSendKey.findUnique({ where: {
-        fleetId_senderShipId_idempotencyKey: { fleetId: argo.fleetId, senderShipId: proxy.shipId, idempotencyKey },
-      } })).toMatchObject({ answerMessageId: messageId });
+      const restartedAddress = await restarted.listen({ host: '127.0.0.1', port: 0 });
+      const receipt = await fetch(`${restartedAddress}/api/v1/ship/withdrawOutsideConfirmation`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${proxyToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      expect(receipt.status).toBe(200);
+      expect(await receipt.json()).toEqual({ state: 'answered', answer: { messageId, ...answer } });
     } finally {
-      await reconnected.$disconnect();
+      await restarted.close();
     }
 
     const racingQuestionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e34';
@@ -571,6 +588,35 @@ describe('the ship calls at /api/v1', () => {
     expect(await database.message.count({ where: {
       fleetId: argo.fleetId, inReplyToMessageId: racingConfirmation.messageId,
     } })).toBe(1);
+  });
+
+  it('refuses an offered person answer when core time equals the deadline', async () => {
+    const name = 'outside-deadline-person';
+    const person = unwrap(await createUseCases({ prisma: database }).commissionShip(argo, {
+      name, type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    const { callerToken, proxyToken, confirmation, questionId, deadline } = await anOpenOutsideConfirmation({
+      shipId: person.shipId, name, secret: secretOf(person.secret),
+    });
+    const proxy = await ok(request('whoami', { crewToken: proxyToken, method: 'GET' }), z.object({ shipId: idSchema('ship') }));
+    const atDeadline = createApp({ databaseUrl, publicUrl: FLEET_URL, logger: false, clock: { now: () => deadline } });
+    try {
+      const deadlineAddress = await atDeadline.listen({ host: '127.0.0.1', port: 0 });
+
+      const rejected = await fetch(`${deadlineAddress}/api/v1/ship/send`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${callerToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          selector: { kind: 'ship', shipId: proxy.shipId }, contentType: 'application/vnd.aeolus.answer+json',
+          inReplyTo: confirmation.messageId, payload: JSON.stringify({ questionId, option: 1 }), idempotencyKey: freshKey(),
+        }),
+      });
+
+      expect(rejected.status).toBe(404);
+      expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(0);
+    } finally {
+      await atDeadline.close();
+    }
   });
 
   it('serve an OpenAPI spec that lists every ship procedure, then the fleet actions, then the put of a media file, then the wake stream and the fleet events stream', async () => {

@@ -16,6 +16,7 @@ export interface ConfirmationIdentity {
 }
 
 export interface ConfirmationAnswers {
+  hasAcceptedAnswer(fleetId: FleetId, messageId: MessageId): Promise<boolean>;
   hasQuestion(fleetId: FleetId, questionId: string): Promise<boolean>;
   findQuestionForUpdate(fleetId: FleetId, identity: ConfirmationIdentity): Promise<StoredConfirmationSend | undefined>;
   recordAnswer(fleetId: FleetId, answer: ConfirmationIdentity & { answerMessageId: MessageId }): Promise<void>;

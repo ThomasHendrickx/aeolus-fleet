@@ -458,6 +458,8 @@ export function messagingUseCases(core: InMemoryCore) {
       ...tx,
       outsideCalls: { findForUpdate: lookupOutsideCall },
       confirmationSendKeys: {
+        hasAcceptedAnswer: (fleetId, messageId) => Promise.resolve([...keys.values()].some(({ key, value }) =>
+          key.fleetId === fleetId && value.state === 'stored' && value.answerMessageId === messageId)),
         findForUpdate: async (key) => {
           await tx.messages.lockIdempotencyKey(key);
           return keys.get(JSON.stringify(key))?.value;

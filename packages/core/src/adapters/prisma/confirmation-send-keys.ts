@@ -1,4 +1,4 @@
-import { idSchema, type FleetId } from '@aeolus-fleet/common';
+import { idSchema, type FleetId, type MessageId } from '@aeolus-fleet/common';
 import { z } from 'zod';
 
 import type { MessageRepository, SenderKey } from '../../domain/messaging/ports.js';
@@ -45,6 +45,14 @@ export function confirmationQuestionExistsStatement(fleetId: FleetId, questionId
   `;
 }
 
+export function acceptedConfirmationAnswerStatement(fleetId: FleetId, answerMessageId: MessageId): Prisma.Sql {
+  return Prisma.sql`
+    SELECT EXISTS (
+      SELECT 1 FROM confirmation_send_keys WHERE fleet_id = ${fleetId} AND answer_message_id = ${answerMessageId}
+    ) AS "exists"
+  `;
+}
+
 export function createPrismaConfirmationSendKeys(
   db: Db,
   messages: Pick<MessageRepository, 'lockIdempotencyKey'>,
@@ -69,6 +77,11 @@ export function createPrismaConfirmationSendKeys(
     async findQuestionForUpdate(fleetId, identity) {
       const [row] = keyRowSchema.parse(await db.$queryRaw(confirmationQuestionStatement(fleetId, identity)));
       return row?.messageId ? { state: 'stored', ...row } : undefined;
+    },
+
+    async hasAcceptedAnswer(fleetId, messageId) {
+      const [row] = z.array(z.object({ exists: z.boolean() })).parse(await db.$queryRaw(acceptedConfirmationAnswerStatement(fleetId, messageId)));
+      return row?.exists === true;
     },
 
     async hasQuestion(fleetId, questionId) {
