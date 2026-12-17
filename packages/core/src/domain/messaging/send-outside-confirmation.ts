@@ -73,7 +73,7 @@ export function createSendOutsideConfirmation(deps: Omit<Parameters<typeof creat
           model: input.model,
         }, deps.hasher);
         if (!request.isOk) return request;
-        const sent = await sendWithin({ ...deps, tx, held }, { caller, request: request.value, isOutsideConfirmation: true });
+        const sent = await sendWithin({ ...deps, tx, held }, { caller, request: request.value, outsideConfirmation: 'question' });
         if (!sent.isOk) return sent.error.kind === 'NOT_REACHABLE' ? ok({ prevented: sent.error }) : sent;
 
         const identity = { messageId: sent.value.messageId, questionId: input.question.id };

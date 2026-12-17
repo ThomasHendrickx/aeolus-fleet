@@ -62,5 +62,6 @@ it('refuses a relay reply before the indexed ordinary send key lookup', async ()
   expect(forgedConfirmation).toMatchObject({ isOk: false, error: { kind: 'RESERVED_CONTENT_TYPE' } });
   const forgedWithdrawal = await send({ ...plain, contentType: OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE });
   expect(forgedWithdrawal).toMatchObject({ isOk: false, error: { kind: 'RESERVED_CONTENT_TYPE' } });
+  expect(statements.some(({ query }) => /\bnetwork_settings\b/.test(query))).toBe(false);
   expect(statements.some(lookup)).toBe(false);
 });

@@ -237,13 +237,17 @@ function confirmationContentType(contentType: string): string | undefined {
 /** Sends a checked request inside the caller's unit of work, as {@link createSendMessage} describes. */
 export async function sendWithin(
   deps: SendDeps,
-  send: { caller: ShipCaller; request: CheckedSend; actor?: Actor; isOutsideConfirmation?: boolean },
+  send: { caller: ShipCaller; request: CheckedSend; actor?: Actor; outsideConfirmation?: 'question' | 'withdrawal' },
 ): Promise<Result<MessageSent, SendMessageRefusal | DataKeysNeeded>> {
   const { tx, clock, ids } = deps;
   const { fleetId, shipId: senderShipId } = send.caller;
   const { selector, inReplyTo } = send.request;
   const confirmationType = confirmationContentType(send.request.contentType);
-  if (send.isOutsideConfirmation !== true && (confirmationType === OUTSIDE_CONFIRMATION_CONTENT_TYPE || confirmationType === OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE)) {
+  const isConfirmedWithdrawal = confirmationType === OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE && send.outsideConfirmation === 'withdrawal';
+  if (
+    (confirmationType === OUTSIDE_CONFIRMATION_CONTENT_TYPE && send.outsideConfirmation !== 'question')
+    || (confirmationType === OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE && !isConfirmedWithdrawal)
+  ) {
     return refuse('RESERVED_CONTENT_TYPE', 'Use the outside confirmation procedure for this content type');
   }
   const isAnswer = isAnswerContentType(send.request.contentType);
@@ -284,7 +288,8 @@ export async function sendWithin(
   const at = clock.now();
   const repliedTo = isAnswer ? answerTarget : inReplyTo === undefined ? undefined : await tx.messages.find(fleetId, inReplyTo);
   const repliedDelivery = repliedTo && (await tx.deliveries.findOfMessageReaching(fleetId, { messageId: repliedTo.id, shipId: senderShipId }));
-  const reach = await checkReach(
+  // The withdrawal use case already proved the original sender and addressed ship under the confirmation lock.
+  const reach = isConfirmedWithdrawal ? ok({}) : await checkReach(
     { tx, ids },
     {
       fleetId,

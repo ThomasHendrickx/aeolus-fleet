@@ -457,7 +457,7 @@ describe('the ship calls at /api/v1', () => {
         fleetId: argo.fleetId, messageId: receipt.withdrawalMessageId, recipientShipId: caller.shipId,
       } })).toBe(1);
     } finally {
-      await applyNetworkRules(registry, { by: argo, rules: [] });
+      await applyNetworkRules(registry, { by: argo, rules: null });
     }
   });
 

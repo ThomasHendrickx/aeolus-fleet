@@ -61,7 +61,7 @@ export function createWithdrawOutsideConfirmation(deps: Omit<Parameters<typeof c
           model,
         }, deps.hasher);
         if (!request.isOk) return request;
-        const sent = await sendWithin({ ...deps, tx, held }, { caller, request: request.value, isOutsideConfirmation: true });
+        const sent = await sendWithin({ ...deps, tx, held }, { caller, request: request.value, outsideConfirmation: 'withdrawal' });
         if (!sent.isOk) return sent.error.kind === 'NOT_REACHABLE' ? ok({ prevented: sent.error }) : sent;
         const withdrawalMessageId = sent.value.messageId;
         await confirmationSendKeys.recordWithdrawal(fleetId, { ...identity, withdrawalMessageId });
