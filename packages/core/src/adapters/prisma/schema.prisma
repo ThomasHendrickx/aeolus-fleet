@@ -1889,7 +1889,7 @@ model OutsideCallDelegation {
   grantorShipId String @map("grantor_ship_id")
   call          OutsideCall @relation(fields: [fleetId, proxyShipId, callId], references: [fleetId, proxyShipId, callId], onDelete: Cascade, onUpdate: NoAction)
 
-  @@id([fleetId, proxyShipId, callId, agentShipId])
+  @@id([fleetId, proxyShipId, callId, agentShipId, grantorShipId])
   @@map("outside_call_delegations")
 }
 

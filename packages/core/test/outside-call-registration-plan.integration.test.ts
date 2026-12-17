@@ -37,8 +37,8 @@ it('looks up a registered outside call by fleet, proxy and call ID through the p
   expect(result).toMatchObject({ isOk: false, error: { kind: 'DELIVERY_NOT_FOUND' } });
 });
 
-it('looks up delegation through the fleet, proxy, call and agent primary key', async () => {
+it('looks up delegation through the fleet, proxy, call, agent and grantor primary key', async () => {
   const agentShipId = ids('ship');
-  const plan = await assertIndexedPlan(prisma, outsideCallDelegationStatement(fleetId, { proxyShipId, callId, agentShipId }));
+  const plan = await assertIndexedPlan(prisma, outsideCallDelegationStatement(fleetId, { proxyShipId, callId, agentShipId, grantorShipId: ids('ship') }));
   expect(plan).toContain('outside_call_delegations_pkey');
 });

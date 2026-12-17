@@ -9,16 +9,20 @@ import { ok, type Result } from '../shared/result.js';
 import type { UnitOfWork } from '../shared/unit-of-work.js';
 import type { ReadOutsideCall } from './register-outside-call.js';
 
-export interface OutsideCallDelegationKey {
+interface OutsideCallDelegationTarget {
   proxyShipId: ShipId;
   callId: string;
   agentShipId: ShipId;
 }
 
+export interface OutsideCallDelegationKey extends OutsideCallDelegationTarget {
+  grantorShipId: ShipId;
+}
+
 /** All changes and reads for approval hold the fleet ownership lock. */
 export interface OutsideCallDelegations {
-  findGrantor(fleetId: FleetId, key: OutsideCallDelegationKey): Promise<ShipId | undefined>;
-  grant(fleetId: FleetId, grant: OutsideCallDelegationKey & { grantorShipId: ShipId }): Promise<void>;
+  hasGrant(fleetId: FleetId, key: OutsideCallDelegationKey): Promise<boolean>;
+  grant(fleetId: FleetId, key: OutsideCallDelegationKey): Promise<void>;
   revoke(fleetId: FleetId, key: OutsideCallDelegationKey): Promise<void>;
 }
 
@@ -32,7 +36,7 @@ export interface ChangeOutsideCallDelegationTx {
 type DelegationRefusal = DomainError<'FORBIDDEN' | 'DELIVERY_NOT_FOUND' | 'SHIP_NOT_FOUND'>;
 export type ChangeOutsideCallDelegation = (
   caller: Crew,
-  input: OutsideCallDelegationKey & { isGranted: boolean },
+  input: OutsideCallDelegationTarget & { isGranted: boolean },
 ) => Promise<Result<Record<string, never>, DelegationRefusal>>;
 
 /** Only the calling ship's current responsible person can change delegation for the call. */
@@ -44,22 +48,22 @@ export function createChangeOutsideCallDelegation(deps: {
   return (person, input) => deps.uow.run(async (tx): Promise<Awaited<ReturnType<ChangeOutsideCallDelegation>>> => {
     const { fleetId, shipId } = person;
     if (person.kind !== 'person') return refuse('FORBIDDEN', 'Only the responsible person may change delegation');
-    const key = { proxyShipId: input.proxyShipId, callId: input.callId.toLowerCase(), agentShipId: input.agentShipId };
+    const key = { proxyShipId: input.proxyShipId, callId: input.callId.toLowerCase(), agentShipId: input.agentShipId, grantorShipId: shipId };
     const call = await tx.outsideCalls.find(fleetId, key);
     if (!call) return refuse('DELIVERY_NOT_FOUND', 'No outside call matches this delegation');
     const responsiblePerson = await findResponsiblePerson(tx.ships, { fleetId, shipId: call.callingShipId });
     if (responsiblePerson !== shipId) return refuse('FORBIDDEN', 'Only the responsible person may change delegation');
     const { outsideCallDelegations } = tx;
-    const grantor = await outsideCallDelegations.findGrantor(fleetId, key);
+    const hasGrant = await outsideCallDelegations.hasGrant(fleetId, key);
     if (input.isGranted) {
       const agent = await tx.ships.find(fleetId, key.agentShipId);
       if (agent?.kind !== 'agent' || agent.retiredAt !== null || agent.removedAt !== null) {
         return refuse('SHIP_NOT_FOUND', 'No active agent ship matches this delegation');
       }
-      if (grantor === shipId) return ok({});
-      await outsideCallDelegations.grant(fleetId, { ...key, grantorShipId: shipId });
+      if (hasGrant) return ok({});
+      await outsideCallDelegations.grant(fleetId, key);
     } else {
-      if (!grantor) return ok({});
+      if (!hasGrant) return ok({});
       await outsideCallDelegations.revoke(fleetId, key);
     }
     await recordEvent({ events: tx.events, ids: deps.ids }, {

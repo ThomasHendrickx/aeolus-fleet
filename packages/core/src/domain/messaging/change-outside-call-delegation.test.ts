@@ -36,9 +36,9 @@ it('lets the calling ship’s responsible person grant and revoke an agent’s a
         ...tx,
         outsideCalls: { find: () => Promise.resolve(call) },
         outsideCallDelegations: {
-          findGrantor: (fleetId, key) => Promise.resolve(grants.get(JSON.stringify({ fleetId, ...key }))),
-          grant: (fleetId, { grantorShipId, ...key }) => {
-            grants.set(JSON.stringify({ fleetId, ...key }), grantorShipId);
+          hasGrant: (fleetId, key) => Promise.resolve(grants.has(JSON.stringify({ fleetId, ...key }))),
+          grant: (fleetId, key) => {
+            grants.set(JSON.stringify({ fleetId, ...key }), key.grantorShipId);
             return Promise.resolve();
           },
           revoke: (fleetId, key) => {

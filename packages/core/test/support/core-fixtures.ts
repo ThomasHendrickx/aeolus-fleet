@@ -454,9 +454,9 @@ export function messagingUseCases(core: InMemoryCore) {
   const keys = new Map<string, { key: SenderKey; value: ConfirmationSendKey }>();
   const grants = new Map<string, ShipId>();
   const outsideCallDelegations: OutsideCallDelegations = {
-    findGrantor: (fleetId, key) => Promise.resolve(grants.get(JSON.stringify({ fleetId, ...key }))),
-    grant: (fleetId, { grantorShipId, ...key }) => {
-      grants.set(JSON.stringify({ fleetId, ...key }), grantorShipId);
+    hasGrant: (fleetId, key) => Promise.resolve(grants.has(JSON.stringify({ fleetId, ...key }))),
+    grant: (fleetId, key) => {
+      grants.set(JSON.stringify({ fleetId, ...key }), key.grantorShipId);
       return Promise.resolve();
     },
     revoke: (fleetId, key) => {

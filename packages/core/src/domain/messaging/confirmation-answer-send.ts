@@ -69,11 +69,10 @@ export async function lockConfirmationAnswer(
   const addressedShipId = confirmation?.recipientShipId;
   if (!confirmation || !addressedShipId) return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this reply');
 
-  const grantor = caller.kind === 'agent' && person
-    ? await outsideCallDelegations.findGrantor(fleetId, { proxyShipId, callId, agentShipId: caller.shipId })
-    : undefined;
+  const isDelegated = caller.kind === 'agent' && person !== undefined
+    && await outsideCallDelegations.hasGrant(fleetId, { proxyShipId, callId, agentShipId: caller.shipId, grantorShipId: person });
   const hasAuthority = person !== undefined && (
-    caller.kind === 'person' && caller.shipId === person || grantor === person
+    caller.kind === 'person' && caller.shipId === person || isDelegated
   );
   const checked = checkOutsideConfirmationAnswer({
     ...identity,

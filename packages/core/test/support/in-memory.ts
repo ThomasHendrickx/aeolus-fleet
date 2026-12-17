@@ -572,7 +572,7 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
   const tx: InMemoryTx = {
     outsideCalls: { find: () => Promise.resolve(undefined) },
     outsideCallDelegations: {
-      findGrantor: () => Promise.resolve(undefined),
+      hasGrant: () => Promise.resolve(false),
       grant: () => Promise.resolve(),
       revoke: () => Promise.resolve(),
     },

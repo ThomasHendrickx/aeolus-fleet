@@ -549,7 +549,7 @@ describe('the ship calls at /api/v1', () => {
     const restarted = createPrismaClient(databaseUrl);
     try {
       expect(await restarted.outsideCallDelegation.findUnique({ where: {
-        fleetId_proxyShipId_callId_agentShipId: { fleetId: argo.fleetId, ...delegation },
+        fleetId_proxyShipId_callId_agentShipId_grantorShipId: { fleetId: argo.fleetId, ...delegation, grantorShipId: person.shipId },
       } })).toMatchObject({ grantorShipId: person.shipId });
     } finally {
       await restarted.$disconnect();
@@ -570,41 +570,42 @@ describe('the ship calls at /api/v1', () => {
     }
   });
 
-  it('uses a grant only while its granting person is responsible for the call', async () => {
-    const useCases = createUseCases({ prisma: database });
-    const first = unwrap(await useCases.commissionShip(argo, {
-      name: 'granting-person', type: 'person', kind: 'person', idempotencyKey: newKey(),
-    }));
-    const second = unwrap(await useCases.commissionShip(argo, {
-      name: 'next-responsible-person', type: 'person', kind: 'person', idempotencyKey: newKey(),
-    }));
-    const agent = await commissioned();
-    const setOwner = async (ownerShipId: ShipId) => {
-      unwrap(await useCases.setOwner(argo, { shipId: agent.shipId, ownerShipId }));
-    };
-    await setOwner(first.shipId);
-    const personToken = await register({ shipId: first.shipId, secret: secretOf(first.secret) });
-    const { callerToken, proxyToken, confirmation, questionId, callId } = await anOpenOutsideConfirmation(agent, 'claude-code');
-    const proxy = await ok(request('whoami', { crewToken: proxyToken, method: 'GET' }), z.object({ shipId: idSchema('ship') }));
-    await ok(request('grantOutsideCallDelegation', { crewToken: personToken, body: {
-      callId, proxyShipId: proxy.shipId, agentShipId: agent.shipId,
-    } }), z.strictObject({}));
-    const answer = () => request('send', { crewToken: callerToken, body: {
-      selector: { kind: 'ship', shipId: proxy.shipId }, contentType: 'application/vnd.aeolus.answer+json',
-      inReplyTo: confirmation.messageId, payload: JSON.stringify({ questionId, option: 1 }),
-      idempotencyKey: freshKey(), model: 'claude-code',
-    } });
+  it.each(['revokeOutsideCallDelegation', 'grantOutsideCallDelegation'])(
+    'preserves the original grant when the next responsible person calls %s', async (changeDelegation) => {
+      const useCases = createUseCases({ prisma: database });
+      const first = unwrap(await useCases.commissionShip(argo, {
+        name: `grantor-${changeDelegation.toLowerCase()}`, type: 'person', kind: 'person', idempotencyKey: newKey(),
+      }));
+      const second = unwrap(await useCases.commissionShip(argo, {
+        name: `next-owner-${changeDelegation.toLowerCase()}`, type: 'person', kind: 'person', idempotencyKey: newKey(),
+      }));
+      const agent = await commissioned();
+      const setOwner = async (ownerShipId: ShipId) => {
+        unwrap(await useCases.setOwner(argo, { shipId: agent.shipId, ownerShipId }));
+      };
+      await setOwner(first.shipId);
+      const personToken = await register({ shipId: first.shipId, secret: secretOf(first.secret) });
+      const { callerToken, proxyToken, confirmation, questionId, callId } = await anOpenOutsideConfirmation(agent, 'claude-code');
+      const proxy = await ok(request('whoami', { crewToken: proxyToken, method: 'GET' }), z.object({ shipId: idSchema('ship') }));
+      await ok(request('grantOutsideCallDelegation', { crewToken: personToken, body: {
+        callId, proxyShipId: proxy.shipId, agentShipId: agent.shipId,
+      } }), z.strictObject({}));
+      const answer = () => request('send', { crewToken: callerToken, body: {
+        selector: { kind: 'ship', shipId: proxy.shipId }, contentType: 'application/vnd.aeolus.answer+json',
+        inReplyTo: confirmation.messageId, payload: JSON.stringify({ questionId, option: 1 }),
+        idempotencyKey: freshKey(), model: 'claude-code',
+      } });
 
-    await setOwner(second.shipId);
-    expect(await answer()).toMatchObject({ status: 403 });
-    const secondToken = await register({ shipId: second.shipId, secret: secretOf(second.secret) });
-    await ok(request('revokeOutsideCallDelegation', { crewToken: secondToken, body: {
-      callId, proxyShipId: proxy.shipId, agentShipId: agent.shipId,
-    } }), z.strictObject({}));
-    await setOwner(first.shipId);
+      await setOwner(second.shipId);
+      expect(await answer()).toMatchObject({ status: 403 });
+      const secondToken = await register({ shipId: second.shipId, secret: secretOf(second.secret) });
+      await ok(request(changeDelegation, { crewToken: secondToken, body: {
+        callId, proxyShipId: proxy.shipId, agentShipId: agent.shipId,
+      } }), z.strictObject({}));
+      await setOwner(first.shipId);
 
-    expect(await answer()).toMatchObject({ status: 200 });
-  });
+      expect(await answer()).toMatchObject({ status: 200 });
+    });
 
   it('stores the first authorized offered answer and returns it when withdrawal loses', async () => {
     const person = unwrap(await createUseCases({ prisma: database }).commissionShip(argo, {
