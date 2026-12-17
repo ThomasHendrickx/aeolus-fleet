@@ -1,3 +1,5 @@
+import type { ResolveConfirmationSendTx } from '../../domain/messaging/resolve-confirmation-send.js';
+import { createPrismaConfirmationSendKeys } from './confirmation-send-keys.js';
 import type { OutsideCallRepository } from '../../domain/messaging/register-outside-call.js';
 import { createPrismaOutsideCallRepository } from './outside-calls.js';
 import type { JourneyActivityExpiry } from '../../domain/shared/expire-journey-activity.js';
@@ -111,6 +113,7 @@ export interface PrismaTx {
   deliveries: DeliveryRepository;
   meetings: MeetingRepository;
   outsideCalls: OutsideCallRepository;
+  confirmationSendKeys: ResolveConfirmationSendTx['confirmationSendKeys'];
   mediaFiles: MediaFileRepository;
   mediaUsage: MediaUsageRepository;
   sealings: FleetSealingRepository;
@@ -165,6 +168,7 @@ export function createPrismaTx(db: Db, clock?: Clock): PrismaTx {
     signInTickets: createPrismaSignInTicketRepository(db),
     messages,
     deliveries,
+    confirmationSendKeys: createPrismaConfirmationSendKeys(db, messages),
     outsideCalls: createPrismaOutsideCallRepository(db, { messages, deliveries }),
     meetings: createPrismaMeetingRepository(db),
     mediaFiles: createPrismaMediaFileRepository(db),
