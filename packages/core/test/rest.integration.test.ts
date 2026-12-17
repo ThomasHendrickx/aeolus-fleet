@@ -597,6 +597,10 @@ describe('the ship calls at /api/v1', () => {
 
     await setOwner(second.shipId);
     expect(await answer()).toMatchObject({ status: 403 });
+    const secondToken = await register({ shipId: second.shipId, secret: secretOf(second.secret) });
+    await ok(request('revokeOutsideCallDelegation', { crewToken: secondToken, body: {
+      callId, proxyShipId: proxy.shipId, agentShipId: agent.shipId,
+    } }), z.strictObject({}));
     await setOwner(first.shipId);
 
     expect(await answer()).toMatchObject({ status: 200 });
