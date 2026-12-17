@@ -81,8 +81,10 @@ async function advanceWithin(
   if (addressed?.kind !== 'agent' || addressed.owner !== owner?.id || owner.retiredAt !== null || owner.removedAt !== null || (owner.kind !== 'agent' && owner.kind !== 'person')) {
     return refuse('FORBIDDEN', 'No permitted immediate owner matches this relay');
   }
-  const grantor = person && await outsideCallDelegations.findGrantor(fleetId, { proxyShipId, callId, agentShipId: addressedShipId });
-  if (input.relayReplyMessageId !== undefined || (person !== undefined && grantor === person)) {
+  const isDelegated = person !== undefined && await outsideCallDelegations.hasGrant(fleetId, {
+    proxyShipId, callId, agentShipId: addressedShipId, grantorShipId: person,
+  });
+  if (input.relayReplyMessageId !== undefined || isDelegated) {
     const reply = input.relayReplyMessageId && await messages.find(fleetId, input.relayReplyMessageId);
     if (!reply || !isConfirmationRelayReplyContentType(reply.contentType) || reply.inReplyToMessageId !== identity.messageId
       || reply.senderShipId !== addressedShipId || reply.selector.kind !== 'ship' || reply.selector.shipId !== proxyShipId) {
