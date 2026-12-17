@@ -53,3 +53,11 @@ export const outsideConfirmationQuestionSchema = questionSchema.safeExtend({
   callId: z.uuid(),
   deadline: z.iso.datetime(),
 });
+
+export const outsideCallDelegationInputSchema = z.object({
+  proxyShipId: idSchema('ship'),
+  callId: z.uuid(),
+  agentShipId: idSchema('ship'),
+});
+
+export const outsideCallDelegationOutputSchema = z.strictObject({});

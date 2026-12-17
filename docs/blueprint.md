@@ -534,6 +534,8 @@ Each event records its type and time, who caused it (a ship, `argo` included, or
 | `DeliveryHanded` | Messaging | A plain receive hands the delivery to a crew, or a pushed crew's computer side reports it handed it to the agent with a new hand-over number: in flight with that ship and lease, one more attempt counted. Its details hold the hand-over number when there is one, and the channel when the computer side named one. Marked `onceMore`, it hands a confirmed message once more after its turn died: still acknowledged, no attempt counted |
 | `DeliveryAcknowledged` | Messaging | Delivery done, sender can see it. Its details say `answer: pong` when a pong answered a ping |
 | `DeliveryHandled` | Messaging | A pushed crew reported the turn that took the acknowledged delivery ended by itself (decision 0040) |
+| `OutsideCallDelegationGranted` | Messaging | The responsible person granted an agent authority to answer for an outside call |
+| `OutsideCallDelegationRevoked` | Messaging | The responsible person revoked an agent's authority to answer for an outside call |
 | `OutsideCallRegistered` | Messaging | A proxy registered an outside call against its original delivery |
 | `ConfirmationSendKeySealed` | Messaging | A sender sealed an unused outside confirmation send key |
 | `OutsideConfirmationWithdrawn` | Messaging | The original sender closed an outside confirmation, with a withdrawal message when the recipient is active |

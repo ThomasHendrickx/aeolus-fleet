@@ -32,6 +32,8 @@ const SHIP_TOOLS = [
   'whoami',
   'isDirectChild',
   'send',
+  'grantOutsideCallDelegation',
+  'revokeOutsideCallDelegation',
   'registerOutsideCall',
   'sendOutsideConfirmation',
   'resolveOutsideConfirmation',

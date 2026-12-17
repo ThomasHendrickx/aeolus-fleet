@@ -29,6 +29,10 @@ export interface OutsideCallRepository {
   create(call: OutsideCall): Promise<void>;
 }
 
+export interface ReadOutsideCall {
+  find(fleetId: FleetId, key: Pick<OutsideCall, 'proxyShipId' | 'callId'>): Promise<OutsideCall | undefined>;
+}
+
 export interface RegisterOutsideCallTx {
   outsideCalls: OutsideCallRepository;
   events: EventLog;

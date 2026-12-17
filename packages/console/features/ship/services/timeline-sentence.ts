@@ -481,6 +481,10 @@ export function timelineSentence(entry: TimelineEntry, { shipId, ownerNames = ne
       return { parts: [text('Withdrew an outside confirmation'), ...by(entry.actor)], tone: 'ok', icon: 'sent' };
     case 'ConfirmationSendKeySealed':
       return { parts: [text('Sealed an outside confirmation send key'), ...by(entry.actor)], tone: 'ok', icon: 'sent' };
+    case 'OutsideCallDelegationGranted':
+      return { parts: [text('Granted outside call delegation'), ...by(entry.actor)], tone: 'ok', icon: 'sent' };
+    case 'OutsideCallDelegationRevoked':
+      return { parts: [text('Revoked outside call delegation'), ...by(entry.actor)], tone: 'ok', icon: 'sent' };
     case 'OutsideCallRegistered':
       return { parts: [text('Registered an outside call'), ...by(entry.actor)], tone: 'ok', icon: 'received' };
     case 'MessageAccepted':

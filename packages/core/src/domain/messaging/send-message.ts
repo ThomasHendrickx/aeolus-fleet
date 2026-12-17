@@ -2,7 +2,6 @@ import { OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE, OUTSIDE_CONFIRMATION_CONT
 
 import {
   checkReach,
-  findResponsiblePerson,
   resolveLabelSelection,
   resolveSelector,
   type ShipRepository,
@@ -293,13 +292,9 @@ export async function sendWithin(
   if (selector.kind === 'label') {
     return sendToLabelWithin(deps, { ...send, label: selector });
   }
-  // Ownership changes lock the chain before any ship rows. Use the same order here.
-  const responsiblePersonShipId = confirmationTarget && send.caller.kind === 'person'
-    ? await findResponsiblePerson(tx.ships, { fleetId, shipId: senderShipId })
-    : undefined;
   const confirmation = confirmationTarget
     ? await lockConfirmationAnswer({ tx, held: deps.held, now: () => clock.now() }, {
-      caller: send.caller, original: confirmationTarget, responsiblePersonShipId, payload: send.request.payload,
+      caller: send.caller, original: confirmationTarget, payload: send.request.payload,
     })
     : ok(undefined);
   if (!confirmation.isOk) {

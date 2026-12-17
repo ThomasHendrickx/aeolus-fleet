@@ -1,6 +1,8 @@
 import { downloadInputSchema } from './media-download.js';
 import {
   ackInputSchema,
+  outsideCallDelegationInputSchema,
+  outsideCallDelegationOutputSchema,
   registerOutsideCallInputSchema,
   registerOutsideCallOutputSchema,
   sendOutsideConfirmationInputSchema,
@@ -252,6 +254,18 @@ export const shipRouter = router({
     .input(putMediaInputSchema.extend({ bytes: mediaBytesSchema }))
     .output(putMediaOutputSchema)
     .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.putMedia(ctx.caller, input))),
+
+  grantOutsideCallDelegation: scopedCrewProcedure('messages:send')
+    .meta({ description: 'Grants an agent authority to answer for a registered outside call. Only the responsible person may grant it.' })
+    .input(outsideCallDelegationInputSchema)
+    .output(outsideCallDelegationOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.changeOutsideCallDelegation(ctx.crew, { ...input, isGranted: true }))),
+
+  revokeOutsideCallDelegation: scopedCrewProcedure('messages:send')
+    .meta({ description: 'Revokes an agent’s authority to answer for a registered outside call. Only the responsible person may revoke it.' })
+    .input(outsideCallDelegationInputSchema)
+    .output(outsideCallDelegationOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.changeOutsideCallDelegation(ctx.crew, { ...input, isGranted: false }))),
 
   registerOutsideCall: scopedCrewProcedure('messages:receive')
     .meta({ description: 'Registers an outside call under the crew of the original delivery recipient. The original delivery must name the calling ship as sender and still await handling. Retry with the same call ID and origin.' })

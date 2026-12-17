@@ -153,6 +153,8 @@ describe('eventTypeSchema', () => {
       'DeliveryHanded',
       'DeliveryAcknowledged',
       'DeliveryHandled',
+      'OutsideCallDelegationGranted',
+      'OutsideCallDelegationRevoked',
       'OutsideCallRegistered',
       'ConfirmationSendKeySealed',
       'OutsideConfirmationWithdrawn',

@@ -341,6 +341,7 @@ describe('the migrations', () => {
       expect.stringMatching(/^\d{14}_confirmation_send_keys$/),
       expect.stringMatching(/^\d{14}_confirmation_withdrawals$/),
       expect.stringMatching(/^\d{14}_confirmation_answers$/),
+      expect.stringMatching(/^\d{14}_outside_call_delegations$/),
     ]);
   });
 });

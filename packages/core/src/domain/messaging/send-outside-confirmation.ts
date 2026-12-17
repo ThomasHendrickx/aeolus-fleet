@@ -12,7 +12,7 @@ import type { ResolveConfirmationSendTx } from './resolve-confirmation-send.js';
 import { checkedSend, sendWithin, type createSendMessage, type SendMessageRefusal, type SendMessageTx } from './send-message.js';
 
 export interface SendOutsideConfirmationTx extends SendMessageTx {
-  outsideCalls: Pick<RegisterOutsideCallTx['outsideCalls'], 'findForUpdate'>;
+  outsideCalls: Pick<RegisterOutsideCallTx['outsideCalls'], 'findForUpdate'> & SendMessageTx['outsideCalls'];
   confirmationSendKeys: SendMessageTx['confirmationSendKeys'] & ResolveConfirmationSendTx['confirmationSendKeys'] & {
     store(key: SenderKey, stored: Extract<ConfirmationSendKey, { state: 'stored' }>): Promise<void>;
   };

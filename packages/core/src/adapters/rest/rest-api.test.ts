@@ -163,6 +163,8 @@ describe('the OpenAPI spec at /api/v1/openapi.json', () => {
       ['/ship/whoami', ['get']],
       ['/ship/isDirectChild', ['post']],
       ['/ship/send', ['post']],
+      ['/ship/grantOutsideCallDelegation', ['post']],
+      ['/ship/revokeOutsideCallDelegation', ['post']],
       ['/ship/registerOutsideCall', ['post']],
       ['/ship/sendOutsideConfirmation', ['post']],
       ['/ship/resolveOutsideConfirmation', ['post']],

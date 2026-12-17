@@ -1,7 +1,9 @@
+import type { OutsideCallDelegations } from '../../domain/messaging/change-outside-call-delegation.js';
+import { createPrismaOutsideCallDelegations } from './outside-call-delegations.js';
 import type { WithdrawOutsideConfirmationTx } from '../../domain/messaging/withdraw-outside-confirmation.js';
 import type { SendOutsideConfirmationTx } from '../../domain/messaging/send-outside-confirmation.js';
 import { createPrismaConfirmationSendKeys } from './confirmation-send-keys.js';
-import type { OutsideCallRepository } from '../../domain/messaging/register-outside-call.js';
+import type { OutsideCallRepository, ReadOutsideCall } from '../../domain/messaging/register-outside-call.js';
 import { createPrismaOutsideCallRepository } from './outside-calls.js';
 import type { JourneyActivityExpiry } from '../../domain/shared/expire-journey-activity.js';
 import { createPrismaJourneyActivityExpiry } from './fleet-journeys.js';
@@ -113,7 +115,8 @@ export interface PrismaTx {
   messages: BufferedMessageRepository;
   deliveries: DeliveryRepository;
   meetings: MeetingRepository;
-  outsideCalls: OutsideCallRepository;
+  outsideCalls: OutsideCallRepository & ReadOutsideCall;
+  outsideCallDelegations: OutsideCallDelegations;
   confirmationSendKeys: SendOutsideConfirmationTx['confirmationSendKeys'] & WithdrawOutsideConfirmationTx['confirmationSendKeys'];
   mediaFiles: MediaFileRepository;
   mediaUsage: MediaUsageRepository;
@@ -170,6 +173,7 @@ export function createPrismaTx(db: Db, clock?: Clock): PrismaTx {
     messages,
     deliveries,
     confirmationSendKeys: createPrismaConfirmationSendKeys(db, messages),
+    outsideCallDelegations: createPrismaOutsideCallDelegations(db),
     outsideCalls: createPrismaOutsideCallRepository(db, { messages, deliveries }),
     meetings: createPrismaMeetingRepository(db),
     mediaFiles: createPrismaMediaFileRepository(db),

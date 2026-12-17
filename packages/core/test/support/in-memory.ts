@@ -1,3 +1,4 @@
+import type { ChangeOutsideCallDelegationTx } from '../../src/domain/messaging/change-outside-call-delegation.js';
 import type { ConfirmationAnswers } from '../../src/domain/messaging/confirmation-answer-send.js';
 import { meetingListCursor, type ListedMeeting } from '../../src/domain/messaging/meeting-list.js';
 import type { CommissionApproval, CommissionApprovalRepository } from '../../src/domain/registry/commission-approval.js';
@@ -274,6 +275,8 @@ export function numberedEvents(state: Pick<InMemoryState, 'events' | 'prunedEven
 }
 
 export interface InMemoryTx {
+  outsideCalls: ChangeOutsideCallDelegationTx['outsideCalls'];
+  outsideCallDelegations: ChangeOutsideCallDelegationTx['outsideCallDelegations'];
   confirmationSendKeys: ConfirmationAnswers;
   fleets: FleetRepository;
   ships: ShipRepository;
@@ -567,6 +570,12 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
     return Promise.resolve('empty');
   };
   const tx: InMemoryTx = {
+    outsideCalls: { find: () => Promise.resolve(undefined) },
+    outsideCallDelegations: {
+      hasGrant: () => Promise.resolve(false),
+      grant: () => Promise.resolve(),
+      revoke: () => Promise.resolve(),
+    },
     confirmationSendKeys: {
       hasAcceptedAnswer: () => Promise.resolve(false),
       hasQuestion: () => Promise.resolve(false),
