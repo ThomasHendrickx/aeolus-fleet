@@ -356,12 +356,34 @@ describe('the ship calls at /api/v1', () => {
     const body = { messageId: confirmation.messageId, questionId, model: 'claude-code' };
 
     const otherShip = await request('withdrawOutsideConfirmation', { crewToken: callerToken, body });
+    const mismatchedQuestion = await request('withdrawOutsideConfirmation', {
+      crewToken: proxyToken, body: { ...body, questionId: 'c5276ef6-23ad-472e-9fd5-d43ccda40e33' },
+    });
+    await database.$executeRaw`
+      CREATE FUNCTION fail_confirmation_withdrawal() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'interrupted confirmation withdrawal'; END; $$
+    `;
+    try {
+      await database.$executeRaw`
+        CREATE TRIGGER fail_confirmation_withdrawal BEFORE UPDATE OF withdrawal_message_id ON confirmation_send_keys
+        FOR EACH ROW EXECUTE FUNCTION fail_confirmation_withdrawal()
+      `;
+      const failed = await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body });
+      expect(failed.status).toBe(500);
+      expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(0);
+      expect(await request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } })).toMatchObject({
+        status: 200, body: { state: 'stored', questionState: 'open' },
+      });
+    } finally {
+      await database.$executeRaw`DROP FUNCTION fail_confirmation_withdrawal() CASCADE`;
+    }
     const [closed, retry] = await Promise.all([
       request('withdrawOutsideConfirmation', { crewToken: proxyToken, body }),
       request('withdrawOutsideConfirmation', { crewToken: proxyToken, body }),
     ]);
 
     expect(otherShip).toMatchObject({ status: 404 });
+    expect(mismatchedQuestion).toMatchObject({ status: 404 });
     expect(closed.status).toBe(200);
     const outcome = z.object({ state: z.literal('withdrawn'), withdrawalMessageId: idSchema('message') }).parse(closed.body);
     expect(retry).toEqual(closed);
@@ -369,6 +391,25 @@ describe('the ship calls at /api/v1', () => {
     expect(await database.delivery.count({ where: { fleetId: argo.fleetId, messageId: outcome.withdrawalMessageId, recipientShipId: caller.shipId } })).toBe(1);
     const resolved = await request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } });
     expect(resolved).toEqual({ status: 200, body: { state: 'stored', messageId: confirmation.messageId, questionId, questionState: 'withdrawn' } });
+
+    unwrap(await createPrismaUnitOfWork(database).run(async (tx) => domainOk(await tx.historyPruner.go(argo.fleetId, {
+      messageIds: [confirmation.messageId, outcome.withdrawalMessageId],
+      removedAt: new Date(), eventIds: [], leaseIds: [], credentialIds: [], consoleSessionIds: [], signInTicketHashes: [], reachRefusalIds: [],
+      meetingEventIds: [], shipIds: [],
+    }))));
+    const restarted = createApp({ databaseUrl, publicUrl: FLEET_URL, logger: false });
+    try {
+      const restartedAddress = await restarted.listen({ host: '127.0.0.1', port: 0 });
+      const receipt = await fetch(`${restartedAddress}/api/v1/ship/withdrawOutsideConfirmation`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${proxyToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      expect(receipt.status).toBe(200);
+      expect(await receipt.json()).toEqual(outcome);
+    } finally {
+      await restarted.close();
+    }
   });
 
   it('serve an OpenAPI spec that lists every ship procedure, then the fleet actions, then the put of a media file, then the wake stream and the fleet events stream', async () => {
@@ -388,6 +429,7 @@ describe('the ship calls at /api/v1', () => {
       '/ship/registerOutsideCall',
       '/ship/sendOutsideConfirmation',
       '/ship/resolveOutsideConfirmation',
+      '/ship/withdrawOutsideConfirmation',
       '/ship/ask',
       '/ship/step',
       '/ship/withdraw',

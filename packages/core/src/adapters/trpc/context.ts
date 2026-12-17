@@ -1,3 +1,4 @@
+import type { WithdrawOutsideConfirmation } from '../../domain/messaging/withdraw-outside-confirmation.js';
 import type { SendOutsideConfirmation } from '../../domain/messaging/send-outside-confirmation.js';
 import type { ResolveConfirmationSend } from '../../domain/messaging/resolve-confirmation-send.js';
 import type { RegisterOutsideCall } from '../../domain/messaging/register-outside-call.js';
@@ -290,6 +291,7 @@ export interface UseCases {
   registerOutsideCall: RegisterOutsideCall;
   sendOutsideConfirmation: SendOutsideConfirmation;
   resolveOutsideConfirmation: ResolveConfirmationSend;
+  withdrawOutsideConfirmation: WithdrawOutsideConfirmation;
   openCall: OpenCall;
   closeCall: CloseCall;
   openMeeting: OpenMeeting;

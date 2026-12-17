@@ -1,4 +1,4 @@
-import { CONFIRMATION_RELAY_REPLY_CONTENT_TYPE, OUTSIDE_CONFIRMATION_CONTENT_TYPE, createIdGenerator } from '@aeolus-fleet/common';
+import { CONFIRMATION_RELAY_REPLY_CONTENT_TYPE, OUTSIDE_CONFIRMATION_CONTENT_TYPE, OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE, createIdGenerator } from '@aeolus-fleet/common';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 
 import { aesGcmPayloadSealer } from '../src/adapters/crypto/payload-sealer.js';
@@ -60,5 +60,7 @@ it('refuses a relay reply before the indexed ordinary send key lookup', async ()
 
   const forgedConfirmation = await send({ ...plain, contentType: OUTSIDE_CONFIRMATION_CONTENT_TYPE });
   expect(forgedConfirmation).toMatchObject({ isOk: false, error: { kind: 'RESERVED_CONTENT_TYPE' } });
+  const forgedWithdrawal = await send({ ...plain, contentType: OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE });
+  expect(forgedWithdrawal).toMatchObject({ isOk: false, error: { kind: 'RESERVED_CONTENT_TYPE' } });
   expect(statements.some(lookup)).toBe(false);
 });

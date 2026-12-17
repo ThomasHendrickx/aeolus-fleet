@@ -77,7 +77,7 @@ export function createSendOutsideConfirmation(deps: Omit<Parameters<typeof creat
         if (!sent.isOk) return sent.error.kind === 'NOT_REACHABLE' ? ok({ prevented: sent.error }) : sent;
 
         const identity = { messageId: sent.value.messageId, questionId: input.question.id };
-        await confirmationSendKeys.store(key, { state: 'stored', ...identity, requestHash });
+        await confirmationSendKeys.store(key, { state: 'stored', ...identity, requestHash, recipientShipId: call.callingShipId });
         return ok(identity);
       }),
     );

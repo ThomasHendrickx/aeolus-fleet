@@ -1,13 +1,15 @@
-import type { MessageId } from '@aeolus-fleet/common';
+import type { MessageId, ShipId } from '@aeolus-fleet/common';
 
 import { refuse, type DomainError } from '../shared/errors.js';
 import { ok, type Result } from '../shared/result.js';
 
-interface StoredConfirmationSend {
+export interface StoredConfirmationSend {
   state: 'stored';
   messageId: MessageId;
   questionId: string;
   requestHash: string;
+  recipientShipId?: ShipId | undefined;
+  withdrawalMessageId?: MessageId | undefined;
 }
 
 export type ConfirmationSendKey = StoredConfirmationSend | { state: 'sealed' };

@@ -1,3 +1,5 @@
+import { createWithdrawOutsideConfirmation, type WithdrawOutsideConfirmationTx } from '../../src/domain/messaging/withdraw-outside-confirmation.js';
+import type { SenderKey } from '../../src/domain/messaging/ports.js';
 import type { UnitOfWork } from '../../src/domain/shared/unit-of-work.js';
 import type { ConfirmationSendKey } from '../../src/domain/messaging/confirmation-send-key.js';
 import { createResolveConfirmationSend } from '../../src/domain/messaging/resolve-confirmation-send.js';
@@ -448,24 +450,39 @@ export function messagingUseCases(core: InMemoryCore) {
   const dismissDelivery = createDismissDelivery({ ...deps, readReach: readReachOf(core) });
   const resendDelivery = createResendDelivery({ ...deps, hasher: core.hasher, readReach: readReachOf(core), sealing });
   const outsideCalls: OutsideCall[] = [];
-  const keys = new Map<string, ConfirmationSendKey>();
+  const keys = new Map<string, { key: SenderKey; value: ConfirmationSendKey }>();
   const lookupOutsideCall: RegisterOutsideCallTx['outsideCalls']['findForUpdate'] = (fleetId, { proxyShipId, callId }) =>
     Promise.resolve(outsideCalls.find((call) => call.fleetId === fleetId && call.proxyShipId === proxyShipId && call.callId === callId));
-  const confirmationTx: UnitOfWork<SendOutsideConfirmationTx> = {
+  const confirmationTx: UnitOfWork<SendOutsideConfirmationTx & WithdrawOutsideConfirmationTx> = {
     run: (work) => core.uow.run((tx) => work({
       ...tx,
       outsideCalls: { findForUpdate: lookupOutsideCall },
       confirmationSendKeys: {
         findForUpdate: async (key) => {
           await tx.messages.lockIdempotencyKey(key);
-          return keys.get(JSON.stringify(key));
+          return keys.get(JSON.stringify(key))?.value;
         },
         seal: (key) => {
-          keys.set(JSON.stringify(key), { state: 'sealed' });
+          keys.set(JSON.stringify(key), { key, value: { state: 'sealed' } });
+          return Promise.resolve();
+        },
+        findQuestionForUpdate: (fleetId, identity) => {
+          const entry = [...keys.values()].find(({ key, value }) =>
+            key.fleetId === fleetId && key.senderShipId === identity.senderShipId
+            && value.state === 'stored' && value.messageId === identity.messageId && value.questionId === identity.questionId);
+          return Promise.resolve(entry?.value.state === 'stored' ? entry.value : undefined);
+        },
+        recordWithdrawal: (fleetId, closure) => {
+          const entry = [...keys.values()].find(({ key, value }) =>
+            key.fleetId === fleetId && key.senderShipId === closure.senderShipId
+            && value.state === 'stored' && value.messageId === closure.messageId && value.questionId === closure.questionId);
+          if (entry?.value.state === 'stored') {
+            entry.value = { ...entry.value, withdrawalMessageId: closure.withdrawalMessageId };
+          }
           return Promise.resolve();
         },
         store: (key, stored) => {
-          keys.set(JSON.stringify(key), stored);
+          keys.set(JSON.stringify(key), { key, value: stored });
           return Promise.resolve();
         },
       },
@@ -476,6 +493,7 @@ export function messagingUseCases(core: InMemoryCore) {
     putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers }),
     fetchMedia: createFetchMedia({ uow: core.uow, readReach: readReachOf(core), store: core.mediaStore.store, transfers, sealing, sealer: core.mediaSealer }),
     sendOutsideConfirmation: createSendOutsideConfirmation({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
+    withdrawOutsideConfirmation: createWithdrawOutsideConfirmation({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
     resolveOutsideConfirmation: createResolveConfirmationSend({ ...deps, uow: confirmationTx }),
     registerOutsideCall: createRegisterOutsideCall({
       clock: core.clock,

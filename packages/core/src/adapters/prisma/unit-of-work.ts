@@ -1,3 +1,4 @@
+import type { WithdrawOutsideConfirmationTx } from '../../domain/messaging/withdraw-outside-confirmation.js';
 import type { SendOutsideConfirmationTx } from '../../domain/messaging/send-outside-confirmation.js';
 import { createPrismaConfirmationSendKeys } from './confirmation-send-keys.js';
 import type { OutsideCallRepository } from '../../domain/messaging/register-outside-call.js';
@@ -113,7 +114,7 @@ export interface PrismaTx {
   deliveries: DeliveryRepository;
   meetings: MeetingRepository;
   outsideCalls: OutsideCallRepository;
-  confirmationSendKeys: SendOutsideConfirmationTx['confirmationSendKeys'];
+  confirmationSendKeys: SendOutsideConfirmationTx['confirmationSendKeys'] & WithdrawOutsideConfirmationTx['confirmationSendKeys'];
   mediaFiles: MediaFileRepository;
   mediaUsage: MediaUsageRepository;
   sealings: FleetSealingRepository;

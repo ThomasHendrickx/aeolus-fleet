@@ -35,6 +35,7 @@ const SHIP_TOOLS = [
   'registerOutsideCall',
   'sendOutsideConfirmation',
   'resolveOutsideConfirmation',
+  'withdrawOutsideConfirmation',
   'ask',
   'step',
   'withdraw',

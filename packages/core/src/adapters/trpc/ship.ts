@@ -7,6 +7,8 @@ import {
   sendOutsideConfirmationOutputSchema,
   resolveOutsideConfirmationInputSchema,
   resolveOutsideConfirmationOutputSchema,
+  withdrawOutsideConfirmationInputSchema,
+  withdrawOutsideConfirmationOutputSchema,
   askInputSchema,
   putMediaInputSchema,
   putMediaOutputSchema,
@@ -268,6 +270,12 @@ export const shipRouter = router({
     .input(resolveOutsideConfirmationInputSchema)
     .output(resolveOutsideConfirmationOutputSchema)
     .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.resolveOutsideConfirmation(ctx.crew, input))),
+
+  withdrawOutsideConfirmation: scopedCrewProcedure('messages:send')
+    .meta({ description: 'Closes a confirmation you sent and returns its durable withdrawal receipt. Retry with the same question and message IDs.' })
+    .input(withdrawOutsideConfirmationInputSchema)
+    .output(withdrawOutsideConfirmationOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.withdrawOutsideConfirmation(ctx.crew, input))),
 
   /**
    * Asks one ship a question (docs/design/ask-and-step): the question's
