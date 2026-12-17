@@ -1,5 +1,5 @@
 import { checkFormattedMessage } from './formatted-message.js';
-import { isPingContentType, type DeliveryId, type IdGenerator, type MessageId } from '@aeolus-fleet/common';
+import { isAnswerContentType, isPingContentType, type DeliveryId, type IdGenerator, type MessageId } from '@aeolus-fleet/common';
 
 import { checkReach, readsMessage, resolveSelector, type CheckReachTx, type ReadReachOf, type NotReachable, type ResolveSelectorTx, type UnresolvableSelector } from '../registry/public.js';
 import { actorOf, isShipCaller, type Caller } from '../shared/caller.js';
@@ -8,6 +8,7 @@ import { refuse, type DomainError } from '../shared/errors.js';
 import { recordEvent, type EventLog } from '../shared/events.js';
 import type { Notifier } from '../shared/notifier.js';
 import { err, ok, type Result } from '../shared/result.js';
+import type { ConfirmationAnswers } from './confirmation-answer-send.js';
 import { isAnswerToSender } from './answer.js';
 import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { withinDailyMessageLimit, type DailyMessageLimitTx } from './daily-message-limit.js';
@@ -21,6 +22,7 @@ import { sendRequestText } from './send-request.js';
 export interface ResendDeliveryTx extends Omit<ResolveSelectorTx, 'ships'>, Omit<CheckReachTx, 'ships'>, DailyMessageLimitTx {
   ships: ResolveSelectorTx['ships'] & CheckReachTx['ships'];
   messages: MessageRepository;
+  confirmationSendKeys: Pick<ConfirmationAnswers, 'hasAcceptedAnswer'>;
   deliveries: DeliveryRepository;
   sealings: Pick<FleetSealingRepository, 'currentDataKeyId'>;
   mediaFiles: Pick<MediaFileRepository, 'namedBy' | 'holdNameable' | 'name'>;
@@ -29,7 +31,7 @@ export interface ResendDeliveryTx extends Omit<ResolveSelectorTx, 'ships'>, Omit
 }
 
 export type ResendDeliveryRefusal =
-  | DomainError<'INVALID_FORMATTED_MESSAGE' | 'DELIVERY_NOT_FOUND' | 'PING_NOT_RESENT' | 'KEY_UNAVAILABLE' | 'MEDIA_NOT_FOUND'>
+  | DomainError<'INVALID_FORMATTED_MESSAGE' | 'DELIVERY_NOT_FOUND' | 'PING_NOT_RESENT' | 'RESERVED_CONTENT_TYPE' | 'KEY_UNAVAILABLE' | 'MEDIA_NOT_FOUND'>
   | DismissRefusal
   | DomainError<'MESSAGE_LIMIT_REACHED'>
   | RepeatRefusal
@@ -98,6 +100,9 @@ export function createResendDelivery(deps: {
       }
       if (isPingContentType(original.contentType)) {
         return refuse('PING_NOT_RESENT', 'A ping is not resent: dismiss it, and ping the ship again');
+      }
+      if (isAnswerContentType(original.contentType) && await tx.confirmationSendKeys.hasAcceptedAnswer(fleetId, original.id)) {
+        return refuse('RESERVED_CONTENT_TYPE', 'An accepted outside confirmation answer cannot be sent again');
       }
       const plain = unsealed(held, { row: { fleetId, rowId: original.id }, payload: original.payload });
       if (!plain.isOk) {

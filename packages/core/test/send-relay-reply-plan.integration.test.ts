@@ -58,6 +58,14 @@ it('refuses a relay reply before the indexed ordinary send key lookup', async ()
   expect(relay).toMatchObject({ isOk: false, error: { kind: 'MESSAGE_NOT_FOUND' } });
   expect(statements.some(lookup)).toBe(false);
 
+  const ordinaryNote = await send({
+    ...plain, idempotencyKey: 'ordinary note-only answer', inReplyTo: original.messageId,
+    contentType: 'application/vnd.aeolus.answer+json',
+    payload: '{"questionId":"c5276ef6-23ad-472e-9fd5-d43ccda40e18","note":"More context"}',
+  });
+  expect(ordinaryNote.isOk).toBe(true);
+  statements.length = 0;
+
   const forgedConfirmation = await send({ ...plain, contentType: OUTSIDE_CONFIRMATION_CONTENT_TYPE });
   expect(forgedConfirmation).toMatchObject({ isOk: false, error: { kind: 'RESERVED_CONTENT_TYPE' } });
   const forgedWithdrawal = await send({ ...plain, contentType: OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE });

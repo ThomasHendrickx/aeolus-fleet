@@ -1,9 +1,10 @@
-import { idSchema, type FleetId } from '@aeolus-fleet/common';
+import { idSchema, type FleetId, type MessageId } from '@aeolus-fleet/common';
 import { z } from 'zod';
 
 import type { MessageRepository, SenderKey } from '../../domain/messaging/ports.js';
 import type { SendOutsideConfirmationTx } from '../../domain/messaging/send-outside-confirmation.js';
-import type { ConfirmationIdentity, WithdrawOutsideConfirmationTx } from '../../domain/messaging/withdraw-outside-confirmation.js';
+import type { ConfirmationIdentity } from '../../domain/messaging/confirmation-answer-send.js';
+import type { WithdrawOutsideConfirmationTx } from '../../domain/messaging/withdraw-outside-confirmation.js';
 import type { Db } from './client.js';
 import { Prisma } from './generated/client.js';
 
@@ -11,15 +12,23 @@ const keyRowSchema = z.array(z.union([
   z.object({ messageId: z.null(), questionId: z.null(), requestHash: z.null() }),
   z.object({
     messageId: idSchema('message'), questionId: z.uuid(), requestHash: z.string(),
-    isWithdrawn: z.boolean(), recipientShipId: idSchema('ship').nullable(), withdrawalMessageId: idSchema('message').nullable(),
-  }).transform(({ recipientShipId, withdrawalMessageId, ...row }) =>
-    ({ ...row, recipientShipId: recipientShipId ?? undefined, withdrawalMessageId: withdrawalMessageId ?? undefined })),
+    answerMessageId: idSchema('message').nullable(), answerOption: z.bigint().transform(Number).pipe(z.int().positive()).nullable(),
+    answerHadNote: z.boolean().nullable(), isWithdrawn: z.boolean(), recipientShipId: idSchema('ship').nullable(), withdrawalMessageId: idSchema('message').nullable(),
+  }).transform(({ answerMessageId, answerOption, answerHadNote, recipientShipId, withdrawalMessageId, ...row }) => ({
+    ...row,
+    acceptedAnswer: answerMessageId !== null && answerOption !== null && answerHadNote !== null
+      ? { messageId: answerMessageId, option: answerOption, hasNote: answerHadNote }
+      : undefined,
+    recipientShipId: recipientShipId ?? undefined,
+    withdrawalMessageId: withdrawalMessageId ?? undefined,
+  })),
 ]));
 
 export function confirmationSendKeyStatement(key: SenderKey): Prisma.Sql {
   return Prisma.sql`
     SELECT message_id AS "messageId", question_id AS "questionId", request_hash AS "requestHash",
-           recipient_ship_id AS "recipientShipId", is_withdrawn AS "isWithdrawn", withdrawal_message_id AS "withdrawalMessageId"
+           recipient_ship_id AS "recipientShipId", is_withdrawn AS "isWithdrawn", answer_message_id AS "answerMessageId",
+           answer_option AS "answerOption", answer_had_note AS "answerHadNote", withdrawal_message_id AS "withdrawalMessageId"
     FROM confirmation_send_keys
     WHERE fleet_id = ${key.fleetId} AND sender_ship_id = ${key.senderShipId} AND idempotency_key = ${key.idempotencyKey}
   `;
@@ -28,11 +37,28 @@ export function confirmationSendKeyStatement(key: SenderKey): Prisma.Sql {
 export function confirmationQuestionStatement(fleetId: FleetId, identity: ConfirmationIdentity): Prisma.Sql {
   return Prisma.sql`
     SELECT message_id AS "messageId", question_id AS "questionId", request_hash AS "requestHash",
-           recipient_ship_id AS "recipientShipId", is_withdrawn AS "isWithdrawn", withdrawal_message_id AS "withdrawalMessageId"
+           recipient_ship_id AS "recipientShipId", is_withdrawn AS "isWithdrawn", answer_message_id AS "answerMessageId",
+           answer_option AS "answerOption", answer_had_note AS "answerHadNote", withdrawal_message_id AS "withdrawalMessageId"
     FROM confirmation_send_keys
     WHERE fleet_id = ${fleetId} AND sender_ship_id = ${identity.senderShipId}
       AND message_id = ${identity.messageId} AND question_id = ${identity.questionId}::uuid
     FOR UPDATE
+  `;
+}
+
+export function confirmationQuestionExistsStatement(fleetId: FleetId, questionId: string): Prisma.Sql {
+  return Prisma.sql`
+    SELECT EXISTS (
+      SELECT 1 FROM confirmation_send_keys WHERE fleet_id = ${fleetId} AND question_id = ${questionId}::uuid
+    ) AS "exists"
+  `;
+}
+
+export function acceptedConfirmationAnswerStatement(fleetId: FleetId, answerMessageId: MessageId): Prisma.Sql {
+  return Prisma.sql`
+    SELECT EXISTS (
+      SELECT 1 FROM confirmation_send_keys WHERE fleet_id = ${fleetId} AND answer_message_id = ${answerMessageId}
+    ) AS "exists"
   `;
 }
 
@@ -60,6 +86,25 @@ export function createPrismaConfirmationSendKeys(
     async findQuestionForUpdate(fleetId, identity) {
       const [row] = keyRowSchema.parse(await db.$queryRaw(confirmationQuestionStatement(fleetId, identity)));
       return row?.messageId ? { state: 'stored', ...row } : undefined;
+    },
+
+    async hasAcceptedAnswer(fleetId, messageId) {
+      const [row] = z.array(z.object({ exists: z.boolean() })).parse(await db.$queryRaw(acceptedConfirmationAnswerStatement(fleetId, messageId)));
+      return row?.exists === true;
+    },
+
+    async hasQuestion(fleetId, questionId) {
+      const [row] = z.array(z.object({ exists: z.boolean() })).parse(await db.$queryRaw(confirmationQuestionExistsStatement(fleetId, questionId)));
+      return row?.exists === true;
+    },
+
+    async recordAnswer(fleetId, answer) {
+      await db.$executeRaw`
+        UPDATE confirmation_send_keys SET answer_message_id = ${answer.acceptedAnswer.messageId},
+          answer_option = ${BigInt(answer.acceptedAnswer.option)}, answer_had_note = ${answer.acceptedAnswer.hasNote}
+        WHERE fleet_id = ${fleetId} AND sender_ship_id = ${answer.senderShipId}
+          AND message_id = ${answer.messageId} AND question_id = ${answer.questionId}::uuid
+      `;
     },
 
     async recordWithdrawal(fleetId, closure) {

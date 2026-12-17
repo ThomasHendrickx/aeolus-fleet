@@ -3,12 +3,19 @@ import type { MessageId, ShipId } from '@aeolus-fleet/common';
 import { refuse, type DomainError } from '../shared/errors.js';
 import { ok, type Result } from '../shared/result.js';
 
+export interface AcceptedConfirmationAnswer {
+  messageId: MessageId;
+  option: number;
+  hasNote: boolean;
+}
+
 export interface StoredConfirmationSend {
   state: 'stored';
   messageId: MessageId;
   questionId: string;
   requestHash: string;
   recipientShipId?: ShipId | undefined;
+  acceptedAnswer?: AcceptedConfirmationAnswer | undefined;
   isWithdrawn?: boolean;
   withdrawalMessageId?: MessageId | undefined;
 }

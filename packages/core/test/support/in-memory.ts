@@ -1,3 +1,4 @@
+import type { ConfirmationAnswers } from '../../src/domain/messaging/confirmation-answer-send.js';
 import { meetingListCursor, type ListedMeeting } from '../../src/domain/messaging/meeting-list.js';
 import type { CommissionApproval, CommissionApprovalRepository } from '../../src/domain/registry/commission-approval.js';
 import { createIdGenerator, readMeetingsCursor, isConventionContentType, idSchema, LEASE_END_REASONS, PING_CONTENT_TYPE, type DeliveryId, type FeatureFlag, type FleetId, type IdGenerator, type LabelValueId, type LeaseWaker, type MediaId, type MediaMetadata, type MessageId, type ShipId } from '@aeolus-fleet/common';
@@ -273,6 +274,7 @@ export function numberedEvents(state: Pick<InMemoryState, 'events' | 'prunedEven
 }
 
 export interface InMemoryTx {
+  confirmationSendKeys: ConfirmationAnswers;
   fleets: FleetRepository;
   ships: ShipRepository;
   leases: LeaseRepository;
@@ -565,6 +567,12 @@ export function createInMemoryCore(startAt = '2026-09-29T12:00:00.000Z'): InMemo
     return Promise.resolve('empty');
   };
   const tx: InMemoryTx = {
+    confirmationSendKeys: {
+      hasAcceptedAnswer: () => Promise.resolve(false),
+      hasQuestion: () => Promise.resolve(false),
+      findQuestionForUpdate: () => Promise.resolve(undefined),
+      recordAnswer: () => Promise.resolve(),
+    },
     mediaFiles: {
       create: (file) => {
         state.mediaFiles.push(structuredClone(file));

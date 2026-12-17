@@ -21,7 +21,7 @@ export interface ResolveConfirmationSendTx {
 
 type ConfirmationSendResolution =
   | { state: 'sealed' }
-  | { state: 'stored'; messageId: MessageId; questionId: string; questionState: 'open' | 'withdrawn' };
+  | { state: 'stored'; messageId: MessageId; questionId: string; questionState: 'open' | 'withdrawn' | 'answered' };
 
 export type ResolveConfirmationSend = (
   caller: ShipCaller,
@@ -45,7 +45,7 @@ export function createResolveConfirmationSend(deps: {
       const existing = await confirmationSendKeys.findForUpdate(key);
       const resolution = resolveConfirmationSend(existing);
       if (resolution.state === 'stored') {
-        return ok({ state: 'stored', messageId: resolution.messageId, questionId: resolution.questionId, questionState: resolution.isWithdrawn === true ? 'withdrawn' : 'open' });
+        return ok({ state: 'stored', messageId: resolution.messageId, questionId: resolution.questionId, questionState: resolution.acceptedAnswer ? 'answered' : resolution.isWithdrawn === true ? 'withdrawn' : 'open' });
       }
       if (!existing) {
         await confirmationSendKeys.seal(key);

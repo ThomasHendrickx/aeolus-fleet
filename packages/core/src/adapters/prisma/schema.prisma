@@ -1888,11 +1888,16 @@ model ConfirmationSendKey {
   questionId     String? @map("question_id") @db.Uuid
   requestHash    String? @map("request_hash")
   recipientShipId String? @map("recipient_ship_id")
+  answerMessageId String? @map("answer_message_id")
+  answerOption BigInt? @map("answer_option")
+  answerHadNote Boolean? @map("answer_had_note")
   isWithdrawn Boolean @default(false) @map("is_withdrawn")
   withdrawalMessageId String? @map("withdrawal_message_id")
   fleet          Fleet   @relation(fields: [fleetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@id([fleetId, senderShipId, idempotencyKey])
   @@unique([fleetId, senderShipId, messageId], map: "confirmation_send_keys_sender_message_key")
+  @@index([fleetId, questionId], map: "confirmation_send_keys_question_idx", where: raw("(question_id IS NOT NULL)"))
+  @@index([fleetId, answerMessageId], map: "confirmation_send_keys_answer_message_idx", where: raw("(answer_message_id IS NOT NULL)"))
   @@map("confirmation_send_keys")
 }
