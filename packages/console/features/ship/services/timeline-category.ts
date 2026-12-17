@@ -25,6 +25,7 @@ export type TimelineCategory = (typeof TIMELINE_CATEGORIES)[number]['key'];
 export function timelineCategoryOf(type: EventType): TimelineCategory {
   switch (type) {
     case 'MessageAccepted':
+    case 'OutsideCallRegistered':
     case 'MeetingOpened':
     case 'CallOpened':
     case 'CallAnswered':

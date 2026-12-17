@@ -32,6 +32,7 @@ const SHIP_TOOLS = [
   'whoami',
   'isDirectChild',
   'send',
+  'registerOutsideCall',
   'ask',
   'step',
   'withdraw',

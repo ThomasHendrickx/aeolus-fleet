@@ -1,10 +1,12 @@
 import type { FleetScope, ShipId } from '@aeolus-fleet/common';
-import { createIdGenerator, meetingsOutputSchema, fleetLimitsOutputSchema, reportLogOutputSchema, requestMicOutputSchema, shipStatusSchema } from '@aeolus-fleet/common';
+import { createIdGenerator, idSchema, meetingsOutputSchema, fleetLimitsOutputSchema, reportLogOutputSchema, requestMicOutputSchema, shipStatusSchema } from '@aeolus-fleet/common';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { createPrismaClient, type PrismaClient } from '../src/adapters/prisma/client.js';
+import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
+import { createRegisterOutsideCall } from '../src/domain/messaging/register-outside-call.js';
 import { SHIP_CALLS } from '../src/adapters/trpc/ship-contract.js';
 import { createApp } from '../src/app.js';
 import type { ShipCaller } from '../src/domain/shared/caller.js';
@@ -132,6 +134,113 @@ describe('the ship calls at /api/v1', () => {
     await expect(database.lease.findMany({ where: { shipId, endedAt: null }, select: { harness: true } })).resolves.toEqual([{ harness: null }]);
   });
 
+  it('registers an original delivery once across concurrent requests from its recipient', async () => {
+    const sender = await commissioned();
+    const recipient = await commissioned();
+    const senderToken = await register(sender);
+    const recipientToken = await register(recipient);
+    await ok(request('send', { crewToken: senderToken, body: {
+      selector: { kind: 'ship', name: recipient.name }, payload: 'Invoke the outside call', model: 'claude-code', idempotencyKey: freshKey(),
+    } }), z.object({ messageId: z.string() }));
+    const received = await ok(request('pushReceive', { crewToken: recipientToken }), deliveriesSchema);
+    const delivery = received.deliveries[0];
+    const originalDeliveryId = idSchema('delivery').parse(delivery?.deliveryId);
+    const callId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e18';
+    const body = { callId, deliveryId: originalDeliveryId, callingShipId: sender.shipId };
+
+    const wrongRecipient = await request('registerOutsideCall', { crewToken: senderToken, body });
+    const wrongSender = await request('registerOutsideCall', {
+      crewToken: recipientToken, body: { ...body, callingShipId: recipient.shipId },
+    });
+    const results = await Promise.all([
+      request('registerOutsideCall', { crewToken: recipientToken, body }),
+      request('registerOutsideCall', { crewToken: recipientToken, body }),
+    ]);
+
+    expect(wrongRecipient.status).toBe(404);
+    expect(wrongSender.status).toBe(404);
+    expect(results).toEqual([{ status: 200, body: { callId } }, { status: 200, body: { callId } }]);
+    expect(await database.outsideCall.count({ where: { fleetId: argo.fleetId, callId } })).toBe(1);
+    expect(await database.event.count({ where: { fleetId: argo.fleetId, type: 'OutsideCallRegistered', deliveryId: originalDeliveryId } })).toBe(1);
+
+    const restartedDatabase = createPrismaClient(databaseUrl);
+    try {
+      const persisted = await restartedDatabase.outsideCall.findUnique({
+        where: { fleetId_proxyShipId_callId: { fleetId: argo.fleetId, proxyShipId: recipient.shipId, callId } },
+      });
+      expect(persisted).toMatchObject(body);
+    } finally {
+      await restartedDatabase.$disconnect();
+    }
+
+    const rolledBackCallId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e19';
+    const uow = createPrismaUnitOfWork(database);
+    const interruptedRegistration = createRegisterOutsideCall({
+      ids: newId,
+      clock: { now: () => new Date() },
+      uow: {
+        run: (work) => uow.run(async (tx) => {
+          await work(tx);
+          throw new Error('registration interrupted before commit');
+        }),
+      },
+    });
+    await expect(interruptedRegistration({
+      fleetId: argo.fleetId, shipId: recipient.shipId, kind: 'app', scopes: [], leaseId: newId('lease'),
+    }, { ...body, callId: rolledBackCallId })).rejects.toThrow('registration interrupted before commit');
+    expect(await database.outsideCall.count({ where: { fleetId: argo.fleetId, callId: rolledBackCallId } })).toBe(0);
+    expect(await database.event.count({ where: { fleetId: argo.fleetId, type: 'OutsideCallRegistered', deliveryId: originalDeliveryId } })).toBe(1);
+
+    await ok(request('turn', { crewToken: recipientToken, body: { turn: 'busy', at: new Date().toISOString() } }), z.strictObject({}));
+    await ok(request('handed', { crewToken: recipientToken, body: { deliveryId: originalDeliveryId, handOverNumber: 1 } }), z.object({ state: z.string() }));
+    await ok(request('ack', { crewToken: recipientToken, body: { deliveryId: originalDeliveryId } }), z.strictObject({}));
+    await ok(request('handled', { crewToken: recipientToken, body: { deliveryId: originalDeliveryId } }), z.strictObject({}));
+
+    const handledOrigin = await request('registerOutsideCall', {
+      crewToken: recipientToken, body: { ...body, callId: rolledBackCallId },
+    });
+
+    expect(handledOrigin).toMatchObject({ status: 404, body: { code: 'DELIVERY_NOT_FOUND' } });
+    expect(await database.outsideCall.count({ where: { fleetId: argo.fleetId, callId: rolledBackCallId } })).toBe(0);
+  });
+
+  it('refuses registration through REST for a real delivery in another fleet', async () => {
+    const recipient = await commissioned();
+    const crewToken = await register(recipient);
+    const fleetId = newId('fleet');
+    const callingShipId = newId('ship');
+    const proxyShipId = newId('ship');
+    const messageId = newId('message');
+    const deliveryId = newId('delivery');
+    const createdAt = new Date();
+    await database.fleet.create({ data: { id: fleetId, name: 'foreign registration fleet', createdAt } });
+    try {
+      await database.ship.createMany({ data: [
+        { id: callingShipId, fleetId, name: 'foreign-sender', type: 'reviewer', kind: 'agent', scopes: ['messages:send'], createdAt },
+        { id: proxyShipId, fleetId, name: 'foreign-proxy', type: 'reviewer', kind: 'app', scopes: ['messages:receive'], createdAt },
+      ] });
+      await database.message.create({ data: {
+        id: messageId, fleetId, senderShipId: callingShipId, selectorKind: 'ship', selectorShipId: proxyShipId,
+        payload: 'Invoke the foreign outside call', contentType: 'text/plain', idempotencyKey: freshKey(),
+        requestHash: 'foreign registration request', createdAt,
+      } });
+      await database.delivery.create({ data: {
+        id: deliveryId, fleetId, senderShipId: callingShipId, messageId, recipientShipId: proxyShipId, createdAt,
+      } });
+      const callId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e20';
+
+      const response = await request('registerOutsideCall', { crewToken, body: { callId, deliveryId, callingShipId } });
+
+      expect(response).toMatchObject({ status: 404, body: { code: 'DELIVERY_NOT_FOUND' } });
+      expect(await database.outsideCall.findMany({ where: { fleetId: argo.fleetId, callId } })).toEqual([]);
+    } finally {
+      await database.delivery.deleteMany({ where: { fleetId } });
+      await database.message.deleteMany({ where: { fleetId } });
+      await database.ship.deleteMany({ where: { fleetId } });
+      await database.fleet.delete({ where: { id: fleetId } });
+    }
+  });
+
   it('serve an OpenAPI spec that lists every ship procedure, then the fleet actions, then the put of a media file, then the wake stream and the fleet events stream', async () => {
     const response = await fetch(`${address}/api/v1/openapi.json`);
 
@@ -146,6 +255,7 @@ describe('the ship calls at /api/v1', () => {
       '/ship/whoami',
       '/ship/isDirectChild',
       '/ship/send',
+      '/ship/registerOutsideCall',
       '/ship/ask',
       '/ship/step',
       '/ship/withdraw',

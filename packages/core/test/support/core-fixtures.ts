@@ -1,3 +1,4 @@
+import { createRegisterOutsideCall, type OutsideCall } from '../../src/domain/messaging/register-outside-call.js';
 import { createFetchMedia } from '../../src/domain/messaging/fetch-media.js';
 import { createAcknowledgeMeetingUpTo } from '../../src/domain/messaging/acknowledge-meeting-up-to.js';
 import { createCloseCall } from '../../src/domain/messaging/close-call.js';
@@ -442,10 +443,30 @@ export function messagingUseCases(core: InMemoryCore) {
   const transfers = mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE);
   const dismissDelivery = createDismissDelivery({ ...deps, readReach: readReachOf(core) });
   const resendDelivery = createResendDelivery({ ...deps, hasher: core.hasher, readReach: readReachOf(core), sealing });
+  const outsideCalls: OutsideCall[] = [];
   return {
     sendMessage: createSendMessage({ ...deps, hasher: core.hasher, sealing }),
     putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers }),
     fetchMedia: createFetchMedia({ uow: core.uow, readReach: readReachOf(core), store: core.mediaStore.store, transfers, sealing, sealer: core.mediaSealer }),
+    registerOutsideCall: createRegisterOutsideCall({
+      clock: core.clock,
+      ids: core.ids,
+      uow: {
+        run: (work) => core.uow.run((tx) => work({
+          events: tx.events,
+          outsideCalls: {
+            findForUpdate: (fleetId, { proxyShipId, callId }) => Promise.resolve(outsideCalls.find((call) =>
+              call.fleetId === fleetId && call.proxyShipId === proxyShipId && call.callId === callId)),
+            findOriginForUpdate: async (fleetId, deliveryId) => {
+              const delivery = await tx.deliveries.findForUpdate(fleetId, deliveryId);
+              const message = delivery && await tx.messages.find(fleetId, delivery.messageId);
+              return delivery && message ? { delivery, message } : undefined;
+            },
+            create: (call) => { outsideCalls.push(call); return Promise.resolve(); },
+          },
+        })),
+      },
+    }),
     sendFormattedMessage: createSendFormattedMessage({ ...deps, hasher: core.hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ ...deps, vault: core.keyVault.vault, sealer: sealing.sealer, recoveryKeys: core.recoveryKeys, sealings: core.sealings, featureFlags: core.featureFlagReads }),
     changeCompanyKey: createChangeCompanyKey({ ...deps, vault: core.keyVault.vault, sealer: sealing.sealer, sealings: core.sealings, featureFlags: core.featureFlagReads }),

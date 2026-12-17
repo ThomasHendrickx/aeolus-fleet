@@ -1,4 +1,4 @@
-import { isPingContentType, PING_CONTENT_TYPE, SCHEDULE_IDEMPOTENCY_KEY_PREFIX, type IdGenerator, type MediaId, type MessageId, type ShipId } from '@aeolus-fleet/common';
+import { isConfirmationRelayReplyContentType, isPingContentType, PING_CONTENT_TYPE, SCHEDULE_IDEMPOTENCY_KEY_PREFIX, type IdGenerator, type MediaId, type MessageId, type ShipId } from '@aeolus-fleet/common';
 
 import {
   checkReach,
@@ -238,6 +238,14 @@ export async function sendWithin(
   const { tx, clock, ids } = deps;
   const { fleetId, shipId: senderShipId } = send.caller;
   const { selector, inReplyTo } = send.request;
+  if (isConfirmationRelayReplyContentType(send.request.contentType)) {
+    const format = checkFormattedMessage(send.request);
+    if (!format.isOk) {
+      return format;
+    }
+    // This slice registers outside calls without creating confirmation questions.
+    return refuse('MESSAGE_NOT_FOUND', 'No open outside-call confirmation matches this reply');
+  }
   const senderKey = { fleetId, senderShipId, idempotencyKey: send.request.idempotencyKey };
   await tx.messages.lockIdempotencyKey(senderKey);
   const original = await tx.messages.findByIdempotencyKey(senderKey);

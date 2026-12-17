@@ -58,6 +58,27 @@ async function sent(caller: ShipCaller, input: Parameters<SendMessage>[1]): Prom
   return unwrap(await sendMessage(caller, input)).messageId;
 }
 
+describe('sending an outside confirmation relay reply', () => {
+  it.each([
+    { payload: '{}', kind: 'INVALID_FORMATTED_MESSAGE' },
+    { payload: '{"questionId":"c5276ef6-23ad-472e-9fd5-d43ccda40e18"}', kind: 'MESSAGE_NOT_FOUND' },
+  ])('refuses $kind before storing a relay reply to an ordinary message', async ({ payload, kind }) => {
+    const original = await sent(argo, aReview());
+
+    const reply = await sendMessage(scout, aReview({
+      selector: { kind: 'ship', shipId: argoId },
+      contentType: 'application/vnd.aeolus.confirmation-relay-reply+json; charset=utf-8',
+      inReplyTo: original,
+      model: SCOUT_MODEL,
+      payload,
+    }));
+
+    expect(refusalOf(reply).kind).toBe(kind);
+    expect(core.state.messages.map((message) => message.id)).toEqual([original]);
+    expect(core.state.deliveries.map((delivery) => delivery.messageId)).toEqual([original]);
+  });
+});
+
 describe('sending a message to a ship', () => {
   it('stores the message from the calling ship with one pending delivery to the ship, and returns its id', async () => {
     const input = aReview();
