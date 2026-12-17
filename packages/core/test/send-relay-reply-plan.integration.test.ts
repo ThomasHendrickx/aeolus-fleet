@@ -57,6 +57,12 @@ it('refuses a relay reply before the indexed ordinary send key lookup', async ()
 
   expect(relay).toMatchObject({ isOk: false, error: { kind: 'MESSAGE_NOT_FOUND' } });
   expect(statements.some(lookup)).toBe(false);
+  const relayTargetLookup = statements.find(({ query }) =>
+    /FROM "public"\."messages".*WHERE .*"fleet_id".*"id"/s.test(query));
+  if (relayTargetLookup === undefined) {
+    throw new Error('Relay reply did not look up its target');
+  }
+  await assertIndexedPlan(prisma, relayTargetLookup);
 
   statements.length = 0;
   const ordinaryNote = await send({

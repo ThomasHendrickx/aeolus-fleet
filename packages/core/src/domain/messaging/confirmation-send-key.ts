@@ -15,6 +15,9 @@ export interface StoredConfirmationSend {
   questionId: string;
   requestHash: string;
   recipientShipId?: ShipId | undefined;
+  callId?: string | undefined;
+  deadline?: Date | undefined;
+  nextQuestion?: { messageId: MessageId; questionId: string } | undefined;
   acceptedAnswer?: AcceptedConfirmationAnswer | undefined;
   isWithdrawn?: boolean;
   withdrawalMessageId?: MessageId | undefined;

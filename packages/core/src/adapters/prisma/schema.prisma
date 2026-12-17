@@ -1902,6 +1902,10 @@ model ConfirmationSendKey {
   questionId     String? @map("question_id") @db.Uuid
   requestHash    String? @map("request_hash")
   recipientShipId String? @map("recipient_ship_id")
+  callId         String? @map("call_id") @db.Uuid
+  deadline       DateTime? @db.Timestamptz(3)
+  nextMessageId  String? @map("next_message_id")
+  nextQuestionId String? @map("next_question_id") @db.Uuid
   answerMessageId String? @map("answer_message_id")
   answerOption BigInt? @map("answer_option")
   answerHadNote Boolean? @map("answer_had_note")

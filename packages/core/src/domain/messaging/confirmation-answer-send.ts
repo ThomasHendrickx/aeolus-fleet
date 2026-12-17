@@ -45,6 +45,14 @@ export function answerQuestionId(payload: string): string | undefined {
   return parsed.success ? parsed.data.questionId.toLowerCase() : undefined;
 }
 
+export function readConfirmationQuestion(held: HeldDataKeys, message: Message) {
+  const { fleetId, id, payload } = message;
+  const plaintext = unsealed(held, { row: { fleetId, rowId: id }, payload });
+  if (!plaintext.isOk) return plaintext;
+  const parsed = outsideConfirmationQuestionSchema.safeParse(parsedJson(plaintext.value));
+  return parsed.success ? ok(parsed.data) : refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this reply');
+}
+
 /** Checks and locks the confirmation before the send stores anything. */
 export async function lockConfirmationAnswer(
   deps: { tx: ConfirmationAnswerTx; held: HeldDataKeys; now: () => Date },
@@ -52,12 +60,9 @@ export async function lockConfirmationAnswer(
 ): Promise<Result<ConfirmationIdentity & Omit<AcceptedConfirmationAnswer, 'messageId'>, ConfirmationAnswerRefusal | DataKeysNeeded>> {
   const { caller, original } = reply;
   const { fleetId } = caller;
-  const plaintext = unsealed(deps.held, { row: { fleetId, rowId: original.id }, payload: original.payload });
-  if (!plaintext.isOk) return plaintext;
-  const parsed = outsideConfirmationQuestionSchema.safeParse(parsedJson(plaintext.value));
-  if (!parsed.success) return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this reply');
-
-  const question = parsed.data;
+  const parsed = readConfirmationQuestion(deps.held, original);
+  if (!parsed.isOk) return parsed;
+  const question = parsed.value;
   const callId = question.callId.toLowerCase();
   const proxyShipId = original.senderShipId;
   const { outsideCalls, outsideCallDelegations, ships } = deps.tx;

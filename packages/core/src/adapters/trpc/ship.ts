@@ -1,6 +1,8 @@
 import { downloadInputSchema } from './media-download.js';
 import {
   ackInputSchema,
+  advanceOutsideConfirmationInputSchema,
+  advanceOutsideConfirmationOutputSchema,
   outsideCallDelegationInputSchema,
   outsideCallDelegationOutputSchema,
   registerOutsideCallInputSchema,
@@ -284,6 +286,12 @@ export const shipRouter = router({
     .input(resolveOutsideConfirmationInputSchema)
     .output(resolveOutsideConfirmationOutputSchema)
     .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.resolveOutsideConfirmation(ctx.crew, input))),
+
+  advanceOutsideConfirmation: scopedCrewProcedure('messages:send')
+    .meta({ description: 'Closes the previous outside confirmation and sends the next question to its addressed ship’s immediate owner. Retry with exactly the same fields and key.' })
+    .input(advanceOutsideConfirmationInputSchema)
+    .output(advanceOutsideConfirmationOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.advanceOutsideConfirmation(ctx.caller, input))),
 
   withdrawOutsideConfirmation: scopedCrewProcedure('messages:send')
     .meta({ description: 'Closes a confirmation you sent and returns its durable withdrawal receipt. Retry with the same question and message IDs.' })
