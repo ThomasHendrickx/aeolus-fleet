@@ -12,10 +12,15 @@ const keyRowSchema = z.array(z.union([
   z.object({ messageId: z.null(), questionId: z.null(), requestHash: z.null() }),
   z.object({
     messageId: idSchema('message'), questionId: z.uuid(), requestHash: z.string(),
+    callId: z.uuid().nullable(), deadline: z.date().nullable(),
+    nextMessageId: idSchema('message').nullable(), nextQuestionId: z.uuid().nullable(),
     answerMessageId: idSchema('message').nullable(), answerOption: z.bigint().transform(Number).pipe(z.int().positive()).nullable(),
     answerHadNote: z.boolean().nullable(), isWithdrawn: z.boolean(), recipientShipId: idSchema('ship').nullable(), withdrawalMessageId: idSchema('message').nullable(),
-  }).transform(({ answerMessageId, answerOption, answerHadNote, recipientShipId, withdrawalMessageId, ...row }) => ({
+  }).transform(({ callId, deadline, nextMessageId, nextQuestionId, answerMessageId, answerOption, answerHadNote, recipientShipId, withdrawalMessageId, ...row }) => ({
     ...row,
+    callId: callId ?? undefined,
+    deadline: deadline ?? undefined,
+    nextQuestion: nextMessageId && nextQuestionId ? { messageId: nextMessageId, questionId: nextQuestionId } : undefined,
     acceptedAnswer: answerMessageId !== null && answerOption !== null && answerHadNote !== null
       ? { messageId: answerMessageId, option: answerOption, hasNote: answerHadNote }
       : undefined,
@@ -28,6 +33,7 @@ export function confirmationSendKeyStatement(key: SenderKey): Prisma.Sql {
   return Prisma.sql`
     SELECT message_id AS "messageId", question_id AS "questionId", request_hash AS "requestHash",
            recipient_ship_id AS "recipientShipId", is_withdrawn AS "isWithdrawn", answer_message_id AS "answerMessageId",
+           call_id AS "callId", deadline, next_message_id AS "nextMessageId", next_question_id AS "nextQuestionId",
            answer_option AS "answerOption", answer_had_note AS "answerHadNote", withdrawal_message_id AS "withdrawalMessageId"
     FROM confirmation_send_keys
     WHERE fleet_id = ${key.fleetId} AND sender_ship_id = ${key.senderShipId} AND idempotency_key = ${key.idempotencyKey}
@@ -38,6 +44,7 @@ export function confirmationQuestionStatement(fleetId: FleetId, identity: Confir
   return Prisma.sql`
     SELECT message_id AS "messageId", question_id AS "questionId", request_hash AS "requestHash",
            recipient_ship_id AS "recipientShipId", is_withdrawn AS "isWithdrawn", answer_message_id AS "answerMessageId",
+           call_id AS "callId", deadline, next_message_id AS "nextMessageId", next_question_id AS "nextQuestionId",
            answer_option AS "answerOption", answer_had_note AS "answerHadNote", withdrawal_message_id AS "withdrawalMessageId"
     FROM confirmation_send_keys
     WHERE fleet_id = ${fleetId} AND sender_ship_id = ${identity.senderShipId}
@@ -78,8 +85,8 @@ export function createPrismaConfirmationSendKeys(
 
     async store(key, stored) {
       await db.$executeRaw`
-        INSERT INTO confirmation_send_keys (fleet_id, sender_ship_id, idempotency_key, message_id, question_id, request_hash, recipient_ship_id)
-        VALUES (${key.fleetId}, ${key.senderShipId}, ${key.idempotencyKey}, ${stored.messageId}, ${stored.questionId}::uuid, ${stored.requestHash}, ${stored.recipientShipId ?? null})
+        INSERT INTO confirmation_send_keys (fleet_id, sender_ship_id, idempotency_key, message_id, question_id, request_hash, recipient_ship_id, call_id, deadline)
+        VALUES (${key.fleetId}, ${key.senderShipId}, ${key.idempotencyKey}, ${stored.messageId}, ${stored.questionId}::uuid, ${stored.requestHash}, ${stored.recipientShipId ?? null}, ${stored.callId ?? null}::uuid, ${stored.deadline ?? null})
       `;
     },
 
@@ -110,7 +117,8 @@ export function createPrismaConfirmationSendKeys(
     async recordWithdrawal(fleetId, closure) {
       await db.$executeRaw`
         UPDATE confirmation_send_keys
-        SET is_withdrawn = true, withdrawal_message_id = ${closure.withdrawalMessageId}
+        SET is_withdrawn = true, withdrawal_message_id = ${closure.withdrawalMessageId},
+          next_message_id = ${closure.nextQuestion?.messageId ?? null}, next_question_id = ${closure.nextQuestion?.questionId ?? null}::uuid
         WHERE fleet_id = ${fleetId} AND sender_ship_id = ${closure.senderShipId}
           AND message_id = ${closure.messageId} AND question_id = ${closure.questionId}::uuid
       `;

@@ -1,3 +1,4 @@
+import { createAdvanceOutsideConfirmation, type AdvanceOutsideConfirmation } from './domain/messaging/advance-outside-confirmation.js';
 import { createChangeOutsideCallDelegation, type ChangeOutsideCallDelegation } from './domain/messaging/change-outside-call-delegation.js';
 import { createWithdrawOutsideConfirmation, type WithdrawOutsideConfirmation } from './domain/messaging/withdraw-outside-confirmation.js';
 import { createSendOutsideConfirmation, type SendOutsideConfirmation } from './domain/messaging/send-outside-confirmation.js';
@@ -352,6 +353,7 @@ export interface UseCases {
   changeOutsideCallDelegation: ChangeOutsideCallDelegation;
   sendOutsideConfirmation: SendOutsideConfirmation;
   resolveOutsideConfirmation: ResolveConfirmationSend;
+  advanceOutsideConfirmation: AdvanceOutsideConfirmation;
   withdrawOutsideConfirmation: WithdrawOutsideConfirmation;
   turnOnSealing: TurnOnSealing;
   changeCompanyKey: ChangeCompanyKey;
@@ -655,6 +657,7 @@ export function createUseCases(options: {
     fetchMedia: createFetchMedia({ uow, readReach, store: options.mediaStore, transfers, sealing, sealer: aesGcmMediaSealer, ...(options.logLostMedia === undefined ? {} : { logLostMedia: options.logLostMedia }) }),
     putMedia: createPutMedia({ uow, clock, ids, store: options.mediaStore, checkValues: sha256MediaCheckValues, sealing, sealer: aesGcmMediaSealer, transfers }),
     sendOutsideConfirmation: createSendOutsideConfirmation({ uow, clock, ids, hasher: sha256Hasher, sealing }),
+    advanceOutsideConfirmation: createAdvanceOutsideConfirmation({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     withdrawOutsideConfirmation: createWithdrawOutsideConfirmation({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     resolveOutsideConfirmation: createResolveConfirmationSend({ uow, clock, ids }),
     registerOutsideCall: createRegisterOutsideCall({ uow, clock, ids }),

@@ -1,3 +1,4 @@
+import { createAdvanceOutsideConfirmation } from '../../src/domain/messaging/advance-outside-confirmation.js';
 import { createWithdrawOutsideConfirmation, type WithdrawOutsideConfirmationTx } from '../../src/domain/messaging/withdraw-outside-confirmation.js';
 import { createChangeOutsideCallDelegation, type OutsideCallDelegations } from '../../src/domain/messaging/change-outside-call-delegation.js';
 import type { SenderKey } from '../../src/domain/messaging/ports.js';
@@ -504,7 +505,7 @@ export function messagingUseCases(core: InMemoryCore) {
             key.fleetId === fleetId && key.senderShipId === closure.senderShipId
             && value.state === 'stored' && value.messageId === closure.messageId && value.questionId === closure.questionId);
           if (entry?.value.state === 'stored') {
-            entry.value = { ...entry.value, isWithdrawn: true, withdrawalMessageId: closure.withdrawalMessageId ?? undefined };
+            entry.value = { ...entry.value, isWithdrawn: true, withdrawalMessageId: closure.withdrawalMessageId ?? undefined, nextQuestion: closure.nextQuestion };
           }
           return Promise.resolve();
         },
@@ -519,6 +520,7 @@ export function messagingUseCases(core: InMemoryCore) {
     sendMessage: createSendMessage({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
     putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers }),
     fetchMedia: createFetchMedia({ uow: core.uow, readReach: readReachOf(core), store: core.mediaStore.store, transfers, sealing, sealer: core.mediaSealer }),
+    advanceOutsideConfirmation: createAdvanceOutsideConfirmation({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
     sendOutsideConfirmation: createSendOutsideConfirmation({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
     withdrawOutsideConfirmation: createWithdrawOutsideConfirmation({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
     resolveOutsideConfirmation: createResolveConfirmationSend({ ...deps, uow: confirmationTx }),

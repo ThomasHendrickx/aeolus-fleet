@@ -516,6 +516,28 @@ describe('the ship calls at /api/v1', () => {
     };
     const advance = () => request('advanceOutsideConfirmation', { crewToken: previous.proxyToken, body });
 
+    const newOwner = unwrap(await useCases.commissionShip(argo, {
+      name: 'relay-replacement-owner', type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    unwrap(await useCases.setOwner(argo, { shipId: caller.shipId, ownerShipId: newOwner.shipId }));
+    expect(await advance()).toMatchObject({ status: 403 });
+    unwrap(await useCases.setOwner(argo, { shipId: caller.shipId, ownerShipId: owner.shipId }));
+
+    await database.$executeRaw`
+      CREATE FUNCTION fail_relay_withdrawal() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'interrupted relay withdrawal'; END; $$
+    `;
+    try {
+      await database.$executeRaw`
+        CREATE TRIGGER fail_relay_withdrawal BEFORE UPDATE OF next_message_id ON confirmation_send_keys
+        FOR EACH ROW EXECUTE FUNCTION fail_relay_withdrawal()
+      `;
+      expect(await advance()).toMatchObject({ status: 500 });
+      expect(await database.message.count({ where: { fleetId: argo.fleetId, idempotencyKey: body.idempotencyKey } })).toBe(0);
+    } finally {
+      await database.$executeRaw`DROP FUNCTION fail_relay_withdrawal() CASCADE`;
+    }
+
     const [first, retry] = await Promise.all([advance(), advance()]);
 
     expect(first).toMatchObject({ status: 200, body: { state: 'stored', questionId } });
@@ -524,9 +546,64 @@ describe('the ship calls at /api/v1', () => {
       crewToken: previous.proxyToken, body: { idempotencyKey: previous.idempotencyKey },
     });
     expect(resolved).toMatchObject({ status: 200, body: { questionState: 'withdrawn', nextQuestion: { questionId } } });
+    const restarted = createPrismaClient(databaseUrl);
+    try {
+      const row = await restarted.confirmationSendKey.findFirst({ where: {
+        fleetId: argo.fleetId, messageId: previous.confirmation.messageId,
+      } });
+      expect(row).toMatchObject({ isWithdrawn: true, nextQuestionId: questionId });
+    } finally {
+      await restarted.$disconnect();
+    }
     const received = await ok(request('receive', { crewToken: ownerToken }), deliveriesSchema);
     expect(received.deliveries).toHaveLength(1);
     expect(received.deliveries[0]?.messageId).toBe(z.object({ messageId: idSchema('message') }).parse(first.body).messageId);
+  });
+
+  it.each([false, true])('requires a delegated agent to request relay and records one outcome (race=%s)', async (isRacing) => {
+    const useCases = createUseCases({ prisma: database });
+    const owner = unwrap(await useCases.commissionShip(argo, {
+      name: isRacing ? 'delegated-relay-racing-person' : 'delegated-relay-person', type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    const caller = await commissioned();
+    unwrap(await useCases.setOwner(argo, { shipId: caller.shipId, ownerShipId: owner.shipId }));
+    const ownerToken = await register({ shipId: owner.shipId, secret: secretOf(owner.secret) });
+    const previous = await anOpenOutsideConfirmation(caller, 'claude-code');
+    const proxy = await ok(request('whoami', { crewToken: previous.proxyToken, method: 'GET' }), z.object({ shipId: idSchema('ship') }));
+    await ok(request('grantOutsideCallDelegation', { crewToken: ownerToken, body: {
+      callId: previous.callId, proxyShipId: proxy.shipId, agentShipId: caller.shipId,
+    } }), z.strictObject({}));
+    const body = {
+      previous: { messageId: previous.confirmation.messageId, questionId: previous.questionId },
+      recipientShipId: owner.shipId, callId: previous.callId, deadline: previous.deadline.toISOString(),
+      idempotencyKey: freshKey(), model: 'claude-code',
+      question: { id: 'c5276ef6-23ad-472e-9fd5-d43ccda40e52', title: 'Continue?', context: '', options: [{ key: 1, label: 'Yes' }] },
+    };
+    const advance = (input: typeof body & { relayReplyMessageId?: string }) =>
+      request('advanceOutsideConfirmation', { crewToken: previous.proxyToken, body: input });
+    const reply = (contentType: string, payload: unknown) => request('send', { crewToken: previous.callerToken, body: {
+      selector: { kind: 'ship', shipId: proxy.shipId }, contentType, inReplyTo: previous.confirmation.messageId,
+      payload: JSON.stringify(payload), model: 'claude-code', idempotencyKey: freshKey(),
+    } });
+
+    expect(await advance(body)).toMatchObject({ status: 403 });
+    const relay = await ok(reply('application/vnd.aeolus.confirmation-relay-reply+json', { questionId: previous.questionId }),
+      z.object({ messageId: idSchema('message') }));
+    const answer = () => reply('application/vnd.aeolus.answer+json', { questionId: previous.questionId, option: 1 });
+    const requestedAdvance = () => advance({ ...body, relayReplyMessageId: relay.messageId });
+    const [answered, advanced] = isRacing
+      ? await Promise.all([answer(), requestedAdvance()])
+      : [await answer(), await requestedAdvance()];
+
+    if (answered.status === 200) {
+      expect(advanced).toMatchObject({
+        status: 200, body: { state: 'answered', answer: { questionId: previous.questionId, option: 1 } },
+      });
+    } else {
+      expect(isRacing).toBe(true);
+      expect(answered.status).toBe(404);
+      expect(advanced).toMatchObject({ status: 200, body: { state: 'stored', questionId: body.question.id } });
+    }
   });
 
   it('accepts an addressed agent answer only after the responsible person grants delegation for that call', async () => {
@@ -816,6 +893,7 @@ describe('the ship calls at /api/v1', () => {
       '/ship/registerOutsideCall',
       '/ship/sendOutsideConfirmation',
       '/ship/resolveOutsideConfirmation',
+      '/ship/advanceOutsideConfirmation',
       '/ship/withdrawOutsideConfirmation',
       '/ship/ask',
       '/ship/step',
