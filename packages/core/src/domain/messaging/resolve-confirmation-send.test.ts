@@ -53,6 +53,18 @@ describe('resolving a confirmation by send key', () => {
     expect(events).toHaveLength(1);
   });
 
+  it('recovers the open question when the sender reconciles a lost invocation', async () => {
+    const { resolve, keys } = fixture();
+    const messageId = ids('message');
+    const questionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e18';
+    const key = { fleetId, senderShipId: sender.shipId, idempotencyKey };
+    keys.set(JSON.stringify(key), { state: 'stored', messageId, questionId, requestHash: 'first request' });
+
+    const receipt = await resolve(sender, { idempotencyKey });
+
+    expect(receipt).toEqual({ isOk: true, value: { state: 'stored', messageId, questionId, questionState: 'open' } });
+  });
+
   it('does not resolve another sender’s stored question with the same key', async () => {
     const { resolve, keys } = fixture();
     const question = { state: 'stored' as const, requestHash: 'first request', messageId: ids('message'), questionId: 'c5276ef6-23ad-472e-9fd5-d43ccda40e18' };
@@ -63,7 +75,7 @@ describe('resolving a confirmation by send key', () => {
 
     expect(otherResult).toEqual({ isOk: true, value: { state: 'sealed' } });
     expect(senderResult).toEqual({
-      isOk: true, value: { state: 'stored', messageId: question.messageId, questionId: question.questionId },
+      isOk: true, value: { state: 'stored', messageId: question.messageId, questionId: question.questionId, questionState: 'open' },
     });
   });
 });
