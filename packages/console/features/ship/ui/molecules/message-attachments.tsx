@@ -1,6 +1,8 @@
+import { Button } from '@aeolus-fleet/ui';
+import { Paperclip } from 'lucide-react';
+
 import type { ShipMessageCard } from '../../../../lib/ship-message-card';
 import { AttachmentPreview } from './attachment-preview';
-import { Paperclip } from 'lucide-react';
 
 const BYTE_COUNT = new Intl.NumberFormat('en-US');
 
@@ -15,6 +17,16 @@ export function MessageAttachments({ media }: { media: ShipMessageCard['media'] 
           <span className="wrap-anywhere font-mono text-id">{file.contentType}</span>
           <span className="tabular-nums">{BYTE_COUNT.format(file.bytes)} {file.bytes === 1 ? 'byte' : 'bytes'}</span>
           {file.previewUrl === undefined ? null : <AttachmentPreview name={file.name ?? 'Unnamed attachment'} url={file.previewUrl} />}
+          {file.downloadUrl === undefined ? null : (
+            <Button
+              size="xs"
+              variant="ghost"
+              nativeButton={false}
+              render={<a href={file.downloadUrl} download>Download</a>}
+              role="link"
+              aria-label={`Download: ${file.name ?? 'Unnamed attachment'}`}
+            />
+          )}
         </li>
       ))}
     </ul>

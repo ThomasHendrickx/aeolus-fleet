@@ -20,9 +20,9 @@ export async function readShipMessageCard(messageId: MessageId): Promise<PluginA
   if (card.media === undefined) return { kind: 'answered', data: card };
   const serverUrl = serverUrlFrom(process.env);
   const media = card.media.map((file) => {
-    if (!isPreviewImage(file.contentType)) return file;
     const query = new URLSearchParams({ messageId, mediaId: file.id });
-    return { ...file, previewUrl: `${serverUrl}/api/v1/console/media?${query}` };
+    const url = `${serverUrl}/api/v1/console/media?${query}`;
+    return isPreviewImage(file.contentType) ? { ...file, previewUrl: url } : { ...file, downloadUrl: url };
   });
   return { kind: 'answered', data: { ...card, media } };
 }

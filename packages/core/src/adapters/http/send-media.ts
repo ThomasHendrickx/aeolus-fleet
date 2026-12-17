@@ -24,10 +24,7 @@ export async function sendMedia({ download, ctx, input, reply, isImagePreview = 
   });
   if (!result.isOk) return reply.code(result.refusal.httpStatus).send(refusalBody(result.refusal));
   const file = downloadedMediaSchema.parse(result.output);
-  if (isImagePreview && !isPreviewImage(file.contentType)) {
-    file.close();
-    return reply.code(415).send({ message: 'This attachment cannot be opened as an image' });
-  }
+  const isInline = isImagePreview && isPreviewImage(file.contentType);
   const stream = Readable.from(file.bytes, { objectMode: false });
   stream.once('close', () => { file.close(); });
   if (closing.signal.aborted) stream.destroy();
@@ -35,7 +32,7 @@ export async function sendMedia({ download, ctx, input, reply, isImagePreview = 
   return reply.headers({
     'content-type': file.contentType,
     'content-length': String(file.length),
-    'content-disposition': isImagePreview ? 'inline' : 'attachment',
+    'content-disposition': isInline ? 'inline' : 'attachment',
     ...(isImagePreview ? { 'content-security-policy': "default-src 'none'; sandbox" } : {}),
     'x-content-type-options': 'nosniff',
     'cache-control': 'no-store',

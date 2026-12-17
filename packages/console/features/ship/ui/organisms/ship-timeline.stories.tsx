@@ -525,6 +525,8 @@ export const DownloadsOtherAttachment: Story = {
   },
   play: async ({ canvasElement }) => {
     const row = cardOf(canvasElement, CHECK_MESSAGE);
-    await expect(row.getByRole('link', { name: 'Download: report.pdf' })).toHaveAttribute('href', ATTACHMENT_DOWNLOAD_URL);
+    const download = row.getByRole('link', { name: 'Download: report.pdf' });
+    await expect(download).toHaveTextContent('Download');
+    await expect(download).toHaveAttribute('href', ATTACHMENT_DOWNLOAD_URL);
   },
 };

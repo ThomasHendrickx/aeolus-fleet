@@ -8,7 +8,6 @@ import { z } from 'zod';
 import { addAgentShip, applyNetworkRules, argoAboard, crewShip, everyShipMay, FLEET_URL, historyUseCases, hostedFleet, identityUseCases, initialiseFleet, messagingUseCases, OPERATOR, putMediaCarrying, putMediaWithoutStore, registryUseCases, withInstallationSettings } from '../../../test/support/core-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { someBytes } from '../../../test/support/media-bytes.js';
-import { createAuthenticateAccount } from '../../domain/identity/authenticate-account.js';
 import { buildHttpServer } from '../http/server.js';
 import type { UseCases } from '../trpc/context.js';
 
@@ -481,24 +480,19 @@ async function operatorCookie() {
 
 function startWithAccount(accountFleetId: FleetId, scopes: Scope[]) {
   const token = 'signed-console-test-account';
-  const authenticateAccount = createAuthenticateAccount({
-    signatures: {
-      verify: (presented) => Promise.resolve(presented === token ? {
-        accountId: accountIdSchema.parse('acc-reader'),
-        issuer: 'test-account-app',
-        organisationId: 'test-organisation',
-        fleetId: accountFleetId,
-        scopes,
-        groupValues: [],
-        personShipId: null,
-        isArgoAllowed: false,
-        issuedAt: core.clock.now(),
-        endsAt: new Date('2026-12-08T12:05:00.000Z'),
-      } : undefined),
-    },
-    cutOffs: { cutOffAt: () => Promise.resolve(undefined) },
-    fleets: { isHosted: (id) => Promise.resolve(core.state.fleets.some((fleet) => fleet.id === id)) },
-    clock: core.clock,
+  const { authenticateAccount } = identityUseCases(core, {
+    verify: (presented) => Promise.resolve(presented === token ? {
+      accountId: accountIdSchema.parse('acc-reader'),
+      issuer: 'test-account-app',
+      organisationId: 'test-organisation',
+      fleetId: accountFleetId,
+      scopes,
+      groupValues: [],
+      personShipId: null,
+      isArgoAllowed: false,
+      issuedAt: core.clock.now(),
+      endsAt: new Date('2026-12-08T12:05:00.000Z'),
+    } : undefined),
   });
   start({ useCases: useCasesOf({ authenticateAccount }) });
   return `aeolus_account_token=${token}`;
