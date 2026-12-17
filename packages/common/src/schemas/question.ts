@@ -108,6 +108,15 @@ export const answerSchema = z.union([
 
 export type Answer = z.infer<typeof answerSchema>;
 
+/** An outside confirmation requires an offered option. */
+export const outsideConfirmationAnswerSchema = z.object({
+  questionId: z.uuid(),
+  option: optionKeySchema,
+  note: textSchema.optional(),
+});
+
+export type OutsideConfirmationAnswer = z.infer<typeof outsideConfirmationAnswerSchema>;
+
 /** The answer as JSON Schema, for the clients that build or read one. */
 export const answerJsonSchema = z.toJSONSchema(answerSchema);
 
