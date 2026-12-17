@@ -44,6 +44,7 @@ export type StoredOutsideConfirmationAnswer = z.infer<typeof storedOutsideConfir
 export const withdrawOutsideConfirmationOutputSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('withdrawn'), withdrawalMessageId: idSchema('message').nullable() }),
   z.object({ state: z.literal('answered'), answer: storedOutsideConfirmationAnswerSchema }),
+  z.object({ state: z.literal('answerPruned'), answerMessageId: idSchema('message') }),
 ]);
 
 export const outsideConfirmationQuestionSchema = questionSchema.safeExtend({

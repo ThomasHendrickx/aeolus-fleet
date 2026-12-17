@@ -19,7 +19,8 @@ export interface WithdrawOutsideConfirmationTx extends SendMessageTx {
 
 type WithdrawalReceipt =
   | { state: 'withdrawn'; withdrawalMessageId: MessageId | null }
-  | { state: 'answered'; answer: StoredOutsideConfirmationAnswer };
+  | { state: 'answered'; answer: StoredOutsideConfirmationAnswer }
+  | { state: 'answerPruned'; answerMessageId: MessageId };
 
 type WithdrawalRefusal = SendMessageRefusal | DomainError<'MESSAGE_NOT_FOUND'>;
 interface PreventedWithdrawal {
@@ -45,7 +46,7 @@ export function createWithdrawOutsideConfirmation(deps: Omit<Parameters<typeof c
         if (!question) return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this sender and question');
         if (question.answerMessageId) {
           const message = await messages.find(fleetId, question.answerMessageId);
-          if (!message) return refuse('MESSAGE_NOT_FOUND', 'The accepted confirmation answer is not available');
+          if (!message) return ok({ state: 'answerPruned', answerMessageId: question.answerMessageId });
           const answer = readConfirmationAnswer(held, message);
           return answer.isOk ? ok({ state: 'answered', answer: answer.value }) : answer;
         }
