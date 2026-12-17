@@ -1,0 +1,60 @@
+import { CONFIRMATION_RELAY_REPLY_CONTENT_TYPE, createIdGenerator } from '@aeolus-fleet/common';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+
+import { aesGcmPayloadSealer } from '../src/adapters/crypto/payload-sealer.js';
+import { sha256Hasher } from '../src/adapters/crypto/secrets.js';
+import { createPrismaClientTellingStatements, type PrismaClient } from '../src/adapters/prisma/client.js';
+import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
+import { checkedSend, sendWithin, type MessageToSend } from '../src/domain/messaging/send-message.js';
+import { createMigratedDatabase } from '../src/testing/database.js';
+import { unwrap } from '../src/testing/result.js';
+import { createUseCases, systemClock } from '../src/wiring.js';
+import { assertIndexedPlan } from './support/assert-indexed-plan.js';
+import { operatorCaller } from './support/core-fixtures.js';
+import { withOperatorLogin } from './support/operator-login.js';
+
+const ids = createIdGenerator();
+const statements: { query: string; params: string }[] = [];
+let prisma: PrismaClient;
+
+beforeAll(async () => {
+  prisma = createPrismaClientTellingStatements(await createMigratedDatabase(), (query, params) => {
+    statements.push({ query, params });
+  });
+});
+
+afterAll(async () => {
+  await prisma.$disconnect();
+});
+
+it('refuses a relay reply before the indexed ordinary send key lookup', async () => {
+  const useCases = createUseCases({ prisma });
+  const caller = operatorCaller(unwrap(await withOperatorLogin(prisma, useCases.initialiseFleet({ name: 'home fleet' }))));
+  const { shipId } = unwrap(await useCases.commissionShip(caller, { name: 'scout', type: 'reviewer', idempotencyKey: 'commission scout' }));
+  const uow = createPrismaUnitOfWork(prisma);
+  const send = (input: MessageToSend) => uow.run((tx) => sendWithin({
+    tx, clock: systemClock, ids, hasher: sha256Hasher, held: { sealer: aesGcmPayloadSealer, keys: new Map() },
+  }, { caller, request: unwrap(checkedSend(input, sha256Hasher)) }));
+  const plain: MessageToSend = { selector: { kind: 'ship', shipId }, idempotencyKey: 'ordinary send', payload: 'Hello' };
+  const lookup = (statement: { query: string }) =>
+    /FROM "public"\."messages".*WHERE .*"idempotency_key"/s.test(statement.query);
+
+  statements.length = 0;
+  const original = unwrap(await send(plain));
+  const ordinaryLookup = statements.find(lookup);
+  expect(ordinaryLookup).toBeDefined();
+  if (ordinaryLookup === undefined) {
+    throw new Error('Normal send did not look up its key');
+  }
+  await assertIndexedPlan(prisma, ordinaryLookup);
+
+  statements.length = 0;
+  const relay = await send({
+    ...plain, idempotencyKey: 'relay reply', inReplyTo: original.messageId,
+    contentType: CONFIRMATION_RELAY_REPLY_CONTENT_TYPE,
+    payload: '{"questionId":"c5276ef6-23ad-472e-9fd5-d43ccda40e18"}',
+  });
+
+  expect(relay).toMatchObject({ isOk: false, error: { kind: 'MESSAGE_NOT_FOUND' } });
+  expect(statements.some(lookup)).toBe(false);
+});
