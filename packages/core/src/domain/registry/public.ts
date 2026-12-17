@@ -19,3 +19,4 @@ export type { FeatureFlagRepository } from './ports.js';
 
 export type { ShipReport } from './ship-report.js';
 export { isSameTask } from './report-task.js';
+export { findResponsiblePerson } from './responsible-person.js';
