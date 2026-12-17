@@ -393,6 +393,11 @@ describe('the ship calls at /api/v1', () => {
     expect(closed.status).toBe(200);
     const outcome = z.object({ state: z.literal('withdrawn'), withdrawalMessageId: idSchema('message') }).parse(closed.body);
     expect(retry).toEqual(closed);
+    expect(await database.event.findMany({ where: {
+      fleetId: argo.fleetId, type: 'OutsideConfirmationWithdrawn',
+    }, select: { details: true } })).toEqual([{
+      details: { messageId: confirmation.messageId, questionId, withdrawalMessageId: outcome.withdrawalMessageId },
+    }]);
     expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(1);
     expect(await database.delivery.count({ where: { fleetId: argo.fleetId, messageId: outcome.withdrawalMessageId, recipientShipId: caller.shipId } })).toBe(1);
     const resolved = await request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } });
@@ -459,6 +464,29 @@ describe('the ship calls at /api/v1', () => {
     } finally {
       await applyNetworkRules(registry, { by: argo, rules: null });
     }
+  });
+
+  it.each(['retired', 'missing'])('closes without sending when the confirmation recipient is %s', async (recipient) => {
+    const { caller, proxyToken, confirmation, idempotencyKey, body } = await anOpenOutsideConfirmation();
+    if (recipient === 'retired') {
+      unwrap(await createUseCases({ prisma: database }).retireShip(argo, { shipId: caller.shipId }));
+    } else {
+      await database.confirmationSendKey.updateMany({
+        where: { fleetId: argo.fleetId, messageId: confirmation.messageId },
+        data: { recipientShipId: null },
+      });
+    }
+
+    const receipt = await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body });
+    expect(receipt).toEqual({ status: 200, body: { state: 'withdrawn', withdrawalMessageId: null } });
+    expect(await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body })).toEqual(receipt);
+    expect(await request('resolveOutsideConfirmation', {
+      crewToken: proxyToken, body: { idempotencyKey },
+    })).toMatchObject({ status: 200, body: { questionState: 'withdrawn' } });
+    expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(0);
+    expect(await database.event.findMany({ where: {
+      fleetId: argo.fleetId, type: 'OutsideConfirmationWithdrawn', details: { path: ['messageId'], equals: confirmation.messageId },
+    }, select: { details: true } })).toEqual([{ details: { messageId: confirmation.messageId, questionId: body.questionId } }]);
   });
 
   it('serve an OpenAPI spec that lists every ship procedure, then the fleet actions, then the put of a media file, then the wake stream and the fleet events stream', async () => {
