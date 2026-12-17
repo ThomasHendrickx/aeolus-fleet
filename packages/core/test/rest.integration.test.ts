@@ -12,7 +12,7 @@ import { createApp } from '../src/app.js';
 import type { ShipCaller } from '../src/domain/shared/caller.js';
 import { ok as domainOk } from '../src/domain/shared/result.js';
 import { createUseCases } from '../src/wiring.js';
-import { FLEET_URL, operatorCaller, secretOf } from './support/core-fixtures.js';
+import { applyNetworkRules, everyShipMay, FLEET_URL, operatorCaller, secretOf } from './support/core-fixtures.js';
 import { createMigratedDatabase } from '../src/testing/database.js';
 import { unwrap } from '../src/testing/result.js';
 import { newKey } from '../src/testing/keys.js';
@@ -125,6 +125,30 @@ const deliveriesSchema = z.object({
     }),
   ),
 });
+
+/** Register and send a confirmation with its original caller and proxy crewing their ships. */
+async function anOpenOutsideConfirmation() {
+  const caller = await commissioned();
+  const proxy = await commissioned();
+  const callerToken = await register(caller);
+  const proxyToken = await register(proxy);
+  await ok(request('send', { crewToken: callerToken, body: {
+    selector: { kind: 'ship', name: proxy.name }, payload: 'Invoke outside tool', model: 'claude-code', idempotencyKey: freshKey(),
+  } }), z.object({ messageId: z.string() }));
+  const origin = await ok(request('receive', { crewToken: proxyToken }), deliveriesSchema);
+  const callId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e31';
+  await ok(request('registerOutsideCall', { crewToken: proxyToken, body: {
+    callId, deliveryId: origin.deliveries[0]?.deliveryId, callingShipId: caller.shipId,
+  } }), z.object({ callId: z.uuid() }));
+  const questionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e32';
+  const idempotencyKey = freshKey();
+  const confirmation = await ok(request('sendOutsideConfirmation', { crewToken: proxyToken, body: {
+    callId, idempotencyKey, model: 'claude-code', deadline: new Date(Date.now() + 60_000).toISOString(),
+    question: { id: questionId, title: 'Continue?', context: '', options: [{ key: 1, label: 'Yes' }] },
+  } }), z.object({ messageId: idSchema('message') }));
+  const body = { messageId: confirmation.messageId, questionId, model: 'claude-code' };
+  return { caller, callerToken, proxyToken, confirmation, questionId, idempotencyKey, body };
+}
 
 describe('the ship calls at /api/v1', () => {
   it('register a session that states no harness, and its lease keeps none: unknown, never a default (aeolus-fleet#1408)', async () => {
@@ -334,6 +358,137 @@ describe('the ship calls at /api/v1', () => {
     );
   });
 
+  it('confirms the original sender’s withdrawal after a lost receipt and stores it once', async () => {
+    const { caller, callerToken, proxyToken, confirmation, questionId, idempotencyKey, body } = await anOpenOutsideConfirmation();
+
+    const otherShip = await request('withdrawOutsideConfirmation', { crewToken: callerToken, body });
+    const mismatchedQuestion = await request('withdrawOutsideConfirmation', {
+      crewToken: proxyToken, body: { ...body, questionId: 'c5276ef6-23ad-472e-9fd5-d43ccda40e33' },
+    });
+    await database.$executeRaw`
+      CREATE FUNCTION fail_confirmation_withdrawal() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'interrupted confirmation withdrawal'; END; $$
+    `;
+    try {
+      await database.$executeRaw`
+        CREATE TRIGGER fail_confirmation_withdrawal BEFORE UPDATE OF withdrawal_message_id ON confirmation_send_keys
+        FOR EACH ROW EXECUTE FUNCTION fail_confirmation_withdrawal()
+      `;
+      const failed = await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body });
+      expect(failed.status).toBe(500);
+      expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(0);
+      expect(await request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } })).toMatchObject({
+        status: 200, body: { state: 'stored', questionState: 'open' },
+      });
+    } finally {
+      await database.$executeRaw`DROP FUNCTION fail_confirmation_withdrawal() CASCADE`;
+    }
+    const [closed, retry] = await Promise.all([
+      request('withdrawOutsideConfirmation', { crewToken: proxyToken, body }),
+      request('withdrawOutsideConfirmation', { crewToken: proxyToken, body }),
+    ]);
+
+    expect(otherShip).toMatchObject({ status: 404 });
+    expect(mismatchedQuestion).toMatchObject({ status: 404 });
+    expect(closed.status).toBe(200);
+    const outcome = z.object({ state: z.literal('withdrawn'), withdrawalMessageId: idSchema('message') }).parse(closed.body);
+    expect(retry).toEqual(closed);
+    expect(await database.event.findMany({ where: {
+      fleetId: argo.fleetId, type: 'OutsideConfirmationWithdrawn',
+    }, select: { details: true } })).toEqual([{
+      details: { messageId: confirmation.messageId, questionId, withdrawalMessageId: outcome.withdrawalMessageId },
+    }]);
+    expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(1);
+    expect(await database.delivery.count({ where: { fleetId: argo.fleetId, messageId: outcome.withdrawalMessageId, recipientShipId: caller.shipId } })).toBe(1);
+    const resolved = await request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } });
+    expect(resolved).toEqual({ status: 200, body: { state: 'stored', messageId: confirmation.messageId, questionId, questionState: 'withdrawn' } });
+
+    unwrap(await createPrismaUnitOfWork(database).run(async (tx) => domainOk(await tx.historyPruner.go(argo.fleetId, {
+      messageIds: [confirmation.messageId, outcome.withdrawalMessageId],
+      removedAt: new Date(), eventIds: [], leaseIds: [], credentialIds: [], consoleSessionIds: [], signInTicketHashes: [], reachRefusalIds: [],
+      meetingEventIds: [], shipIds: [],
+    }))));
+    const restarted = createApp({ databaseUrl, publicUrl: FLEET_URL, logger: false });
+    try {
+      const restartedAddress = await restarted.listen({ host: '127.0.0.1', port: 0 });
+      const receipt = await fetch(`${restartedAddress}/api/v1/ship/withdrawOutsideConfirmation`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${proxyToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      expect(receipt.status).toBe(200);
+      expect(await receipt.json()).toEqual(outcome);
+    } finally {
+      await restarted.close();
+    }
+  });
+
+  it('delivers an original sender’s withdrawal after the open confirmation was pruned', async () => {
+    const { caller, proxyToken, confirmation, idempotencyKey, body } = await anOpenOutsideConfirmation();
+    unwrap(await createPrismaUnitOfWork(database).run(async (tx) => domainOk(await tx.historyPruner.go(argo.fleetId, {
+      messageIds: [confirmation.messageId],
+      removedAt: new Date(), eventIds: [], leaseIds: [], credentialIds: [], consoleSessionIds: [], signInTicketHashes: [], reachRefusalIds: [],
+      meetingEventIds: [], shipIds: [],
+    }))));
+
+    const outcome = await ok(request('withdrawOutsideConfirmation', { crewToken: proxyToken, body }),
+      z.object({ state: z.literal('withdrawn'), withdrawalMessageId: idSchema('message') }));
+
+    expect(await database.message.count({ where: { fleetId: argo.fleetId, id: confirmation.messageId } })).toBe(0);
+    expect(await database.delivery.count({ where: { fleetId: argo.fleetId,
+      messageId: outcome.withdrawalMessageId, recipientShipId: caller.shipId } })).toBe(1);
+    expect(await request('resolveOutsideConfirmation', {
+      crewToken: proxyToken, body: { idempotencyKey },
+    })).toMatchObject({ status: 200, body: { questionState: 'withdrawn' } });
+  });
+
+  it('lets the original sender withdraw to the saved recipient after live send reach is revoked', async () => {
+    const { caller, callerToken, proxyToken, body } = await anOpenOutsideConfirmation();
+    const registry = createUseCases({ prisma: database });
+    await applyNetworkRules(registry, { by: argo, rules: [everyShipMay('read'), everyShipMay('manage')] });
+    try {
+      const normalSend = await request('send', { crewToken: proxyToken, body: {
+        selector: { kind: 'ship', shipId: caller.shipId }, payload: 'Still reachable?',
+        model: 'claude-code', idempotencyKey: freshKey(),
+      } });
+      expect(normalSend).toMatchObject({ status: 403, body: { code: 'FORBIDDEN' } });
+      const otherSender = await request('withdrawOutsideConfirmation', { crewToken: callerToken, body });
+      expect(otherSender).toMatchObject({ status: 404 });
+
+      const receipt = await ok(request('withdrawOutsideConfirmation', { crewToken: proxyToken, body }),
+        z.object({ state: z.literal('withdrawn'), withdrawalMessageId: idSchema('message') }));
+
+      expect(await database.delivery.count({ where: {
+        fleetId: argo.fleetId, messageId: receipt.withdrawalMessageId, recipientShipId: caller.shipId,
+      } })).toBe(1);
+    } finally {
+      await applyNetworkRules(registry, { by: argo, rules: null });
+    }
+  });
+
+  it.each(['retired', 'missing'])('closes without sending when the confirmation recipient is %s', async (recipient) => {
+    const { caller, proxyToken, confirmation, idempotencyKey, body } = await anOpenOutsideConfirmation();
+    if (recipient === 'retired') {
+      unwrap(await createUseCases({ prisma: database }).retireShip(argo, { shipId: caller.shipId }));
+    } else {
+      await database.confirmationSendKey.updateMany({
+        where: { fleetId: argo.fleetId, messageId: confirmation.messageId },
+        data: { recipientShipId: null },
+      });
+    }
+
+    const receipt = await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body });
+    expect(receipt).toEqual({ status: 200, body: { state: 'withdrawn', withdrawalMessageId: null } });
+    expect(await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body })).toEqual(receipt);
+    expect(await request('resolveOutsideConfirmation', {
+      crewToken: proxyToken, body: { idempotencyKey },
+    })).toMatchObject({ status: 200, body: { questionState: 'withdrawn' } });
+    expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(0);
+    expect(await database.event.findMany({ where: {
+      fleetId: argo.fleetId, type: 'OutsideConfirmationWithdrawn', details: { path: ['messageId'], equals: confirmation.messageId },
+    }, select: { details: true } })).toEqual([{ details: { messageId: confirmation.messageId, questionId: body.questionId } }]);
+  });
+
   it('serve an OpenAPI spec that lists every ship procedure, then the fleet actions, then the put of a media file, then the wake stream and the fleet events stream', async () => {
     const response = await fetch(`${address}/api/v1/openapi.json`);
 
@@ -351,6 +506,7 @@ describe('the ship calls at /api/v1', () => {
       '/ship/registerOutsideCall',
       '/ship/sendOutsideConfirmation',
       '/ship/resolveOutsideConfirmation',
+      '/ship/withdrawOutsideConfirmation',
       '/ship/ask',
       '/ship/step',
       '/ship/withdraw',

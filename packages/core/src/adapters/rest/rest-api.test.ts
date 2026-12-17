@@ -166,6 +166,7 @@ describe('the OpenAPI spec at /api/v1/openapi.json', () => {
       ['/ship/registerOutsideCall', ['post']],
       ['/ship/sendOutsideConfirmation', ['post']],
       ['/ship/resolveOutsideConfirmation', ['post']],
+      ['/ship/withdrawOutsideConfirmation', ['post']],
       ['/ship/ask', ['post']],
       ['/ship/step', ['post']],
       ['/ship/withdraw', ['post']],

@@ -1,4 +1,4 @@
-import { OUTSIDE_CONFIRMATION_CONTENT_TYPE, isAnswerContentType, isConfirmationRelayReplyContentType, isPingContentType, PING_CONTENT_TYPE, SCHEDULE_IDEMPOTENCY_KEY_PREFIX, type IdGenerator, type MediaId, type MessageId, type ShipId } from '@aeolus-fleet/common';
+import { OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE, OUTSIDE_CONFIRMATION_CONTENT_TYPE, isAnswerContentType, isConfirmationRelayReplyContentType, isPingContentType, PING_CONTENT_TYPE, SCHEDULE_IDEMPOTENCY_KEY_PREFIX, type IdGenerator, type MediaId, type MessageId, type ShipId } from '@aeolus-fleet/common';
 
 import {
   checkReach,
@@ -230,24 +230,29 @@ export interface SendDeps {
   held: HeldDataKeys;
 }
 
-function isOutsideConfirmationType(contentType: string): boolean {
-  return contentType.split(';', 1)[0]?.trim().toLowerCase() === OUTSIDE_CONFIRMATION_CONTENT_TYPE;
+function confirmationContentType(contentType: string): string | undefined {
+  return contentType.split(';', 1)[0]?.trim().toLowerCase();
 }
 
 /** Sends a checked request inside the caller's unit of work, as {@link createSendMessage} describes. */
 export async function sendWithin(
   deps: SendDeps,
-  send: { caller: ShipCaller; request: CheckedSend; actor?: Actor; isOutsideConfirmation?: boolean },
+  send: { caller: ShipCaller; request: CheckedSend; actor?: Actor; outsideConfirmation?: 'question' | 'withdrawal' },
 ): Promise<Result<MessageSent, SendMessageRefusal | DataKeysNeeded>> {
   const { tx, clock, ids } = deps;
   const { fleetId, shipId: senderShipId } = send.caller;
   const { selector, inReplyTo } = send.request;
-  if (isOutsideConfirmationType(send.request.contentType) && send.isOutsideConfirmation !== true) {
-    return refuse('RESERVED_CONTENT_TYPE', 'Use sendOutsideConfirmation to create an outside-call confirmation');
+  const confirmationType = confirmationContentType(send.request.contentType);
+  const isConfirmedWithdrawal = confirmationType === OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE && send.outsideConfirmation === 'withdrawal';
+  if (
+    (confirmationType === OUTSIDE_CONFIRMATION_CONTENT_TYPE && send.outsideConfirmation !== 'question')
+    || (confirmationType === OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE && !isConfirmedWithdrawal)
+  ) {
+    return refuse('RESERVED_CONTENT_TYPE', 'Use the outside confirmation procedure for this content type');
   }
   const isAnswer = isAnswerContentType(send.request.contentType);
   const answerTarget = isAnswer && inReplyTo !== undefined ? await tx.messages.find(fleetId, inReplyTo) : undefined;
-  if (answerTarget && isOutsideConfirmationType(answerTarget.contentType)) {
+  if (answerTarget && confirmationContentType(answerTarget.contentType) === OUTSIDE_CONFIRMATION_CONTENT_TYPE) {
     return refuse('MESSAGE_NOT_FOUND', 'No outside-call confirmation accepts this answer');
   }
   if (isConfirmationRelayReplyContentType(send.request.contentType)) {
@@ -283,7 +288,8 @@ export async function sendWithin(
   const at = clock.now();
   const repliedTo = isAnswer ? answerTarget : inReplyTo === undefined ? undefined : await tx.messages.find(fleetId, inReplyTo);
   const repliedDelivery = repliedTo && (await tx.deliveries.findOfMessageReaching(fleetId, { messageId: repliedTo.id, shipId: senderShipId }));
-  const reach = await checkReach(
+  // The withdrawal use case already proved the original sender and addressed ship under the confirmation lock.
+  const reach = isConfirmedWithdrawal ? ok({}) : await checkReach(
     { tx, ids },
     {
       fleetId,

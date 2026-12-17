@@ -19,6 +19,7 @@ export const QUESTION_CONTENT_TYPE = 'application/vnd.aeolus.question+json';
 export const ANSWER_CONTENT_TYPE = 'application/vnd.aeolus.answer+json';
 export const WITHDRAWAL_CONTENT_TYPE = 'application/vnd.aeolus.question-withdrawal+json';
 export const REPLACEMENT_CONTENT_TYPE = 'application/vnd.aeolus.question-replacement+json';
+export const OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE = 'application/vnd.aeolus.outside-call-confirmation-withdrawal+json';
 export const OUTSIDE_CONFIRMATION_CONTENT_TYPE = 'application/vnd.aeolus.outside-call-confirmation+json';
 export const CONFIRMATION_RELAY_REPLY_CONTENT_TYPE = 'application/vnd.aeolus.confirmation-relay-reply+json';
 
