@@ -12,7 +12,7 @@ import { createApp } from '../src/app.js';
 import type { ShipCaller } from '../src/domain/shared/caller.js';
 import { ok as domainOk } from '../src/domain/shared/result.js';
 import { createUseCases } from '../src/wiring.js';
-import { FLEET_URL, operatorCaller, secretOf } from './support/core-fixtures.js';
+import { applyNetworkRules, everyShipMay, FLEET_URL, operatorCaller, secretOf } from './support/core-fixtures.js';
 import { createMigratedDatabase } from '../src/testing/database.js';
 import { unwrap } from '../src/testing/result.js';
 import { newKey } from '../src/testing/keys.js';
@@ -435,6 +435,30 @@ describe('the ship calls at /api/v1', () => {
     expect(await request('resolveOutsideConfirmation', {
       crewToken: proxyToken, body: { idempotencyKey },
     })).toMatchObject({ status: 200, body: { questionState: 'withdrawn' } });
+  });
+
+  it('lets the original sender withdraw to the saved recipient after live send reach is revoked', async () => {
+    const { caller, callerToken, proxyToken, body } = await anOpenOutsideConfirmation();
+    const registry = createUseCases({ prisma: database });
+    await applyNetworkRules(registry, { by: argo, rules: [everyShipMay('read'), everyShipMay('manage')] });
+    try {
+      const normalSend = await request('send', { crewToken: proxyToken, body: {
+        selector: { kind: 'ship', shipId: caller.shipId }, payload: 'Still reachable?',
+        model: 'claude-code', idempotencyKey: freshKey(),
+      } });
+      expect(normalSend).toMatchObject({ status: 403, body: { code: 'FORBIDDEN' } });
+      const otherSender = await request('withdrawOutsideConfirmation', { crewToken: callerToken, body });
+      expect(otherSender).toMatchObject({ status: 404 });
+
+      const receipt = await ok(request('withdrawOutsideConfirmation', { crewToken: proxyToken, body }),
+        z.object({ state: z.literal('withdrawn'), withdrawalMessageId: idSchema('message') }));
+
+      expect(await database.delivery.count({ where: {
+        fleetId: argo.fleetId, messageId: receipt.withdrawalMessageId, recipientShipId: caller.shipId,
+      } })).toBe(1);
+    } finally {
+      await applyNetworkRules(registry, { by: argo, rules: [] });
+    }
   });
 
   it('serve an OpenAPI spec that lists every ship procedure, then the fleet actions, then the put of a media file, then the wake stream and the fleet events stream', async () => {
