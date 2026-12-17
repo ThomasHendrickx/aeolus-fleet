@@ -173,6 +173,7 @@ describe('migrations', () => {
       'notice_dismissals',
       'notices',
       'operators',
+      'outside_call_delegations',
       'outside_calls',
       'overdue_deliveries',
       'pruned_exchanges',

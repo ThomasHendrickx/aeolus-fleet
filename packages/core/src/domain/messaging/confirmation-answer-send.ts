@@ -1,9 +1,10 @@
 import { outsideConfirmationAnswerSchema, outsideConfirmationQuestionSchema, type FleetId, type MessageId, type ShipId } from '@aeolus-fleet/common';
 
-import type { ShipRepository } from '../registry/public.js';
+import { findResponsiblePerson, type ShipRepository } from '../registry/public.js';
 import type { ShipCaller } from '../shared/caller.js';
 import { refuse, type DomainError } from '../shared/errors.js';
 import { ok, type Result } from '../shared/result.js';
+import type { ChangeOutsideCallDelegationTx } from './change-outside-call-delegation.js';
 import type { AcceptedConfirmationAnswer, StoredConfirmationSend } from './confirmation-send-key.js';
 import { unsealed, type DataKeysNeeded, type HeldDataKeys } from './data-keys.js';
 import type { Message } from './message.js';
@@ -22,7 +23,7 @@ export interface ConfirmationAnswers {
   recordAnswer(fleetId: FleetId, answer: ConfirmationIdentity & { acceptedAnswer: AcceptedConfirmationAnswer }): Promise<void>;
 }
 
-export interface ConfirmationAnswerTx {
+export interface ConfirmationAnswerTx extends Pick<ChangeOutsideCallDelegationTx, 'outsideCalls' | 'outsideCallDelegations'> {
   confirmationSendKeys: ConfirmationAnswers;
   ships: Pick<ShipRepository, 'find' | 'lockOwnership'>;
 }
@@ -47,7 +48,7 @@ export function answerQuestionId(payload: string): string | undefined {
 /** Checks and locks the confirmation before the send stores anything. */
 export async function lockConfirmationAnswer(
   deps: { tx: ConfirmationAnswerTx; held: HeldDataKeys; now: () => Date },
-  reply: { caller: ShipCaller; original: Message; responsiblePersonShipId: ShipId | undefined; payload: string },
+  reply: { caller: ShipCaller; original: Message; payload: string },
 ): Promise<Result<ConfirmationIdentity & Omit<AcceptedConfirmationAnswer, 'messageId'>, ConfirmationAnswerRefusal | DataKeysNeeded>> {
   const { caller, original } = reply;
   const { fleetId } = caller;
@@ -57,13 +58,23 @@ export async function lockConfirmationAnswer(
   if (!parsed.success) return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this reply');
 
   const question = parsed.data;
+  const callId = question.callId.toLowerCase();
+  const proxyShipId = original.senderShipId;
+  const { outsideCalls, outsideCallDelegations, ships } = deps.tx;
+  const call = await outsideCalls.find(fleetId, { proxyShipId, callId });
+  const person = call && await findResponsiblePerson(ships, { fleetId, shipId: call.callingShipId });
   const identity = { senderShipId: original.senderShipId, messageId: original.id, questionId: question.id.toLowerCase() };
   const { confirmationSendKeys } = deps.tx;
   const confirmation = await confirmationSendKeys.findQuestionForUpdate(fleetId, identity);
   const addressedShipId = confirmation?.recipientShipId;
   if (!confirmation || !addressedShipId) return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this reply');
 
-  const hasAuthority = caller.kind === 'person' && caller.shipId === reply.responsiblePersonShipId;
+  const grantor = caller.kind === 'agent' && person
+    ? await outsideCallDelegations.findGrantor(fleetId, { proxyShipId, callId, agentShipId: caller.shipId })
+    : undefined;
+  const hasAuthority = person !== undefined && (
+    caller.kind === 'person' && caller.shipId === person || grantor === person
+  );
   const checked = checkOutsideConfirmationAnswer({
     ...identity,
     addressedShipId,

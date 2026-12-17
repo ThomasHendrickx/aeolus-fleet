@@ -1,3 +1,4 @@
+import { createChangeOutsideCallDelegation, type ChangeOutsideCallDelegation } from './domain/messaging/change-outside-call-delegation.js';
 import { createWithdrawOutsideConfirmation, type WithdrawOutsideConfirmation } from './domain/messaging/withdraw-outside-confirmation.js';
 import { createSendOutsideConfirmation, type SendOutsideConfirmation } from './domain/messaging/send-outside-confirmation.js';
 import { createResolveConfirmationSend, type ResolveConfirmationSend } from './domain/messaging/resolve-confirmation-send.js';
@@ -348,6 +349,7 @@ export interface UseCases {
   removeMediaWithoutRows: RemoveMediaWithoutRows;
   sendFormattedMessage: SendFormattedMessage;
   registerOutsideCall: RegisterOutsideCall;
+  changeOutsideCallDelegation: ChangeOutsideCallDelegation;
   sendOutsideConfirmation: SendOutsideConfirmation;
   resolveOutsideConfirmation: ResolveConfirmationSend;
   withdrawOutsideConfirmation: WithdrawOutsideConfirmation;
@@ -656,6 +658,7 @@ export function createUseCases(options: {
     withdrawOutsideConfirmation: createWithdrawOutsideConfirmation({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     resolveOutsideConfirmation: createResolveConfirmationSend({ uow, clock, ids }),
     registerOutsideCall: createRegisterOutsideCall({ uow, clock, ids }),
+    changeOutsideCallDelegation: createChangeOutsideCallDelegation({ uow, clock, ids }),
     sendFormattedMessage: createSendFormattedMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ uow, clock, ids, vault: keyVault, sealer: aesGcmPayloadSealer, recoveryKeys: ageRecoveryKeys, sealings, featureFlags }),
     changeCompanyKey: createChangeCompanyKey({ uow, clock, ids, vault: keyVault, sealer: aesGcmPayloadSealer, sealings, featureFlags }),

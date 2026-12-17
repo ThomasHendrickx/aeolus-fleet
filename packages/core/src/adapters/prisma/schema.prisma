@@ -1875,8 +1875,22 @@ model OutsideCall {
   callingShipId String @map("calling_ship_id")
   fleet         Fleet  @relation(fields: [fleetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
+  delegations OutsideCallDelegation[]
+
   @@id([fleetId, proxyShipId, callId])
   @@map("outside_calls")
+}
+
+model OutsideCallDelegation {
+  fleetId       String @map("fleet_id")
+  proxyShipId   String @map("proxy_ship_id")
+  callId        String @map("call_id") @db.Uuid
+  agentShipId   String @map("agent_ship_id")
+  grantorShipId String @map("grantor_ship_id")
+  call          OutsideCall @relation(fields: [fleetId, proxyShipId, callId], references: [fleetId, proxyShipId, callId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([fleetId, proxyShipId, callId, agentShipId])
+  @@map("outside_call_delegations")
 }
 
 /// Seals and send identities outlive exchange history.

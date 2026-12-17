@@ -1,3 +1,4 @@
+import type { ChangeOutsideCallDelegation } from '../../domain/messaging/change-outside-call-delegation.js';
 import type { WithdrawOutsideConfirmation } from '../../domain/messaging/withdraw-outside-confirmation.js';
 import type { SendOutsideConfirmation } from '../../domain/messaging/send-outside-confirmation.js';
 import type { ResolveConfirmationSend } from '../../domain/messaging/resolve-confirmation-send.js';
@@ -289,6 +290,7 @@ export interface UseCases {
   fetchMedia: FetchMedia;
   sendFormattedMessage: SendFormattedMessage;
   registerOutsideCall: RegisterOutsideCall;
+  changeOutsideCallDelegation: ChangeOutsideCallDelegation;
   sendOutsideConfirmation: SendOutsideConfirmation;
   resolveOutsideConfirmation: ResolveConfirmationSend;
   withdrawOutsideConfirmation: WithdrawOutsideConfirmation;

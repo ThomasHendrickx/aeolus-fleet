@@ -231,6 +231,8 @@ export const EVENT_TYPES = [
   'DeliveryHanded',
   'DeliveryAcknowledged',
   'DeliveryHandled',
+  'OutsideCallDelegationGranted',
+  'OutsideCallDelegationRevoked',
   'OutsideCallRegistered',
   'ConfirmationSendKeySealed',
   'OutsideConfirmationWithdrawn',

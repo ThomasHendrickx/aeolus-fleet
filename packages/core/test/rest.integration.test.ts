@@ -11,6 +11,7 @@ import { createResendDelivery } from '../src/domain/messaging/resend-delivery.js
 import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 import { createPrismaClient, type PrismaClient } from '../src/adapters/prisma/client.js';
 import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
+import { createChangeOutsideCallDelegation } from '../src/domain/messaging/change-outside-call-delegation.js';
 import { createRegisterOutsideCall } from '../src/domain/messaging/register-outside-call.js';
 import { SHIP_CALLS } from '../src/adapters/trpc/ship-contract.js';
 import { createApp } from '../src/app.js';
@@ -516,13 +517,57 @@ describe('the ship calls at /api/v1', () => {
       idempotencyKey: freshKey(), model: 'claude-code',
     } });
 
-    expect(await reply()).toMatchObject({ status: 403 });
-    await ok(request('grantOutsideCallDelegation', { crewToken: personToken, body: {
-      callId, proxyShipId: proxy.shipId, agentShipId: agent.shipId,
-    } }), z.strictObject({}));
-    const accepted = await reply();
+    const delegation = { callId, proxyShipId: proxy.shipId, agentShipId: agent.shipId };
+    const grant = (crewToken = personToken) => request('grantOutsideCallDelegation', { crewToken, body: delegation });
+    const revoke = () => request('revokeOutsideCallDelegation', { crewToken: personToken, body: delegation });
+    const uow = createPrismaUnitOfWork(database);
+    const interruptedGrant = createChangeOutsideCallDelegation({
+      ids: newId,
+      clock: { now: () => new Date() },
+      uow: {
+        run: (work) => uow.run(async (tx) => {
+          await work(tx);
+          throw new Error('delegation interrupted before commit');
+        }),
+      },
+    });
 
-    expect(accepted).toMatchObject({ status: 200 });
+    expect(await grant(callerToken)).toMatchObject({ status: 403 });
+    await expect(interruptedGrant({
+      fleetId: argo.fleetId, shipId: person.shipId, kind: 'person', scopes: [], leaseId: newId('lease'),
+    }, { ...delegation, isGranted: true })).rejects.toThrow('delegation interrupted before commit');
+    expect(await database.event.count({ where: {
+      fleetId: argo.fleetId, shipId: agent.shipId, type: 'OutsideCallDelegationGranted',
+    } })).toBe(0);
+    expect(await reply()).toMatchObject({ status: 403 });
+    const grants = await Promise.all([grant(), grant()]);
+    expect(grants.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await database.event.count({ where: {
+      fleetId: argo.fleetId, shipId: agent.shipId, type: 'OutsideCallDelegationGranted',
+    } })).toBe(1);
+
+    const restarted = createPrismaClient(databaseUrl);
+    try {
+      expect(await restarted.outsideCallDelegation.findUnique({ where: {
+        fleetId_proxyShipId_callId_agentShipId: { fleetId: argo.fleetId, ...delegation },
+      } })).toMatchObject({ grantorShipId: person.shipId });
+    } finally {
+      await restarted.$disconnect();
+    }
+
+    expect(await revoke()).toMatchObject({ status: 200 });
+    expect(await reply()).toMatchObject({ status: 403 });
+    expect(await grant()).toMatchObject({ status: 200 });
+    const [revoked, racedAnswer] = await Promise.all([revoke(), reply()]);
+    expect(revoked.status).toBe(200);
+    expect([200, 403]).toContain(racedAnswer.status);
+    expect(await database.message.count({ where: {
+      fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId,
+    } })).toBe(racedAnswer.status === 200 ? 1 : 0);
+    if (racedAnswer.status === 403) {
+      expect(await grant()).toMatchObject({ status: 200 });
+      expect(await reply()).toMatchObject({ status: 200 });
+    }
   });
 
   it('stores the first authorized offered answer and returns it when withdrawal loses', async () => {
@@ -696,6 +741,8 @@ describe('the ship calls at /api/v1', () => {
       '/ship/whoami',
       '/ship/isDirectChild',
       '/ship/send',
+      '/ship/grantOutsideCallDelegation',
+      '/ship/revokeOutsideCallDelegation',
       '/ship/registerOutsideCall',
       '/ship/sendOutsideConfirmation',
       '/ship/resolveOutsideConfirmation',

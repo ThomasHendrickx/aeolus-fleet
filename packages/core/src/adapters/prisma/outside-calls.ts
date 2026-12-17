@@ -2,7 +2,7 @@ import { idSchema, type FleetId, type ShipId } from '@aeolus-fleet/common';
 import { z } from 'zod';
 
 import type { DeliveryRepository, MessageRepository } from '../../domain/messaging/ports.js';
-import type { OutsideCallRepository } from '../../domain/messaging/register-outside-call.js';
+import type { OutsideCallRepository, ReadOutsideCall } from '../../domain/messaging/register-outside-call.js';
 import type { Db } from './client.js';
 import { Prisma } from './generated/client.js';
 
@@ -23,13 +23,17 @@ export function outsideCallByIdStatement(fleetId: FleetId, key: { proxyShipId: S
 export function createPrismaOutsideCallRepository(db: Db, origin: {
   deliveries: Pick<DeliveryRepository, 'findForUpdate'>;
   messages: Pick<MessageRepository, 'find'>;
-}): OutsideCallRepository {
+}): OutsideCallRepository & ReadOutsideCall {
+  const find: ReadOutsideCall['find'] = async (fleetId, key) => {
+    const [registered] = originIdsSchema.parse(await db.$queryRaw(outsideCallByIdStatement(fleetId, key)));
+    return registered && { ...registered, fleetId, proxyShipId: key.proxyShipId, callId: key.callId };
+  };
   return {
+    find,
     async findForUpdate(fleetId, key) {
       const { proxyShipId, callId } = key;
       await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${fleetId}), hashtext(${`outside-call:${proxyShipId}:${callId}`}))`;
-      const [registered] = originIdsSchema.parse(await db.$queryRaw(outsideCallByIdStatement(fleetId, key)));
-      return registered && { ...registered, fleetId, proxyShipId, callId };
+      return find(fleetId, key);
     },
 
     async findOriginForUpdate(fleetId, deliveryId) {

@@ -1,4 +1,5 @@
 import { createWithdrawOutsideConfirmation, type WithdrawOutsideConfirmationTx } from '../../src/domain/messaging/withdraw-outside-confirmation.js';
+import { createChangeOutsideCallDelegation, type OutsideCallDelegations } from '../../src/domain/messaging/change-outside-call-delegation.js';
 import type { SenderKey } from '../../src/domain/messaging/ports.js';
 import type { UnitOfWork } from '../../src/domain/shared/unit-of-work.js';
 import type { ConfirmationSendKey } from '../../src/domain/messaging/confirmation-send-key.js';
@@ -451,12 +452,25 @@ export function messagingUseCases(core: InMemoryCore) {
   const resendDelivery = createResendDelivery({ ...deps, hasher: core.hasher, readReach: readReachOf(core), sealing });
   const outsideCalls: OutsideCall[] = [];
   const keys = new Map<string, { key: SenderKey; value: ConfirmationSendKey }>();
+  const grants = new Map<string, ShipId>();
+  const outsideCallDelegations: OutsideCallDelegations = {
+    findGrantor: (fleetId, key) => Promise.resolve(grants.get(JSON.stringify({ fleetId, ...key }))),
+    grant: (fleetId, { grantorShipId, ...key }) => {
+      grants.set(JSON.stringify({ fleetId, ...key }), grantorShipId);
+      return Promise.resolve();
+    },
+    revoke: (fleetId, key) => {
+      grants.delete(JSON.stringify({ fleetId, ...key }));
+      return Promise.resolve();
+    },
+  };
   const lookupOutsideCall: RegisterOutsideCallTx['outsideCalls']['findForUpdate'] = (fleetId, { proxyShipId, callId }) =>
     Promise.resolve(outsideCalls.find((call) => call.fleetId === fleetId && call.proxyShipId === proxyShipId && call.callId === callId));
   const confirmationTx: UnitOfWork<SendOutsideConfirmationTx & WithdrawOutsideConfirmationTx> = {
     run: (work) => core.uow.run((tx) => work({
       ...tx,
-      outsideCalls: { findForUpdate: lookupOutsideCall },
+      outsideCalls: { find: lookupOutsideCall, findForUpdate: lookupOutsideCall },
+      outsideCallDelegations,
       confirmationSendKeys: {
         hasAcceptedAnswer: (fleetId, messageId) => Promise.resolve([...keys.values()].some(({ key, value }) =>
           key.fleetId === fleetId && value.state === 'stored' && value.acceptedAnswer?.messageId === messageId)),
@@ -508,6 +522,7 @@ export function messagingUseCases(core: InMemoryCore) {
     sendOutsideConfirmation: createSendOutsideConfirmation({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
     withdrawOutsideConfirmation: createWithdrawOutsideConfirmation({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
     resolveOutsideConfirmation: createResolveConfirmationSend({ ...deps, uow: confirmationTx }),
+    changeOutsideCallDelegation: createChangeOutsideCallDelegation({ ...deps, uow: confirmationTx }),
     registerOutsideCall: createRegisterOutsideCall({
       clock: core.clock,
       ids: core.ids,
