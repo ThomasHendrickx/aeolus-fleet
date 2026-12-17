@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { idSchema } from '../ids/index.js';
 import { idempotencyKeySchema } from './idempotency-key.js';
 import { modelSchema } from './message.js';
-import { questionSchema } from './question.js';
+import { outsideConfirmationAnswerSchema, questionSchema } from './question.js';
 
 export const registerOutsideCallInputSchema = z.object({
   callId: z.uuid(),
@@ -29,7 +29,7 @@ export const sendOutsideConfirmationOutputSchema = z.object({
 export const resolveOutsideConfirmationInputSchema = z.object({ idempotencyKey: idempotencyKeySchema });
 export const resolveOutsideConfirmationOutputSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('sealed') }),
-  sendOutsideConfirmationOutputSchema.extend({ state: z.literal('stored'), questionState: z.enum(['open', 'withdrawn']) }),
+  sendOutsideConfirmationOutputSchema.extend({ state: z.literal('stored'), questionState: z.enum(['open', 'withdrawn', 'answered']) }),
 ]);
 
 export const withdrawOutsideConfirmationInputSchema = z.object({
@@ -38,7 +38,15 @@ export const withdrawOutsideConfirmationInputSchema = z.object({
   model: modelSchema.optional(),
 });
 
-export const withdrawOutsideConfirmationOutputSchema = z.object({
-  state: z.literal('withdrawn'),
-  withdrawalMessageId: idSchema('message').nullable(),
+export const storedOutsideConfirmationAnswerSchema = outsideConfirmationAnswerSchema.extend({ messageId: idSchema('message') });
+export type StoredOutsideConfirmationAnswer = z.infer<typeof storedOutsideConfirmationAnswerSchema>;
+
+export const withdrawOutsideConfirmationOutputSchema = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('withdrawn'), withdrawalMessageId: idSchema('message').nullable() }),
+  z.object({ state: z.literal('answered'), answer: storedOutsideConfirmationAnswerSchema }),
+]);
+
+export const outsideConfirmationQuestionSchema = questionSchema.safeExtend({
+  callId: z.uuid(),
+  deadline: z.iso.datetime(),
 });

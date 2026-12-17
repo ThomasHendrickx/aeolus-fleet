@@ -147,7 +147,7 @@ async function anOpenOutsideConfirmation(askingShip?: Awaited<ReturnType<typeof 
     question: { id: questionId, title: 'Continue?', context: '', options: [{ key: 1, label: 'Yes' }] },
   } }), z.object({ messageId: idSchema('message') }));
   const body = { messageId: confirmation.messageId, questionId, model: 'claude-code' };
-  return { caller, callerToken, proxyToken, confirmation, questionId, idempotencyKey, body };
+  return { caller, callerToken, proxyToken, confirmation, questionId, idempotencyKey, body, callId };
 }
 
 describe('the ship calls at /api/v1', () => {
@@ -303,12 +303,12 @@ describe('the ship calls at /api/v1', () => {
     const received = await ok(request('receive', { crewToken: callerToken }), deliveriesSchema);
     expect(received.deliveries).toHaveLength(1);
     expect(await database.confirmationSendKey.count({ where: { fleetId: argo.fleetId, senderShipId: proxy.shipId } })).toBe(2);
-    const prematureAnswer = await request('send', { crewToken: callerToken, body: {
+    const unauthorizedAnswer = await request('send', { crewToken: callerToken, body: {
       selector: { kind: 'ship', shipId: proxy.shipId },
       contentType: 'application/vnd.aeolus.answer+json', inReplyTo: messageId,
       payload: JSON.stringify({ questionId, option: 1 }), model: 'claude-code', idempotencyKey: freshKey(),
     } });
-    expect(prematureAnswer).toMatchObject({ status: 404 });
+    expect(unauthorizedAnswer).toMatchObject({ status: 403 });
 
     const failedKey = freshKey();
     await database.$executeRaw`
@@ -493,18 +493,33 @@ describe('the ship calls at /api/v1', () => {
     const person = unwrap(await createUseCases({ prisma: database }).commissionShip(argo, {
       name: 'outside-answer-person', type: 'person', kind: 'person', idempotencyKey: newKey(),
     }));
-    const { callerToken, proxyToken, confirmation, questionId, idempotencyKey, body } = await anOpenOutsideConfirmation({
+    const { callerToken, proxyToken, confirmation, questionId, idempotencyKey, body, callId } = await anOpenOutsideConfirmation({
       shipId: person.shipId, name: 'outside-answer-person', secret: secretOf(person.secret),
     });
     const proxy = await ok(request('whoami', { crewToken: proxyToken, method: 'GET' }), z.object({ shipId: idSchema('ship') }));
-    const reply = (payload: unknown) => request('send', { crewToken: callerToken, body: {
+    const reply = (payload: unknown, inReplyTo: typeof confirmation.messageId | null = confirmation.messageId) => request('send', { crewToken: callerToken, body: {
       selector: { kind: 'ship', shipId: proxy.shipId }, contentType: 'application/vnd.aeolus.answer+json',
-      inReplyTo: confirmation.messageId, payload: JSON.stringify(payload), idempotencyKey: freshKey(),
+      ...(inReplyTo && { inReplyTo }), payload: JSON.stringify(payload), idempotencyKey: freshKey(),
     } });
     expect(await reply({ questionId, note: 'Need context' })).toMatchObject({ status: 400 });
     expect(await reply({ questionId, option: 2 })).toMatchObject({ status: 400 });
+    expect(await reply({ questionId, option: 1 }, null)).toMatchObject({ status: 404 });
     expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(0);
     const answer = { questionId, option: 1, note: 'Proceed.' };
+    await database.$executeRaw`
+      CREATE FUNCTION fail_confirmation_answer() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'interrupted confirmation answer'; END; $$
+    `;
+    try {
+      await database.$executeRaw`
+        CREATE TRIGGER fail_confirmation_answer BEFORE UPDATE OF answer_message_id ON confirmation_send_keys
+        FOR EACH ROW EXECUTE FUNCTION fail_confirmation_answer()
+      `;
+      expect(await reply(answer)).toMatchObject({ status: 500 });
+      expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(0);
+    } finally {
+      await database.$executeRaw`DROP FUNCTION fail_confirmation_answer() CASCADE`;
+    }
 
     const [first, second] = await Promise.all([reply(answer), reply(answer)]);
     const accepted = [first, second].find((response) => response.status === 200);
@@ -518,6 +533,36 @@ describe('the ship calls at /api/v1', () => {
       status: 200, body: { state: 'answered', answer: { messageId, ...answer } },
     });
     expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(1);
+    expect(await database.event.count({ where: {
+      fleetId: argo.fleetId, type: 'OutsideConfirmationAnswered', details: { path: ['messageId'], equals: confirmation.messageId },
+    } })).toBe(1);
+    const reconnected = createPrismaClient(databaseUrl);
+    try {
+      expect(await reconnected.confirmationSendKey.findUnique({ where: {
+        fleetId_senderShipId_idempotencyKey: { fleetId: argo.fleetId, senderShipId: proxy.shipId, idempotencyKey },
+      } })).toMatchObject({ answerMessageId: messageId });
+    } finally {
+      await reconnected.$disconnect();
+    }
+
+    const racingQuestionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e34';
+    const racingConfirmation = await ok(request('sendOutsideConfirmation', { crewToken: proxyToken, body: {
+      callId, idempotencyKey: freshKey(), model: 'claude-code', deadline: new Date(Date.now() + 60_000).toISOString(),
+      question: { id: racingQuestionId, title: 'Continue?', context: '', options: [{ key: 1, label: 'Yes' }] },
+    } }), z.object({ messageId: idSchema('message') }));
+    const racingBody = { ...body, messageId: racingConfirmation.messageId, questionId: racingQuestionId };
+    const [answerRace, withdrawRace] = await Promise.all([
+      reply({ ...answer, questionId: racingQuestionId }, racingConfirmation.messageId),
+      request('withdrawOutsideConfirmation', { crewToken: proxyToken, body: racingBody }),
+    ]);
+
+    expect(withdrawRace.status).toBe(200);
+    expect([answerRace.status, z.object({ state: z.string() }).parse(withdrawRace.body).state]).toEqual(
+      answerRace.status === 200 ? [200, 'answered'] : [404, 'withdrawn'],
+    );
+    expect(await database.message.count({ where: {
+      fleetId: argo.fleetId, inReplyToMessageId: racingConfirmation.messageId,
+    } })).toBe(1);
   });
 
   it('serve an OpenAPI spec that lists every ship procedure, then the fleet actions, then the put of a media file, then the wake stream and the fleet events stream', async () => {

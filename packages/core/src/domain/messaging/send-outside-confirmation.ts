@@ -13,7 +13,7 @@ import { checkedSend, sendWithin, type createSendMessage, type SendMessageRefusa
 
 export interface SendOutsideConfirmationTx extends SendMessageTx {
   outsideCalls: Pick<RegisterOutsideCallTx['outsideCalls'], 'findForUpdate'>;
-  confirmationSendKeys: ResolveConfirmationSendTx['confirmationSendKeys'] & {
+  confirmationSendKeys: SendMessageTx['confirmationSendKeys'] & ResolveConfirmationSendTx['confirmationSendKeys'] & {
     store(key: SenderKey, stored: Extract<ConfirmationSendKey, { state: 'stored' }>): Promise<void>;
   };
 }

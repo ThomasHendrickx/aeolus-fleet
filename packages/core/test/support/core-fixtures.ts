@@ -466,11 +466,22 @@ export function messagingUseCases(core: InMemoryCore) {
           keys.set(JSON.stringify(key), { key, value: { state: 'sealed' } });
           return Promise.resolve();
         },
+        hasQuestion: (fleetId, questionId) => Promise.resolve([...keys.values()].some(({ key, value }) =>
+          key.fleetId === fleetId && value.state === 'stored' && value.questionId === questionId)),
         findQuestionForUpdate: (fleetId, identity) => {
           const entry = [...keys.values()].find(({ key, value }) =>
             key.fleetId === fleetId && key.senderShipId === identity.senderShipId
             && value.state === 'stored' && value.messageId === identity.messageId && value.questionId === identity.questionId);
           return Promise.resolve(entry?.value.state === 'stored' ? entry.value : undefined);
+        },
+        recordAnswer: (fleetId, answer) => {
+          const entry = [...keys.values()].find(({ key, value }) =>
+            key.fleetId === fleetId && key.senderShipId === answer.senderShipId
+            && value.state === 'stored' && value.messageId === answer.messageId && value.questionId === answer.questionId);
+          if (entry?.value.state === 'stored') {
+            entry.value = { ...entry.value, answerMessageId: answer.answerMessageId };
+          }
+          return Promise.resolve();
         },
         recordWithdrawal: (fleetId, closure) => {
           const entry = [...keys.values()].find(({ key, value }) =>
@@ -489,7 +500,7 @@ export function messagingUseCases(core: InMemoryCore) {
     })),
   };
   return {
-    sendMessage: createSendMessage({ ...deps, hasher: core.hasher, sealing }),
+    sendMessage: createSendMessage({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
     putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers }),
     fetchMedia: createFetchMedia({ uow: core.uow, readReach: readReachOf(core), store: core.mediaStore.store, transfers, sealing, sealer: core.mediaSealer }),
     sendOutsideConfirmation: createSendOutsideConfirmation({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),

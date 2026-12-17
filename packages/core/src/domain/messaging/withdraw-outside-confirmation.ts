@@ -1,4 +1,4 @@
-import { OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE, type FleetId, type MessageId, type ShipId } from '@aeolus-fleet/common';
+import { OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE, type FleetId, type MessageId, type StoredOutsideConfirmationAnswer } from '@aeolus-fleet/common';
 
 import type { ShipRepository } from '../registry/public.js';
 import { recordEvent } from '../shared/events.js';
@@ -6,28 +6,20 @@ import { actorOf, type ShipCaller } from '../shared/caller.js';
 import { refuse, type DomainError } from '../shared/errors.js';
 import { err, ok, type Result } from '../shared/result.js';
 import type { UnitOfWork } from '../shared/unit-of-work.js';
-import type { StoredConfirmationSend } from './confirmation-send-key.js';
+import { readConfirmationAnswer, type ConfirmationIdentity } from './confirmation-answer-send.js';
 import { withDataKeys, type DataKeysNeeded } from './data-keys.js';
 import { checkedSend, sendWithin, type createSendMessage, type SendMessageRefusal, type SendMessageTx } from './send-message.js';
 
-export interface ConfirmationIdentity {
-  senderShipId: ShipId;
-  messageId: MessageId;
-  questionId: string;
-}
-
 export interface WithdrawOutsideConfirmationTx extends SendMessageTx {
   ships: SendMessageTx['ships'] & Pick<ShipRepository, 'findForUpdate'>;
-  confirmationSendKeys: {
-    findQuestionForUpdate(fleetId: FleetId, identity: ConfirmationIdentity): Promise<StoredConfirmationSend | undefined>;
+  confirmationSendKeys: SendMessageTx['confirmationSendKeys'] & {
     recordWithdrawal(fleetId: FleetId, closure: ConfirmationIdentity & { withdrawalMessageId: MessageId | null }): Promise<void>;
   };
 }
 
-interface WithdrawalReceipt {
-  state: 'withdrawn';
-  withdrawalMessageId: MessageId | null;
-}
+type WithdrawalReceipt =
+  | { state: 'withdrawn'; withdrawalMessageId: MessageId | null }
+  | { state: 'answered'; answer: StoredOutsideConfirmationAnswer };
 
 type WithdrawalRefusal = SendMessageRefusal | DomainError<'MESSAGE_NOT_FOUND'>;
 interface PreventedWithdrawal {
@@ -51,6 +43,12 @@ export function createWithdrawOutsideConfirmation(deps: Omit<Parameters<typeof c
         const { confirmationSendKeys, messages, ships } = tx;
         const question = await confirmationSendKeys.findQuestionForUpdate(fleetId, identity);
         if (!question) return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this sender and question');
+        if (question.answerMessageId) {
+          const message = await messages.find(fleetId, question.answerMessageId);
+          if (!message) return refuse('MESSAGE_NOT_FOUND', 'The accepted confirmation answer is not available');
+          const answer = readConfirmationAnswer(held, message);
+          return answer.isOk ? ok({ state: 'answered', answer: answer.value }) : answer;
+        }
         if (question.isWithdrawn === true) {
           return ok({ state: 'withdrawn', withdrawalMessageId: question.withdrawalMessageId ?? null });
         }

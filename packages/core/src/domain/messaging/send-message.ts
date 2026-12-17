@@ -2,6 +2,7 @@ import { OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE, OUTSIDE_CONFIRMATION_CONT
 
 import {
   checkReach,
+  findResponsiblePerson,
   resolveLabelSelection,
   resolveSelector,
   type ShipRepository,
@@ -28,6 +29,7 @@ import { withinDailyMessageLimit, type DailyMessageLimitTx } from './daily-messa
 import { idempotencyKey } from '../shared/idempotency-key.js';
 import { acceptContribution, acceptLabelMessage, acceptMessage, repeatOf, type AcceptRefusal, type RepeatRefusal, type ScheduledFor } from './message.js';
 import { checkFormattedMessage } from './formatted-message.js';
+import { answerQuestionId, lockConfirmationAnswer, type ConfirmationAnswerTx } from './confirmation-answer-send.js';
 import { payload } from './payload.js';
 import type { DeliveryRepository, FleetSealingRepository, MeetingRepository, MessageRepository, RequestHasher } from './ports.js';
 import { sealedMessage, unsealed, withDataKeys, type DataKeysNeeded, type HeldDataKeys, type PayloadSealing } from './data-keys.js';
@@ -36,8 +38,8 @@ import { checkContribution, type ContributionRefusal, type Meeting } from './mee
 import { sendRequestText } from './send-request.js';
 import { acceptedNaming, holdNamedMedia, nameMedia, namedMedia, type MediaNamingTx } from './media-names.js';
 
-export interface SendMessageTx extends Omit<ResolveSelectorTx, 'ships'>, Omit<CheckReachTx, 'ships'>, DailyMessageLimitTx {
-  ships: ResolveSelectorTx['ships'] & CheckReachTx['ships'] & ResolveLabelSelectionTx['ships'] & Pick<ShipRepository, 'findMany'>;
+export interface SendMessageTx extends Omit<ResolveSelectorTx, 'ships'>, Omit<CheckReachTx, 'ships'>, DailyMessageLimitTx, ConfirmationAnswerTx {
+  ships: ResolveSelectorTx['ships'] & CheckReachTx['ships'] & ResolveLabelSelectionTx['ships'] & ConfirmationAnswerTx['ships'] & Pick<ShipRepository, 'findMany'>;
   messages: MessageRepository;
   deliveries: DeliveryRepository;
   meetings: MeetingRepository;
@@ -77,7 +79,7 @@ export type SendMessageRefusal =
   | NotReachable
   | CallRefusal
   | ContributionRefusal
-  | DomainError<'MESSAGE_LIMIT_REACHED' | 'KEY_UNAVAILABLE' | 'PARTICIPANT_NOT_FOUND' | 'ALREADY_PRESENT' | 'MESSAGE_NOT_FOUND' | 'INVALID_MEDIA' | 'MEDIA_NOT_FOUND'>;
+  | DomainError<'MESSAGE_LIMIT_REACHED' | 'KEY_UNAVAILABLE' | 'PARTICIPANT_NOT_FOUND' | 'ALREADY_PRESENT' | 'MESSAGE_NOT_FOUND' | 'FORBIDDEN' | 'INVALID_MEDIA' | 'MEDIA_NOT_FOUND'>;
 
 export type SendMessage = (caller: ShipCaller, input: MessageToSend) => Promise<Result<MessageSent, SendMessageRefusal>>;
 
@@ -252,8 +254,18 @@ export async function sendWithin(
   }
   const isAnswer = isAnswerContentType(send.request.contentType);
   const answerTarget = isAnswer && inReplyTo !== undefined ? await tx.messages.find(fleetId, inReplyTo) : undefined;
-  if (answerTarget && confirmationContentType(answerTarget.contentType) === OUTSIDE_CONFIRMATION_CONTENT_TYPE) {
-    return refuse('MESSAGE_NOT_FOUND', 'No outside-call confirmation accepts this answer');
+  const confirmationTarget = answerTarget && confirmationContentType(answerTarget.contentType) === OUTSIDE_CONFIRMATION_CONTENT_TYPE
+    ? answerTarget
+    : undefined;
+  if (confirmationTarget && selector.kind !== 'ship') {
+    return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this reply');
+  }
+  if (isAnswer && !confirmationTarget) {
+    const questionId = answerQuestionId(send.request.payload);
+    if (questionId && answerTarget?.askedQuestionId?.toLowerCase() !== questionId
+      && await tx.confirmationSendKeys.hasQuestion(fleetId, questionId)) {
+      return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this reply');
+    }
   }
   if (isConfirmationRelayReplyContentType(send.request.contentType)) {
     const format = checkFormattedMessage(send.request);
@@ -281,9 +293,25 @@ export async function sendWithin(
   if (selector.kind === 'label') {
     return sendToLabelWithin(deps, { ...send, label: selector });
   }
+  // Ownership changes lock the chain before any ship rows. Use the same order here.
+  const responsiblePersonShipId = confirmationTarget && send.caller.kind === 'person'
+    ? await findResponsiblePerson(tx.ships, { fleetId, shipId: senderShipId })
+    : undefined;
+  const confirmation = confirmationTarget
+    ? await lockConfirmationAnswer({ tx, held: deps.held, now: () => clock.now() }, {
+      caller: send.caller, original: confirmationTarget, responsiblePersonShipId, payload: send.request.payload,
+    })
+    : ok(undefined);
+  if (!confirmation.isOk) {
+    return confirmation;
+  }
+
   const recipient = await resolveSelector(tx, { fleetId, selector });
   if (!recipient.isOk) {
     return recipient;
+  }
+  if (confirmation.value && (recipient.value.kind !== 'ship' || recipient.value.shipId !== confirmation.value.senderShipId)) {
+    return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this reply');
   }
   const at = clock.now();
   const repliedTo = isAnswer ? answerTarget : inReplyTo === undefined ? undefined : await tx.messages.find(fleetId, inReplyTo);
@@ -344,6 +372,17 @@ export async function sendWithin(
   await tx.messages.create(message.value);
   await nameMedia(tx, { fleetId, messageId: message.value.id, mediaIds: send.request.media, at });
   await tx.deliveries.create(delivery, message.value);
+  if (confirmation.value) {
+    await tx.confirmationSendKeys.recordAnswer(fleetId, { ...confirmation.value, answerMessageId: message.value.id });
+    await recordEvent({ events: tx.events, ids }, {
+      type: 'OutsideConfirmationAnswered',
+      fleetId,
+      shipId: senderShipId,
+      actor: { kind: 'ship', shipId: senderShipId },
+      occurredAt: at,
+      details: { messageId: confirmation.value.messageId, questionId: confirmation.value.questionId, answerMessageId: message.value.id },
+    });
+  }
   for (const event of acceptedNaming(accepted.value.events, send.request.media)) {
     await recordEvent({ events: tx.events, ids }, event);
   }
