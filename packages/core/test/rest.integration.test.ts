@@ -149,12 +149,16 @@ describe('the ship calls at /api/v1', () => {
     const body = { callId, deliveryId: originalDeliveryId, callingShipId: sender.shipId };
 
     const wrongRecipient = await request('registerOutsideCall', { crewToken: senderToken, body });
+    const wrongSender = await request('registerOutsideCall', {
+      crewToken: recipientToken, body: { ...body, callingShipId: recipient.shipId },
+    });
     const results = await Promise.all([
       request('registerOutsideCall', { crewToken: recipientToken, body }),
       request('registerOutsideCall', { crewToken: recipientToken, body }),
     ]);
 
     expect(wrongRecipient.status).toBe(404);
+    expect(wrongSender.status).toBe(404);
     expect(results).toEqual([{ status: 200, body: { callId } }, { status: 200, body: { callId } }]);
     expect(await database.outsideCall.count({ where: { fleetId: argo.fleetId, callId } })).toBe(1);
     expect(await database.event.count({ where: { fleetId: argo.fleetId, type: 'OutsideCallRegistered', deliveryId: originalDeliveryId } })).toBe(1);
