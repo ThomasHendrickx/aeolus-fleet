@@ -271,7 +271,7 @@ describe('the ship calls at /api/v1', () => {
     expect(storedQuestionId).toBe(questionId);
     expect(await send(body)).toEqual(sent);
     expect(await send({ ...body, question: { ...body.question, title: 'Different question' } })).toMatchObject({ status: 409 });
-    expect(await resolve(body.idempotencyKey)).toMatchObject({ status: 200, body: { state: 'stored', questionId } });
+    expect(await resolve(body.idempotencyKey)).toMatchObject({ status: 200, body: { state: 'stored', questionId, questionState: 'open' } });
     const sealedKey = freshKey();
     expect(await resolve(sealedKey)).toEqual({ status: 200, body: { state: 'sealed' } });
     expect(await send({ ...body, idempotencyKey: sealedKey })).toMatchObject({ status: 409 });
@@ -317,7 +317,7 @@ describe('the ship calls at /api/v1', () => {
     } finally {
       await reconnected.$disconnect();
     }
-    expect(await resolve(body.idempotencyKey)).toEqual({ status: 200, body: { state: 'stored', messageId, questionId } });
+    expect(await resolve(body.idempotencyKey)).toEqual({ status: 200, body: { state: 'stored', messageId, questionId, questionState: 'open' } });
     expect(await send(body)).toEqual(sent);
     expect(await database.message.count({ where: { fleetId: argo.fleetId, id: messageId } })).toBe(0);
 

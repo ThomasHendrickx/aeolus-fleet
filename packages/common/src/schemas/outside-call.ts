@@ -29,5 +29,5 @@ export const sendOutsideConfirmationOutputSchema = z.object({
 export const resolveOutsideConfirmationInputSchema = z.object({ idempotencyKey: idempotencyKeySchema });
 export const resolveOutsideConfirmationOutputSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('sealed') }),
-  sendOutsideConfirmationOutputSchema.extend({ state: z.literal('stored') }),
+  sendOutsideConfirmationOutputSchema.extend({ state: z.literal('stored'), questionState: z.literal('open') }),
 ]);
