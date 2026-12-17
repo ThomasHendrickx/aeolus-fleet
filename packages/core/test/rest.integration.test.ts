@@ -570,6 +570,38 @@ describe('the ship calls at /api/v1', () => {
     }
   });
 
+  it('uses a grant only while its granting person is responsible for the call', async () => {
+    const useCases = createUseCases({ prisma: database });
+    const first = unwrap(await useCases.commissionShip(argo, {
+      name: 'granting-person', type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    const second = unwrap(await useCases.commissionShip(argo, {
+      name: 'next-responsible-person', type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    const agent = await commissioned();
+    const setOwner = async (ownerShipId: ShipId) => {
+      unwrap(await useCases.setOwner(argo, { shipId: agent.shipId, ownerShipId }));
+    };
+    await setOwner(first.shipId);
+    const personToken = await register({ shipId: first.shipId, secret: secretOf(first.secret) });
+    const { callerToken, proxyToken, confirmation, questionId, callId } = await anOpenOutsideConfirmation(agent, 'claude-code');
+    const proxy = await ok(request('whoami', { crewToken: proxyToken, method: 'GET' }), z.object({ shipId: idSchema('ship') }));
+    await ok(request('grantOutsideCallDelegation', { crewToken: personToken, body: {
+      callId, proxyShipId: proxy.shipId, agentShipId: agent.shipId,
+    } }), z.strictObject({}));
+    const answer = () => request('send', { crewToken: callerToken, body: {
+      selector: { kind: 'ship', shipId: proxy.shipId }, contentType: 'application/vnd.aeolus.answer+json',
+      inReplyTo: confirmation.messageId, payload: JSON.stringify({ questionId, option: 1 }),
+      idempotencyKey: freshKey(), model: 'claude-code',
+    } });
+
+    await setOwner(second.shipId);
+    expect(await answer()).toMatchObject({ status: 403 });
+    await setOwner(first.shipId);
+
+    expect(await answer()).toMatchObject({ status: 200 });
+  });
+
   it('stores the first authorized offered answer and returns it when withdrawal loses', async () => {
     const person = unwrap(await createUseCases({ prisma: database }).commissionShip(argo, {
       name: 'outside-answer-person', type: 'person', kind: 'person', idempotencyKey: newKey(),
