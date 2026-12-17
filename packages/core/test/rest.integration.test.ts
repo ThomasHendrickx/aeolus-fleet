@@ -241,6 +241,42 @@ describe('the ship calls at /api/v1', () => {
     }
   });
 
+  it('creates a registered outside confirmation once and resolves a seal that beat creation', async () => {
+    const caller = await commissioned();
+    const proxy = await commissioned();
+    const callerToken = await register(caller);
+    const proxyToken = await register(proxy);
+    await ok(request('send', { crewToken: callerToken, body: {
+      selector: { kind: 'ship', name: proxy.name }, payload: 'Invoke outside tool', model: 'claude-code', idempotencyKey: freshKey(),
+    } }), z.object({ messageId: z.string() }));
+    const origin = await ok(request('receive', { crewToken: proxyToken }), deliveriesSchema);
+    const callId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e21';
+    await ok(request('registerOutsideCall', { crewToken: proxyToken, body: {
+      callId, deliveryId: origin.deliveries[0]?.deliveryId, callingShipId: caller.shipId,
+    } }), z.object({ callId: z.uuid() }));
+    const questionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e22';
+    const body = {
+      callId, idempotencyKey: freshKey(), model: 'claude-code',
+      deadline: new Date(Date.now() + 60_000).toISOString(),
+      question: { id: questionId, title: 'Continue?', context: '', options: [{ key: 1, label: 'Yes' }] },
+    };
+    const send = (input: typeof body) => request('sendOutsideConfirmation', { crewToken: proxyToken, body: input });
+    const resolve = (idempotencyKey: string) => request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } });
+
+    const sent = await send(body);
+    expect(sent).toMatchObject({ status: 200, body: { questionId, messageId: expect.any(String) } });
+    expect(await send(body)).toEqual(sent);
+    expect(await send({ ...body, question: { ...body.question, title: 'Different question' } })).toMatchObject({ status: 409 });
+    expect(await resolve(body.idempotencyKey)).toMatchObject({ status: 200, body: { state: 'stored', questionId } });
+    const sealedKey = freshKey();
+    expect(await resolve(sealedKey)).toEqual({ status: 200, body: { state: 'sealed' } });
+    expect(await send({ ...body, idempotencyKey: sealedKey })).toMatchObject({ status: 409 });
+
+    const received = await ok(request('receive', { crewToken: callerToken }), deliveriesSchema);
+    expect(received.deliveries).toHaveLength(1);
+    expect(await database.confirmationSendKey.count({ where: { fleetId: argo.fleetId, senderShipId: proxy.shipId } })).toBe(2);
+  });
+
   it('serve an OpenAPI spec that lists every ship procedure, then the fleet actions, then the put of a media file, then the wake stream and the fleet events stream', async () => {
     const response = await fetch(`${address}/api/v1/openapi.json`);
 
