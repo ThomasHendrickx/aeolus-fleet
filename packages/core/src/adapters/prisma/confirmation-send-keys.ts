@@ -11,7 +11,7 @@ const keyRowSchema = z.array(z.union([
   z.object({ messageId: z.null(), questionId: z.null(), requestHash: z.null() }),
   z.object({
     messageId: idSchema('message'), questionId: z.uuid(), requestHash: z.string(),
-    recipientShipId: idSchema('ship').nullable(), withdrawalMessageId: idSchema('message').nullable(),
+    isWithdrawn: z.boolean(), recipientShipId: idSchema('ship').nullable(), withdrawalMessageId: idSchema('message').nullable(),
   }).transform(({ recipientShipId, withdrawalMessageId, ...row }) =>
     ({ ...row, recipientShipId: recipientShipId ?? undefined, withdrawalMessageId: withdrawalMessageId ?? undefined })),
 ]));
@@ -19,7 +19,7 @@ const keyRowSchema = z.array(z.union([
 export function confirmationSendKeyStatement(key: SenderKey): Prisma.Sql {
   return Prisma.sql`
     SELECT message_id AS "messageId", question_id AS "questionId", request_hash AS "requestHash",
-           recipient_ship_id AS "recipientShipId", withdrawal_message_id AS "withdrawalMessageId"
+           recipient_ship_id AS "recipientShipId", is_withdrawn AS "isWithdrawn", withdrawal_message_id AS "withdrawalMessageId"
     FROM confirmation_send_keys
     WHERE fleet_id = ${key.fleetId} AND sender_ship_id = ${key.senderShipId} AND idempotency_key = ${key.idempotencyKey}
   `;
@@ -28,7 +28,7 @@ export function confirmationSendKeyStatement(key: SenderKey): Prisma.Sql {
 export function confirmationQuestionStatement(fleetId: FleetId, identity: ConfirmationIdentity): Prisma.Sql {
   return Prisma.sql`
     SELECT message_id AS "messageId", question_id AS "questionId", request_hash AS "requestHash",
-           recipient_ship_id AS "recipientShipId", withdrawal_message_id AS "withdrawalMessageId"
+           recipient_ship_id AS "recipientShipId", is_withdrawn AS "isWithdrawn", withdrawal_message_id AS "withdrawalMessageId"
     FROM confirmation_send_keys
     WHERE fleet_id = ${fleetId} AND sender_ship_id = ${identity.senderShipId}
       AND message_id = ${identity.messageId} AND question_id = ${identity.questionId}::uuid
@@ -65,7 +65,7 @@ export function createPrismaConfirmationSendKeys(
     async recordWithdrawal(fleetId, closure) {
       await db.$executeRaw`
         UPDATE confirmation_send_keys
-        SET withdrawal_message_id = ${closure.withdrawalMessageId}
+        SET is_withdrawn = true, withdrawal_message_id = ${closure.withdrawalMessageId}
         WHERE fleet_id = ${fleetId} AND sender_ship_id = ${closure.senderShipId}
           AND message_id = ${closure.messageId} AND question_id = ${closure.questionId}::uuid
       `;

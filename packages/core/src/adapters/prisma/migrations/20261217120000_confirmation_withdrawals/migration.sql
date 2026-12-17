@@ -1,5 +1,6 @@
 ALTER TABLE confirmation_send_keys
   ADD COLUMN recipient_ship_id text,
+  ADD COLUMN is_withdrawn boolean NOT NULL DEFAULT false,
   ADD COLUMN withdrawal_message_id text;
 
 UPDATE confirmation_send_keys AS k

@@ -477,7 +477,7 @@ export function messagingUseCases(core: InMemoryCore) {
             key.fleetId === fleetId && key.senderShipId === closure.senderShipId
             && value.state === 'stored' && value.messageId === closure.messageId && value.questionId === closure.questionId);
           if (entry?.value.state === 'stored') {
-            entry.value = { ...entry.value, withdrawalMessageId: closure.withdrawalMessageId };
+            entry.value = { ...entry.value, isWithdrawn: true, withdrawalMessageId: closure.withdrawalMessageId ?? undefined };
           }
           return Promise.resolve();
         },

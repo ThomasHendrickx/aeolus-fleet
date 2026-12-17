@@ -9,6 +9,7 @@ export interface StoredConfirmationSend {
   questionId: string;
   requestHash: string;
   recipientShipId?: ShipId | undefined;
+  isWithdrawn?: boolean;
   withdrawalMessageId?: MessageId | undefined;
 }
 

@@ -40,5 +40,5 @@ export const withdrawOutsideConfirmationInputSchema = z.object({
 
 export const withdrawOutsideConfirmationOutputSchema = z.object({
   state: z.literal('withdrawn'),
-  withdrawalMessageId: idSchema('message'),
+  withdrawalMessageId: idSchema('message').nullable(),
 });

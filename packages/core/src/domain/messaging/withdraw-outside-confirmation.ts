@@ -1,6 +1,8 @@
 import { OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE, type FleetId, type MessageId, type ShipId } from '@aeolus-fleet/common';
 
-import type { ShipCaller } from '../shared/caller.js';
+import type { ShipRepository } from '../registry/public.js';
+import { recordEvent } from '../shared/events.js';
+import { actorOf, type ShipCaller } from '../shared/caller.js';
 import { refuse, type DomainError } from '../shared/errors.js';
 import { err, ok, type Result } from '../shared/result.js';
 import type { UnitOfWork } from '../shared/unit-of-work.js';
@@ -15,15 +17,16 @@ export interface ConfirmationIdentity {
 }
 
 export interface WithdrawOutsideConfirmationTx extends SendMessageTx {
+  ships: SendMessageTx['ships'] & Pick<ShipRepository, 'findForUpdate'>;
   confirmationSendKeys: {
     findQuestionForUpdate(fleetId: FleetId, identity: ConfirmationIdentity): Promise<StoredConfirmationSend | undefined>;
-    recordWithdrawal(fleetId: FleetId, closure: ConfirmationIdentity & { withdrawalMessageId: MessageId }): Promise<void>;
+    recordWithdrawal(fleetId: FleetId, closure: ConfirmationIdentity & { withdrawalMessageId: MessageId | null }): Promise<void>;
   };
 }
 
 interface WithdrawalReceipt {
   state: 'withdrawn';
-  withdrawalMessageId: MessageId;
+  withdrawalMessageId: MessageId | null;
 }
 
 type WithdrawalRefusal = SendMessageRefusal | DomainError<'MESSAGE_NOT_FOUND'>;
@@ -45,26 +48,39 @@ export function createWithdrawOutsideConfirmation(deps: Omit<Parameters<typeof c
     const identity = { senderShipId, messageId, questionId: questionId.toLowerCase() };
     const outcome = await withDataKeys({ sealing: deps.sealing, fleetId }, (held) =>
       deps.uow.run(async (tx): Promise<Result<WithdrawalReceipt | PreventedWithdrawal, WithdrawalRefusal | DataKeysNeeded>> => {
-        const { confirmationSendKeys, messages } = tx;
+        const { confirmationSendKeys, messages, ships } = tx;
         const question = await confirmationSendKeys.findQuestionForUpdate(fleetId, identity);
         if (!question) return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this sender and question');
-        if (question.withdrawalMessageId) return ok({ state: 'withdrawn', withdrawalMessageId: question.withdrawalMessageId });
-        if (!question.recipientShipId) return refuse('MESSAGE_NOT_FOUND', 'The confirmation recipient is no longer available');
+        if (question.isWithdrawn === true) {
+          return ok({ state: 'withdrawn', withdrawalMessageId: question.withdrawalMessageId ?? null });
+        }
 
-        const original = await messages.find(fleetId, messageId);
-        const request = checkedSend({
-          selector: { kind: 'ship', shipId: question.recipientShipId },
-          contentType: OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE,
-          payload: JSON.stringify({ messageId, questionId: identity.questionId }),
-          idempotencyKey: deps.ids('message'),
-          ...(original && { inReplyTo: original.id }),
-          model,
-        }, deps.hasher);
-        if (!request.isOk) return request;
-        const sent = await sendWithin({ ...deps, tx, held }, { caller, request: request.value, outsideConfirmation: 'withdrawal' });
-        if (!sent.isOk) return sent.error.kind === 'NOT_REACHABLE' ? ok({ prevented: sent.error }) : sent;
-        const withdrawalMessageId = sent.value.messageId;
+        const recipient = question.recipientShipId === undefined ? undefined : await ships.findForUpdate(fleetId, question.recipientShipId);
+        let withdrawalMessageId: MessageId | null = null;
+        if (recipient?.retiredAt === null && recipient.removedAt === null) {
+          const original = await messages.find(fleetId, messageId);
+          const request = checkedSend({
+            selector: { kind: 'ship', shipId: recipient.id },
+            contentType: OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE,
+            payload: JSON.stringify({ messageId, questionId: identity.questionId }),
+            idempotencyKey: deps.ids('message'),
+            ...(original && { inReplyTo: original.id }),
+            model,
+          }, deps.hasher);
+          if (!request.isOk) return request;
+          const sent = await sendWithin({ ...deps, tx, held }, { caller, request: request.value, outsideConfirmation: 'withdrawal' });
+          if (!sent.isOk) return sent.error.kind === 'NOT_REACHABLE' ? ok({ prevented: sent.error }) : sent;
+          withdrawalMessageId = sent.value.messageId;
+        }
         await confirmationSendKeys.recordWithdrawal(fleetId, { ...identity, withdrawalMessageId });
+        await recordEvent({ events: tx.events, ids: deps.ids }, {
+          type: 'OutsideConfirmationWithdrawn',
+          fleetId,
+          shipId: senderShipId,
+          actor: actorOf(caller),
+          occurredAt: deps.clock.now(),
+          details: { messageId, questionId: identity.questionId, ...(withdrawalMessageId && { withdrawalMessageId }) },
+        });
         return ok({ state: 'withdrawn', withdrawalMessageId });
       }),
     );
