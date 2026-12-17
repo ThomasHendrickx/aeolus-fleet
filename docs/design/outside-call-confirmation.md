@@ -10,7 +10,7 @@ A ship can use an outside tool that pauses for confirmation. Aeolus creates one 
 
 ## Decision 0038
 
-[0038](../decisions/0038-questions.md) assigns applicability to the receiver and gives raw answers and withdrawals ordinary-send handling. Thomas approved an exception for outside-call confirmations. Core checks confirmation replies before storage and confirms whether an answer or an original-sender withdrawal closed the question. Ordinary questions keep the 0038 rules.
+[0038](../decisions/0038-questions.md) assigns applicability to the receiver and gives raw answers and withdrawals ordinary-send handling. Thomas approved an exception for outside-call confirmations. Core checks confirmation replies before storage and confirms whether an answer or an original-sender withdrawal closed the question. Ordinary questions keep the 0038 rules. The original sending ship may withdraw its open confirmation to the stored recipient under the same registration and question identity even after live send reach changes. See [0034](../decisions/0034-network-rules.md).
 
 ## Core contract
 
