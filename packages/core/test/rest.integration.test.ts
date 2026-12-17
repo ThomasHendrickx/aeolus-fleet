@@ -591,9 +591,9 @@ describe('the ship calls at /api/v1', () => {
   });
 
   it.each([
-    { suffix: 'with-note', note: 'Proceed.', noteDeleted: true },
-    { suffix: 'without-note', note: undefined, noteDeleted: false },
-  ])('replays the picked option after pruning an answer $suffix', async ({ suffix, note, noteDeleted }) => {
+    { suffix: 'with-note', note: 'Proceed.', wasNoteDeleted: true },
+    { suffix: 'without-note', note: undefined, wasNoteDeleted: false },
+  ])('replays the picked option after pruning an answer $suffix', async ({ suffix, note, wasNoteDeleted }) => {
     const name = `outside-pruned-answer-${suffix}`;
     const person = unwrap(await createUseCases({ prisma: database }).commissionShip(argo, {
       name, type: 'person', kind: 'person', idempotencyKey: newKey(),
@@ -616,7 +616,7 @@ describe('the ship calls at /api/v1', () => {
     const resolved = await request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } });
     expect(resolved).toMatchObject({ status: 200, body: { questionState: 'answered' } });
     const withdrawn = await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body });
-    expect(withdrawn).toEqual({ status: 200, body: { state: 'answerPruned', answerMessageId: answer.messageId, option: 4, noteDeleted } });
+    expect(withdrawn).toEqual({ status: 200, body: { state: 'answerPruned', answerMessageId: answer.messageId, option: 4, wasNoteDeleted } });
     expect(await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body })).toEqual(withdrawn);
     expect(await database.event.count({ where: {
       fleetId: argo.fleetId, type: 'OutsideConfirmationWithdrawn', details: { path: ['messageId'], equals: confirmation.messageId },

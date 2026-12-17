@@ -373,7 +373,10 @@ export async function sendWithin(
   await nameMedia(tx, { fleetId, messageId: message.value.id, mediaIds: send.request.media, at });
   await tx.deliveries.create(delivery, message.value);
   if (confirmation.value) {
-    await tx.confirmationSendKeys.recordAnswer(fleetId, { ...confirmation.value, answerMessageId: message.value.id });
+    const { option, hasNote, ...identity } = confirmation.value;
+    await tx.confirmationSendKeys.recordAnswer(fleetId, {
+      ...identity, acceptedAnswer: { messageId: message.value.id, option, hasNote },
+    });
     await recordEvent({ events: tx.events, ids }, {
       type: 'OutsideConfirmationAnswered',
       fleetId,

@@ -459,7 +459,7 @@ export function messagingUseCases(core: InMemoryCore) {
       outsideCalls: { findForUpdate: lookupOutsideCall },
       confirmationSendKeys: {
         hasAcceptedAnswer: (fleetId, messageId) => Promise.resolve([...keys.values()].some(({ key, value }) =>
-          key.fleetId === fleetId && value.state === 'stored' && value.answerMessageId === messageId)),
+          key.fleetId === fleetId && value.state === 'stored' && value.acceptedAnswer?.messageId === messageId)),
         findForUpdate: async (key) => {
           await tx.messages.lockIdempotencyKey(key);
           return keys.get(JSON.stringify(key))?.value;
@@ -481,7 +481,7 @@ export function messagingUseCases(core: InMemoryCore) {
             key.fleetId === fleetId && key.senderShipId === answer.senderShipId
             && value.state === 'stored' && value.messageId === answer.messageId && value.questionId === answer.questionId);
           if (entry?.value.state === 'stored') {
-            entry.value = { ...entry.value, answerMessageId: answer.answerMessageId };
+            entry.value = { ...entry.value, acceptedAnswer: answer.acceptedAnswer };
           }
           return Promise.resolve();
         },

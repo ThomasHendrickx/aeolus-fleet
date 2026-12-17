@@ -4,7 +4,7 @@ import type { ShipRepository } from '../registry/public.js';
 import type { ShipCaller } from '../shared/caller.js';
 import { refuse, type DomainError } from '../shared/errors.js';
 import { ok, type Result } from '../shared/result.js';
-import type { StoredConfirmationSend } from './confirmation-send-key.js';
+import type { AcceptedConfirmationAnswer, StoredConfirmationSend } from './confirmation-send-key.js';
 import { unsealed, type DataKeysNeeded, type HeldDataKeys } from './data-keys.js';
 import type { Message } from './message.js';
 import { checkOutsideConfirmationAnswer } from './outside-confirmation-answer.js';
@@ -19,7 +19,7 @@ export interface ConfirmationAnswers {
   hasAcceptedAnswer(fleetId: FleetId, messageId: MessageId): Promise<boolean>;
   hasQuestion(fleetId: FleetId, questionId: string): Promise<boolean>;
   findQuestionForUpdate(fleetId: FleetId, identity: ConfirmationIdentity): Promise<StoredConfirmationSend | undefined>;
-  recordAnswer(fleetId: FleetId, answer: ConfirmationIdentity & { answerMessageId: MessageId }): Promise<void>;
+  recordAnswer(fleetId: FleetId, answer: ConfirmationIdentity & { acceptedAnswer: AcceptedConfirmationAnswer }): Promise<void>;
 }
 
 export interface ConfirmationAnswerTx {
@@ -48,7 +48,7 @@ export function answerQuestionId(payload: string): string | undefined {
 export async function lockConfirmationAnswer(
   deps: { tx: ConfirmationAnswerTx; held: HeldDataKeys; now: () => Date },
   reply: { caller: ShipCaller; original: Message; responsiblePersonShipId: ShipId | undefined; payload: string },
-): Promise<Result<ConfirmationIdentity, ConfirmationAnswerRefusal | DataKeysNeeded>> {
+): Promise<Result<ConfirmationIdentity & Omit<AcceptedConfirmationAnswer, 'messageId'>, ConfirmationAnswerRefusal | DataKeysNeeded>> {
   const { caller, original } = reply;
   const { fleetId } = caller;
   const plaintext = unsealed(deps.held, { row: { fleetId, rowId: original.id }, payload: original.payload });
@@ -69,7 +69,7 @@ export async function lockConfirmationAnswer(
     addressedShipId,
     deadline: new Date(question.deadline),
     offeredOptions: question.options.map(({ key }) => key),
-    state: confirmation.answerMessageId ? 'answered' : confirmation.isWithdrawn === true ? 'withdrawn' : 'open',
+    state: confirmation.acceptedAnswer ? 'answered' : confirmation.isWithdrawn === true ? 'withdrawn' : 'open',
   }, {
     responderShipId: caller.shipId,
     replyTo: original.id,
@@ -78,7 +78,7 @@ export async function lockConfirmationAnswer(
     hasAuthority,
     at: deps.now(),
   });
-  return checked.isOk ? ok(identity) : checked;
+  return checked.isOk ? ok({ ...identity, option: checked.value.option, hasNote: checked.value.note !== undefined }) : checked;
 }
 
 /** Reads the accepted answer using the same fleet sealing as the retained message. */
