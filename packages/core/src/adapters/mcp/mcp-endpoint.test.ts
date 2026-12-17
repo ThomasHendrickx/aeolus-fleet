@@ -33,6 +33,8 @@ const SHIP_TOOLS = [
   'isDirectChild',
   'send',
   'registerOutsideCall',
+  'sendOutsideConfirmation',
+  'resolveOutsideConfirmation',
   'ask',
   'step',
   'withdraw',

@@ -154,6 +154,7 @@ describe('eventTypeSchema', () => {
       'DeliveryAcknowledged',
       'DeliveryHandled',
       'OutsideCallRegistered',
+      'ConfirmationSendKeySealed',
       'DeliveryNotHandled',
       'DeliveryOverdue',
       'DeliveryUndeliverable',

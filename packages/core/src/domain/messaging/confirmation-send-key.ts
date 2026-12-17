@@ -1,0 +1,35 @@
+import type { MessageId } from '@aeolus-fleet/common';
+
+import { refuse, type DomainError } from '../shared/errors.js';
+import { ok, type Result } from '../shared/result.js';
+
+interface StoredConfirmationSend {
+  state: 'stored';
+  messageId: MessageId;
+  questionId: string;
+  requestHash: string;
+}
+
+export type ConfirmationSendKey = StoredConfirmationSend | { state: 'sealed' };
+
+/** Resolution preserves the stored identity or seals the unused key. */
+export function resolveConfirmationSend(existing: ConfirmationSendKey | undefined): ConfirmationSendKey {
+  return existing ?? { state: 'sealed' };
+}
+
+/** A free key permits creation; a used key permits only an identical retry. */
+export function acceptConfirmationSend(
+  existing: ConfirmationSendKey | undefined,
+  requestHash: string,
+): Result<StoredConfirmationSend | undefined, DomainError<'IDEMPOTENCY_KEY_REUSED'>> {
+  if (existing === undefined) {
+    return ok(undefined);
+  }
+  if (existing.state === 'sealed') {
+    return refuse('IDEMPOTENCY_KEY_REUSED', 'The confirmation send key is sealed');
+  }
+  if (existing.requestHash !== requestHash) {
+    return refuse('IDEMPOTENCY_KEY_REUSED', 'The confirmation send key names a different request');
+  }
+  return ok(existing);
+}

@@ -10,6 +10,7 @@ import { createRegisterOutsideCall } from '../src/domain/messaging/register-outs
 import { SHIP_CALLS } from '../src/adapters/trpc/ship-contract.js';
 import { createApp } from '../src/app.js';
 import type { ShipCaller } from '../src/domain/shared/caller.js';
+import { ok as domainOk } from '../src/domain/shared/result.js';
 import { createUseCases } from '../src/wiring.js';
 import { FLEET_URL, operatorCaller, secretOf } from './support/core-fixtures.js';
 import { createMigratedDatabase } from '../src/testing/database.js';
@@ -241,6 +242,98 @@ describe('the ship calls at /api/v1', () => {
     }
   });
 
+  it('creates a registered outside confirmation once and resolves a seal that beat creation', async () => {
+    const caller = await commissioned();
+    const proxy = await commissioned();
+    const callerToken = await register(caller);
+    const proxyToken = await register(proxy);
+    await ok(request('send', { crewToken: callerToken, body: {
+      selector: { kind: 'ship', name: proxy.name }, payload: 'Invoke outside tool', model: 'claude-code', idempotencyKey: freshKey(),
+    } }), z.object({ messageId: z.string() }));
+    const origin = await ok(request('receive', { crewToken: proxyToken }), deliveriesSchema);
+    const callId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e21';
+    await ok(request('registerOutsideCall', { crewToken: proxyToken, body: {
+      callId, deliveryId: origin.deliveries[0]?.deliveryId, callingShipId: caller.shipId,
+    } }), z.object({ callId: z.uuid() }));
+    const questionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e22';
+    const body = {
+      callId, idempotencyKey: freshKey(), model: 'claude-code',
+      deadline: new Date(Date.now() + 60_000).toISOString(),
+      question: { id: questionId, title: 'Continue?', context: '', options: [{ key: 1, label: 'Yes' }] },
+    };
+    const send = (input: typeof body) => request('sendOutsideConfirmation', { crewToken: proxyToken, body: input });
+    const resolve = (idempotencyKey: string) => request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } });
+
+    const [sent, concurrentRetry] = await Promise.all([send(body), send(body)]);
+    expect(concurrentRetry).toEqual(sent);
+    expect(sent.status).toBe(200);
+    const { messageId, questionId: storedQuestionId } = z.object({ messageId: idSchema('message'), questionId: z.uuid() }).parse(sent.body);
+    expect(storedQuestionId).toBe(questionId);
+    expect(await send(body)).toEqual(sent);
+    expect(await send({ ...body, question: { ...body.question, title: 'Different question' } })).toMatchObject({ status: 409 });
+    expect(await resolve(body.idempotencyKey)).toMatchObject({ status: 200, body: { state: 'stored', questionId, questionState: 'open' } });
+    const sealedKey = freshKey();
+    expect(await resolve(sealedKey)).toEqual({ status: 200, body: { state: 'sealed' } });
+    expect(await send({ ...body, idempotencyKey: sealedKey })).toMatchObject({ status: 409 });
+
+    const received = await ok(request('receive', { crewToken: callerToken }), deliveriesSchema);
+    expect(received.deliveries).toHaveLength(1);
+    expect(await database.confirmationSendKey.count({ where: { fleetId: argo.fleetId, senderShipId: proxy.shipId } })).toBe(2);
+    const prematureAnswer = await request('send', { crewToken: callerToken, body: {
+      selector: { kind: 'ship', shipId: proxy.shipId },
+      contentType: 'application/vnd.aeolus.answer+json', inReplyTo: messageId,
+      payload: JSON.stringify({ questionId, option: 1 }), model: 'claude-code', idempotencyKey: freshKey(),
+    } });
+    expect(prematureAnswer).toMatchObject({ status: 404 });
+
+    const failedKey = freshKey();
+    await database.$executeRaw`
+      CREATE FUNCTION fail_confirmation_key_insert() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'interrupted confirmation key write'; END; $$
+    `;
+    try {
+      await database.$executeRaw`
+        CREATE TRIGGER fail_confirmation_key_insert BEFORE INSERT ON confirmation_send_keys
+        FOR EACH ROW EXECUTE FUNCTION fail_confirmation_key_insert()
+      `;
+      const failed = await send({ ...body, idempotencyKey: failedKey });
+      expect(failed.status).toBe(500);
+      expect(await database.message.count({ where: { fleetId: argo.fleetId, senderShipId: proxy.shipId, idempotencyKey: failedKey } })).toBe(0);
+    } finally {
+      await database.$executeRaw`DROP FUNCTION fail_confirmation_key_insert() CASCADE`;
+    }
+
+    unwrap(await createPrismaUnitOfWork(database).run(async (tx) => domainOk(await tx.historyPruner.go(argo.fleetId, {
+      messageIds: [messageId],
+      removedAt: new Date(),
+      eventIds: [], leaseIds: [], credentialIds: [], consoleSessionIds: [], signInTicketHashes: [], reachRefusalIds: [],
+      meetingEventIds: [], shipIds: [],
+    }))));
+    const reconnected = createPrismaClient(databaseUrl);
+    try {
+      expect(await reconnected.confirmationSendKey.findUnique({ where: {
+        fleetId_senderShipId_idempotencyKey: { fleetId: argo.fleetId, senderShipId: proxy.shipId, idempotencyKey: body.idempotencyKey },
+      } })).toMatchObject({ messageId, questionId });
+    } finally {
+      await reconnected.$disconnect();
+    }
+    expect(await resolve(body.idempotencyKey)).toEqual({ status: 200, body: { state: 'stored', messageId, questionId, questionState: 'open' } });
+    expect(await send(body)).toEqual(sent);
+    expect(await database.message.count({ where: { fleetId: argo.fleetId, id: messageId } })).toBe(0);
+
+    const racingKey = freshKey();
+    const racingQuestionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e23';
+    const [racingSend, racingResolution] = await Promise.all([
+      send({ ...body, idempotencyKey: racingKey, question: { ...body.question, id: racingQuestionId } }),
+      resolve(racingKey),
+    ]);
+
+    expect(racingResolution.status).toBe(200);
+    expect([racingSend.status, z.object({ state: z.string() }).parse(racingResolution.body).state]).toEqual(
+      racingSend.status === 200 ? [200, 'stored'] : [409, 'sealed'],
+    );
+  });
+
   it('serve an OpenAPI spec that lists every ship procedure, then the fleet actions, then the put of a media file, then the wake stream and the fleet events stream', async () => {
     const response = await fetch(`${address}/api/v1/openapi.json`);
 
@@ -256,6 +349,8 @@ describe('the ship calls at /api/v1', () => {
       '/ship/isDirectChild',
       '/ship/send',
       '/ship/registerOutsideCall',
+      '/ship/sendOutsideConfirmation',
+      '/ship/resolveOutsideConfirmation',
       '/ship/ask',
       '/ship/step',
       '/ship/withdraw',

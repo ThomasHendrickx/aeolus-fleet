@@ -535,6 +535,7 @@ Each event records its type and time, who caused it (a ship, `argo` included, or
 | `DeliveryAcknowledged` | Messaging | Delivery done, sender can see it. Its details say `answer: pong` when a pong answered a ping |
 | `DeliveryHandled` | Messaging | A pushed crew reported the turn that took the acknowledged delivery ended by itself (decision 0040) |
 | `OutsideCallRegistered` | Messaging | A proxy registered an outside call against its original delivery |
+| `ConfirmationSendKeySealed` | Messaging | A sender sealed an unused outside confirmation send key |
 | `DeliveryNotHandled` | Messaging | A pushed crew reported the turn the delivery was handed once more to died too (decision 0040): shown on that ship's page, where the operator resends or dismisses it as an undeliverable one. Details hold the lease and the reason the crew gave, when it gave one, which the ship's page shows with the entry |
 | `DeliveryOverdue` | Messaging | The fleet told argo, as the system, that a delivery to a pushed ship is overdue (decision 0040): once per lease and delivery, the ship's oldest whose clock ran out. Details hold the lease, the clock (`notConfirmed`, `idle`, `busy`), its minutes and the ship's owner then, whom the watch tells as well. Stalled in flight on Health until it clears |
 | `DeliveryUndeliverable` | Messaging | Stuck on Health, where the operator resends or dismisses it. A resend is a new message that names the original and the media files it names (0076); a dismiss sets the delivery to dismissed. Abandoned deliveries stay in the timelines only |

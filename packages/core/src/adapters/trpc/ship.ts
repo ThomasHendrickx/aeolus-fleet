@@ -3,6 +3,10 @@ import {
   ackInputSchema,
   registerOutsideCallInputSchema,
   registerOutsideCallOutputSchema,
+  sendOutsideConfirmationInputSchema,
+  sendOutsideConfirmationOutputSchema,
+  resolveOutsideConfirmationInputSchema,
+  resolveOutsideConfirmationOutputSchema,
   askInputSchema,
   putMediaInputSchema,
   putMediaOutputSchema,
@@ -252,6 +256,18 @@ export const shipRouter = router({
     .input(registerOutsideCallInputSchema)
     .output(registerOutsideCallOutputSchema)
     .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.registerOutsideCall(ctx.crew, input))),
+
+  sendOutsideConfirmation: scopedCrewProcedure('messages:send')
+    .meta({ description: 'Sends the initial confirmation to the calling ship of a registered outside call. Retry with exactly the same fields and key.' })
+    .input(sendOutsideConfirmationInputSchema)
+    .output(sendOutsideConfirmationOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.sendOutsideConfirmation(ctx.crew, input))),
+
+  resolveOutsideConfirmation: scopedCrewProcedure('messages:send')
+    .meta({ description: 'Returns your confirmation identity by send key or durably seals an unused key.' })
+    .input(resolveOutsideConfirmationInputSchema)
+    .output(resolveOutsideConfirmationOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.resolveOutsideConfirmation(ctx.crew, input))),
 
   /**
    * Asks one ship a question (docs/design/ask-and-step): the question's

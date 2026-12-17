@@ -132,6 +132,7 @@ describe('migrations', () => {
       'account_notice_dismissals',
       'alerts',
       'commission_approvals',
+      'confirmation_send_keys',
       'console_sessions',
       'credentials',
       'crew_request_give_backs',

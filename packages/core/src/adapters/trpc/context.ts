@@ -1,3 +1,5 @@
+import type { SendOutsideConfirmation } from '../../domain/messaging/send-outside-confirmation.js';
+import type { ResolveConfirmationSend } from '../../domain/messaging/resolve-confirmation-send.js';
 import type { RegisterOutsideCall } from '../../domain/messaging/register-outside-call.js';
 import type { FetchMedia } from '../../domain/messaging/fetch-media.js';
 import type { AcknowledgeMeetingUpTo } from '../../domain/messaging/acknowledge-meeting-up-to.js';
@@ -286,6 +288,8 @@ export interface UseCases {
   fetchMedia: FetchMedia;
   sendFormattedMessage: SendFormattedMessage;
   registerOutsideCall: RegisterOutsideCall;
+  sendOutsideConfirmation: SendOutsideConfirmation;
+  resolveOutsideConfirmation: ResolveConfirmationSend;
   openCall: OpenCall;
   closeCall: CloseCall;
   openMeeting: OpenMeeting;
