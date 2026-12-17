@@ -590,6 +590,36 @@ describe('the ship calls at /api/v1', () => {
     } })).toBe(1);
   });
 
+  it('confirms the answered outcome without the payload after the accepted message is pruned', async () => {
+    const name = 'outside-pruned-answer-person';
+    const person = unwrap(await createUseCases({ prisma: database }).commissionShip(argo, {
+      name, type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    const { callerToken, proxyToken, confirmation, questionId, idempotencyKey, body } = await anOpenOutsideConfirmation({
+      shipId: person.shipId, name, secret: secretOf(person.secret),
+    });
+    const proxy = await ok(request('whoami', { crewToken: proxyToken, method: 'GET' }), z.object({ shipId: idSchema('ship') }));
+    const answer = await ok(request('send', { crewToken: callerToken, body: {
+      selector: { kind: 'ship', shipId: proxy.shipId }, contentType: 'application/vnd.aeolus.answer+json',
+      inReplyTo: confirmation.messageId, payload: JSON.stringify({ questionId, option: 1, note: 'Proceed.' }),
+      idempotencyKey: freshKey(),
+    } }), z.object({ messageId: idSchema('message') }));
+
+    unwrap(await createPrismaUnitOfWork(database).run(async (tx) => domainOk(await tx.historyPruner.go(argo.fleetId, {
+      messageIds: [answer.messageId], removedAt: new Date(), eventIds: [], leaseIds: [], credentialIds: [], consoleSessionIds: [],
+      signInTicketHashes: [], reachRefusalIds: [], meetingEventIds: [], shipIds: [],
+    }))));
+
+    const resolved = await request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } });
+    expect(resolved).toMatchObject({ status: 200, body: { questionState: 'answered' } });
+    const withdrawn = await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body });
+    expect(withdrawn).toEqual({ status: 200, body: { state: 'answerPruned', answerMessageId: answer.messageId } });
+    expect(await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body })).toEqual(withdrawn);
+    expect(await database.event.count({ where: {
+      fleetId: argo.fleetId, type: 'OutsideConfirmationWithdrawn', details: { path: ['messageId'], equals: confirmation.messageId },
+    } })).toBe(0);
+  });
+
   it('refuses an offered person answer when core time equals the deadline', async () => {
     const name = 'outside-deadline-person';
     const person = unwrap(await createUseCases({ prisma: database }).commissionShip(argo, {
