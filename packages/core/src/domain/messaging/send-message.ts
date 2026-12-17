@@ -1,4 +1,4 @@
-import { isConfirmationRelayReplyContentType, isPingContentType, PING_CONTENT_TYPE, SCHEDULE_IDEMPOTENCY_KEY_PREFIX, type IdGenerator, type MediaId, type MessageId, type ShipId } from '@aeolus-fleet/common';
+import { OUTSIDE_CONFIRMATION_CONTENT_TYPE, isAnswerContentType, isConfirmationRelayReplyContentType, isPingContentType, PING_CONTENT_TYPE, SCHEDULE_IDEMPOTENCY_KEY_PREFIX, type IdGenerator, type MediaId, type MessageId, type ShipId } from '@aeolus-fleet/common';
 
 import {
   checkReach,
@@ -230,20 +230,32 @@ export interface SendDeps {
   held: HeldDataKeys;
 }
 
+function isOutsideConfirmationType(contentType: string): boolean {
+  return contentType.split(';', 1)[0]?.trim().toLowerCase() === OUTSIDE_CONFIRMATION_CONTENT_TYPE;
+}
+
 /** Sends a checked request inside the caller's unit of work, as {@link createSendMessage} describes. */
 export async function sendWithin(
   deps: SendDeps,
-  send: { caller: ShipCaller; request: CheckedSend; actor?: Actor },
+  send: { caller: ShipCaller; request: CheckedSend; actor?: Actor; isOutsideConfirmation?: boolean },
 ): Promise<Result<MessageSent, SendMessageRefusal | DataKeysNeeded>> {
   const { tx, clock, ids } = deps;
   const { fleetId, shipId: senderShipId } = send.caller;
   const { selector, inReplyTo } = send.request;
+  if (isOutsideConfirmationType(send.request.contentType) && send.isOutsideConfirmation !== true) {
+    return refuse('RESERVED_CONTENT_TYPE', 'Use sendOutsideConfirmation to create an outside-call confirmation');
+  }
+  const isAnswer = isAnswerContentType(send.request.contentType);
+  const answerTarget = isAnswer && inReplyTo !== undefined ? await tx.messages.find(fleetId, inReplyTo) : undefined;
+  if (answerTarget && isOutsideConfirmationType(answerTarget.contentType)) {
+    return refuse('MESSAGE_NOT_FOUND', 'No outside-call confirmation accepts this answer');
+  }
   if (isConfirmationRelayReplyContentType(send.request.contentType)) {
     const format = checkFormattedMessage(send.request);
     if (!format.isOk) {
       return format;
     }
-    // This slice registers outside calls without creating confirmation questions.
+    // Relay requests are refused until core can atomically record and consume them.
     return refuse('MESSAGE_NOT_FOUND', 'No open outside-call confirmation matches this reply');
   }
   const senderKey = { fleetId, senderShipId, idempotencyKey: send.request.idempotencyKey };
@@ -269,7 +281,7 @@ export async function sendWithin(
     return recipient;
   }
   const at = clock.now();
-  const repliedTo = inReplyTo === undefined ? undefined : await tx.messages.find(fleetId, inReplyTo);
+  const repliedTo = isAnswer ? answerTarget : inReplyTo === undefined ? undefined : await tx.messages.find(fleetId, inReplyTo);
   const repliedDelivery = repliedTo && (await tx.deliveries.findOfMessageReaching(fleetId, { messageId: repliedTo.id, shipId: senderShipId }));
   const reach = await checkReach(
     { tx, ids },

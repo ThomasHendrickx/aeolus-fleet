@@ -2,7 +2,7 @@ import { idSchema } from '@aeolus-fleet/common';
 import { z } from 'zod';
 
 import type { MessageRepository, SenderKey } from '../../domain/messaging/ports.js';
-import type { ResolveConfirmationSendTx } from '../../domain/messaging/resolve-confirmation-send.js';
+import type { SendOutsideConfirmationTx } from '../../domain/messaging/send-outside-confirmation.js';
 import type { Db } from './client.js';
 import { Prisma } from './generated/client.js';
 
@@ -22,7 +22,7 @@ export function confirmationSendKeyStatement(key: SenderKey): Prisma.Sql {
 export function createPrismaConfirmationSendKeys(
   db: Db,
   messages: Pick<MessageRepository, 'lockIdempotencyKey'>,
-): ResolveConfirmationSendTx['confirmationSendKeys'] {
+): SendOutsideConfirmationTx['confirmationSendKeys'] {
   return {
     async findForUpdate(key) {
       await messages.lockIdempotencyKey(key);
@@ -31,6 +31,13 @@ export function createPrismaConfirmationSendKeys(
         return undefined;
       }
       return row.messageId === null ? { state: 'sealed' } : { state: 'stored', ...row };
+    },
+
+    async store(key, stored) {
+      await db.$executeRaw`
+        INSERT INTO confirmation_send_keys (fleet_id, sender_ship_id, idempotency_key, message_id, question_id, request_hash)
+        VALUES (${key.fleetId}, ${key.senderShipId}, ${key.idempotencyKey}, ${stored.messageId}, ${stored.questionId}::uuid, ${stored.requestHash})
+      `;
     },
 
     async seal(key) {

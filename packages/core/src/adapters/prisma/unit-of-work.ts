@@ -1,4 +1,4 @@
-import type { ResolveConfirmationSendTx } from '../../domain/messaging/resolve-confirmation-send.js';
+import type { SendOutsideConfirmationTx } from '../../domain/messaging/send-outside-confirmation.js';
 import { createPrismaConfirmationSendKeys } from './confirmation-send-keys.js';
 import type { OutsideCallRepository } from '../../domain/messaging/register-outside-call.js';
 import { createPrismaOutsideCallRepository } from './outside-calls.js';
@@ -113,7 +113,7 @@ export interface PrismaTx {
   deliveries: DeliveryRepository;
   meetings: MeetingRepository;
   outsideCalls: OutsideCallRepository;
-  confirmationSendKeys: ResolveConfirmationSendTx['confirmationSendKeys'];
+  confirmationSendKeys: SendOutsideConfirmationTx['confirmationSendKeys'];
   mediaFiles: MediaFileRepository;
   mediaUsage: MediaUsageRepository;
   sealings: FleetSealingRepository;

@@ -1,3 +1,5 @@
+import { createSendOutsideConfirmation, type SendOutsideConfirmation } from './domain/messaging/send-outside-confirmation.js';
+import { createResolveConfirmationSend, type ResolveConfirmationSend } from './domain/messaging/resolve-confirmation-send.js';
 import { createRegisterOutsideCall, type RegisterOutsideCall } from './domain/messaging/register-outside-call.js';
 import { createFetchMedia, type FetchMedia, type LostMedia } from './domain/messaging/fetch-media.js';
 import { createAcknowledgeMeetingUpTo, type AcknowledgeMeetingUpTo } from './domain/messaging/acknowledge-meeting-up-to.js';
@@ -345,6 +347,8 @@ export interface UseCases {
   removeMediaWithoutRows: RemoveMediaWithoutRows;
   sendFormattedMessage: SendFormattedMessage;
   registerOutsideCall: RegisterOutsideCall;
+  sendOutsideConfirmation: SendOutsideConfirmation;
+  resolveOutsideConfirmation: ResolveConfirmationSend;
   turnOnSealing: TurnOnSealing;
   changeCompanyKey: ChangeCompanyKey;
   changeRecoveryKey: ChangeRecoveryKey;
@@ -646,6 +650,8 @@ export function createUseCases(options: {
     removeMediaWithoutRows: createRemoveMediaWithoutRows({ store: options.mediaStore, mediaFiles: createPrismaMediaFileRepository(prisma) }),
     fetchMedia: createFetchMedia({ uow, readReach, store: options.mediaStore, transfers, sealing, sealer: aesGcmMediaSealer, ...(options.logLostMedia === undefined ? {} : { logLostMedia: options.logLostMedia }) }),
     putMedia: createPutMedia({ uow, clock, ids, store: options.mediaStore, checkValues: sha256MediaCheckValues, sealing, sealer: aesGcmMediaSealer, transfers }),
+    sendOutsideConfirmation: createSendOutsideConfirmation({ uow, clock, ids, hasher: sha256Hasher, sealing }),
+    resolveOutsideConfirmation: createResolveConfirmationSend({ uow, clock, ids }),
     registerOutsideCall: createRegisterOutsideCall({ uow, clock, ids }),
     sendFormattedMessage: createSendFormattedMessage({ uow, clock, ids, hasher: sha256Hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ uow, clock, ids, vault: keyVault, sealer: aesGcmPayloadSealer, recoveryKeys: ageRecoveryKeys, sealings, featureFlags }),

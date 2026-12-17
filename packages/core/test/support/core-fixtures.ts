@@ -1,4 +1,8 @@
-import { createRegisterOutsideCall, type OutsideCall } from '../../src/domain/messaging/register-outside-call.js';
+import type { UnitOfWork } from '../../src/domain/shared/unit-of-work.js';
+import type { ConfirmationSendKey } from '../../src/domain/messaging/confirmation-send-key.js';
+import { createResolveConfirmationSend } from '../../src/domain/messaging/resolve-confirmation-send.js';
+import { createSendOutsideConfirmation, type SendOutsideConfirmationTx } from '../../src/domain/messaging/send-outside-confirmation.js';
+import { createRegisterOutsideCall, type OutsideCall, type RegisterOutsideCallTx } from '../../src/domain/messaging/register-outside-call.js';
 import { createFetchMedia } from '../../src/domain/messaging/fetch-media.js';
 import { createAcknowledgeMeetingUpTo } from '../../src/domain/messaging/acknowledge-meeting-up-to.js';
 import { createCloseCall } from '../../src/domain/messaging/close-call.js';
@@ -444,10 +448,35 @@ export function messagingUseCases(core: InMemoryCore) {
   const dismissDelivery = createDismissDelivery({ ...deps, readReach: readReachOf(core) });
   const resendDelivery = createResendDelivery({ ...deps, hasher: core.hasher, readReach: readReachOf(core), sealing });
   const outsideCalls: OutsideCall[] = [];
+  const keys = new Map<string, ConfirmationSendKey>();
+  const lookupOutsideCall: RegisterOutsideCallTx['outsideCalls']['findForUpdate'] = (fleetId, { proxyShipId, callId }) =>
+    Promise.resolve(outsideCalls.find((call) => call.fleetId === fleetId && call.proxyShipId === proxyShipId && call.callId === callId));
+  const confirmationTx: UnitOfWork<SendOutsideConfirmationTx> = {
+    run: (work) => core.uow.run((tx) => work({
+      ...tx,
+      outsideCalls: { findForUpdate: lookupOutsideCall },
+      confirmationSendKeys: {
+        findForUpdate: async (key) => {
+          await tx.messages.lockIdempotencyKey(key);
+          return keys.get(JSON.stringify(key));
+        },
+        seal: (key) => {
+          keys.set(JSON.stringify(key), { state: 'sealed' });
+          return Promise.resolve();
+        },
+        store: (key, stored) => {
+          keys.set(JSON.stringify(key), stored);
+          return Promise.resolve();
+        },
+      },
+    })),
+  };
   return {
     sendMessage: createSendMessage({ ...deps, hasher: core.hasher, sealing }),
     putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers }),
     fetchMedia: createFetchMedia({ uow: core.uow, readReach: readReachOf(core), store: core.mediaStore.store, transfers, sealing, sealer: core.mediaSealer }),
+    sendOutsideConfirmation: createSendOutsideConfirmation({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
+    resolveOutsideConfirmation: createResolveConfirmationSend({ ...deps, uow: confirmationTx }),
     registerOutsideCall: createRegisterOutsideCall({
       clock: core.clock,
       ids: core.ids,
@@ -455,8 +484,7 @@ export function messagingUseCases(core: InMemoryCore) {
         run: (work) => core.uow.run((tx) => work({
           events: tx.events,
           outsideCalls: {
-            findForUpdate: (fleetId, { proxyShipId, callId }) => Promise.resolve(outsideCalls.find((call) =>
-              call.fleetId === fleetId && call.proxyShipId === proxyShipId && call.callId === callId)),
+            findForUpdate: lookupOutsideCall,
             findOriginForUpdate: async (fleetId, deliveryId) => {
               const delivery = await tx.deliveries.findForUpdate(fleetId, deliveryId);
               const message = delivery && await tx.messages.find(fleetId, delivery.messageId);
