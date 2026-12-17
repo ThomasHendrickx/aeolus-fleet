@@ -39,7 +39,7 @@ import { createAuthenticateAccount } from '../../src/domain/identity/authenticat
 import { createAuthenticateInstallation } from '../../src/domain/identity/authenticate-installation.js';
 import { createCutOffAccount } from '../../src/domain/identity/cut-off-account.js';
 import { createSignOutAccount } from '../../src/domain/identity/sign-out-account.js';
-import type { AccountCutOffRepository, HostedFleets } from '../../src/domain/identity/ports.js';
+import type { AccountCutOffRepository, AccountTokenSignatures, HostedFleets } from '../../src/domain/identity/ports.js';
 import { createReadAccount } from '../../src/domain/identity/read-account.js';
 import { createReadArgoSignIn } from '../../src/domain/identity/read-argo-sign-in.js';
 import { createSetOperatorLogin } from '../../src/domain/identity/set-operator-login.js';
@@ -209,7 +209,7 @@ import { createReadRecoverySet } from '../../src/domain/messaging/read-recovery-
 import { createRecoverKeys } from '../../src/domain/messaging/recover-keys.js';
 
 /** The identity use cases, wired to the in-memory core. */
-export function identityUseCases(core: InMemoryCore) {
+export function identityUseCases(core: InMemoryCore, signatures: AccountTokenSignatures = { verify: () => Promise.resolve(undefined) }) {
   const deps = {
     uow: core.uow,
     accounts: core.accounts,
@@ -219,11 +219,11 @@ export function identityUseCases(core: InMemoryCore) {
     random: core.random,
     passwords: core.passwords,
   };
-  // No the account app signs here, and no cut-off is kept: the account-token tests wire their own.
+  // No cut-off is kept in these fixtures.
   const cutOffs: AccountCutOffRepository = { record: () => Promise.resolve(), cutOffAt: () => Promise.resolve(undefined), forget: () => Promise.resolve() };
   const fleets: HostedFleets = { isHosted: (fleetId) => Promise.resolve(core.state.fleets.some((fleet) => fleet.id === fleetId)) };
   return {
-    authenticateAccount: createAuthenticateAccount({ signatures: { verify: () => Promise.resolve(undefined) }, cutOffs, fleets, clock: core.clock }),
+    authenticateAccount: createAuthenticateAccount({ signatures, cutOffs, fleets, clock: core.clock }),
     authenticateInstallation: createAuthenticateInstallation({ fleets }),
     cutOffAccount: createCutOffAccount({ cutOffs, uow: core.uow, clock: core.clock, ids: core.ids }),
     signOutAccount: createSignOutAccount({ uow: core.uow, clock: core.clock, ids: core.ids }),

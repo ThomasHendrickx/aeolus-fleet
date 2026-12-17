@@ -1,7 +1,8 @@
 import { idSchema, type AccountId, type MessageId, type ShipId, type TimelineEntry } from '@aeolus-fleet/common';
 import type { Meta, StoryObj } from '@storybook/nextjs-vite';
 import { useState } from 'react';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { flushSync } from 'react-dom';
+import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
 
 import { ARGO, NOW, PING_TIMELINE, PLANNER, REVIEWER, SIGNED_IN_ACCOUNT_ID, SIGNED_IN_PING_TIMELINE, TIMELINE } from '../../../../lib/fixtures/ship-page.fixtures';
 import {
@@ -465,10 +466,12 @@ export const Error: Story = {
   },
 };
 
-function AttachmentExample(props: TimelineExampleProps) {
+const PREVIEW_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+function AttachmentExample({ previewUrl = PREVIEW_IMAGE, ...props }: TimelineExampleProps & { previewUrl?: string }) {
   const card = props.cards.get(CHECK_MESSAGE);
   if (card === undefined) throw new globalThis.Error('Missing message for the attachment example');
-  const media = [{ id: idSchema('media').parse('med_01ma0fd9r1k41vrn84q47h38x5'), name: 'screenshot.jpg', contentType: 'image/jpeg', bytes: 114027 }];
+  const media = [{ id: idSchema('media').parse('med_01ma0fd9r1k41vrn84q47h38x5'), name: 'screenshot.jpg', contentType: 'image/jpeg', bytes: 114027, previewUrl }];
   const cards = new Map(props.cards).set(CHECK_MESSAGE, { ...card, media });
   return <TimelineExample {...props} cards={cards} />;
 }
@@ -480,5 +483,50 @@ export const WithAttachment: Story = {
     await expect(row.getByText('screenshot.jpg')).toBeVisible();
     await expect(row.getByText('image/jpeg')).toBeVisible();
     await expect(row.getByText('114,027 bytes')).toBeVisible();
+  },
+};
+
+export const OpensImageAttachment: Story = {
+  render: (args) => <AttachmentExample {...args} />,
+  play: async ({ canvasElement }) => {
+    const row = cardOf(canvasElement, CHECK_MESSAGE);
+    const button = row.getByRole('button', { name: 'Open image: screenshot.jpg' });
+    flushSync(() => { void fireEvent.click(button); });
+    await expect(button).toHaveAttribute('aria-busy', 'true');
+    await expect(await row.findByRole('img', { name: 'screenshot.jpg' })).toBeVisible();
+    await expect(row.getByRole('button', { name: 'Close image: screenshot.jpg' })).toBeEnabled();
+  },
+};
+
+export const ImageAttachmentUnavailable: Story = {
+  render: (args) => <AttachmentExample {...args} previewUrl="data:image/gif;base64,invalid" />,
+  play: async ({ canvasElement }) => {
+    const row = cardOf(canvasElement, CHECK_MESSAGE);
+    await userEvent.click(row.getByRole('button', { name: 'Open image: screenshot.jpg' }));
+    await expect(await row.findByRole('alert')).toHaveTextContent('Couldn’t open the image. Try again.');
+    await expect(row.getByRole('button', { name: 'Try again: screenshot.jpg' })).toBeEnabled();
+  },
+};
+
+const ATTACHMENT_DOWNLOAD_URL = '/api/v1/console/media?messageId=example&mediaId=example';
+
+export const DownloadsOtherAttachment: Story = {
+  render: (args) => {
+    const card = args.cards.get(CHECK_MESSAGE);
+    if (card === undefined) throw new globalThis.Error('Missing message for the attachment example');
+    const media = [{
+      id: idSchema('media').parse('med_01ma0fd9r1k41vrn84q47h38x5'),
+      name: 'report.pdf',
+      contentType: 'application/pdf',
+      bytes: 114027,
+      downloadUrl: ATTACHMENT_DOWNLOAD_URL,
+    }];
+    return <TimelineExample {...args} cards={new Map(args.cards).set(CHECK_MESSAGE, { ...card, media })} />;
+  },
+  play: async ({ canvasElement }) => {
+    const row = cardOf(canvasElement, CHECK_MESSAGE);
+    const download = row.getByRole('link', { name: 'Download: report.pdf' });
+    await expect(download).toHaveTextContent('Download');
+    await expect(download).toHaveAttribute('href', ATTACHMENT_DOWNLOAD_URL);
   },
 };

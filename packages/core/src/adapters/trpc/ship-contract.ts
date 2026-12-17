@@ -195,10 +195,13 @@ function callOf(procedure: Procedure, at: { name: string; route: string; path: s
   };
 }
 
+/** The fleet media procedure serves the REST download and the console preview. */
+export const FLEET_MEDIA_DOWNLOAD = { name: 'fleet_media', path: 'fleet.media', route: '/fleet/media', type: 'query', description: metaSchema.parse(appRouter.fleet.media._def.meta).description } as const;
+
 /** Fetch routes return raw bytes, so neither belongs to the JSON or MCP calls. */
 export const MEDIA_DOWNLOADS = [
   { name: 'media', path: 'ship.media', route: '/ship/media', type: 'query', description: metaSchema.parse(appRouter.ship.media._def.meta).description },
-  { name: 'fleet_media', path: 'fleet.media', route: '/fleet/media', type: 'query', description: metaSchema.parse(appRouter.fleet.media._def.meta).description },
+  FLEET_MEDIA_DOWNLOAD,
 ] as const;
 
 /** The ship procedure that takes a file's bytes, which no JSON carries: REST offers it as MEDIA_PUT, no door as a call. */
