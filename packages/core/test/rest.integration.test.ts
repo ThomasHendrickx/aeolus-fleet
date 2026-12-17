@@ -496,6 +496,39 @@ describe('the ship calls at /api/v1', () => {
     }, select: { details: true } })).toEqual([{ details: { messageId: confirmation.messageId, questionId: body.questionId } }]);
   });
 
+  it('stores the next question and closes the previous question once when the gateway advances past an ineligible agent', async () => {
+    const useCases = createUseCases({ prisma: database });
+    const name = 'relay-responsible-person';
+    const owner = unwrap(await useCases.commissionShip(argo, {
+      name, type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    const caller = await commissioned();
+    unwrap(await useCases.setOwner(argo, { shipId: caller.shipId, ownerShipId: owner.shipId }));
+    const ownerToken = await register({ shipId: owner.shipId, secret: secretOf(owner.secret) });
+    const previous = await anOpenOutsideConfirmation(caller, 'claude-code');
+    const questionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e51';
+    const body = {
+      previous: { messageId: previous.confirmation.messageId, questionId: previous.questionId },
+      recipientShipId: owner.shipId,
+      callId: previous.callId, deadline: previous.deadline.toISOString(), idempotencyKey: freshKey(),
+      question: { id: questionId, title: 'Continue?', context: '', options: [{ key: 1, label: 'Yes' }] },
+      model: 'claude-code',
+    };
+    const advance = () => request('advanceOutsideConfirmation', { crewToken: previous.proxyToken, body });
+
+    const [first, retry] = await Promise.all([advance(), advance()]);
+
+    expect(first).toMatchObject({ status: 200, body: { state: 'stored', questionId } });
+    expect(retry).toEqual(first);
+    const resolved = await request('resolveOutsideConfirmation', {
+      crewToken: previous.proxyToken, body: { idempotencyKey: previous.idempotencyKey },
+    });
+    expect(resolved).toMatchObject({ status: 200, body: { questionState: 'withdrawn', nextQuestion: { questionId } } });
+    const received = await ok(request('receive', { crewToken: ownerToken }), deliveriesSchema);
+    expect(received.deliveries).toHaveLength(1);
+    expect(received.deliveries[0]?.messageId).toBe(z.object({ messageId: idSchema('message') }).parse(first.body).messageId);
+  });
+
   it('accepts an addressed agent answer only after the responsible person grants delegation for that call', async () => {
     const useCases = createUseCases({ prisma: database });
     const person = unwrap(await useCases.commissionShip(argo, {
