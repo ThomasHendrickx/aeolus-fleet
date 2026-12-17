@@ -536,6 +536,14 @@ describe('the ship calls at /api/v1', () => {
     expect(await database.event.count({ where: {
       fleetId: argo.fleetId, type: 'OutsideConfirmationAnswered', details: { path: ['messageId'], equals: confirmation.messageId },
     } })).toBe(1);
+    const answerDelivery = await database.delivery.findFirstOrThrow({ where: { fleetId: argo.fleetId, messageId } });
+    await database.delivery.update({
+      where: { id: answerDelivery.id },
+      data: { state: 'undeliverable', attempts: 5, claimedByLeaseId: null, claimedByShipId: null },
+    });
+    const resend = await createUseCases({ prisma: database }).resendDelivery(argo, { deliveryId: idSchema('delivery').parse(answerDelivery.id) });
+    expect(resend).toMatchObject({ isOk: false, error: { kind: 'RESERVED_CONTENT_TYPE' } });
+    expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(1);
     const reconnected = createPrismaClient(databaseUrl);
     try {
       expect(await reconnected.confirmationSendKey.findUnique({ where: {
