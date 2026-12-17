@@ -24,6 +24,10 @@ export const CONFIRMATION_RELAY_REPLY_CONTENT_TYPE = 'application/vnd.aeolus.con
 /** A recipient's request to relay an outside-call confirmation to its owner. */
 export const confirmationRelayReplySchema = z.object({ questionId: z.uuid() });
 
+export function isConfirmationRelayReplyContentType(contentType: string): boolean {
+  return essenceOf(contentType) === CONFIRMATION_RELAY_REPLY_CONTENT_TYPE;
+}
+
 export function isQuestionContentType(contentType: string): boolean {
   return essenceOf(contentType) === QUESTION_CONTENT_TYPE;
 }

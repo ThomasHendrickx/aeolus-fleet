@@ -1,7 +1,8 @@
 import { downloadInputSchema } from './media-download.js';
 import {
   ackInputSchema,
-  idSchema,
+  registerOutsideCallInputSchema,
+  registerOutsideCallOutputSchema,
   askInputSchema,
   putMediaInputSchema,
   putMediaOutputSchema,
@@ -248,8 +249,8 @@ export const shipRouter = router({
 
   registerOutsideCall: scopedCrewProcedure('messages:receive')
     .meta({ description: 'Registers an outside call under the crew of the original delivery recipient. The original delivery must name the calling ship as sender and still await handling. Retry with the same call ID and origin.' })
-    .input(z.object({ callId: z.uuid(), deliveryId: idSchema('delivery'), callingShipId: idSchema('ship') }))
-    .output(z.object({ callId: z.uuid() }))
+    .input(registerOutsideCallInputSchema)
+    .output(registerOutsideCallOutputSchema)
     .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.registerOutsideCall(ctx.crew, input))),
 
   /**
