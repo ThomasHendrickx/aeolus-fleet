@@ -54,6 +54,7 @@ Every fact has one source of truth; everything else points to it, never copies i
 Load the matching skills from `.claude/skills/` (Codex: `.agents/skills/`) before the work they name. They are mandatory, not suggestions:
 
 - `software-development`: every code change.
+- `screen-design`: any screen, page, mail or mockup change.
 - `behaviour-driven-development` and `aeolus-fleet-testing`: every code change. Tests from approved scenarios and the guarantees, red, green, refactor per scenario (decision 0014).
 - `domain-modelling` and `aeolus-fleet-core`: anything under `packages/core/src/domain` or `packages/core/src/adapters`.
 - `typescript`: every `.ts` or `.tsx` change; with `aeolus-fleet-core` under `packages/core` or `packages/common`.
