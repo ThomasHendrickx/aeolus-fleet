@@ -309,7 +309,7 @@ const SHIP_REFUSAL_CODES = [
   'MEDIA_LOST',
 ] as const satisfies readonly DomainErrorKind[];
 
-type ShipRefusalCodeKind = (typeof SHIP_REFUSAL_CODES)[number] | 'SCHEDULE_NOT_FOUND';
+type ShipRefusalCodeKind = (typeof SHIP_REFUSAL_CODES)[number] | 'SCHEDULE_NOT_FOUND' | 'RESERVED_CONTENT_TYPE';
 
 function isShipRefusalCode(kind: DomainErrorKind): kind is (typeof SHIP_REFUSAL_CODES)[number] {
   return SHIP_REFUSAL_CODES.some((code) => code === kind);

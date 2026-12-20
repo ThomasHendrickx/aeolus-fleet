@@ -365,6 +365,27 @@ describe('the ship calls at /api/v1', () => {
     );
   });
 
+  it('refuses ordinary withdrawal of a stored outside-call confirmation', async () => {
+    const { caller, callerToken, proxyToken, confirmation, questionId, idempotencyKey } = await anOpenOutsideConfirmation();
+
+    const withdrawal = await request('withdraw', { crewToken: proxyToken, body: {
+      selector: { kind: 'ship', name: caller.name },
+      target: { kind: 'question', questionId: questionId.toUpperCase() },
+      model: 'claude-code',
+      idempotencyKey: freshKey(),
+    } });
+
+    expect(withdrawal).toEqual({ status: 403, body: {
+      code: 'RESERVED_CONTENT_TYPE', message: 'Use withdrawOutsideConfirmation to withdraw an outside-call confirmation',
+    } });
+    expect(await ok(request('receive', { crewToken: callerToken, body: { max: 10 } }), deliveriesSchema)).toMatchObject({
+      deliveries: [{ messageId: confirmation.messageId }],
+    });
+    expect(await request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } })).toMatchObject({
+      status: 200, body: { state: 'stored', questionState: 'open' },
+    });
+  });
+
   it('confirms the original sender’s withdrawal after a lost receipt and stores it once', async () => {
     const { caller, callerToken, proxyToken, confirmation, questionId, idempotencyKey, body } = await anOpenOutsideConfirmation();
 

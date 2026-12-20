@@ -364,8 +364,8 @@ export const shipRouter = router({
   /**
    * Withdraws a question or step the caller sent (docs/design/ask-and-step):
    * core builds the existing withdrawal message and sends it as `send` does.
-   * It checks the input's shape only, never the original or whether it is
-   * still open; the recipient decides whether it applies.
+   * Stored outside-call confirmations use withdrawOutsideConfirmation. For
+   * other questions and steps the recipient decides whether it applies.
    */
   withdraw: scopedProcedure('messages:send')
     .meta({
@@ -373,7 +373,8 @@ export const shipRouter = router({
         'Withdraws a question or step you asked, as a withdrawal message the fleet builds: no JSON to write.',
         'selector is the ship you asked, as you named it to ask, by name { "kind": "ship", "name": "..." } or by id { "kind": "ship", "shipId": "shp_..." }.',
         'target is { "kind": "question", "questionId": "<its uuid>" } or { "kind": "step", "stepId": "<its uuid>" }.',
-        'The fleet does not look up the original: the ship you asked shows it withdrawn while it is open, and keeps an answer or outcome already sent.',
+        'Use withdrawOutsideConfirmation for a stored outside-call confirmation.',
+        'For other questions and steps, the ship you asked shows it withdrawn while it is open, and keeps an answer or outcome already sent.',
         'It answers with the messageId once the withdrawal is stored, as send does.',
         'model is as on send. idempotencyKey is a new key, not the one you asked with; after an error or a lost answer, call again with the same target, selector and key.',
       ].join(' '),
@@ -383,7 +384,7 @@ export const shipRouter = router({
     .output(sendOutputSchema)
     .mutation(async ({ ctx, input }) => {
       const { selector, model, idempotencyKey, target } = input;
-      return okOrThrow(await ctx.useCases.sendFormattedMessage(ctx.caller, { selector, model, idempotencyKey, message: { kind: 'withdrawal', target } }));
+      return okOrThrow(await ctx.useCases.sendFormattedMessage(ctx.caller, { selector, model, idempotencyKey, message: { kind: 'withdrawal', target } }), 'RESERVED_CONTENT_TYPE');
     }),
 
   openCall: scopedProcedure('messages:send')
