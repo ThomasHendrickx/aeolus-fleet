@@ -12,6 +12,7 @@ import { createAcknowledgeMeetingUpTo } from '../../src/domain/messaging/acknowl
 import { createCloseCall } from '../../src/domain/messaging/close-call.js';
 import { createOpenCall } from '../../src/domain/messaging/open-call.js';
 import { createLookup } from '../../src/domain/registry/lookup.js';
+import { createSendReach } from '../../src/domain/registry/send-reach.js';
 import { createReadInstallationJourneys } from '../../src/domain/registry/read-installation-journeys.js';
 import { randomUUID } from 'node:crypto';
 import { effectiveScopes } from '../../src/domain/registry/effective-scopes.js';
@@ -391,6 +392,7 @@ export function registryUseCases(core: InMemoryCore) {
     report: createReport({ uow: core.uow, clock: core.clock, ids: core.ids }),
     setStatement: createSetStatement({ uow: core.uow, clock: core.clock, ids: core.ids }),
     lookup: createLookup({ uow: core.uow }),
+    sendReach: createSendReach({ uow: core.uow }),
     discover: createDiscover({ uow: core.uow }),
     reportTurn: createReportTurn({ uow: core.uow, clock: core.clock, ids: core.ids }),
     reportLog: createReadReportLog({ leases: core.leases }),

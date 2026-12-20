@@ -979,6 +979,7 @@ describe('the ship calls at /api/v1', () => {
       '/fleet/deleteLabel',
       '/fleet/findLabelValue',
       '/fleet/networkRules',
+      '/fleet/sendReach',
       '/fleet/saveNetworkRulesDraft',
       '/fleet/discardNetworkRulesDraft',
       '/fleet/networkRulesDraftChanges',

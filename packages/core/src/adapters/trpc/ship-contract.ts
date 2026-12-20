@@ -143,6 +143,7 @@ const FLEET_ACTIONS = [
   'deleteLabel',
   'findLabelValue',
   'networkRules',
+  'sendReach',
   'saveNetworkRulesDraft',
   'discardNetworkRulesDraft',
   'networkRulesDraftChanges',

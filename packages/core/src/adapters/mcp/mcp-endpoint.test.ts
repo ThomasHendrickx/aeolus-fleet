@@ -123,6 +123,7 @@ const SHIP_TOOLS = [
   'fleet_deleteLabel',
   'fleet_findLabelValue',
   'fleet_networkRules',
+  'fleet_sendReach',
   'fleet_saveNetworkRulesDraft',
   'fleet_discardNetworkRulesDraft',
   'fleet_networkRulesDraftChanges',
