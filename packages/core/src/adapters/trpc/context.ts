@@ -1,4 +1,4 @@
-import { type SendReach } from '../../domain/registry/send-reach.js';
+import type { SendReach } from '../../domain/registry/send-reach.js';
 import type { AdvanceOutsideConfirmation } from '../../domain/messaging/advance-outside-confirmation.js';
 import type { ChangeOutsideCallDelegation } from '../../domain/messaging/change-outside-call-delegation.js';
 import type { WithdrawOutsideConfirmation } from '../../domain/messaging/withdraw-outside-confirmation.js';
