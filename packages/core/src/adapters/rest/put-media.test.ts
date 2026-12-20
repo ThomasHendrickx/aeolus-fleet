@@ -407,6 +407,8 @@ describe('the put in the OpenAPI spec and at the other doors (decision 0076, R18
     expect(operation.responses['200'].content['application/json'].schema.required).toEqual(['mediaId']);
     expect(operation.description).toContain('Content-Type');
     expect(operation.description).toContain('Content-Length');
+    expect(operation.description).toContain('MEDIA_LENGTH_MISMATCH when the body ends before the stated length');
+    expect(operation.description).toContain('bytes beyond Content-Length are outside the request body');
   });
 
   it('is refused over /trpc, which carries no bytes: REST alone carries them', async () => {
