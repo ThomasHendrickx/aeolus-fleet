@@ -19,6 +19,16 @@ export const QUESTION_CONTENT_TYPE = 'application/vnd.aeolus.question+json';
 export const ANSWER_CONTENT_TYPE = 'application/vnd.aeolus.answer+json';
 export const WITHDRAWAL_CONTENT_TYPE = 'application/vnd.aeolus.question-withdrawal+json';
 export const REPLACEMENT_CONTENT_TYPE = 'application/vnd.aeolus.question-replacement+json';
+export const OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE = 'application/vnd.aeolus.outside-call-confirmation-withdrawal+json';
+export const OUTSIDE_CONFIRMATION_CONTENT_TYPE = 'application/vnd.aeolus.outside-call-confirmation+json';
+export const CONFIRMATION_RELAY_REPLY_CONTENT_TYPE = 'application/vnd.aeolus.confirmation-relay-reply+json';
+
+/** A recipient's request to relay an outside-call confirmation to its owner. */
+export const confirmationRelayReplySchema = z.object({ questionId: z.uuid() });
+
+export function isConfirmationRelayReplyContentType(contentType: string): boolean {
+  return essenceOf(contentType) === CONFIRMATION_RELAY_REPLY_CONTENT_TYPE;
+}
 
 export function isQuestionContentType(contentType: string): boolean {
   return essenceOf(contentType) === QUESTION_CONTENT_TYPE;
@@ -97,6 +107,15 @@ export const answerSchema = z.union([
 ]);
 
 export type Answer = z.infer<typeof answerSchema>;
+
+/** An outside confirmation requires an offered option. */
+export const outsideConfirmationAnswerSchema = z.object({
+  questionId: z.uuid(),
+  option: optionKeySchema,
+  note: textSchema.optional(),
+});
+
+export type OutsideConfirmationAnswer = z.infer<typeof outsideConfirmationAnswerSchema>;
 
 /** The answer as JSON Schema, for the clients that build or read one. */
 export const answerJsonSchema = z.toJSONSchema(answerSchema);

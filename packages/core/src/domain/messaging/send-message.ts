@@ -1,4 +1,4 @@
-import { isPingContentType, PING_CONTENT_TYPE, SCHEDULE_IDEMPOTENCY_KEY_PREFIX, type IdGenerator, type MediaId, type MessageId, type ShipId } from '@aeolus-fleet/common';
+import { OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE, OUTSIDE_CONFIRMATION_CONTENT_TYPE, isAnswerContentType, isConfirmationRelayReplyContentType, isPingContentType, PING_CONTENT_TYPE, SCHEDULE_IDEMPOTENCY_KEY_PREFIX, type IdGenerator, type MediaId, type MessageId, type ShipId } from '@aeolus-fleet/common';
 
 import {
   checkReach,
@@ -28,6 +28,7 @@ import { withinDailyMessageLimit, type DailyMessageLimitTx } from './daily-messa
 import { idempotencyKey } from '../shared/idempotency-key.js';
 import { acceptContribution, acceptLabelMessage, acceptMessage, repeatOf, type AcceptRefusal, type RepeatRefusal, type ScheduledFor } from './message.js';
 import { checkFormattedMessage } from './formatted-message.js';
+import { answerQuestionId, lockConfirmationAnswer, readConfirmationQuestion, type ConfirmationAnswerTx } from './confirmation-answer-send.js';
 import { payload } from './payload.js';
 import type { DeliveryRepository, FleetSealingRepository, MeetingRepository, MessageRepository, RequestHasher } from './ports.js';
 import { sealedMessage, unsealed, withDataKeys, type DataKeysNeeded, type HeldDataKeys, type PayloadSealing } from './data-keys.js';
@@ -36,8 +37,8 @@ import { checkContribution, type ContributionRefusal, type Meeting } from './mee
 import { sendRequestText } from './send-request.js';
 import { acceptedNaming, holdNamedMedia, nameMedia, namedMedia, type MediaNamingTx } from './media-names.js';
 
-export interface SendMessageTx extends Omit<ResolveSelectorTx, 'ships'>, Omit<CheckReachTx, 'ships'>, DailyMessageLimitTx {
-  ships: ResolveSelectorTx['ships'] & CheckReachTx['ships'] & ResolveLabelSelectionTx['ships'] & Pick<ShipRepository, 'findMany'>;
+export interface SendMessageTx extends Omit<ResolveSelectorTx, 'ships'>, Omit<CheckReachTx, 'ships'>, DailyMessageLimitTx, ConfirmationAnswerTx {
+  ships: ResolveSelectorTx['ships'] & CheckReachTx['ships'] & ResolveLabelSelectionTx['ships'] & ConfirmationAnswerTx['ships'] & Pick<ShipRepository, 'findMany'>;
   messages: MessageRepository;
   deliveries: DeliveryRepository;
   meetings: MeetingRepository;
@@ -77,7 +78,7 @@ export type SendMessageRefusal =
   | NotReachable
   | CallRefusal
   | ContributionRefusal
-  | DomainError<'MESSAGE_LIMIT_REACHED' | 'KEY_UNAVAILABLE' | 'PARTICIPANT_NOT_FOUND' | 'ALREADY_PRESENT' | 'MESSAGE_NOT_FOUND' | 'INVALID_MEDIA' | 'MEDIA_NOT_FOUND'>;
+  | DomainError<'MESSAGE_LIMIT_REACHED' | 'KEY_UNAVAILABLE' | 'PARTICIPANT_NOT_FOUND' | 'ALREADY_PRESENT' | 'MESSAGE_NOT_FOUND' | 'FORBIDDEN' | 'INVALID_MEDIA' | 'MEDIA_NOT_FOUND'>;
 
 export type SendMessage = (caller: ShipCaller, input: MessageToSend) => Promise<Result<MessageSent, SendMessageRefusal>>;
 
@@ -230,14 +231,51 @@ export interface SendDeps {
   held: HeldDataKeys;
 }
 
+function confirmationContentType(contentType: string): string | undefined {
+  return contentType.split(';', 1)[0]?.trim().toLowerCase();
+}
+
 /** Sends a checked request inside the caller's unit of work, as {@link createSendMessage} describes. */
 export async function sendWithin(
   deps: SendDeps,
-  send: { caller: ShipCaller; request: CheckedSend; actor?: Actor },
+  send: { caller: ShipCaller; request: CheckedSend; actor?: Actor; outsideConfirmation?: 'question' | 'withdrawal' },
 ): Promise<Result<MessageSent, SendMessageRefusal | DataKeysNeeded>> {
   const { tx, clock, ids } = deps;
   const { fleetId, shipId: senderShipId } = send.caller;
   const { selector, inReplyTo } = send.request;
+  const confirmationType = confirmationContentType(send.request.contentType);
+  const isConfirmedWithdrawal = confirmationType === OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE && send.outsideConfirmation === 'withdrawal';
+  if (
+    (confirmationType === OUTSIDE_CONFIRMATION_CONTENT_TYPE && send.outsideConfirmation !== 'question')
+    || (confirmationType === OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE && !isConfirmedWithdrawal)
+  ) {
+    return refuse('RESERVED_CONTENT_TYPE', 'Use the outside confirmation procedure for this content type');
+  }
+  const isAnswer = isAnswerContentType(send.request.contentType);
+  const answerTarget = isAnswer && inReplyTo !== undefined ? await tx.messages.find(fleetId, inReplyTo) : undefined;
+  const confirmationTarget = answerTarget && confirmationContentType(answerTarget.contentType) === OUTSIDE_CONFIRMATION_CONTENT_TYPE
+    ? answerTarget
+    : undefined;
+  if (confirmationTarget && selector.kind !== 'ship') {
+    return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this reply');
+  }
+  if (isAnswer && !confirmationTarget) {
+    const questionId = answerQuestionId(send.request.payload);
+    if (questionId && answerTarget?.askedQuestionId?.toLowerCase() !== questionId
+      && await tx.confirmationSendKeys.hasQuestion(fleetId, questionId)) {
+      return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this reply');
+    }
+  }
+  const isRelayReply = isConfirmationRelayReplyContentType(send.request.contentType);
+  const relayTarget = isRelayReply && inReplyTo ? await tx.messages.find(fleetId, inReplyTo) : undefined;
+  if (isRelayReply) {
+    const format = checkFormattedMessage(send.request);
+    if (!format.isOk) return format;
+    if (!relayTarget || confirmationContentType(relayTarget.contentType) !== OUTSIDE_CONFIRMATION_CONTENT_TYPE
+      || selector.kind !== 'ship' || send.caller.kind !== 'agent') {
+      return refuse('MESSAGE_NOT_FOUND', 'No open outside-call confirmation matches this reply');
+    }
+  }
   const senderKey = { fleetId, senderShipId, idempotencyKey: send.request.idempotencyKey };
   await tx.messages.lockIdempotencyKey(senderKey);
   const original = await tx.messages.findByIdempotencyKey(senderKey);
@@ -256,14 +294,45 @@ export async function sendWithin(
   if (selector.kind === 'label') {
     return sendToLabelWithin(deps, { ...send, label: selector });
   }
+  const confirmation = confirmationTarget
+    ? await lockConfirmationAnswer({ tx, held: deps.held, now: () => clock.now() }, {
+      caller: send.caller, original: confirmationTarget, payload: send.request.payload,
+    })
+    : ok(undefined);
+  if (!confirmation.isOk) {
+    return confirmation;
+  }
+
+  if (relayTarget) {
+    const questionId = answerQuestionId(send.request.payload);
+    const previous = questionId && await tx.confirmationSendKeys.findQuestionForUpdate(fleetId, {
+      senderShipId: relayTarget.senderShipId, messageId: relayTarget.id, questionId,
+    });
+    if (!previous || previous.recipientShipId !== senderShipId || previous.isWithdrawn || previous.acceptedAnswer) {
+      return refuse('MESSAGE_NOT_FOUND', 'No open outside-call confirmation matches this reply');
+    }
+    const question = readConfirmationQuestion(deps.held, relayTarget);
+    if (!question.isOk) return question;
+    if (new Date(question.value.deadline) <= clock.now()) {
+      return refuse('MESSAGE_NOT_FOUND', 'No open outside-call confirmation matches this reply');
+    }
+  }
+
   const recipient = await resolveSelector(tx, { fleetId, selector });
   if (!recipient.isOk) {
     return recipient;
   }
+  if (relayTarget && (recipient.value.kind !== 'ship' || recipient.value.shipId !== relayTarget.senderShipId)) {
+    return refuse('MESSAGE_NOT_FOUND', 'No open outside-call confirmation matches this reply');
+  }
+  if (confirmation.value && (recipient.value.kind !== 'ship' || recipient.value.shipId !== confirmation.value.senderShipId)) {
+    return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this reply');
+  }
   const at = clock.now();
-  const repliedTo = inReplyTo === undefined ? undefined : await tx.messages.find(fleetId, inReplyTo);
+  const repliedTo = isAnswer ? answerTarget : inReplyTo === undefined ? undefined : await tx.messages.find(fleetId, inReplyTo);
   const repliedDelivery = repliedTo && (await tx.deliveries.findOfMessageReaching(fleetId, { messageId: repliedTo.id, shipId: senderShipId }));
-  const reach = await checkReach(
+  // The withdrawal use case already proved the original sender and addressed ship under the confirmation lock.
+  const reach = isConfirmedWithdrawal ? ok({}) : await checkReach(
     { tx, ids },
     {
       fleetId,
@@ -318,6 +387,20 @@ export async function sendWithin(
   await tx.messages.create(message.value);
   await nameMedia(tx, { fleetId, messageId: message.value.id, mediaIds: send.request.media, at });
   await tx.deliveries.create(delivery, message.value);
+  if (confirmation.value) {
+    const { option, hasNote, ...identity } = confirmation.value;
+    await tx.confirmationSendKeys.recordAnswer(fleetId, {
+      ...identity, acceptedAnswer: { messageId: message.value.id, option, hasNote },
+    });
+    await recordEvent({ events: tx.events, ids }, {
+      type: 'OutsideConfirmationAnswered',
+      fleetId,
+      shipId: senderShipId,
+      actor: { kind: 'ship', shipId: senderShipId },
+      occurredAt: at,
+      details: { messageId: confirmation.value.messageId, questionId: confirmation.value.questionId, answerMessageId: message.value.id },
+    });
+  }
   for (const event of acceptedNaming(accepted.value.events, send.request.media)) {
     await recordEvent({ events: tx.events, ids }, event);
   }

@@ -154,6 +154,8 @@ describe('the pruning pass', () => {
           signInTickets: 0,
           reachRefusals: 0,
           ships: 0,
+          mediaFiles: 0,
+          mediaBytes: 0,
         },
       }),
     ]);

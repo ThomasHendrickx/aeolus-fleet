@@ -67,7 +67,7 @@ Every working page opens with the same bar across the full width, above any side
 ```text
 App adapter: apps + fleets + current app and fleet + session + state + actions
   The bar (AppHeader on desktop, the app's phone bar on phone)
-    Start: launcher button (grid icon)  +  current app (icon, name)  +  current fleet (fleet icon, name)  +  the page's own part
+    Start: launcher button (grid icon)  +  current app (icon, name; the Aeolus wordmark, linking home, in the app named Aeolus)  +  current fleet (fleet icon, name)  +  the page's own part
       Desktop: a panel under the launcher / phone: a bottom sheet, titled "Apps and fleets"
         Apps: one tile per app, icon and name, current tile marked; inline app state and its action
         Fleets: one row per fleet, current checked; inline switching, failure and Try again
@@ -78,6 +78,7 @@ App adapter: apps + fleets + current app and fleet + session + state + actions
 
 - **The launcher** is the grid button at the very start of the bar. It reads "Apps and fleets" to a screen reader and as its tooltip. Pressing it opens the one place to change app and fleet.
 - **Where you are** sits right after the launcher: the current app's icon and name, then the current fleet in a quiet pill with the fleet icon and its name, read as "Fleet: Aeolus". The fleet shows with a single fleet too. A long name ends in an ellipsis (220 px on desktop, 96 px on phone); the full name is in the panel. Then the page's own part: Console shows "/ Fleet"; Bridge shows its Bridge and Outside parties tabs, as today.
+- **The app named Aeolus** shows the Aeolus wordmark (brand/, Slate on light, light slate on dark, 28 px high on desktop and phone) in place of its icon and name, as the link "Aeolus home" to the app's home; then the fleet pill. Only where the app's name is Aeolus: every other app, the console included, keeps its icon and name and has no home link.
 - **The Apps and fleets panel** has two sections, told apart by their headings, a divider, tiles against rows, and the app icon against the fleet icon:
   - **Apps**, "Apps you can open in Aeolus" (the fleet in view): tiles, three to a row, each with its icon and its name. The current app's tile is filled and says "Current".
   - **Fleets**, "Choose a fleet. You stay in Console where that fleet has it.": one row per fleet with the fleet icon, the current one checked and labelled "Current" ("Current fleet" to a screen reader). With one fleet the section has that one row and says "This is the only fleet you can open." Long names wrap. Choosing a fleet follows the existing [H9 rule](../header/README.md#h9-switching-fleet-ends-nothing-by-c1): the current app where available, otherwise an app the account may open. It changes no identity and ends no sign-in.
@@ -85,7 +86,7 @@ App adapter: apps + fleets + current app and fleet + session + state + actions
 - **Phone** has the same bar: launcher, app name, fleet pill, avatar, each control 44 px. The panel opens as a bottom sheet with handle, title, 44 px targets and Cancel last; tiles are larger and still three to a row.
 - **Same control in every app.** Console, Bridge and the hosted apps show the same bar. Page titles and detail breadcrumbs stay in the page, so a detail page keeps the launcher and the account button.
 
-The parts stay props only, in `packages/ui`: `AppHeader` holds the bar; the launcher and its panel grow from the existing `AppSwitcher`, whose `fleet` layout already holds apps and fleets in one menu; the account panel is the existing `AvatarMenu`, which already shows who is signed in and Sign out. The app adapter supplies the apps, fleets, current app and fleet, session, loading or error explanation, and the applicable retry or sign-in action. The parts render those facts and emit choices. They do not fetch, construct addresses, infer rights, inspect another app's session, or choose a different identity. They use `DropdownMenu` on desktop and `Sheet` on phone, with `Button`, `Skeleton` and the inline error look. No new atom, status colour or product term is proposed.
+The parts stay props only, in `packages/ui`: `AppHeader` holds the bar; the launcher and its panel grow from the existing `AppSwitcher`, whose `fleet` layout already holds apps and fleets in one menu; the account panel is the existing `AvatarMenu`, which already shows who is signed in and Sign out. The app adapter supplies the apps, fleets, current app and fleet, session, loading or error explanation, and the applicable retry or sign-in action. The parts render those facts and emit choices. They do not fetch, construct addresses, infer rights, inspect another app's session, or choose a different identity. They use `DropdownMenu` on desktop and `Sheet` on phone, with `Button`, `Skeleton` and the inline error look. No new status colour or product term is proposed; the one atom the bar adds is `AeolusWordmark`, the brand/ wordmark drawn inline so the package carries it.
 
 ### Session and unavailable states
 

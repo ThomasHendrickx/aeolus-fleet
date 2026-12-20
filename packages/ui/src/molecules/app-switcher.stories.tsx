@@ -59,6 +59,25 @@ export const Menu: Story = {
   },
 };
 
+/** The Aeolus app open: its tile, App with the Aeolus mark, is the one marked Current, Gateway one more app. */
+export const InTheAeolusApp: Story = {
+  args: {
+    switcher: appSwitcherOf({
+      list: { ...LIST, fleets: LIST.fleets.map((fleet) => (fleet.id === AEOLUS ? { ...fleet, apps: [...fleet.apps, { app: 'aeolus' as const, url: 'https://app.example/#aeolus' }] } : fleet)) },
+      fleet: { id: AEOLUS, name: 'Aeolus' },
+      app: 'aeolus',
+    }),
+  },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId('app-switcher-launcher'));
+    const panel = await screen.findByTestId('app-switcher-panel');
+    await expect(within(panel).getAllByTestId('app-switcher-app').map((tile) => tile.dataset.name)).toEqual(['Console', 'Gateway', 'App', 'Account']);
+    const current = within(panel).getByRole('link', { name: 'App, current app' });
+    await expect(current).toHaveAttribute('aria-current', 'page');
+    await expect(within(current).getByTestId('aeolus-mark')).toBeInTheDocument();
+  },
+};
+
 /** Phone: the same panel as a bottom sheet, titled, with Cancel last. */
 export const Sheet: Story = {
   args: { layout: 'sheet' },

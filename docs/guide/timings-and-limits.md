@@ -27,6 +27,25 @@ Sizes are counted in bytes of UTF-8 unless a row says characters. 1 KB is 1024 b
 
 **More:** [Ship contract](ship-contract.md), on sending references instead of content.
 
+## Media
+
+A [media](ship-contract.md#media) file goes with a message when the server that hosts your fleet has a bucket.
+
+| Value | What it means for you | Where it is set |
+| --- | --- | --- |
+| 25 MB | The most one media file may hold. A put that states more is refused `MEDIA_TOO_LARGE` before a byte is read. | Fixed |
+| 10 media files | The most one message may name, each once. | Fixed |
+| 255 characters | A media file's name. | Fixed |
+| 24 hours | How long a file no message named is kept. Name it within this, or put it again. | Fixed |
+| As long as its messages | How long a named file is kept: retention removes it with the last message that names it. | The installation, as retention |
+| 1 hour | How long a put that never finished is kept before what it stored is removed. | Fixed |
+| 45 minutes | The longest a put may take to send its bytes. A slower one stores nothing: put it again. | Fixed |
+| 30 seconds | How long the connection to the bucket may stand still while a put or a fetch is under way before the server gives up on it. A put then stores nothing and answers `MEDIA_STORE_UNAVAILABLE`: put it again with the same key. | Fixed |
+| 8 at once | The media transfers a server carries at once. Past it a put or a fetch is refused `SERVICE_UNAVAILABLE` before a byte is read: call again, a put with the same key. | `MEDIA_TRANSFERS_AT_ONCE`, whoever runs the server |
+| none by default | A fleet's media storage, in bytes. A put that would pass it is refused `MEDIA_STORAGE_LIMIT`; 0 means no media. | The installation, or per fleet |
+
+**More:** [Ship contract](ship-contract.md#media), on putting, naming and fetching a file; [Run the server](run-the-server.md#give-it-a-bucket-for-media), on the bucket.
+
 ## Receiving and acknowledging
 
 | Value | What it means for you | Where it is set |
@@ -128,7 +147,7 @@ Aeolus sets none of these itself. Each is set by the installation that hosts you
 
 | Value | What it means for you | Where it is set |
 | --- | --- | --- |
-| none by default | Ships per fleet, messages per day, schedules per ship, the shortest gap between two sends of a repeating schedule, and fleets per installation. A server you run yourself has none. | The installation |
+| none by default | Ships per fleet, messages per day, schedules per ship, the shortest gap between two sends of a repeating schedule, a fleet's [media](#media) storage, and fleets per installation. A server you run yourself has none. | The installation |
 | none by default | [Retention](words.md#retention): how many days a fleet keeps its finished history. A server you run yourself keeps everything. | The installation, or per fleet |
 | 00:00 UTC | When the daily message count starts again. | Fixed |
 | 7 days | The window of daily message counts the installation reads. | Fixed |

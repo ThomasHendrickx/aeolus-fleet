@@ -322,8 +322,9 @@ export const SheetOnPhone: Story = {
     const page = within(document.body);
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Actions for design-dashboard' }));
     const sheet = await page.findByTestId('fleet-row-sheet');
-    // The sheet slides in: its title shows once it has.
+    // The sheet slides in: measure only once the slide has finished, as a row mid-slide sits at a fractional offset.
     await waitFor(() => expect(within(sheet).getByRole('heading', { name: SHIP_NAME })).toBeVisible());
+    await Promise.all(sheet.getAnimations().map((animation) => animation.finished));
     const rows = within(within(sheet).getByRole('list')).getAllByRole('button');
     await expect(rows.map((row) => row.textContent)).toEqual(['Message this ship', 'Copy ship id', 'Ping', 'Re-crew', 'Release ship', 'Rename', 'Retire ship']);
     for (const row of rows) {

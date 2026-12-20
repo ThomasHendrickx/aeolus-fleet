@@ -58,7 +58,7 @@ switch (command) {
     break;
   case 'fleet:restored':
     await runCommand(args, ({ useCases, isCoreConnected, migrateDatabase, io }) =>
-      fleetRestored(args, { isCoreConnected, migrateDatabase, listFleets: useCases.listFleets, endLeasesAfterRestore: useCases.endLeasesAfterRestore, io }),
+      fleetRestored(args, { isCoreConnected, migrateDatabase, listFleets: useCases.listFleets, endLeasesAfterRestore: useCases.endLeasesAfterRestore, removeMediaWithoutRows: useCases.removeMediaWithoutRows, io }),
     );
     break;
   case 'fleet:recover-keys':

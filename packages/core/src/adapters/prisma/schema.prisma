@@ -59,6 +59,8 @@ model InstallationJourneyChange {
 }
 
 model Fleet {
+  confirmationSendKeys       ConfirmationSendKey[]
+  outsideCalls               OutsideCall[]
   journey                    FleetJourney?
   id                         String        @id
   name                       String
@@ -984,10 +986,21 @@ model MediaFile {
   storedAt       DateTime?      @map("stored_at") @db.Timestamptz(3)
   /// When a message first named it; null while none did.
   firstNamedAt   DateTime?      @map("first_named_at") @db.Timestamptz(3)
+  /// In a sealed fleet, the data key its object is sealed under; null for a file stored plain.
+  dataKeyId      String?        @map("data_key_id")
+  /// In a sealed fleet, the random prefix of its chunks' nonces.
+  noncePrefix    Bytes?         @map("nonce_prefix")
+  /// The object number the sealing pass claimed to write its sealed object under; null when no sealing is under way.
+  sealingObjectNumber Int?      @map("sealing_object_number")
+  /// When the sealing pass made that claim; a claim older than 10 minutes was abandoned.
+  sealingClaimedAt    DateTime? @map("sealing_claimed_at") @db.Timestamptz(3)
+  /// Once sealed by the pass, the number of its plain object still to delete; null once deleted.
+  plainObjectNumber   Int?      @map("plain_object_number")
 
-  fleet Fleet          @relation(fields: [fleetId], references: [id])
-  ship  Ship           @relation(fields: [fleetId, shipId], references: [fleetId, id])
-  names MessageMedia[]
+  fleet   Fleet          @relation(fields: [fleetId], references: [id])
+  ship    Ship           @relation(fields: [fleetId, shipId], references: [fleetId, id])
+  dataKey DataKey?       @relation(fields: [fleetId, dataKeyId], references: [fleetId, id], onDelete: Restrict)
+  names   MessageMedia[]
 
   @@unique([fleetId, id])
   /// One stored media file per ship and idempotency key, beside that key's puts in progress: of two puts at once the first to commit wins.
@@ -995,6 +1008,11 @@ model MediaFile {
   @@index([fleetId, shipId, idempotencyKey])
   /// What the maintenance pass removes: puts in progress by when they started, and media files marked removed.
   @@index([fleetId, startedAt], map: "media_files_unfinished_idx", where: raw("(state <> 'stored'::media_file_state)"))
+  /// What the maintenance pass removes after 24 hours: stored files no message named, by when they were stored.
+  @@index([fleetId, storedAt], map: "media_files_unnamed_idx", where: raw("((state = 'stored'::media_file_state) AND (first_named_at IS NULL))"))
+  @@index([fleetId, dataKeyId])
+  /// What the sealing pass works on: files not sealed, or sealed with their plain object still to delete, by when their put started.
+  @@index([fleetId, startedAt], map: "media_files_plain_idx", where: raw("((data_key_id IS NULL) OR (plain_object_number IS NOT NULL))"))
   @@map("media_files")
 }
 
@@ -1794,9 +1812,10 @@ model DataKey {
   createdAt            DateTime @map("created_at") @db.Timestamptz(3)
   isCurrent            Boolean  @map("is_current")
 
-  fleet     Fleet      @relation(fields: [fleetId], references: [id])
-  messages  Message[]
-  schedules Schedule[]
+  fleet      Fleet       @relation(fields: [fleetId], references: [id])
+  messages   Message[]
+  schedules  Schedule[]
+  mediaFiles MediaFile[]
 
   @@unique([fleetId, id])
   /// One current data key per fleet.
@@ -1845,4 +1864,58 @@ model MeetingCall {
   @@index([fleetId, meetingId], map: "meeting_calls_closed_idx", where: raw("closed_at IS NOT NULL"))
   @@index([fleetId, deadline, meetingId], map: "meeting_calls_due_idx", where: raw("closed_at IS NULL"))
   @@map("meeting_calls")
+}
+
+/// Registration survives pruning of the original delivery.
+model OutsideCall {
+  fleetId       String @map("fleet_id")
+  proxyShipId   String @map("proxy_ship_id")
+  callId        String @map("call_id") @db.Uuid
+  deliveryId    String @map("delivery_id")
+  callingShipId String @map("calling_ship_id")
+  fleet         Fleet  @relation(fields: [fleetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  delegations OutsideCallDelegation[]
+
+  @@id([fleetId, proxyShipId, callId])
+  @@map("outside_calls")
+}
+
+model OutsideCallDelegation {
+  fleetId       String @map("fleet_id")
+  proxyShipId   String @map("proxy_ship_id")
+  callId        String @map("call_id") @db.Uuid
+  agentShipId   String @map("agent_ship_id")
+  grantorShipId String @map("grantor_ship_id")
+  call          OutsideCall @relation(fields: [fleetId, proxyShipId, callId], references: [fleetId, proxyShipId, callId], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([fleetId, proxyShipId, callId, agentShipId, grantorShipId])
+  @@map("outside_call_delegations")
+}
+
+/// Seals and send identities outlive exchange history.
+model ConfirmationSendKey {
+  fleetId        String  @map("fleet_id")
+  senderShipId   String  @map("sender_ship_id")
+  idempotencyKey String  @map("idempotency_key")
+  messageId      String? @map("message_id")
+  questionId     String? @map("question_id") @db.Uuid
+  requestHash    String? @map("request_hash")
+  recipientShipId String? @map("recipient_ship_id")
+  callId         String? @map("call_id") @db.Uuid
+  deadline       DateTime? @db.Timestamptz(3)
+  nextMessageId  String? @map("next_message_id")
+  nextQuestionId String? @map("next_question_id") @db.Uuid
+  answerMessageId String? @map("answer_message_id")
+  answerOption BigInt? @map("answer_option")
+  answerHadNote Boolean? @map("answer_had_note")
+  isWithdrawn Boolean @default(false) @map("is_withdrawn")
+  withdrawalMessageId String? @map("withdrawal_message_id")
+  fleet          Fleet   @relation(fields: [fleetId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([fleetId, senderShipId, idempotencyKey])
+  @@unique([fleetId, senderShipId, messageId], map: "confirmation_send_keys_sender_message_key")
+  @@index([fleetId, questionId], map: "confirmation_send_keys_question_idx", where: raw("(question_id IS NOT NULL)"))
+  @@index([fleetId, answerMessageId], map: "confirmation_send_keys_answer_message_idx", where: raw("(answer_message_id IS NOT NULL)"))
+  @@map("confirmation_send_keys")
 }

@@ -1,3 +1,9 @@
+import type { AdvanceOutsideConfirmation } from '../../domain/messaging/advance-outside-confirmation.js';
+import type { ChangeOutsideCallDelegation } from '../../domain/messaging/change-outside-call-delegation.js';
+import type { WithdrawOutsideConfirmation } from '../../domain/messaging/withdraw-outside-confirmation.js';
+import type { SendOutsideConfirmation } from '../../domain/messaging/send-outside-confirmation.js';
+import type { ResolveConfirmationSend } from '../../domain/messaging/resolve-confirmation-send.js';
+import type { RegisterOutsideCall } from '../../domain/messaging/register-outside-call.js';
 import type { FetchMedia } from '../../domain/messaging/fetch-media.js';
 import type { AcknowledgeMeetingUpTo } from '../../domain/messaging/acknowledge-meeting-up-to.js';
 import type { CloseCall } from '../../domain/messaging/close-call.js';
@@ -284,6 +290,12 @@ export interface UseCases {
   putMedia: PutMedia;
   fetchMedia: FetchMedia;
   sendFormattedMessage: SendFormattedMessage;
+  registerOutsideCall: RegisterOutsideCall;
+  changeOutsideCallDelegation: ChangeOutsideCallDelegation;
+  sendOutsideConfirmation: SendOutsideConfirmation;
+  resolveOutsideConfirmation: ResolveConfirmationSend;
+  advanceOutsideConfirmation: AdvanceOutsideConfirmation;
+  withdrawOutsideConfirmation: WithdrawOutsideConfirmation;
   openCall: OpenCall;
   closeCall: CloseCall;
   openMeeting: OpenMeeting;

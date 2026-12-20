@@ -18,3 +18,10 @@ export function isNamedMediaList(mediaIds: readonly string[]): boolean {
 
 /** What a list of media ids that is not 1 to 10, each once, is refused with. */
 export const NAMED_MEDIA_RULE = `media names 1 to ${String(MEDIA_PER_MESSAGE_MAX)} media files, each once`;
+
+/** Raster formats the console can display without rendering active document content. */
+export function isPreviewImage(contentType: string): boolean {
+  const type = contentType.split(';', 1)[0]?.trim().toLowerCase();
+  return type === 'image/jpeg' || type === 'image/png' || type === 'image/gif'
+    || type === 'image/webp' || type === 'image/avif' || type === 'image/bmp';
+}

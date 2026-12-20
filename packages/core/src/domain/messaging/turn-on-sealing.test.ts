@@ -133,17 +133,17 @@ describe('turning sealing on (decision 0068, B4)', () => {
     expect(core.state).toEqual(before);
   });
 
-  it('refuses a fleet that holds media FLEET_HOLDS_MEDIA, until sealing media comes, and nothing is stored (decision 0076, S1; card d884b195)', async () => {
+  it('turns sealing on in a fleet that holds plain media, which then reads sealing until the pass seals it (decision 0076, R17)', async () => {
     const argo: ShipCaller = { kind: 'operator', shipId: operatorShipId, fleetId, scopes: ['messages:send'] };
     const png = someBytes(10);
     unwrap(await messagingUseCases(core).putMedia(argo, { bytes: inChunks(png), contentType: 'image/png', length: png.length, idempotencyKey: newKey() }));
     const companyKey = await aBoundCompanyKey();
     const before = structuredClone(core.state);
 
-    const refusal = refusalOf(await turnOnSealing(fleetManager, { companyKey }));
+    const turnedOn = unwrap(await turnOnSealing(fleetManager, { companyKey }));
 
-    expect(refusal).toEqual({ kind: 'FLEET_HOLDS_MEDIA', message: `Fleet ${fleetId} holds media, and sealing a fleet's media comes later: it cannot turn sealing on yet` });
-    expect(core.state).toEqual(before);
+    expect(turnedOn.state).toBe('sealing');
+    expect(core.state.mediaFiles).toEqual(before.mediaFiles);
   });
 
   it('refuses a fleet that is sealed already, and nothing changes', async () => {

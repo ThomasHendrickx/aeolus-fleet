@@ -162,7 +162,7 @@ describe('the S3 media store when the store does not answer in time (decision 00
     unwrap(await store.write(object, { bytes: inChunks(bytes), length: bytes.length }));
 
     const chunks: Uint8Array[] = [];
-    for await (const chunk of unwrap(await store.read(object))) {
+    for await (const chunk of unwrap(await store.read(object)).bytes) {
       if (chunks.length === 0) {
         await wait(2 * SHORT_TIMEOUT_MS);
       }

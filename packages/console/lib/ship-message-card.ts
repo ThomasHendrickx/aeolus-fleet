@@ -1,4 +1,4 @@
-import type { DeliveryState, MessageId, MessageRecipient, Party } from '@aeolus-fleet/common';
+import type { DeliveryState, MediaMetadata, MessageId, MessageRecipient, Party } from '@aeolus-fleet/common';
 
 import type { MessageText } from './message-document';
 import type { PayloadSealing } from './payload-sealing';
@@ -55,6 +55,7 @@ export interface ShipMessageCard {
   model: string | null;
   /** Its one delivery as it stands, and since when; null for a send with several deliveries, which its sheet lists. */
   delivery: { state: DeliveryState; since: string } | null;
+  media?: readonly (MediaMetadata & { previewUrl?: string; downloadUrl?: string })[];
   sealing: PayloadSealing;
   content: MessageCardContent;
 }

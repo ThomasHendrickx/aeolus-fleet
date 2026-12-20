@@ -1,4 +1,4 @@
-import { isQuestionContentType, isStepContentType, questionSchema, stepSchema } from '@aeolus-fleet/common';
+import { confirmationRelayReplySchema, isConfirmationRelayReplyContentType, isQuestionContentType, isStepContentType, questionSchema, stepSchema } from '@aeolus-fleet/common';
 
 import { refuse, type DomainError } from '../shared/errors.js';
 import { ok, type Result } from '../shared/result.js';
@@ -7,7 +7,8 @@ import { ok, type Result } from '../shared/result.js';
 export function checkFormattedMessage(message: { contentType: string; payload: string }): Result<undefined, DomainError<'INVALID_FORMATTED_MESSAGE'>> {
   const format = isQuestionContentType(message.contentType) ? { kind: 'question', schema: questionSchema }
     : isStepContentType(message.contentType) ? { kind: 'step', schema: stepSchema }
-      : undefined;
+      : isConfirmationRelayReplyContentType(message.contentType) ? { kind: 'confirmation relay reply', schema: confirmationRelayReplySchema }
+        : undefined;
   if (format === undefined) {
     return ok(undefined);
   }

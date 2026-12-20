@@ -3,7 +3,7 @@ import type { FleetId } from '@aeolus-fleet/common';
 import type { Clock } from '../shared/clock.js';
 import { ok } from '../shared/result.js';
 import type { UnitOfWork } from '../shared/unit-of-work.js';
-import type { FleetRemoval, FleetRepository, ShipRepository } from './ports.js';
+import type { FleetMediaRemoval, FleetRemoval, FleetRepository, ShipRepository } from './ports.js';
 
 /** How many rows of one kind a batch removes at most, as the pruning pass reads (500): each batch stays one short transaction. */
 export const REMOVAL_BATCH = 500;
@@ -25,22 +25,53 @@ export type RemoveDeletedFleets = (onFleetError?: (fleetId: FleetId, error: unkn
  * restart, the next pass goes on until the fleet is gone. Each fleet's history,
  * then its other records, go in batches, each one unit of work under the
  * fleet's removal lock taken with try (a fleet another server is removing is
- * skipped); then one unit of work removes the fleet itself. A pass whose time budget is spent
+ * skipped). Between the two its media goes (decision 0076, R13), each batch's
+ * objects in the media store before its rows; while the store does not
+ * answer the fleet stays, so nothing of it is left in the store. Then one
+ * unit of work removes the fleet itself. A pass whose time budget is spent
  * leaves the rest to the next pass.
  */
 export function createRemoveDeletedFleets(deps: {
   fleets: Pick<FleetRepository, 'listDeleted'>;
   uow: UnitOfWork<RemoveDeletedFleetsTx>;
   clock: Clock;
+  /** The fleet's media, on a server that may hold some. */
+  media?: FleetMediaRemoval;
   batch?: number;
   budgetMs?: number;
 }): RemoveDeletedFleets {
   const batchSize = deps.batch ?? REMOVAL_BATCH;
   const budgetMs = deps.budgetMs ?? REMOVAL_BUDGET_MS;
 
+  /** The fleet's media, a batch at a time: false when the store did not answer or the budget is spent, and the rest waits for the next pass. */
+  const removeMedia = async (fleetId: FleetId, startedAt: number): Promise<boolean> => {
+    const { media } = deps;
+    if (media === undefined) {
+      return true;
+    }
+    for (;;) {
+      const batch = await media(fleetId, batchSize);
+      if (batch === 'storeUnavailable') {
+        return false;
+      }
+      if (batch === 'empty') {
+        return true;
+      }
+      if (deps.clock.now().getTime() - startedAt >= budgetMs) {
+        return false;
+      }
+    }
+  };
+
   const removeOne = async (fleetId: FleetId): Promise<void> => {
     const startedAt = deps.clock.now().getTime();
-    for (const step of ['removeHistoryBatch', 'removeRecordsBatch'] as const) {
+    for (const step of ['removeHistoryBatch', 'media', 'removeRecordsBatch'] as const) {
+      if (step === 'media') {
+        if (!(await removeMedia(fleetId, startedAt))) {
+          return;
+        }
+        continue;
+      }
       for (;;) {
         const result = await deps.uow.run(async (tx) => {
           if (!(await tx.fleetRemoval.tryLock(fleetId))) {

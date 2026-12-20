@@ -1,3 +1,12 @@
+import { createAdvanceOutsideConfirmation } from '../../src/domain/messaging/advance-outside-confirmation.js';
+import { createWithdrawOutsideConfirmation, type WithdrawOutsideConfirmationTx } from '../../src/domain/messaging/withdraw-outside-confirmation.js';
+import { createChangeOutsideCallDelegation, type OutsideCallDelegations } from '../../src/domain/messaging/change-outside-call-delegation.js';
+import type { SenderKey } from '../../src/domain/messaging/ports.js';
+import type { UnitOfWork } from '../../src/domain/shared/unit-of-work.js';
+import type { ConfirmationSendKey } from '../../src/domain/messaging/confirmation-send-key.js';
+import { createResolveConfirmationSend } from '../../src/domain/messaging/resolve-confirmation-send.js';
+import { createSendOutsideConfirmation, type SendOutsideConfirmationTx } from '../../src/domain/messaging/send-outside-confirmation.js';
+import { createRegisterOutsideCall, type OutsideCall, type RegisterOutsideCallTx } from '../../src/domain/messaging/register-outside-call.js';
 import { createFetchMedia } from '../../src/domain/messaging/fetch-media.js';
 import { createAcknowledgeMeetingUpTo } from '../../src/domain/messaging/acknowledge-meeting-up-to.js';
 import { createCloseCall } from '../../src/domain/messaging/close-call.js';
@@ -39,7 +48,7 @@ import { createAuthenticateAccount } from '../../src/domain/identity/authenticat
 import { createAuthenticateInstallation } from '../../src/domain/identity/authenticate-installation.js';
 import { createCutOffAccount } from '../../src/domain/identity/cut-off-account.js';
 import { createSignOutAccount } from '../../src/domain/identity/sign-out-account.js';
-import type { AccountCutOffRepository, HostedFleets } from '../../src/domain/identity/ports.js';
+import type { AccountCutOffRepository, AccountTokenSignatures, HostedFleets } from '../../src/domain/identity/ports.js';
 import { createReadAccount } from '../../src/domain/identity/read-account.js';
 import { createReadArgoSignIn } from '../../src/domain/identity/read-argo-sign-in.js';
 import { createSetOperatorLogin } from '../../src/domain/identity/set-operator-login.js';
@@ -209,7 +218,7 @@ import { createReadRecoverySet } from '../../src/domain/messaging/read-recovery-
 import { createRecoverKeys } from '../../src/domain/messaging/recover-keys.js';
 
 /** The identity use cases, wired to the in-memory core. */
-export function identityUseCases(core: InMemoryCore) {
+export function identityUseCases(core: InMemoryCore, signatures: AccountTokenSignatures = { verify: () => Promise.resolve(undefined) }) {
   const deps = {
     uow: core.uow,
     accounts: core.accounts,
@@ -219,11 +228,11 @@ export function identityUseCases(core: InMemoryCore) {
     random: core.random,
     passwords: core.passwords,
   };
-  // No the account app signs here, and no cut-off is kept: the account-token tests wire their own.
+  // No cut-off is kept in these fixtures.
   const cutOffs: AccountCutOffRepository = { record: () => Promise.resolve(), cutOffAt: () => Promise.resolve(undefined), forget: () => Promise.resolve() };
   const fleets: HostedFleets = { isHosted: (fleetId) => Promise.resolve(core.state.fleets.some((fleet) => fleet.id === fleetId)) };
   return {
-    authenticateAccount: createAuthenticateAccount({ signatures: { verify: () => Promise.resolve(undefined) }, cutOffs, fleets, clock: core.clock }),
+    authenticateAccount: createAuthenticateAccount({ signatures, cutOffs, fleets, clock: core.clock }),
     authenticateInstallation: createAuthenticateInstallation({ fleets }),
     cutOffAccount: createCutOffAccount({ cutOffs, uow: core.uow, clock: core.clock, ids: core.ids }),
     signOutAccount: createSignOutAccount({ uow: core.uow, clock: core.clock, ids: core.ids }),
@@ -428,12 +437,12 @@ export function historyUseCases(core: InMemoryCore) {
 /** The messaging use cases, wired to the in-memory core. */
 /** The put of a server with no media store, which takes no media (decision 0076). */
 export function putMediaWithoutStore(core: InMemoryCore): PutMedia {
-  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: undefined, checkValues: core.mediaCheckValues, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
+  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: undefined, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers: mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE) });
 }
 
 /** The put of a server that carries this many media transfers at once (decision 0076, R15). */
 export function putMediaCarrying(core: InMemoryCore, transfersAtOnce: number): PutMedia {
-  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: core.mediaStore.store, checkValues: core.mediaCheckValues, transfers: mediaTransfers(transfersAtOnce) });
+  return createPutMedia({ uow: core.uow, clock: core.clock, ids: core.ids, store: core.mediaStore.store, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers: mediaTransfers(transfersAtOnce) });
 }
 
 export function messagingUseCases(core: InMemoryCore) {
@@ -442,10 +451,98 @@ export function messagingUseCases(core: InMemoryCore) {
   const transfers = mediaTransfers(DEFAULT_MEDIA_TRANSFERS_AT_ONCE);
   const dismissDelivery = createDismissDelivery({ ...deps, readReach: readReachOf(core) });
   const resendDelivery = createResendDelivery({ ...deps, hasher: core.hasher, readReach: readReachOf(core), sealing });
+  const outsideCalls: OutsideCall[] = [];
+  const keys = new Map<string, { key: SenderKey; value: ConfirmationSendKey }>();
+  const grants = new Map<string, ShipId>();
+  const outsideCallDelegations: OutsideCallDelegations = {
+    hasGrant: (fleetId, key) => Promise.resolve(grants.has(JSON.stringify({ fleetId, ...key }))),
+    grant: (fleetId, key) => {
+      grants.set(JSON.stringify({ fleetId, ...key }), key.grantorShipId);
+      return Promise.resolve();
+    },
+    revoke: (fleetId, key) => {
+      grants.delete(JSON.stringify({ fleetId, ...key }));
+      return Promise.resolve();
+    },
+  };
+  const lookupOutsideCall: RegisterOutsideCallTx['outsideCalls']['findForUpdate'] = (fleetId, { proxyShipId, callId }) =>
+    Promise.resolve(outsideCalls.find((call) => call.fleetId === fleetId && call.proxyShipId === proxyShipId && call.callId === callId));
+  const confirmationTx: UnitOfWork<SendOutsideConfirmationTx & WithdrawOutsideConfirmationTx> = {
+    run: (work) => core.uow.run((tx) => work({
+      ...tx,
+      outsideCalls: { find: lookupOutsideCall, findForUpdate: lookupOutsideCall },
+      outsideCallDelegations,
+      confirmationSendKeys: {
+        hasAcceptedAnswer: (fleetId, messageId) => Promise.resolve([...keys.values()].some(({ key, value }) =>
+          key.fleetId === fleetId && value.state === 'stored' && value.acceptedAnswer?.messageId === messageId)),
+        findForUpdate: async (key) => {
+          await tx.messages.lockIdempotencyKey(key);
+          return keys.get(JSON.stringify(key))?.value;
+        },
+        seal: (key) => {
+          keys.set(JSON.stringify(key), { key, value: { state: 'sealed' } });
+          return Promise.resolve();
+        },
+        hasQuestion: (fleetId, questionId) => Promise.resolve([...keys.values()].some(({ key, value }) =>
+          key.fleetId === fleetId && value.state === 'stored' && value.questionId === questionId)),
+        findQuestionForUpdate: (fleetId, identity) => {
+          const entry = [...keys.values()].find(({ key, value }) =>
+            key.fleetId === fleetId && key.senderShipId === identity.senderShipId
+            && value.state === 'stored' && value.messageId === identity.messageId && value.questionId === identity.questionId);
+          return Promise.resolve(entry?.value.state === 'stored' ? entry.value : undefined);
+        },
+        recordAnswer: (fleetId, answer) => {
+          const entry = [...keys.values()].find(({ key, value }) =>
+            key.fleetId === fleetId && key.senderShipId === answer.senderShipId
+            && value.state === 'stored' && value.messageId === answer.messageId && value.questionId === answer.questionId);
+          if (entry?.value.state === 'stored') {
+            entry.value = { ...entry.value, acceptedAnswer: answer.acceptedAnswer };
+          }
+          return Promise.resolve();
+        },
+        recordWithdrawal: (fleetId, closure) => {
+          const entry = [...keys.values()].find(({ key, value }) =>
+            key.fleetId === fleetId && key.senderShipId === closure.senderShipId
+            && value.state === 'stored' && value.messageId === closure.messageId && value.questionId === closure.questionId);
+          if (entry?.value.state === 'stored') {
+            entry.value = { ...entry.value, isWithdrawn: true, withdrawalMessageId: closure.withdrawalMessageId ?? undefined, nextQuestion: closure.nextQuestion };
+          }
+          return Promise.resolve();
+        },
+        store: (key, stored) => {
+          keys.set(JSON.stringify(key), { key, value: stored });
+          return Promise.resolve();
+        },
+      },
+    })),
+  };
   return {
-    sendMessage: createSendMessage({ ...deps, hasher: core.hasher, sealing }),
-    putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues, transfers }),
-    fetchMedia: createFetchMedia({ uow: core.uow, readReach: readReachOf(core), store: core.mediaStore.store, transfers }),
+    sendMessage: createSendMessage({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
+    putMedia: createPutMedia({ ...deps, store: core.mediaStore.store, checkValues: core.mediaCheckValues, sealing: core.sealing, sealer: core.mediaSealer, transfers }),
+    fetchMedia: createFetchMedia({ uow: core.uow, readReach: readReachOf(core), store: core.mediaStore.store, transfers, sealing, sealer: core.mediaSealer }),
+    advanceOutsideConfirmation: createAdvanceOutsideConfirmation({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
+    sendOutsideConfirmation: createSendOutsideConfirmation({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
+    withdrawOutsideConfirmation: createWithdrawOutsideConfirmation({ ...deps, uow: confirmationTx, hasher: core.hasher, sealing }),
+    resolveOutsideConfirmation: createResolveConfirmationSend({ ...deps, uow: confirmationTx }),
+    changeOutsideCallDelegation: createChangeOutsideCallDelegation({ ...deps, uow: confirmationTx }),
+    registerOutsideCall: createRegisterOutsideCall({
+      clock: core.clock,
+      ids: core.ids,
+      uow: {
+        run: (work) => core.uow.run((tx) => work({
+          events: tx.events,
+          outsideCalls: {
+            findForUpdate: lookupOutsideCall,
+            findOriginForUpdate: async (fleetId, deliveryId) => {
+              const delivery = await tx.deliveries.findForUpdate(fleetId, deliveryId);
+              const message = delivery && await tx.messages.find(fleetId, delivery.messageId);
+              return delivery && message ? { delivery, message } : undefined;
+            },
+            create: (call) => { outsideCalls.push(call); return Promise.resolve(); },
+          },
+        })),
+      },
+    }),
     sendFormattedMessage: createSendFormattedMessage({ ...deps, hasher: core.hasher, sealing }),
     turnOnSealing: createTurnOnSealing({ ...deps, vault: core.keyVault.vault, sealer: sealing.sealer, recoveryKeys: core.recoveryKeys, sealings: core.sealings, featureFlags: core.featureFlagReads }),
     changeCompanyKey: createChangeCompanyKey({ ...deps, vault: core.keyVault.vault, sealer: sealing.sealer, sealings: core.sealings, featureFlags: core.featureFlagReads }),

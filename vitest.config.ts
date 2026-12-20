@@ -134,7 +134,11 @@ export default defineConfig({
       // extend the Node one above. CHROMIUM_EXECUTABLE_PATH points at a
       // Chromium a machine has already, as for the end-to-end tests.
       storiesProject('ui:stories', uiStorybook),
-      storiesProject('console:stories', consoleStorybook),
+      {
+        ...storiesProject('console:stories', consoleStorybook),
+        // Discovering react-dom after browser startup reloads the Vitest runner (#2249).
+        optimizeDeps: { include: ['react-dom'] },
+      },
       {
         extends: true,
         test: {

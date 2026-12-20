@@ -475,6 +475,18 @@ export function timelineSentence(entry: TimelineEntry, { shipId, ownerNames = ne
       return { parts: [text(`Labelled ${labelOf(entry)}=${stringDetail(entry, 'value') ?? ''}`), ...by(entry.actor)], tone: 'ended', icon: 'reported' };
     case 'LabelUnassigned':
       return { parts: [text(`Label ${labelOf(entry)}=${stringDetail(entry, 'value') ?? ''} removed`), ...by(entry.actor)], tone: 'ended', icon: 'reported' };
+    case 'OutsideConfirmationAnswered':
+      return { parts: [text('Answered an outside confirmation'), ...by(entry.actor)], tone: 'ok', icon: 'sent' };
+    case 'OutsideConfirmationWithdrawn':
+      return { parts: [text('Withdrew an outside confirmation'), ...by(entry.actor)], tone: 'ok', icon: 'sent' };
+    case 'ConfirmationSendKeySealed':
+      return { parts: [text('Sealed an outside confirmation send key'), ...by(entry.actor)], tone: 'ok', icon: 'sent' };
+    case 'OutsideCallDelegationGranted':
+      return { parts: [text('Granted outside call delegation'), ...by(entry.actor)], tone: 'ok', icon: 'sent' };
+    case 'OutsideCallDelegationRevoked':
+      return { parts: [text('Revoked outside call delegation'), ...by(entry.actor)], tone: 'ok', icon: 'sent' };
+    case 'OutsideCallRegistered':
+      return { parts: [text('Registered an outside call'), ...by(entry.actor)], tone: 'ok', icon: 'received' };
     case 'MessageAccepted':
       return {
         parts: messageAccepted(entry, shipId),

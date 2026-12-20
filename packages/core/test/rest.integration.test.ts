@@ -1,15 +1,24 @@
 import type { FleetScope, ShipId } from '@aeolus-fleet/common';
-import { createIdGenerator, meetingsOutputSchema, fleetLimitsOutputSchema, reportLogOutputSchema, requestMicOutputSchema, shipStatusSchema } from '@aeolus-fleet/common';
+import { createIdGenerator, idSchema, meetingsOutputSchema, fleetLimitsOutputSchema, reportLogOutputSchema, requestMicOutputSchema, shipStatusSchema } from '@aeolus-fleet/common';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { aesGcmPayloadSealer } from '../src/adapters/crypto/payload-sealer.js';
+import { sha256Hasher } from '../src/adapters/crypto/secrets.js';
+import { acceptedConfirmationAnswerStatement } from '../src/adapters/prisma/confirmation-send-keys.js';
+import { createResendDelivery } from '../src/domain/messaging/resend-delivery.js';
+import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 import { createPrismaClient, type PrismaClient } from '../src/adapters/prisma/client.js';
+import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
+import { createChangeOutsideCallDelegation } from '../src/domain/messaging/change-outside-call-delegation.js';
+import { createRegisterOutsideCall } from '../src/domain/messaging/register-outside-call.js';
 import { SHIP_CALLS } from '../src/adapters/trpc/ship-contract.js';
 import { createApp } from '../src/app.js';
 import type { ShipCaller } from '../src/domain/shared/caller.js';
+import { ok as domainOk } from '../src/domain/shared/result.js';
 import { createUseCases } from '../src/wiring.js';
-import { FLEET_URL, operatorCaller, secretOf } from './support/core-fixtures.js';
+import { applyNetworkRules, everyShipMay, FLEET_URL, operatorCaller, secretOf } from './support/core-fixtures.js';
 import { createMigratedDatabase } from '../src/testing/database.js';
 import { unwrap } from '../src/testing/result.js';
 import { newKey } from '../src/testing/keys.js';
@@ -123,6 +132,31 @@ const deliveriesSchema = z.object({
   ),
 });
 
+/** Register and send a confirmation with its original caller and proxy crewing their ships. */
+async function anOpenOutsideConfirmation(askingShip?: Awaited<ReturnType<typeof commissioned>>, callerModel = askingShip === undefined ? 'claude-code' : undefined) {
+  const caller = askingShip ?? await commissioned();
+  const proxy = await commissioned();
+  const callerToken = await register(caller);
+  const proxyToken = await register(proxy);
+  await ok(request('send', { crewToken: callerToken, body: {
+    selector: { kind: 'ship', name: proxy.name }, payload: 'Invoke outside tool', ...(callerModel && { model: callerModel }), idempotencyKey: freshKey(),
+  } }), z.object({ messageId: z.string() }));
+  const origin = await ok(request('receive', { crewToken: proxyToken }), deliveriesSchema);
+  const callId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e31';
+  await ok(request('registerOutsideCall', { crewToken: proxyToken, body: {
+    callId, deliveryId: origin.deliveries[0]?.deliveryId, callingShipId: caller.shipId,
+  } }), z.object({ callId: z.uuid() }));
+  const questionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e32';
+  const idempotencyKey = freshKey();
+  const deadline = new Date(Date.now() + 60_000);
+  const confirmation = await ok(request('sendOutsideConfirmation', { crewToken: proxyToken, body: {
+    callId, idempotencyKey, model: 'claude-code', deadline: deadline.toISOString(),
+    question: { id: questionId, title: 'Continue?', context: '', options: [{ key: 1, label: 'Yes' }, { key: 4, label: 'Proceed with conditions' }] },
+  } }), z.object({ messageId: idSchema('message') }));
+  const body = { messageId: confirmation.messageId, questionId, model: 'claude-code' };
+  return { caller, callerToken, proxyToken, confirmation, questionId, idempotencyKey, body, callId, deadline };
+}
+
 describe('the ship calls at /api/v1', () => {
   it('register a session that states no harness, and its lease keeps none: unknown, never a default (aeolus-fleet#1408)', async () => {
     const { shipId, secret } = await commissioned();
@@ -130,6 +164,714 @@ describe('the ship calls at /api/v1', () => {
     await ok(request('register', { body: { shipId, secret, location: { kind: 'DEVICE' } } }), z.object({ crewToken: z.string() }));
 
     await expect(database.lease.findMany({ where: { shipId, endedAt: null }, select: { harness: true } })).resolves.toEqual([{ harness: null }]);
+  });
+
+  it('registers an original delivery once across concurrent requests from its recipient', async () => {
+    const sender = await commissioned();
+    const recipient = await commissioned();
+    const senderToken = await register(sender);
+    const recipientToken = await register(recipient);
+    await ok(request('send', { crewToken: senderToken, body: {
+      selector: { kind: 'ship', name: recipient.name }, payload: 'Invoke the outside call', model: 'claude-code', idempotencyKey: freshKey(),
+    } }), z.object({ messageId: z.string() }));
+    const received = await ok(request('pushReceive', { crewToken: recipientToken }), deliveriesSchema);
+    const delivery = received.deliveries[0];
+    const originalDeliveryId = idSchema('delivery').parse(delivery?.deliveryId);
+    const callId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e18';
+    const body = { callId, deliveryId: originalDeliveryId, callingShipId: sender.shipId };
+
+    const wrongRecipient = await request('registerOutsideCall', { crewToken: senderToken, body });
+    const wrongSender = await request('registerOutsideCall', {
+      crewToken: recipientToken, body: { ...body, callingShipId: recipient.shipId },
+    });
+    const results = await Promise.all([
+      request('registerOutsideCall', { crewToken: recipientToken, body }),
+      request('registerOutsideCall', { crewToken: recipientToken, body }),
+    ]);
+
+    expect(wrongRecipient.status).toBe(404);
+    expect(wrongSender.status).toBe(404);
+    expect(results).toEqual([{ status: 200, body: { callId } }, { status: 200, body: { callId } }]);
+    expect(await database.outsideCall.count({ where: { fleetId: argo.fleetId, callId } })).toBe(1);
+    expect(await database.event.count({ where: { fleetId: argo.fleetId, type: 'OutsideCallRegistered', deliveryId: originalDeliveryId } })).toBe(1);
+
+    const restartedDatabase = createPrismaClient(databaseUrl);
+    try {
+      const persisted = await restartedDatabase.outsideCall.findUnique({
+        where: { fleetId_proxyShipId_callId: { fleetId: argo.fleetId, proxyShipId: recipient.shipId, callId } },
+      });
+      expect(persisted).toMatchObject(body);
+    } finally {
+      await restartedDatabase.$disconnect();
+    }
+
+    const rolledBackCallId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e19';
+    const uow = createPrismaUnitOfWork(database);
+    const interruptedRegistration = createRegisterOutsideCall({
+      ids: newId,
+      clock: { now: () => new Date() },
+      uow: {
+        run: (work) => uow.run(async (tx) => {
+          await work(tx);
+          throw new Error('registration interrupted before commit');
+        }),
+      },
+    });
+    await expect(interruptedRegistration({
+      fleetId: argo.fleetId, shipId: recipient.shipId, kind: 'app', scopes: [], leaseId: newId('lease'),
+    }, { ...body, callId: rolledBackCallId })).rejects.toThrow('registration interrupted before commit');
+    expect(await database.outsideCall.count({ where: { fleetId: argo.fleetId, callId: rolledBackCallId } })).toBe(0);
+    expect(await database.event.count({ where: { fleetId: argo.fleetId, type: 'OutsideCallRegistered', deliveryId: originalDeliveryId } })).toBe(1);
+
+    await ok(request('turn', { crewToken: recipientToken, body: { turn: 'busy', at: new Date().toISOString() } }), z.strictObject({}));
+    await ok(request('handed', { crewToken: recipientToken, body: { deliveryId: originalDeliveryId, handOverNumber: 1 } }), z.object({ state: z.string() }));
+    await ok(request('ack', { crewToken: recipientToken, body: { deliveryId: originalDeliveryId } }), z.strictObject({}));
+    await ok(request('handled', { crewToken: recipientToken, body: { deliveryId: originalDeliveryId } }), z.strictObject({}));
+
+    const handledOrigin = await request('registerOutsideCall', {
+      crewToken: recipientToken, body: { ...body, callId: rolledBackCallId },
+    });
+
+    expect(handledOrigin).toMatchObject({ status: 404, body: { code: 'DELIVERY_NOT_FOUND' } });
+    expect(await database.outsideCall.count({ where: { fleetId: argo.fleetId, callId: rolledBackCallId } })).toBe(0);
+  });
+
+  it('refuses registration through REST for a real delivery in another fleet', async () => {
+    const recipient = await commissioned();
+    const crewToken = await register(recipient);
+    const fleetId = newId('fleet');
+    const callingShipId = newId('ship');
+    const proxyShipId = newId('ship');
+    const messageId = newId('message');
+    const deliveryId = newId('delivery');
+    const createdAt = new Date();
+    await database.fleet.create({ data: { id: fleetId, name: 'foreign registration fleet', createdAt } });
+    try {
+      await database.ship.createMany({ data: [
+        { id: callingShipId, fleetId, name: 'foreign-sender', type: 'reviewer', kind: 'agent', scopes: ['messages:send'], createdAt },
+        { id: proxyShipId, fleetId, name: 'foreign-proxy', type: 'reviewer', kind: 'app', scopes: ['messages:receive'], createdAt },
+      ] });
+      await database.message.create({ data: {
+        id: messageId, fleetId, senderShipId: callingShipId, selectorKind: 'ship', selectorShipId: proxyShipId,
+        payload: 'Invoke the foreign outside call', contentType: 'text/plain', idempotencyKey: freshKey(),
+        requestHash: 'foreign registration request', createdAt,
+      } });
+      await database.delivery.create({ data: {
+        id: deliveryId, fleetId, senderShipId: callingShipId, messageId, recipientShipId: proxyShipId, createdAt,
+      } });
+      const callId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e20';
+
+      const response = await request('registerOutsideCall', { crewToken, body: { callId, deliveryId, callingShipId } });
+
+      expect(response).toMatchObject({ status: 404, body: { code: 'DELIVERY_NOT_FOUND' } });
+      expect(await database.outsideCall.findMany({ where: { fleetId: argo.fleetId, callId } })).toEqual([]);
+    } finally {
+      await database.delivery.deleteMany({ where: { fleetId } });
+      await database.message.deleteMany({ where: { fleetId } });
+      await database.ship.deleteMany({ where: { fleetId } });
+      await database.fleet.delete({ where: { id: fleetId } });
+    }
+  });
+
+  it('creates a registered outside confirmation once and resolves a seal that beat creation', async () => {
+    const caller = await commissioned();
+    const proxy = await commissioned();
+    const callerToken = await register(caller);
+    const proxyToken = await register(proxy);
+    await ok(request('send', { crewToken: callerToken, body: {
+      selector: { kind: 'ship', name: proxy.name }, payload: 'Invoke outside tool', model: 'claude-code', idempotencyKey: freshKey(),
+    } }), z.object({ messageId: z.string() }));
+    const origin = await ok(request('receive', { crewToken: proxyToken }), deliveriesSchema);
+    const callId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e21';
+    await ok(request('registerOutsideCall', { crewToken: proxyToken, body: {
+      callId, deliveryId: origin.deliveries[0]?.deliveryId, callingShipId: caller.shipId,
+    } }), z.object({ callId: z.uuid() }));
+    const questionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e22';
+    const body = {
+      callId, idempotencyKey: freshKey(), model: 'claude-code',
+      deadline: new Date(Date.now() + 60_000).toISOString(),
+      question: { id: questionId, title: 'Continue?', context: '', options: [{ key: 1, label: 'Yes' }] },
+    };
+    const send = (input: typeof body) => request('sendOutsideConfirmation', { crewToken: proxyToken, body: input });
+    const resolve = (idempotencyKey: string) => request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } });
+
+    const [sent, concurrentRetry] = await Promise.all([send(body), send(body)]);
+    expect(concurrentRetry).toEqual(sent);
+    expect(sent.status).toBe(200);
+    const { messageId, questionId: storedQuestionId } = z.object({ messageId: idSchema('message'), questionId: z.uuid() }).parse(sent.body);
+    expect(storedQuestionId).toBe(questionId);
+    expect(await send(body)).toEqual(sent);
+    expect(await send({ ...body, question: { ...body.question, title: 'Different question' } })).toMatchObject({ status: 409 });
+    expect(await resolve(body.idempotencyKey)).toMatchObject({ status: 200, body: { state: 'stored', questionId, questionState: 'open' } });
+    const sealedKey = freshKey();
+    expect(await resolve(sealedKey)).toEqual({ status: 200, body: { state: 'sealed' } });
+    expect(await send({ ...body, idempotencyKey: sealedKey })).toMatchObject({ status: 409 });
+
+    const received = await ok(request('receive', { crewToken: callerToken }), deliveriesSchema);
+    expect(received.deliveries).toHaveLength(1);
+    expect(await database.confirmationSendKey.count({ where: { fleetId: argo.fleetId, senderShipId: proxy.shipId } })).toBe(2);
+    const unauthorizedAnswer = await request('send', { crewToken: callerToken, body: {
+      selector: { kind: 'ship', shipId: proxy.shipId },
+      contentType: 'application/vnd.aeolus.answer+json', inReplyTo: messageId,
+      payload: JSON.stringify({ questionId, option: 1 }), model: 'claude-code', idempotencyKey: freshKey(),
+    } });
+    expect(unauthorizedAnswer).toMatchObject({ status: 403 });
+
+    const failedKey = freshKey();
+    await database.$executeRaw`
+      CREATE FUNCTION fail_confirmation_key_insert() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'interrupted confirmation key write'; END; $$
+    `;
+    try {
+      await database.$executeRaw`
+        CREATE TRIGGER fail_confirmation_key_insert BEFORE INSERT ON confirmation_send_keys
+        FOR EACH ROW EXECUTE FUNCTION fail_confirmation_key_insert()
+      `;
+      const failed = await send({ ...body, idempotencyKey: failedKey });
+      expect(failed.status).toBe(500);
+      expect(await database.message.count({ where: { fleetId: argo.fleetId, senderShipId: proxy.shipId, idempotencyKey: failedKey } })).toBe(0);
+    } finally {
+      await database.$executeRaw`DROP FUNCTION fail_confirmation_key_insert() CASCADE`;
+    }
+
+    unwrap(await createPrismaUnitOfWork(database).run(async (tx) => domainOk(await tx.historyPruner.go(argo.fleetId, {
+      messageIds: [messageId],
+      removedAt: new Date(),
+      eventIds: [], leaseIds: [], credentialIds: [], consoleSessionIds: [], signInTicketHashes: [], reachRefusalIds: [],
+      meetingEventIds: [], shipIds: [],
+    }))));
+    const reconnected = createPrismaClient(databaseUrl);
+    try {
+      expect(await reconnected.confirmationSendKey.findUnique({ where: {
+        fleetId_senderShipId_idempotencyKey: { fleetId: argo.fleetId, senderShipId: proxy.shipId, idempotencyKey: body.idempotencyKey },
+      } })).toMatchObject({ messageId, questionId });
+    } finally {
+      await reconnected.$disconnect();
+    }
+    expect(await resolve(body.idempotencyKey)).toEqual({ status: 200, body: { state: 'stored', messageId, questionId, questionState: 'open' } });
+    expect(await send(body)).toEqual(sent);
+    expect(await database.message.count({ where: { fleetId: argo.fleetId, id: messageId } })).toBe(0);
+
+    const racingKey = freshKey();
+    const racingQuestionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e23';
+    const [racingSend, racingResolution] = await Promise.all([
+      send({ ...body, idempotencyKey: racingKey, question: { ...body.question, id: racingQuestionId } }),
+      resolve(racingKey),
+    ]);
+
+    expect(racingResolution.status).toBe(200);
+    expect([racingSend.status, z.object({ state: z.string() }).parse(racingResolution.body).state]).toEqual(
+      racingSend.status === 200 ? [200, 'stored'] : [409, 'sealed'],
+    );
+  });
+
+  it('confirms the original sender’s withdrawal after a lost receipt and stores it once', async () => {
+    const { caller, callerToken, proxyToken, confirmation, questionId, idempotencyKey, body } = await anOpenOutsideConfirmation();
+
+    const otherShip = await request('withdrawOutsideConfirmation', { crewToken: callerToken, body });
+    const mismatchedQuestion = await request('withdrawOutsideConfirmation', {
+      crewToken: proxyToken, body: { ...body, questionId: 'c5276ef6-23ad-472e-9fd5-d43ccda40e33' },
+    });
+    await database.$executeRaw`
+      CREATE FUNCTION fail_confirmation_withdrawal() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'interrupted confirmation withdrawal'; END; $$
+    `;
+    try {
+      await database.$executeRaw`
+        CREATE TRIGGER fail_confirmation_withdrawal BEFORE UPDATE OF withdrawal_message_id ON confirmation_send_keys
+        FOR EACH ROW EXECUTE FUNCTION fail_confirmation_withdrawal()
+      `;
+      const failed = await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body });
+      expect(failed.status).toBe(500);
+      expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(0);
+      expect(await request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } })).toMatchObject({
+        status: 200, body: { state: 'stored', questionState: 'open' },
+      });
+    } finally {
+      await database.$executeRaw`DROP FUNCTION fail_confirmation_withdrawal() CASCADE`;
+    }
+    const [closed, retry] = await Promise.all([
+      request('withdrawOutsideConfirmation', { crewToken: proxyToken, body }),
+      request('withdrawOutsideConfirmation', { crewToken: proxyToken, body }),
+    ]);
+
+    expect(otherShip).toMatchObject({ status: 404 });
+    expect(mismatchedQuestion).toMatchObject({ status: 404 });
+    expect(closed.status).toBe(200);
+    const outcome = z.object({ state: z.literal('withdrawn'), withdrawalMessageId: idSchema('message') }).parse(closed.body);
+    expect(retry).toEqual(closed);
+    expect(await database.event.findMany({ where: {
+      fleetId: argo.fleetId, type: 'OutsideConfirmationWithdrawn',
+    }, select: { details: true } })).toEqual([{
+      details: { messageId: confirmation.messageId, questionId, withdrawalMessageId: outcome.withdrawalMessageId },
+    }]);
+    expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(1);
+    expect(await database.delivery.count({ where: { fleetId: argo.fleetId, messageId: outcome.withdrawalMessageId, recipientShipId: caller.shipId } })).toBe(1);
+    const resolved = await request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } });
+    expect(resolved).toEqual({ status: 200, body: { state: 'stored', messageId: confirmation.messageId, questionId, questionState: 'withdrawn' } });
+
+    unwrap(await createPrismaUnitOfWork(database).run(async (tx) => domainOk(await tx.historyPruner.go(argo.fleetId, {
+      messageIds: [confirmation.messageId, outcome.withdrawalMessageId],
+      removedAt: new Date(), eventIds: [], leaseIds: [], credentialIds: [], consoleSessionIds: [], signInTicketHashes: [], reachRefusalIds: [],
+      meetingEventIds: [], shipIds: [],
+    }))));
+    const restarted = createApp({ databaseUrl, publicUrl: FLEET_URL, logger: false });
+    try {
+      const restartedAddress = await restarted.listen({ host: '127.0.0.1', port: 0 });
+      const receipt = await fetch(`${restartedAddress}/api/v1/ship/withdrawOutsideConfirmation`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${proxyToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      expect(receipt.status).toBe(200);
+      expect(await receipt.json()).toEqual(outcome);
+    } finally {
+      await restarted.close();
+    }
+  });
+
+  it('delivers an original sender’s withdrawal after the open confirmation was pruned', async () => {
+    const { caller, proxyToken, confirmation, idempotencyKey, body } = await anOpenOutsideConfirmation();
+    unwrap(await createPrismaUnitOfWork(database).run(async (tx) => domainOk(await tx.historyPruner.go(argo.fleetId, {
+      messageIds: [confirmation.messageId],
+      removedAt: new Date(), eventIds: [], leaseIds: [], credentialIds: [], consoleSessionIds: [], signInTicketHashes: [], reachRefusalIds: [],
+      meetingEventIds: [], shipIds: [],
+    }))));
+
+    const outcome = await ok(request('withdrawOutsideConfirmation', { crewToken: proxyToken, body }),
+      z.object({ state: z.literal('withdrawn'), withdrawalMessageId: idSchema('message') }));
+
+    expect(await database.message.count({ where: { fleetId: argo.fleetId, id: confirmation.messageId } })).toBe(0);
+    expect(await database.delivery.count({ where: { fleetId: argo.fleetId,
+      messageId: outcome.withdrawalMessageId, recipientShipId: caller.shipId } })).toBe(1);
+    expect(await request('resolveOutsideConfirmation', {
+      crewToken: proxyToken, body: { idempotencyKey },
+    })).toMatchObject({ status: 200, body: { questionState: 'withdrawn' } });
+  });
+
+  it('lets the original sender withdraw to the saved recipient after live send reach is revoked', async () => {
+    const { caller, callerToken, proxyToken, body } = await anOpenOutsideConfirmation();
+    const registry = createUseCases({ prisma: database });
+    await applyNetworkRules(registry, { by: argo, rules: [everyShipMay('read'), everyShipMay('manage')] });
+    try {
+      const normalSend = await request('send', { crewToken: proxyToken, body: {
+        selector: { kind: 'ship', shipId: caller.shipId }, payload: 'Still reachable?',
+        model: 'claude-code', idempotencyKey: freshKey(),
+      } });
+      expect(normalSend).toMatchObject({ status: 403, body: { code: 'FORBIDDEN' } });
+      const otherSender = await request('withdrawOutsideConfirmation', { crewToken: callerToken, body });
+      expect(otherSender).toMatchObject({ status: 404 });
+
+      const receipt = await ok(request('withdrawOutsideConfirmation', { crewToken: proxyToken, body }),
+        z.object({ state: z.literal('withdrawn'), withdrawalMessageId: idSchema('message') }));
+
+      expect(await database.delivery.count({ where: {
+        fleetId: argo.fleetId, messageId: receipt.withdrawalMessageId, recipientShipId: caller.shipId,
+      } })).toBe(1);
+    } finally {
+      await applyNetworkRules(registry, { by: argo, rules: null });
+    }
+  });
+
+  it.each(['retired', 'missing'])('closes without sending when the confirmation recipient is %s', async (recipient) => {
+    const { caller, proxyToken, confirmation, idempotencyKey, body } = await anOpenOutsideConfirmation();
+    if (recipient === 'retired') {
+      unwrap(await createUseCases({ prisma: database }).retireShip(argo, { shipId: caller.shipId }));
+    } else {
+      await database.confirmationSendKey.updateMany({
+        where: { fleetId: argo.fleetId, messageId: confirmation.messageId },
+        data: { recipientShipId: null },
+      });
+    }
+
+    const receipt = await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body });
+    expect(receipt).toEqual({ status: 200, body: { state: 'withdrawn', withdrawalMessageId: null } });
+    expect(await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body })).toEqual(receipt);
+    expect(await request('resolveOutsideConfirmation', {
+      crewToken: proxyToken, body: { idempotencyKey },
+    })).toMatchObject({ status: 200, body: { questionState: 'withdrawn' } });
+    expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(0);
+    expect(await database.event.findMany({ where: {
+      fleetId: argo.fleetId, type: 'OutsideConfirmationWithdrawn', details: { path: ['messageId'], equals: confirmation.messageId },
+    }, select: { details: true } })).toEqual([{ details: { messageId: confirmation.messageId, questionId: body.questionId } }]);
+  });
+
+  it('stores the next question and closes the previous question once when the gateway advances past an ineligible agent', async () => {
+    const useCases = createUseCases({ prisma: database });
+    const name = 'relay-responsible-person';
+    const owner = unwrap(await useCases.commissionShip(argo, {
+      name, type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    const caller = await commissioned();
+    unwrap(await useCases.setOwner(argo, { shipId: caller.shipId, ownerShipId: owner.shipId }));
+    const ownerToken = await register({ shipId: owner.shipId, secret: secretOf(owner.secret) });
+    const previous = await anOpenOutsideConfirmation(caller, 'claude-code');
+    const questionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e51';
+    const body = {
+      previous: { messageId: previous.confirmation.messageId, questionId: previous.questionId },
+      recipientShipId: owner.shipId,
+      callId: previous.callId, deadline: previous.deadline.toISOString(), idempotencyKey: freshKey(),
+      question: { id: questionId, title: 'Continue?', context: '', options: [{ key: 1, label: 'Yes' }] },
+      model: 'claude-code',
+    };
+    const advance = () => request('advanceOutsideConfirmation', { crewToken: previous.proxyToken, body });
+
+    const newOwner = unwrap(await useCases.commissionShip(argo, {
+      name: 'relay-replacement-owner', type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    unwrap(await useCases.setOwner(argo, { shipId: caller.shipId, ownerShipId: newOwner.shipId }));
+    expect(await advance()).toMatchObject({ status: 403 });
+    unwrap(await useCases.setOwner(argo, { shipId: caller.shipId, ownerShipId: owner.shipId }));
+
+    await database.$executeRaw`
+      CREATE FUNCTION fail_relay_withdrawal() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'interrupted relay withdrawal'; END; $$
+    `;
+    try {
+      await database.$executeRaw`
+        CREATE TRIGGER fail_relay_withdrawal BEFORE UPDATE OF next_message_id ON confirmation_send_keys
+        FOR EACH ROW EXECUTE FUNCTION fail_relay_withdrawal()
+      `;
+      expect(await advance()).toMatchObject({ status: 500 });
+      expect(await database.message.count({ where: { fleetId: argo.fleetId, idempotencyKey: body.idempotencyKey } })).toBe(0);
+    } finally {
+      await database.$executeRaw`DROP FUNCTION fail_relay_withdrawal() CASCADE`;
+    }
+
+    const [first, retry] = await Promise.all([advance(), advance()]);
+
+    expect(first).toMatchObject({ status: 200, body: { state: 'stored', questionId } });
+    expect(retry).toEqual(first);
+    const resolved = await request('resolveOutsideConfirmation', {
+      crewToken: previous.proxyToken, body: { idempotencyKey: previous.idempotencyKey },
+    });
+    expect(resolved).toMatchObject({ status: 200, body: { questionState: 'withdrawn', nextQuestion: { questionId } } });
+    const restarted = createPrismaClient(databaseUrl);
+    try {
+      const row = await restarted.confirmationSendKey.findFirst({ where: {
+        fleetId: argo.fleetId, messageId: previous.confirmation.messageId,
+      } });
+      expect(row).toMatchObject({ isWithdrawn: true, nextQuestionId: questionId });
+    } finally {
+      await restarted.$disconnect();
+    }
+    const received = await ok(request('receive', { crewToken: ownerToken }), deliveriesSchema);
+    expect(received.deliveries).toHaveLength(1);
+    expect(received.deliveries[0]?.messageId).toBe(z.object({ messageId: idSchema('message') }).parse(first.body).messageId);
+  });
+
+  it.each([false, true])('requires a delegated agent to request relay and records one outcome (race=%s)', async (isRacing) => {
+    const useCases = createUseCases({ prisma: database });
+    const owner = unwrap(await useCases.commissionShip(argo, {
+      name: isRacing ? 'delegated-relay-racing-person' : 'delegated-relay-person', type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    const caller = await commissioned();
+    unwrap(await useCases.setOwner(argo, { shipId: caller.shipId, ownerShipId: owner.shipId }));
+    const ownerToken = await register({ shipId: owner.shipId, secret: secretOf(owner.secret) });
+    const previous = await anOpenOutsideConfirmation(caller, 'claude-code');
+    const proxy = await ok(request('whoami', { crewToken: previous.proxyToken, method: 'GET' }), z.object({ shipId: idSchema('ship') }));
+    await ok(request('grantOutsideCallDelegation', { crewToken: ownerToken, body: {
+      callId: previous.callId, proxyShipId: proxy.shipId, agentShipId: caller.shipId,
+    } }), z.strictObject({}));
+    const body = {
+      previous: { messageId: previous.confirmation.messageId, questionId: previous.questionId },
+      recipientShipId: owner.shipId, callId: previous.callId, deadline: previous.deadline.toISOString(),
+      idempotencyKey: freshKey(), model: 'claude-code',
+      question: { id: 'c5276ef6-23ad-472e-9fd5-d43ccda40e52', title: 'Continue?', context: '', options: [{ key: 1, label: 'Yes' }] },
+    };
+    const advance = (input: typeof body & { relayReplyMessageId?: string }) =>
+      request('advanceOutsideConfirmation', { crewToken: previous.proxyToken, body: input });
+    const reply = (contentType: string, payload: unknown) => request('send', { crewToken: previous.callerToken, body: {
+      selector: { kind: 'ship', shipId: proxy.shipId }, contentType, inReplyTo: previous.confirmation.messageId,
+      payload: JSON.stringify(payload), model: 'claude-code', idempotencyKey: freshKey(),
+    } });
+
+    expect(await advance(body)).toMatchObject({ status: 403 });
+    const relay = await ok(reply('application/vnd.aeolus.confirmation-relay-reply+json', { questionId: previous.questionId }),
+      z.object({ messageId: idSchema('message') }));
+    const answer = () => reply('application/vnd.aeolus.answer+json', { questionId: previous.questionId, option: 1 });
+    const requestedAdvance = () => advance({ ...body, relayReplyMessageId: relay.messageId });
+    const [answered, advanced] = isRacing
+      ? await Promise.all([answer(), requestedAdvance()])
+      : [await answer(), await requestedAdvance()];
+
+    if (answered.status === 200) {
+      expect(advanced).toMatchObject({
+        status: 200, body: { state: 'answered', answer: { questionId: previous.questionId, option: 1 } },
+      });
+    } else {
+      expect(isRacing).toBe(true);
+      expect(answered.status).toBe(404);
+      expect(advanced).toMatchObject({ status: 200, body: { state: 'stored', questionId: body.question.id } });
+    }
+  });
+
+  it('accepts an addressed agent answer only after the responsible person grants delegation for that call', async () => {
+    const useCases = createUseCases({ prisma: database });
+    const person = unwrap(await useCases.commissionShip(argo, {
+      name: 'outside-delegation-person', type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    const name = 'outside-delegation-agent';
+    const agent = unwrap(await useCases.commissionShip(argo, {
+      name, type: 'reviewer', idempotencyKey: newKey(),
+    }));
+    unwrap(await useCases.setOwner(argo, { shipId: agent.shipId, ownerShipId: person.shipId }));
+    const personToken = await register({ shipId: person.shipId, secret: secretOf(person.secret) });
+    const { callerToken, proxyToken, confirmation, questionId, callId } = await anOpenOutsideConfirmation({
+      shipId: agent.shipId, name, secret: secretOf(agent.secret),
+    }, 'claude-code');
+    const proxy = await ok(request('whoami', { crewToken: proxyToken, method: 'GET' }), z.object({ shipId: idSchema('ship') }));
+    const reply = () => request('send', { crewToken: callerToken, body: {
+      selector: { kind: 'ship', shipId: proxy.shipId }, contentType: 'application/vnd.aeolus.answer+json',
+      inReplyTo: confirmation.messageId, payload: JSON.stringify({ questionId, option: 1 }),
+      idempotencyKey: freshKey(), model: 'claude-code',
+    } });
+
+    const delegation = { callId, proxyShipId: proxy.shipId, agentShipId: agent.shipId };
+    const grant = (crewToken = personToken) => request('grantOutsideCallDelegation', { crewToken, body: delegation });
+    const revoke = () => request('revokeOutsideCallDelegation', { crewToken: personToken, body: delegation });
+    const uow = createPrismaUnitOfWork(database);
+    const interruptedGrant = createChangeOutsideCallDelegation({
+      ids: newId,
+      clock: { now: () => new Date() },
+      uow: {
+        run: (work) => uow.run(async (tx) => {
+          await work(tx);
+          throw new Error('delegation interrupted before commit');
+        }),
+      },
+    });
+
+    expect(await grant(callerToken)).toMatchObject({ status: 403 });
+    await expect(interruptedGrant({
+      fleetId: argo.fleetId, shipId: person.shipId, kind: 'person', scopes: [], leaseId: newId('lease'),
+    }, { ...delegation, isGranted: true })).rejects.toThrow('delegation interrupted before commit');
+    expect(await database.event.count({ where: {
+      fleetId: argo.fleetId, shipId: agent.shipId, type: 'OutsideCallDelegationGranted',
+    } })).toBe(0);
+    expect(await reply()).toMatchObject({ status: 403 });
+    const grants = await Promise.all([grant(), grant()]);
+    expect(grants.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await database.event.count({ where: {
+      fleetId: argo.fleetId, shipId: agent.shipId, type: 'OutsideCallDelegationGranted',
+    } })).toBe(1);
+
+    const restarted = createPrismaClient(databaseUrl);
+    try {
+      expect(await restarted.outsideCallDelegation.findUnique({ where: {
+        fleetId_proxyShipId_callId_agentShipId_grantorShipId: { fleetId: argo.fleetId, ...delegation, grantorShipId: person.shipId },
+      } })).toMatchObject({ grantorShipId: person.shipId });
+    } finally {
+      await restarted.$disconnect();
+    }
+
+    expect(await revoke()).toMatchObject({ status: 200 });
+    expect(await reply()).toMatchObject({ status: 403 });
+    expect(await grant()).toMatchObject({ status: 200 });
+    const [revoked, racedAnswer] = await Promise.all([revoke(), reply()]);
+    expect(revoked.status).toBe(200);
+    expect([200, 403]).toContain(racedAnswer.status);
+    expect(await database.message.count({ where: {
+      fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId,
+    } })).toBe(racedAnswer.status === 200 ? 1 : 0);
+    if (racedAnswer.status === 403) {
+      expect(await grant()).toMatchObject({ status: 200 });
+      expect(await reply()).toMatchObject({ status: 200 });
+    }
+  });
+
+  it.each(['revokeOutsideCallDelegation', 'grantOutsideCallDelegation'])(
+    'preserves the original grant when the next responsible person calls %s', async (changeDelegation) => {
+      const useCases = createUseCases({ prisma: database });
+      const first = unwrap(await useCases.commissionShip(argo, {
+        name: `grantor-${changeDelegation.toLowerCase()}`, type: 'person', kind: 'person', idempotencyKey: newKey(),
+      }));
+      const second = unwrap(await useCases.commissionShip(argo, {
+        name: `next-owner-${changeDelegation.toLowerCase()}`, type: 'person', kind: 'person', idempotencyKey: newKey(),
+      }));
+      const agent = await commissioned();
+      const setOwner = async (ownerShipId: ShipId) => {
+        unwrap(await useCases.setOwner(argo, { shipId: agent.shipId, ownerShipId }));
+      };
+      await setOwner(first.shipId);
+      const personToken = await register({ shipId: first.shipId, secret: secretOf(first.secret) });
+      const { callerToken, proxyToken, confirmation, questionId, callId } = await anOpenOutsideConfirmation(agent, 'claude-code');
+      const proxy = await ok(request('whoami', { crewToken: proxyToken, method: 'GET' }), z.object({ shipId: idSchema('ship') }));
+      await ok(request('grantOutsideCallDelegation', { crewToken: personToken, body: {
+        callId, proxyShipId: proxy.shipId, agentShipId: agent.shipId,
+      } }), z.strictObject({}));
+      const answer = () => request('send', { crewToken: callerToken, body: {
+        selector: { kind: 'ship', shipId: proxy.shipId }, contentType: 'application/vnd.aeolus.answer+json',
+        inReplyTo: confirmation.messageId, payload: JSON.stringify({ questionId, option: 1 }),
+        idempotencyKey: freshKey(), model: 'claude-code',
+      } });
+
+      await setOwner(second.shipId);
+      expect(await answer()).toMatchObject({ status: 403 });
+      const secondToken = await register({ shipId: second.shipId, secret: secretOf(second.secret) });
+      await ok(request(changeDelegation, { crewToken: secondToken, body: {
+        callId, proxyShipId: proxy.shipId, agentShipId: agent.shipId,
+      } }), z.strictObject({}));
+      await setOwner(first.shipId);
+
+      expect(await answer()).toMatchObject({ status: 200 });
+    });
+
+  it('stores the first authorized offered answer and returns it when withdrawal loses', async () => {
+    const person = unwrap(await createUseCases({ prisma: database }).commissionShip(argo, {
+      name: 'outside-answer-person', type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    const { callerToken, proxyToken, confirmation, questionId, idempotencyKey, body, callId } = await anOpenOutsideConfirmation({
+      shipId: person.shipId, name: 'outside-answer-person', secret: secretOf(person.secret),
+    });
+    const proxy = await ok(request('whoami', { crewToken: proxyToken, method: 'GET' }), z.object({ shipId: idSchema('ship') }));
+    const reply = (payload: unknown, inReplyTo: typeof confirmation.messageId | null = confirmation.messageId) => request('send', { crewToken: callerToken, body: {
+      selector: { kind: 'ship', shipId: proxy.shipId }, contentType: 'application/vnd.aeolus.answer+json',
+      ...(inReplyTo && { inReplyTo }), payload: JSON.stringify(payload), idempotencyKey: freshKey(),
+    } });
+    expect(await reply({ questionId, note: 'Need context' })).toMatchObject({ status: 400 });
+    expect(await reply({ questionId, option: 2 })).toMatchObject({ status: 400 });
+    expect(await reply({ questionId, option: 1 }, null)).toMatchObject({ status: 404 });
+    expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(0);
+    const answer = { questionId, option: 1, note: 'Proceed.' };
+    await database.$executeRaw`
+      CREATE FUNCTION fail_confirmation_answer() RETURNS trigger LANGUAGE plpgsql
+      AS $$ BEGIN RAISE EXCEPTION 'interrupted confirmation answer'; END; $$
+    `;
+    try {
+      await database.$executeRaw`
+        CREATE TRIGGER fail_confirmation_answer BEFORE UPDATE OF answer_message_id ON confirmation_send_keys
+        FOR EACH ROW EXECUTE FUNCTION fail_confirmation_answer()
+      `;
+      expect(await reply(answer)).toMatchObject({ status: 500 });
+      expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(0);
+    } finally {
+      await database.$executeRaw`DROP FUNCTION fail_confirmation_answer() CASCADE`;
+    }
+
+    const [first, second] = await Promise.all([reply(answer), reply(answer)]);
+    const accepted = [first, second].find((response) => response.status === 200);
+    expect([first.status, second.status].sort()).toEqual([200, 404]);
+    const { messageId } = z.object({ messageId: idSchema('message') }).parse(accepted?.body);
+
+    expect(await request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } })).toMatchObject({
+      status: 200, body: { questionState: 'answered' },
+    });
+    expect(await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body })).toEqual({
+      status: 200, body: { state: 'answered', answer: { messageId, ...answer } },
+    });
+    expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(1);
+    expect(await database.event.count({ where: {
+      fleetId: argo.fleetId, type: 'OutsideConfirmationAnswered', details: { path: ['messageId'], equals: confirmation.messageId },
+    } })).toBe(1);
+    const answerDelivery = await database.delivery.findFirstOrThrow({ where: { fleetId: argo.fleetId, messageId } });
+    await database.delivery.update({
+      where: { id: answerDelivery.id },
+      data: { state: 'undeliverable', attempts: 5, claimedByLeaseId: null, claimedByShipId: null },
+    });
+    const resend = await createResendDelivery({
+      uow: createPrismaUnitOfWork(database), ids: newId, clock: { now: () => new Date() }, hasher: sha256Hasher,
+      readReach: () => Promise.resolve({ kind: 'every' }),
+      sealing: { sealer: aesGcmPayloadSealer, dataKeys: { unwrap: () => Promise.resolve(domainOk([])) } },
+    })(argo, { deliveryId: idSchema('delivery').parse(answerDelivery.id) });
+    expect(resend).toMatchObject({ isOk: false, error: { kind: 'RESERVED_CONTENT_TYPE' } });
+    const resendPlan = await assertIndexedPlan(database, acceptedConfirmationAnswerStatement(argo.fleetId, messageId));
+    expect(resendPlan).toContain('confirmation_send_keys_answer_message_idx');
+    expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(1);
+    const restarted = createApp({ databaseUrl, publicUrl: FLEET_URL, logger: false });
+    try {
+      const restartedAddress = await restarted.listen({ host: '127.0.0.1', port: 0 });
+      const receipt = await fetch(`${restartedAddress}/api/v1/ship/withdrawOutsideConfirmation`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${proxyToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      expect(receipt.status).toBe(200);
+      expect(await receipt.json()).toEqual({ state: 'answered', answer: { messageId, ...answer } });
+    } finally {
+      await restarted.close();
+    }
+
+    const racingQuestionId = 'c5276ef6-23ad-472e-9fd5-d43ccda40e34';
+    const racingConfirmation = await ok(request('sendOutsideConfirmation', { crewToken: proxyToken, body: {
+      callId, idempotencyKey: freshKey(), model: 'claude-code', deadline: new Date(Date.now() + 60_000).toISOString(),
+      question: { id: racingQuestionId, title: 'Continue?', context: '', options: [{ key: 1, label: 'Yes' }] },
+    } }), z.object({ messageId: idSchema('message') }));
+    const racingBody = { ...body, messageId: racingConfirmation.messageId, questionId: racingQuestionId };
+    const [answerRace, withdrawRace] = await Promise.all([
+      reply({ ...answer, questionId: racingQuestionId }, racingConfirmation.messageId),
+      request('withdrawOutsideConfirmation', { crewToken: proxyToken, body: racingBody }),
+    ]);
+
+    expect(withdrawRace.status).toBe(200);
+    expect([answerRace.status, z.object({ state: z.string() }).parse(withdrawRace.body).state]).toEqual(
+      answerRace.status === 200 ? [200, 'answered'] : [404, 'withdrawn'],
+    );
+    expect(await database.message.count({ where: {
+      fleetId: argo.fleetId, inReplyToMessageId: racingConfirmation.messageId,
+    } })).toBe(1);
+  });
+
+  it.each([
+    { suffix: 'with-note', note: 'Proceed.', wasNoteDeleted: true },
+    { suffix: 'without-note', note: undefined, wasNoteDeleted: false },
+  ])('replays the picked option after pruning an answer $suffix', async ({ suffix, note, wasNoteDeleted }) => {
+    const name = `outside-pruned-answer-${suffix}`;
+    const person = unwrap(await createUseCases({ prisma: database }).commissionShip(argo, {
+      name, type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    const { callerToken, proxyToken, confirmation, questionId, idempotencyKey, body } = await anOpenOutsideConfirmation({
+      shipId: person.shipId, name, secret: secretOf(person.secret),
+    });
+    const proxy = await ok(request('whoami', { crewToken: proxyToken, method: 'GET' }), z.object({ shipId: idSchema('ship') }));
+    const answer = await ok(request('send', { crewToken: callerToken, body: {
+      selector: { kind: 'ship', shipId: proxy.shipId }, contentType: 'application/vnd.aeolus.answer+json',
+      inReplyTo: confirmation.messageId, payload: JSON.stringify({ questionId, option: 4, note }),
+      idempotencyKey: freshKey(),
+    } }), z.object({ messageId: idSchema('message') }));
+
+    unwrap(await createPrismaUnitOfWork(database).run(async (tx) => domainOk(await tx.historyPruner.go(argo.fleetId, {
+      messageIds: [answer.messageId], removedAt: new Date(), eventIds: [], leaseIds: [], credentialIds: [], consoleSessionIds: [],
+      signInTicketHashes: [], reachRefusalIds: [], meetingEventIds: [], shipIds: [],
+    }))));
+
+    const resolved = await request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } });
+    expect(resolved).toMatchObject({ status: 200, body: { questionState: 'answered' } });
+    const withdrawn = await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body });
+    expect(withdrawn).toEqual({ status: 200, body: { state: 'answerPruned', answerMessageId: answer.messageId, option: 4, wasNoteDeleted } });
+    expect(await request('withdrawOutsideConfirmation', { crewToken: proxyToken, body })).toEqual(withdrawn);
+    expect(await database.event.count({ where: {
+      fleetId: argo.fleetId, type: 'OutsideConfirmationWithdrawn', details: { path: ['messageId'], equals: confirmation.messageId },
+    } })).toBe(0);
+  });
+
+  it('refuses an offered person answer when core time equals the deadline', async () => {
+    const name = 'outside-deadline-person';
+    const person = unwrap(await createUseCases({ prisma: database }).commissionShip(argo, {
+      name, type: 'person', kind: 'person', idempotencyKey: newKey(),
+    }));
+    const { callerToken, proxyToken, confirmation, questionId, deadline } = await anOpenOutsideConfirmation({
+      shipId: person.shipId, name, secret: secretOf(person.secret),
+    });
+    const proxy = await ok(request('whoami', { crewToken: proxyToken, method: 'GET' }), z.object({ shipId: idSchema('ship') }));
+    const atDeadline = createApp({ databaseUrl, publicUrl: FLEET_URL, logger: false, clock: { now: () => deadline } });
+    try {
+      const deadlineAddress = await atDeadline.listen({ host: '127.0.0.1', port: 0 });
+
+      const rejected = await fetch(`${deadlineAddress}/api/v1/ship/send`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${callerToken}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          selector: { kind: 'ship', shipId: proxy.shipId }, contentType: 'application/vnd.aeolus.answer+json',
+          inReplyTo: confirmation.messageId, payload: JSON.stringify({ questionId, option: 1 }), idempotencyKey: freshKey(),
+        }),
+      });
+
+      expect(rejected.status).toBe(404);
+      expect(await database.message.count({ where: { fleetId: argo.fleetId, inReplyToMessageId: confirmation.messageId } })).toBe(0);
+    } finally {
+      await atDeadline.close();
+    }
   });
 
   it('serve an OpenAPI spec that lists every ship procedure, then the fleet actions, then the put of a media file, then the wake stream and the fleet events stream', async () => {
@@ -146,6 +888,13 @@ describe('the ship calls at /api/v1', () => {
       '/ship/whoami',
       '/ship/isDirectChild',
       '/ship/send',
+      '/ship/grantOutsideCallDelegation',
+      '/ship/revokeOutsideCallDelegation',
+      '/ship/registerOutsideCall',
+      '/ship/sendOutsideConfirmation',
+      '/ship/resolveOutsideConfirmation',
+      '/ship/advanceOutsideConfirmation',
+      '/ship/withdrawOutsideConfirmation',
       '/ship/ask',
       '/ship/step',
       '/ship/withdraw',

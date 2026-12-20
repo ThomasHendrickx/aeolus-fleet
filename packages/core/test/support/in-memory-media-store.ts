@@ -4,6 +4,8 @@
  * contract both it and the S3 adapter run states them: an object exists only
  * once a stream gave exactly its stated length.
  */
+import { idSchema } from '@aeolus-fleet/common';
+
 import type { MediaByteStream, MediaObject, MediaObjectContent, MediaStore, MediaStoreUnavailable } from '../../src/domain/messaging/media-store.js';
 import { err, ok, type Result } from '../../src/domain/shared/result.js';
 import type { MediaStoreWorld } from './media-store-contract.js';
@@ -50,7 +52,8 @@ export interface InMemoryMediaStoreWorld extends MediaStoreWorld {
   letGo(): void;
 }
 
-export function createInMemoryMediaStore(): InMemoryMediaStoreWorld {
+/** `now` is the store's own clock, which a write's deadline is read against: the system's unless a test gives its own. */
+export function createInMemoryMediaStore(now: () => Date = () => new Date()): InMemoryMediaStoreWorld {
   const objects = new Map<string, Uint8Array>();
   let isDown = false;
   let isHolding = false;
@@ -58,6 +61,9 @@ export function createInMemoryMediaStore(): InMemoryMediaStoreWorld {
 
   const store: MediaStore = {
     write: async (object, content) => {
+      // The deadline runs from the call, while the write waits too.
+      const until = content.withinMs === undefined ? undefined : now().getTime() + content.withinMs;
+      const isPastDeadline = () => until !== undefined && now().getTime() >= until;
       if (isHolding) {
         const { promise, resolve } = Promise.withResolvers<undefined>();
         held.push(() => {
@@ -65,12 +71,16 @@ export function createInMemoryMediaStore(): InMemoryMediaStoreWorld {
         });
         await promise;
       }
-      if (isDown) {
+      if (isDown || isPastDeadline()) {
         return unavailable();
       }
       const bytes = await exactly(content);
       if (bytes === undefined) {
         return err({ kind: 'mediaLengthNotAsStated' });
+      }
+      // Stopped at its deadline: a write still under way then stores nothing.
+      if (isPastDeadline()) {
+        return unavailable();
       }
       objects.set(keyOf(object), bytes);
       return ok(undefined);
@@ -81,7 +91,7 @@ export function createInMemoryMediaStore(): InMemoryMediaStoreWorld {
       }
       const bytes = objects.get(keyOf(object));
       const stream: MediaByteStream | undefined = bytes === undefined ? undefined : inChunks(bytes);
-      return Promise.resolve(stream === undefined ? err({ kind: 'mediaObjectMissing' }) : ok(stream));
+      return Promise.resolve(stream === undefined || bytes === undefined ? err({ kind: 'mediaObjectMissing' }) : ok({ bytes: stream, length: bytes.length }));
     },
     delete: (gone) => {
       if (isDown) {
@@ -91,6 +101,21 @@ export function createInMemoryMediaStore(): InMemoryMediaStoreWorld {
         objects.delete(keyOf(object));
       }
       return Promise.resolve(ok(undefined));
+    },
+    list: (fleetId, { after, limit }) => {
+      if (isDown) {
+        return Promise.resolve(unavailable());
+      }
+      const from = after === undefined ? '' : keyOf(after);
+      const listed = [...objects.keys()]
+        .filter((key) => key.startsWith(`${fleetId}/`) && key > from)
+        .sort()
+        .slice(0, limit)
+        .map((key) => {
+          const [, mediaId = '', number = ''] = key.split('/');
+          return { fleetId, mediaId: idSchema('media').parse(mediaId), number: Number(number) };
+        });
+      return Promise.resolve(ok(listed));
     },
   };
 

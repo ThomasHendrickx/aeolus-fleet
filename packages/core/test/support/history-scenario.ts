@@ -1,4 +1,4 @@
-import type { FleetId, MessageId, ShipId } from '@aeolus-fleet/common';
+import type { FleetId, MediaId, MessageId, ShipId } from '@aeolus-fleet/common';
 
 import type { ShipCaller, Crew } from '../../src/domain/shared/caller.js';
 import type { Selector } from '../../src/domain/shared/selector.js';
@@ -29,7 +29,7 @@ export interface HistoryScenario {
   history: ReturnType<typeof historyUseCases>;
   registry: ReturnType<typeof registryUseCases>;
   messaging: ReturnType<typeof messagingUseCases>;
-  send(from: ShipCaller, message: { to: Selector; payload?: string; inReplyTo?: MessageId }): Promise<MessageId>;
+  send(from: ShipCaller, message: { to: Selector; payload?: string; inReplyTo?: MessageId; media?: MediaId[] }): Promise<MessageId>;
   /** The crew's receive, as many as it gets in one call; returns the message ids. */
   receive(crew: Crew): Promise<MessageId[]>;
   ack(crew: Crew, messageId: MessageId): Promise<void>;
@@ -69,6 +69,7 @@ export async function historyScenario(): Promise<HistoryScenario> {
           ...modelOf(from),
           idempotencyKey: `key-${core.ids('message')}`,
           ...(options.inReplyTo === undefined ? {} : { inReplyTo: options.inReplyTo }),
+          ...(options.media === undefined ? {} : { media: options.media }),
         }),
       );
       return messageId;

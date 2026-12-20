@@ -56,6 +56,38 @@ describe('the switcher in the title (header design H1, H8, H9)', () => {
     ]);
   });
 
+  it('lists the Aeolus app as App and marks it, not Gateway, as the app open', () => {
+    // Given Acme offers the Aeolus app beside the console and the gateway
+    const list = charlottesList({
+      fleets: [
+        {
+          id: ACME,
+          name: 'Acme',
+          argo: false,
+          apps: [
+            { app: 'console', url: 'https://fleet.example' },
+            { app: 'gateway', url: 'https://gateway.example' },
+            { app: 'aeolus', url: 'https://app.example' },
+          ],
+        },
+      ],
+    });
+
+    // When the Aeolus app shows the switcher
+    const switcher = appSwitcherOf({ list, fleet: { id: ACME, name: 'Acme' }, app: 'aeolus' });
+
+    // Then it is named App and its tile alone is the current one
+    expect({ app: switcher.appLabel, apps: switcher.apps.map(({ label, url, isCurrent }) => ({ label, url, isCurrent })) }).toEqual({
+      app: 'App',
+      apps: [
+        { label: 'Console', url: `https://fleet.example/?fleet=${ACME}`, isCurrent: false },
+        { label: 'Gateway', url: `https://gateway.example/?fleet=${ACME}`, isCurrent: false },
+        { label: 'App', url: `https://app.example/?fleet=${ACME}`, isCurrent: true },
+        { label: 'Account', url: 'https://account.example/account', isCurrent: false },
+      ],
+    });
+  });
+
   it('switches fleet to the same app there when the account may open it', () => {
     const switcher = appSwitcherOf({ list: charlottesList(), fleet: { id: LABS, name: 'Labs' }, app: 'gateway' });
 

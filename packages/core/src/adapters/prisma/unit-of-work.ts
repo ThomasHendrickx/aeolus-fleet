@@ -1,3 +1,10 @@
+import type { OutsideCallDelegations } from '../../domain/messaging/change-outside-call-delegation.js';
+import { createPrismaOutsideCallDelegations } from './outside-call-delegations.js';
+import type { WithdrawOutsideConfirmationTx } from '../../domain/messaging/withdraw-outside-confirmation.js';
+import type { SendOutsideConfirmationTx } from '../../domain/messaging/send-outside-confirmation.js';
+import { createPrismaConfirmationSendKeys } from './confirmation-send-keys.js';
+import type { OutsideCallRepository, ReadOutsideCall } from '../../domain/messaging/register-outside-call.js';
+import { createPrismaOutsideCallRepository } from './outside-calls.js';
 import type { JourneyActivityExpiry } from '../../domain/shared/expire-journey-activity.js';
 import { createPrismaJourneyActivityExpiry } from './fleet-journeys.js';
 import type { Clock } from '../../domain/shared/clock.js';
@@ -108,6 +115,9 @@ export interface PrismaTx {
   messages: BufferedMessageRepository;
   deliveries: DeliveryRepository;
   meetings: MeetingRepository;
+  outsideCalls: OutsideCallRepository & ReadOutsideCall;
+  outsideCallDelegations: OutsideCallDelegations;
+  confirmationSendKeys: SendOutsideConfirmationTx['confirmationSendKeys'] & WithdrawOutsideConfirmationTx['confirmationSendKeys'];
   mediaFiles: MediaFileRepository;
   mediaUsage: MediaUsageRepository;
   sealings: FleetSealingRepository;
@@ -131,6 +141,8 @@ export interface PrismaTx {
 
 export function createPrismaTx(db: Db, clock?: Clock): PrismaTx {
   const exchangeRollups = createPrismaExchangeRollups(db);
+  const messages = createPrismaMessageRepository(db);
+  const deliveries = createPrismaDeliveryRepository(db, exchangeRollups);
   return {
     journeyActivity: createPrismaJourneyActivityExpiry(db),
     exchangeRollups,
@@ -158,8 +170,11 @@ export function createPrismaTx(db: Db, clock?: Clock): PrismaTx {
     operatorAccounts: createPrismaOperatorAccountRepository(db),
     consoleSessions: createPrismaConsoleSessionRepository(db),
     signInTickets: createPrismaSignInTicketRepository(db),
-    messages: createPrismaMessageRepository(db),
-    deliveries: createPrismaDeliveryRepository(db, exchangeRollups),
+    messages,
+    deliveries,
+    confirmationSendKeys: createPrismaConfirmationSendKeys(db, messages),
+    outsideCallDelegations: createPrismaOutsideCallDelegations(db),
+    outsideCalls: createPrismaOutsideCallRepository(db, { messages, deliveries }),
     meetings: createPrismaMeetingRepository(db),
     mediaFiles: createPrismaMediaFileRepository(db),
     mediaUsage: createPrismaMediaUsageRepository(db),

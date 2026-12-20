@@ -1,6 +1,18 @@
 import { downloadInputSchema } from './media-download.js';
 import {
   ackInputSchema,
+  advanceOutsideConfirmationInputSchema,
+  advanceOutsideConfirmationOutputSchema,
+  outsideCallDelegationInputSchema,
+  outsideCallDelegationOutputSchema,
+  registerOutsideCallInputSchema,
+  registerOutsideCallOutputSchema,
+  sendOutsideConfirmationInputSchema,
+  sendOutsideConfirmationOutputSchema,
+  resolveOutsideConfirmationInputSchema,
+  resolveOutsideConfirmationOutputSchema,
+  withdrawOutsideConfirmationInputSchema,
+  withdrawOutsideConfirmationOutputSchema,
   askInputSchema,
   putMediaInputSchema,
   putMediaOutputSchema,
@@ -208,6 +220,9 @@ export const shipRouter = router({
         'isForced: true sends a forced message, one that changes or stops what the recipient is doing now: its delivery comes before every other and stops the recipient\'s current turn, best effort.',
         'It needs the messages:force scope (FORBIDDEN without it).',
         'media, optional, names 1 to 10 media files, each once, in order: each one you put with putMedia, or one a message you sent or received names. The payload may then be empty: an image on its own.',
+        'A gateway MCP tool reply (application/vnd.aeolus.mcp-result+json; name=<tool>) names the request in inReplyTo and its files in media in part order.',
+        'Each file becomes a part in the JSON payload, such as {"type":"resource_link","uri":"aeolus-media:med_01m3tbfspe96yf1rnr4ank0001","mimeType":"application/pdf","name":"report.pdf"}. A file-free result over 256 KB links to one result.json file with the full result.',
+        "Callers fetch the bytes through POST /api/v1/ship/media using the reply's messageId and the linked mediaId.",
         'A file that is not one you may name is refused MEDIA_NOT_FOUND, the same for every cause, and nothing is sent.',
       ].join(' '),
       requiredOfCrews: ['model'],
@@ -218,7 +233,12 @@ export const shipRouter = router({
 
   /** Fetches the bytes of a file through the message that names it (decision 0076). */
   media: scopedProcedure('messages:receive')
-    .meta({ description: 'Fetches a media file named by a message you may read. REST alone answers the bytes, as a download.' })
+    .meta({
+      description: [
+        'Fetches a media file named by a message you may read. REST alone answers the bytes, as a download.',
+        "For a gateway MCP tool result, use the reply's messageId and the mediaId from its aeolus-media:<mediaId> resource_link.",
+      ].join(' '),
+    })
     .input(downloadInputSchema)
     .query(async ({ ctx, input }) => okOrThrow(await ctx.useCases.fetchMedia(ctx.caller, input))),
 
@@ -244,6 +264,48 @@ export const shipRouter = router({
     .input(putMediaInputSchema.extend({ bytes: mediaBytesSchema }))
     .output(putMediaOutputSchema)
     .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.putMedia(ctx.caller, input))),
+
+  grantOutsideCallDelegation: scopedCrewProcedure('messages:send')
+    .meta({ description: 'Grants an agent authority to answer for a registered outside call. Only the responsible person may grant it.' })
+    .input(outsideCallDelegationInputSchema)
+    .output(outsideCallDelegationOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.changeOutsideCallDelegation(ctx.crew, { ...input, isGranted: true }))),
+
+  revokeOutsideCallDelegation: scopedCrewProcedure('messages:send')
+    .meta({ description: 'Revokes an agent’s authority to answer for a registered outside call. Only the responsible person may revoke it.' })
+    .input(outsideCallDelegationInputSchema)
+    .output(outsideCallDelegationOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.changeOutsideCallDelegation(ctx.crew, { ...input, isGranted: false }))),
+
+  registerOutsideCall: scopedCrewProcedure('messages:receive')
+    .meta({ description: 'Registers an outside call under the crew of the original delivery recipient. The original delivery must name the calling ship as sender and still await handling. Retry with the same call ID and origin.' })
+    .input(registerOutsideCallInputSchema)
+    .output(registerOutsideCallOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.registerOutsideCall(ctx.crew, input))),
+
+  sendOutsideConfirmation: scopedCrewProcedure('messages:send')
+    .meta({ description: 'Sends the initial confirmation to the calling ship of a registered outside call. Retry with exactly the same fields and key.' })
+    .input(sendOutsideConfirmationInputSchema)
+    .output(sendOutsideConfirmationOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.sendOutsideConfirmation(ctx.crew, input))),
+
+  resolveOutsideConfirmation: scopedCrewProcedure('messages:send')
+    .meta({ description: 'Returns your confirmation identity by send key or durably seals an unused key.' })
+    .input(resolveOutsideConfirmationInputSchema)
+    .output(resolveOutsideConfirmationOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.resolveOutsideConfirmation(ctx.crew, input))),
+
+  advanceOutsideConfirmation: scopedCrewProcedure('messages:send')
+    .meta({ description: 'Closes the previous outside confirmation and sends the next question to its addressed ship’s immediate owner. Retry with exactly the same fields and key.' })
+    .input(advanceOutsideConfirmationInputSchema)
+    .output(advanceOutsideConfirmationOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.advanceOutsideConfirmation(ctx.caller, input))),
+
+  withdrawOutsideConfirmation: scopedCrewProcedure('messages:send')
+    .meta({ description: 'Closes a confirmation you sent and returns its durable withdrawal receipt. Retry with the same question and message IDs.' })
+    .input(withdrawOutsideConfirmationInputSchema)
+    .output(withdrawOutsideConfirmationOutputSchema)
+    .mutation(async ({ ctx, input }) => okOrThrow(await ctx.useCases.withdrawOutsideConfirmation(ctx.crew, input))),
 
   /**
    * Asks one ship a question (docs/design/ask-and-step): the question's

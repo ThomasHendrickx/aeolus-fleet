@@ -1,5 +1,4 @@
-import { Readable } from 'node:stream';
-import { downloadedMediaSchema } from '../trpc/media-download.js';
+import { sendMedia } from '../http/send-media.js';
 /**
  * `/api/v1`: the ship contract as REST, for ships that are not TypeScript or
  * not MCP-capable (ADR 0004). One route per ship procedure and fleet action, each a call
@@ -193,27 +192,8 @@ export function registerRestApi(server: FastifyInstance, options: RestApiOptions
 
   for (const download of MEDIA_DOWNLOADS) {
     server.post(`${PREFIX}${download.route}`, async (request, reply) => {
-      const closing = new AbortController();
-      reply.raw.once('close', () => { closing.abort(); });
-      const input = typeof request.body === 'object' && request.body !== null ? { ...request.body, download: closing.signal } : { download: closing.signal };
-      const result = await callShip(download, {
-        ctx: options.contextFor(request, { bearer: readBearer(request.headers.authorization), onBehalfOf: readOnBehalfOf(request.headers), accountToken: readAccountToken(request.headers) }),
-        input,
-        log: request.log,
-      });
-      if (!result.isOk) return reply.code(result.refusal.httpStatus).send(refusalBody(result.refusal));
-      const file = downloadedMediaSchema.parse(result.output);
-      const stream = Readable.from(file.bytes, { objectMode: false });
-      stream.once('close', () => { file.close(); });
-      if (closing.signal.aborted) stream.destroy();
-      else closing.signal.addEventListener('abort', () => stream.destroy(), { once: true });
-      return reply.headers({
-        'content-type': file.contentType,
-        'content-length': String(file.length),
-        'content-disposition': 'attachment',
-        'x-content-type-options': 'nosniff',
-        'cache-control': 'no-store',
-      }).send(stream);
+      const credentials = { bearer: readBearer(request.headers.authorization), onBehalfOf: readOnBehalfOf(request.headers), accountToken: readAccountToken(request.headers) };
+      return sendMedia({ download, ctx: options.contextFor(request, credentials), input: request.body, reply });
     });
   }
 

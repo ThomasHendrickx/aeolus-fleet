@@ -12,6 +12,8 @@ const THEN_BY_FLEET = ['overdue_deliveries', 'exchanges', 'pruned_exchanges', 'm
 const RECORDS = [
   'commission_approvals',
   'schedules',
+  'media_files',
+  'media_usage',
   'data_keys',
   'fleet_feature_flags',
   'meeting_mic_requests',
@@ -39,8 +41,6 @@ const RECORDS = [
   'alerts',
   'ship_expectations',
   'release_reports',
-  'media_files',
-  'media_usage',
   'ship_labels',
   'label_values',
   'labels',
