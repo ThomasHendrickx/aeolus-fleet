@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,26 +31,46 @@ describe.each(PUBLISHED_PACKAGES)('the published package %s', (name) => {
 });
 
 describe('the published package console', () => {
+  const standalone = join(repositoryRoot, 'packages', 'console', '.next', 'standalone');
+
   /** Writes stand-ins for files next build writes into .next/standalone, so the test needs no build. */
-  function withStandIns(paths: readonly string[], check: () => void): void {
-    const standalone = join(repositoryRoot, 'packages', 'console', '.next', 'standalone');
-    const wasBuilt = existsSync(standalone);
+  function withStandIns(paths: readonly string[], check: () => void, output = standalone): void {
+    const wasBuilt = existsSync(output);
     for (const path of paths) {
-      mkdirSync(dirname(join(standalone, path)), { recursive: true });
-      writeFileSync(join(standalone, path), '{}');
+      mkdirSync(dirname(join(output, path)), { recursive: true });
+      writeFileSync(join(output, path), '{}');
     }
     try {
       check();
     } finally {
       if (wasBuilt) {
         for (const path of paths) {
-          rmSync(join(standalone, path), { force: true });
+          rmSync(join(output, path), { force: true });
         }
       } else {
-        rmSync(standalone, { recursive: true, force: true });
+        rmSync(output, { recursive: true, force: true });
       }
     }
   }
+
+  it('preserves the built console entry point during package checks', () => {
+    const output = mkdtempSync(join(tmpdir(), 'aeolus-console-output-'));
+    const entry = 'packages/console/server.js';
+    const builtServer = join(output, entry);
+    const contents = 'console.log("Console server");';
+    try {
+      mkdirSync(dirname(builtServer), { recursive: true });
+      writeFileSync(builtServer, contents);
+
+      withStandIns([entry], () => {
+        expect(readFileSync(builtServer, 'utf8')).toBe(contents);
+      }, output);
+
+      expect(readFileSync(builtServer, 'utf8')).toBe(contents);
+    } finally {
+      rmSync(output, { recursive: true, force: true });
+    }
+  });
 
   it('ships the standalone server with the modules it traced', { timeout: 30_000 }, () => {
     withStandIns(['packages/console/server.js', 'node_modules/aeolus-published-packages-test/index.js'], () => {
