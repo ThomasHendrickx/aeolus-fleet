@@ -40,7 +40,7 @@ export const approvalRequestSchema = z
     trigger: triggerSchema,
     chain: chainSchema,
   })
-  .refine(({ ship, chain }) => chain[0] === ship.name, { message: 'The chain starts with the asking ship', path: ['chain'] });
+  .refine(({ ship, chain }) => chain[0] === ship.name, { error: 'The chain starts with the asking ship', path: ['chain'] });
 
 export type ApprovalRequest = z.infer<typeof approvalRequestSchema>;
 

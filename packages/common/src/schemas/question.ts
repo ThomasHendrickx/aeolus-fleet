@@ -68,11 +68,11 @@ export const questionSchema = z
     approval: approvalRequestSchema.optional(),
   })
   .refine(({ options }) => new Set(options.map(({ key }) => key)).size === options.length, {
-    message: 'Every option has its own number',
+    error: 'Every option has its own number',
     path: ['options'],
   })
   .refine(({ options, pick }) => pick === undefined || options.some(({ key }) => key === pick.option), {
-    message: 'The pick names one of the options',
+    error: 'The pick names one of the options',
     path: ['pick', 'option'],
   });
 
@@ -88,7 +88,7 @@ export const withdrawalSchema = z.object({ questionId: z.uuid() });
 export const replacementSchema = z
   .object({ questionId: z.uuid(), question: questionSchema })
   .refine(({ questionId, question }) => question.id !== questionId, {
-    message: 'The new question has a uuid of its own',
+    error: 'The new question has a uuid of its own',
     path: ['question', 'id'],
   });
 

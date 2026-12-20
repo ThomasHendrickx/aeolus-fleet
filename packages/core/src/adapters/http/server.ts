@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import fastifyWebsocket from '@fastify/websocket';
 import { fastifyTRPCPlugin, type FastifyTRPCPluginOptions } from '@trpc/server/adapters/fastify';
 import { getWSConnectionHandler, handleKeepAlive } from '@trpc/server/adapters/ws';
-import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from 'fastify';
+import Fastify, { LogController, type FastifyError, type FastifyInstance, type FastifyRequest, type FastifyServerOptions } from 'fastify';
 import { z } from 'zod';
 
 import type { Clock } from '../../domain/shared/clock.js';
@@ -131,7 +131,7 @@ export function buildHttpServer(options: HttpServerOptions): FastifyInstance {
   const server = Fastify({
     logger: options.logger ?? false,
     // Fastify logs both lines of every request at info; they are logged at debug below.
-    disableRequestLogging: true,
+    logController: new LogController({ disableRequestLogging: true }),
     trustProxy: options.shouldTrustProxy ?? false,
     // Unique across restarts, so a caller's request id finds one log line.
     genReqId: () => randomUUID(),

@@ -34,7 +34,7 @@ export const approvalProblemSchema = z
     z.strictObject({ kind: z.literal('asking-failed'), ...repeated, cause: z.string().min(1).max(500) }),
     z.strictObject({ kind: z.literal('answer-not-counted'), ...repeated, cause: z.enum(ANSWER_CHECKS), messageId: idSchema('message') }),
   ])
-  .refine((problem) => Date.parse(problem.firstAt) <= Date.parse(problem.at), { message: 'firstAt is no later than at', path: ['firstAt'] });
+  .refine((problem) => Date.parse(problem.firstAt) <= Date.parse(problem.at), { error: 'firstAt is no later than at', path: ['firstAt'] });
 
 export type ApprovalProblem = z.infer<typeof approvalProblemSchema>;
 

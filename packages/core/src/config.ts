@@ -55,7 +55,7 @@ const environmentSchema = z.object({
   MEDIA_TRANSFERS_AT_ONCE: z.coerce.number({ error: 'must be a whole number of at least 1' }).int('must be a whole number of at least 1').min(1, 'must be a whole number of at least 1').default(DEFAULT_MEDIA_TRANSFERS_AT_ONCE),
 }).refine((environment) => environment.KMS_ENDPOINT === undefined || environment.KMS_REGION !== undefined, {
   path: ['KMS_REGION'],
-  message: 'must be set with KMS_ENDPOINT',
+  error: 'must be set with KMS_ENDPOINT',
 }).superRefine((environment, context) => {
   const isAnySet = MEDIA_STORE_VARIABLES.some((name) => environment[name] !== undefined) || environment.MEDIA_STORE_ENDPOINT !== undefined;
   for (const name of MEDIA_STORE_VARIABLES) {

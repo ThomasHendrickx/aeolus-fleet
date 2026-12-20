@@ -97,10 +97,10 @@ export const statementSchema = z
     capabilities: z.array(capabilitySchema),
   })
   .refine((statement) => new Set(statement.capabilities.map((capability) => capability.name)).size === statement.capabilities.length, {
-    message: 'A statement names each capability once',
+    error: 'A statement names each capability once',
     path: ['capabilities'],
   })
-  .refine((statement) => statementBytes(statement) <= STATEMENT_MAX_BYTES, { message: STATEMENT_SIZE_MESSAGE });
+  .refine((statement) => statementBytes(statement) <= STATEMENT_MAX_BYTES, { error: STATEMENT_SIZE_MESSAGE });
 
 export type Statement = z.infer<typeof statementSchema>;
 

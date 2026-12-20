@@ -128,7 +128,7 @@ import {
  * only through REST (ship-contract.ts, MEDIA_PUT).
  */
 const mediaBytesSchema = z.custom<MediaByteStream>((value) => typeof value === 'object' && value !== null && Symbol.asyncIterator in value, {
-  message: 'The bytes of a media file come as the request body of POST /api/v1/ship/putMedia: REST alone carries them',
+  error: 'The bytes of a media file come as the request body of POST /api/v1/ship/putMedia: REST alone carries them',
 });
 
 /**
