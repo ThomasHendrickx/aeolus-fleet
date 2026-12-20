@@ -220,6 +220,9 @@ export const shipRouter = router({
         'isForced: true sends a forced message, one that changes or stops what the recipient is doing now: its delivery comes before every other and stops the recipient\'s current turn, best effort.',
         'It needs the messages:force scope (FORBIDDEN without it).',
         'media, optional, names 1 to 10 media files, each once, in order: each one you put with putMedia, or one a message you sent or received names. The payload may then be empty: an image on its own.',
+        'A gateway MCP tool reply (application/vnd.aeolus.mcp-result+json; name=<tool>) names the request in inReplyTo and its files in media in part order.',
+        'Each file becomes a part in the JSON payload, such as {"type":"resource_link","uri":"aeolus-media:med_01m3tbfspe96yf1rnr4ank0001","mimeType":"application/pdf","name":"report.pdf"}. A file-free result over 256 KB links to one result.json file with the full result.',
+        "Callers fetch the bytes through POST /api/v1/ship/media using the reply's messageId and the linked mediaId.",
         'A file that is not one you may name is refused MEDIA_NOT_FOUND, the same for every cause, and nothing is sent.',
       ].join(' '),
       requiredOfCrews: ['model'],
@@ -230,7 +233,12 @@ export const shipRouter = router({
 
   /** Fetches the bytes of a file through the message that names it (decision 0076). */
   media: scopedProcedure('messages:receive')
-    .meta({ description: 'Fetches a media file named by a message you may read. REST alone answers the bytes, as a download.' })
+    .meta({
+      description: [
+        'Fetches a media file named by a message you may read. REST alone answers the bytes, as a download.',
+        "For a gateway MCP tool result, use the reply's messageId and the mediaId from its aeolus-media:<mediaId> resource_link.",
+      ].join(' '),
+    })
     .input(downloadInputSchema)
     .query(async ({ ctx, input }) => okOrThrow(await ctx.useCases.fetchMedia(ctx.caller, input))),
 
