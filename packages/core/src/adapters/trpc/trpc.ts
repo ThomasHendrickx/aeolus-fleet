@@ -304,6 +304,7 @@ const SHIP_REFUSAL_CODES = [
   'MEDIA_STORAGE_LIMIT',
   'MEDIA_STORE_UNAVAILABLE',
   'MEDIA_LENGTH_MISMATCH',
+  'INVALID_MEDIA',
   'MEDIA_NOT_FOUND',
   'MEDIA_LOST',
 ] as const satisfies readonly DomainErrorKind[];

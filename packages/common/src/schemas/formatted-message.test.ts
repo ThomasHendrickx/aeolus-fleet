@@ -17,14 +17,21 @@ describe('media on ask and step (decision 0076, R6, scenario 18)', () => {
     expect(stepInputSchema.parse({ ...step, media: ten }).media).toEqual(ten);
   });
 
-  it('refuses 11 media ids, one id twice and an empty list, naming the field', () => {
-    const one = newId('media');
-    for (const media of [Array.from({ length: 11 }, () => newId('media')), [one, one], []]) {
+  it('refuses 11 media ids and an empty list, naming the field', () => {
+    for (const media of [Array.from({ length: 11 }, () => newId('media')), []]) {
       for (const parsed of [askInputSchema.safeParse({ ...question, media }), stepInputSchema.safeParse({ ...step, media })]) {
         expect(parsed.success).toBe(false);
         expect(parsed.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['media']);
       }
     }
+  });
+
+  it('refuses a media id named twice on a step, naming the field', () => {
+    const one = newId('media');
+    const parsed = stepInputSchema.safeParse({ ...step, media: [one, one] });
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['media']);
   });
 
   it('takes a question and a step that name none, as before', () => {

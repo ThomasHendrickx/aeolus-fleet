@@ -166,9 +166,8 @@ describe('sendInputSchema', () => {
     expect(sendInputSchema.parse({ ...input, media: ten }).media).toEqual(ten);
   });
 
-  it('refuses 11 media ids, one id twice and an empty list, naming the field (decision 0076, scenario 14)', () => {
-    const one = newId('media');
-    for (const media of [Array.from({ length: 11 }, () => newId('media')), [one, one], []]) {
+  it('refuses 11 media ids and an empty list, naming the field (decision 0076, scenario 14)', () => {
+    for (const media of [Array.from({ length: 11 }, () => newId('media')), []]) {
       const parsed = sendInputSchema.safeParse({ ...input, media });
 
       expect(parsed.success).toBe(false);
