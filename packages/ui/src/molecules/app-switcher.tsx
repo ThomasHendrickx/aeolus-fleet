@@ -532,7 +532,7 @@ function AeolusHomeLink({ home }: { home: AeolusHome }) {
       href: home.href,
       'aria-label': 'Aeolus home',
       'data-testid': 'app-switcher-home',
-      className: 'inline-flex shrink-0 items-center rounded-md outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+      className: 'inline-flex shrink-0 items-center rounded-md outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
       children: <AeolusWordmark className="h-7" />,
     },
   });
