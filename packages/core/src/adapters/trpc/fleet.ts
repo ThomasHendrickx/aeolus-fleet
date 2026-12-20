@@ -1,3 +1,5 @@
+import { idSchema } from '@aeolus-fleet/common';
+import { z } from 'zod';
 import { downloadInputSchema } from './media-download.js';
 import { callPluginInputSchema, callPluginOutputSchema } from '@aeolus-fleet/common';
 import { TRPCError } from '@trpc/server';
@@ -249,6 +251,17 @@ function pingOutputOf(ping: PingStatus | null) {
  * fleet and ship come from its credentials, never from the input.
  */
 export const fleetRouter = router({
+  sendReach: actorAllScopesProcedure('fleet:read', 'fleet:on-behalf')
+    .meta({ description: 'Check whether one active subscriber ship can currently send to one app ship. Requires an app ship with fleet:read and fleet:on-behalf. Returns eligibility only and records nothing.' })
+    .input(z.strictObject({ senderShipId: idSchema('ship'), recipientShipId: idSchema('ship') }))
+    .output(z.object({ isReachable: z.boolean() }))
+    .query(async ({ ctx, input }) => {
+      if (!isShipCaller(ctx.caller)) {
+        throw new TRPCError({ code: 'FORBIDDEN', message: 'Only an app ship checks delegated send reach' });
+      }
+      return okOrThrow(await ctx.useCases.sendReach(ctx.caller, input));
+    }),
+
   /** A new agent ship awaiting crew, and its first starting prompt: shown once. */
   approveCommission: actorAllScopesProcedure('scopes:grant', 'fleet:commission', 'fleet:on-behalf')
     .meta({ description: 'Record exact scopes you may grant for one permitted commissioner and opaque subject digest, within manage reach. Immutable until withdrawal; ownership remains separate at commission.' })

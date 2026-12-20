@@ -254,6 +254,7 @@ describe('the OpenAPI spec at /api/v1/openapi.json', () => {
       ['/fleet/deleteLabel', ['post']],
       ['/fleet/findLabelValue', ['post']],
       ['/fleet/networkRules', ['get']],
+      ['/fleet/sendReach', ['post']],
       ['/fleet/saveNetworkRulesDraft', ['post']],
       ['/fleet/discardNetworkRulesDraft', ['post']],
       ['/fleet/networkRulesDraftChanges', ['get']],

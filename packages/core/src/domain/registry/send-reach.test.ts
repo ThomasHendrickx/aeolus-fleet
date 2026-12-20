@@ -14,7 +14,7 @@ it('checks current subscriber-to-party reach without a subscriber lease', async 
   const gateway = unwrap(await registry.commissionShip(argo, { name: 'gateway', type: 'gateway', kind: 'app', scopes: ['fleet:read', 'fleet:on-behalf'], idempotencyKey: newKey() }));
   const subscriber = unwrap(await registry.commissionShip(argo, { name: 'subscriber', type: 'agent', idempotencyKey: newKey() }));
   const party = unwrap(await registry.commissionShip(argo, { name: 'calendar', type: 'calendar', kind: 'app', idempotencyKey: newKey() }));
-  const caller = crewAboard(core, { fleetId: fleet.fleetId, shipId: gateway.shipId });
+  const caller = { ...crewAboard(core, { fleetId: fleet.fleetId, shipId: gateway.shipId }), kind: 'app' as const, scopes: ['fleet:read', 'fleet:on-behalf'] as const };
   const sendReach = createSendReach({ uow: core.uow });
   const input = { senderShipId: subscriber.shipId, recipientShipId: party.shipId };
 

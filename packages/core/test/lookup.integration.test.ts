@@ -195,6 +195,9 @@ describe('fleet.sendReach', () => {
     const subscriber = unwrap(await useCases.commissionShip(caller, {
       name: 'calendar-subscriber', type: 'agent', idempotencyKey: newKey(),
     }));
+    const party = unwrap(await useCases.commissionShip(caller, {
+      name: 'calendar-party', type: 'calendar', kind: 'app', idempotencyKey: newKey(),
+    }));
     const registered = await server.inject({ method: 'POST', url: '/api/v1/ship/register', payload: {
       shipId: gateway.shipId, secret: secretOf(gateway.secret), location: { kind: 'SERVER' },
     } });
@@ -205,7 +208,7 @@ describe('fleet.sendReach', () => {
       method: 'POST',
       url: '/api/v1/fleet/sendReach',
       headers: { authorization: `Bearer ${gatewayToken}`, 'content-type': 'application/json' },
-      payload: { senderShipId: subscriber.shipId, recipientShipId: targetId },
+      payload: { senderShipId: subscriber.shipId, recipientShipId: party.shipId },
     });
 
     expect(response.statusCode).toBe(200);

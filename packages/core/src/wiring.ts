@@ -1,3 +1,4 @@
+import { createSendReach, type SendReach } from './domain/registry/send-reach.js';
 import { createAdvanceOutsideConfirmation, type AdvanceOutsideConfirmation } from './domain/messaging/advance-outside-confirmation.js';
 import { createChangeOutsideCallDelegation, type ChangeOutsideCallDelegation } from './domain/messaging/change-outside-call-delegation.js';
 import { createWithdrawOutsideConfirmation, type WithdrawOutsideConfirmation } from './domain/messaging/withdraw-outside-confirmation.js';
@@ -300,6 +301,7 @@ export interface UseCases {
   report: Report;
   setStatement: SetStatement;
   lookup: Lookup;
+  sendReach: SendReach;
   discover: Discover;
   reportTurn: ReportTurn;
   requestCrew: RequestCrew;
@@ -607,6 +609,7 @@ export function createUseCases(options: {
     readLastNamedOwner: createReadLastNamedOwner({ ships: createPrismaShipRepository(prisma) }),
     report: createReport({ uow, clock, ids }),
     setStatement: createSetStatement({ uow, clock, ids }),
+    sendReach: createSendReach({ uow: createPrismaSnapshotUnitOfWork(prisma, clock) }),
     lookup: createLookup({ uow: createPrismaSnapshotUnitOfWork(prisma, clock) }),
     discover: createDiscover({ uow }),
     reportTurn: createReportTurn({ uow, clock, ids }),
