@@ -138,7 +138,7 @@ jobs:
       - uses: ./.github/actions/install
       # The images Testcontainers starts, from the Actions cache (#464).
       - uses: ./.github/actions/test-images
-      - run: npm run test:integration
+      - run: npm run test:integration -- --reporter=verbose --maxWorkers=2
       - name: The run left no container and no volume behind
         if: ${{ !cancelled() }}
         run: node scripts/check-test-run-leftovers.ts
