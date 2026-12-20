@@ -52,7 +52,7 @@ export const stepWithdrawalSchema = z.object({ stepId: z.uuid() });
 export const stepReplacementSchema = z
   .object({ stepId: z.uuid(), step: stepSchema })
   .refine(({ stepId, step }) => step.id !== stepId, {
-    message: 'The new step has a uuid of its own',
+    error: 'The new step has a uuid of its own',
     path: ['step', 'id'],
   });
 

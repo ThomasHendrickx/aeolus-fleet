@@ -60,7 +60,7 @@ export const commissionShipInputSchema = z.object({
     .optional(),
   idempotencyKey: idempotencyKeySchema,
 }).refine((input) => input.ownership === undefined || (input.ownerOf !== undefined && input.owner === undefined), {
-  message: 'ownership requires ownerOf and cannot accompany owner',
+  error: 'ownership requires ownerOf and cannot accompany owner',
   path: ['ownership'],
 });
 

@@ -16,7 +16,7 @@ const placeSchema = z.strictObject({ path: z.string().min(1) });
 const optionSchema = z
   .strictObject({ values: z.record(trierarchNameSchema, z.array(z.string())), default: trierarchNameSchema.optional() })
   .refine((option) => option.default === undefined || option.default in option.values, {
-    message: 'The default is one of the values',
+    error: 'The default is one of the values',
     path: ['default'],
   });
 

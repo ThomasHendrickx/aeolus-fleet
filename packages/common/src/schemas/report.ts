@@ -73,7 +73,7 @@ export const reportInputSchema = z
     step: reportStepSchema.nullable().optional(),
   })
   .refine((input) => input.details === undefined || input.detailsPatch === undefined, {
-    message: 'Give details or detailsPatch, not both',
+    error: 'Give details or detailsPatch, not both',
     path: ['detailsPatch'],
   });
 

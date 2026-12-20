@@ -20,7 +20,7 @@ export const harbourFilterSchema = fleetListFilterSchema.pick({ nameQuery: true,
  */
 export const harbourInputSchema = pageInputOf(shipCursorSchema)
   .extend({ shipIds: z.array(idSchema('ship')).min(1).max(HARBOUR_SHIP_IDS_MAX).optional(), filter: harbourFilterSchema.optional() })
-  .refine((input) => input.shipIds === undefined || (input.cursor === undefined && input.limit === undefined), { message: 'Ask for shipIds or for a page, not both' })
+  .refine((input) => input.shipIds === undefined || (input.cursor === undefined && input.limit === undefined), { error: 'Ask for shipIds or for a page, not both' })
   .optional();
 
 export type HarbourInput = z.input<typeof harbourInputSchema>;

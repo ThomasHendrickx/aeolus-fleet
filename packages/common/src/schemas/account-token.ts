@@ -35,7 +35,7 @@ export const accountTokenClaimsSchema = z
     iat: tokenDateSchema,
     exp: tokenDateSchema,
   })
-  .refine((claims) => claims.exp >= claims.iat, { message: 'Token end precedes issuance', path: ['exp'] })
+  .refine((claims) => claims.exp >= claims.iat, { error: 'Token end precedes issuance', path: ['exp'] })
   .transform((claims, context) => {
     const scopes = claims.scope.split(' ').filter((scope) => scope !== '');
     const parsed = z.array(scopeNameSchema).safeParse(scopes);
