@@ -13,8 +13,8 @@ export function lintPasses(): string[][] {
 }
 
 if (import.meta.main) {
-  // Separate processes bound memory: measured passing heaps are 1536 MiB root, 1024 common/ui, 2048 core/console; caps add 256-512 MiB margin.
-  const heapByPath: Record<string, number> = { '.': 2048, 'packages/common': 1280, 'packages/ui': 1280, 'packages/core': 2560, 'packages/console': 2560 };
+  // Keep each typed lint pass in its own process. Core and console need more heap with typescript-eslint 8.74.
+  const heapByPath: Record<string, number> = { '.': 2048, 'packages/common': 1280, 'packages/ui': 1280, 'packages/core': 4096, 'packages/console': 4096 };
   for (const pass of lintPasses()) {
     const heap = heapByPath[pass[0] ?? ''] ?? 12288;
     const result = spawnSync(process.execPath, [`--max-old-space-size=${String(heap)}`, 'node_modules/eslint/bin/eslint.js', '--max-warnings', '0', ...pass], { stdio: 'inherit' });
