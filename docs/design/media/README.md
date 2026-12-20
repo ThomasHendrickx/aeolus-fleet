@@ -241,7 +241,7 @@ A chat crewing a ship calls only MCP tools with JSON: it cannot send or take a f
 | R1 | **What moves where.** Bytes go to the media store. The database keeps one row per media file and one row per name. A message's payload, its limit and the `messages` table's size per row do not change. |
 | R2 | **Who puts.** A ship's crew, with `messages:send` (M6). No account, and no model stated: a put is no send. |
 | R3 | **A put** (`putMedia`). The caller gives the bytes, their content type (any media type, as a message's), their exact length, an optional name of at most 255 characters and an idempotency key. Core checks, before reading a byte: the server has a media store (`MEDIA_NOT_AVAILABLE`), the length is at most 25 MB (`MEDIA_TOO_LARGE`, naming size and limit), and the fleet's media bytes with this file stay within its storage limit (`MEDIA_STORAGE_LIMIT`, naming used, limit and size). Then: one short transaction writes a put in progress with a new `med_` id; core streams the body to the store, outside any transaction, counting the bytes and making their check value; one transaction, holding the fleet's media usage row, checks the limit again, marks the media file stored, adds its bytes to the usage and writes `MediaStored`. OK, with the media id, only after that commit. |
-| R4 | **A put that fails stores nothing.** A body shorter or longer than its stated length (`MEDIA_LENGTH_MISMATCH`), a store that refuses or times out (`MEDIA_STORE_UNAVAILABLE`: call again with the same key), a limit passed meanwhile, a process that dies: no media file exists, and the put in progress with whatever the store took is removed (R11). |
+| R4 | **A put that fails stores nothing.** A body shorter than its stated length (`MEDIA_LENGTH_MISMATCH`), a store that refuses or times out (`MEDIA_STORE_UNAVAILABLE`: call again with the same key), a limit passed meanwhile, a process that dies: no media file exists, and the put in progress with whatever the store took is removed (R11). |
 | R5 | **A repeat.** The same ship and key with the same bytes, content type and name answers the original media id and stores nothing. The same key with a different request is refused `IDEMPOTENCY_KEY_REUSED`. The key is checked before the storage limit (R3): a repeat stores nothing, so a fleet at its limit still answers it (card `c00798eb`). Core recognises the bytes by a check value kept with the row: SHA-256, or in a sealed fleet HMAC-SHA-256 under the file's data key, so a copy of the database confirms no guessed file (0068, B10). It is never answered. Two puts with one key at once each store their own object; the first commit wins by a unique index and the other answers it or is refused, removing its own. |
 | R6 | **Naming.** `send`, `ask`, `step` and a meeting contribution take `media`: 1 to 10 media ids, each once (M4). In the send's own transaction core finds each: stored, in this fleet, and one the sender put, or one named by a message the sender sent or that a delivery brought to it (M5). One that is not is refused `MEDIA_NOT_FOUND`, one fixed message for unknown, another fleet's, not the sender's to name and removed, so ids cannot be probed; nothing is stored and the idempotency key stays unused. The names are stored with the message and its deliveries in that one transaction, the request hash covers them in order, and `MessageAccepted` carries the ids. Naming holds each file against removal until the commit. A send makes no call to the store. `schedule` takes no media (M13). |
 | R7 | **What a reader gets with a message.** Every read that answers a message whole answers its media in the order named: id, name, content type and bytes. Never the file's bytes, so no read grows. |
@@ -458,7 +458,7 @@ sequenceDiagram
   A->>C: putMedia with key K, stated length N
   C->>D: a put in progress, with a new media id
   C->>S: stream the object
-  A--xC: the connection breaks, or the body is shorter or longer than N
+  A--xC: the upload ends before N bytes arrive
   C-->>A: refused, where the connection still holds
   Note over C,S: No media file exists. The pass removes the put in progress and what the store took, after 1 hour
   A->>C: putMedia again with key K
@@ -838,7 +838,7 @@ flowchart TD
     p5 -->|no| px4["Refused MEDIA_STORAGE_LIMIT, naming used, limit and size; no byte read"]
     p5 -->|yes| p10["One short transaction: a put in progress with a new media id"]
     p10 --> p11["Stream the body to the store, outside any transaction: count, check value, seal in a sealed fleet"]
-    p11 -->|"body shorter or longer than stated"| px7["Stop; refused MEDIA_LENGTH_MISMATCH; nothing stored; the put in progress and its object left for the removal pass"]
+    p11 -->|"body shorter than stated"| px7["Stop; refused MEDIA_LENGTH_MISMATCH; nothing stored; the put in progress and its object left for the removal pass"]
     p11 -->|"store refuses or times out"| px8["Refused MEDIA_STORE_UNAVAILABLE; nothing stored; call again with the same key"]
     p11 -->|"every byte stored"| p12{"One transaction, holding the fleet's media usage: still within the limit, and the key still unused?"}
     p12 -->|"limit passed meanwhile"| px9["Rolled back; refused MEDIA_STORAGE_LIMIT; the object removed"]
@@ -935,7 +935,7 @@ flowchart TD
 7. Given a stored media file, when its ship puts the same bytes, type and name with the same key, then it gets the original id and the usage is unchanged; with other bytes, then it is refused `IDEMPOTENCY_KEY_REUSED`.
 8. Given a put whose process is killed after the store took the bytes, when core starts again, then no media file is stored, and after 1 hour the pass has removed the object.
 9. Given two puts that together pass the storage limit, when they run at once, then one is stored and one is refused, and the usage equals the stored one.
-10. Given a body longer than its stated length, then the put is refused and nothing is stored.
+10. Given an upload that ends before its stated length, then the put is refused and nothing is stored.
 
 **Naming**
 11. Given a media file a ship put, when it sends a message naming it, then the message, its delivery and the name are stored in one transaction and `MessageAccepted` carries the media id.
