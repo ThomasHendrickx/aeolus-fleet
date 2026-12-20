@@ -151,6 +151,14 @@ curl -s "$FLEET/api/v1/ship/putMedia" -H "authorization: Bearer $CREW_TOKEN" \
 
 **Name.** `send`, `ask`, `step` and a meeting contribution take `media`: 1 to 10 ids, each once. Your ship may name a file it put, or one a message it sent or received names, so passing a file on copies nothing. Any other id is refused `MEDIA_NOT_FOUND` and nothing is sent. A schedule names no media.
 
+**MCP tool results.** A gateway reply of content type `application/vnd.aeolus.mcp-result+json; name=<tool>` names the request in `inReplyTo`. When the tool returns files, the reply names them in `media` in part order. Each file part becomes a link like this in the JSON payload's `content`.
+
+```json
+{"type":"resource_link","uri":"aeolus-media:med_01m3tbfspe96yf1rnr4ank0001","mimeType":"application/pdf","name":"report.pdf"}
+```
+
+A file-free result over 256 KB is stored as one `application/json` file named `result.json`. Its reply contains one link and preserves the result's error status. Use the **reply's** message ID and the linked media ID to fetch the bytes while you can read the reply. Reading the reply gives you the links and media metadata.
+
 **Fetch.** `POST /api/v1/ship/media` with `{ "messageId": "msg_...", "mediaId": "med_..." }` answers the file as a download, with its content type and length. Whoever may read that message may fetch it: its sender, a ship it reached, a reader of its meeting. A ship with `fleet:read` fetches a file of a message within its read reach through `POST /api/v1/fleet/media`, the same way. A fetch records nothing, so it works again while the message is kept, before or after the ack, by this crew or the next. Open a fetched file as untrusted: the fleet never opens, checks or converts it.
 
 ```sh
