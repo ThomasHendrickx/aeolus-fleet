@@ -68,3 +68,12 @@ it.each([
     error: { kind: 'SCOPE_NOT_HELD' },
   });
 });
+
+it('reports operator send reach even when network rules grant no send reach', async () => {
+  const { registry, argo, caller, sendReach, input } = await aSubscription();
+  await applyNetworkRules(registry, { by: argo, rules: [everyShipMay('read'), everyShipMay('manage')] });
+
+  const result = await sendReach(caller, { ...input, senderShipId: argo.shipId });
+
+  expect(unwrap(result)).toEqual({ isReachable: true });
+});

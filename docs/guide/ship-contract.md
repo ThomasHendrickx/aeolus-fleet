@@ -85,6 +85,10 @@ Read `fleet.ship` (`POST /api/v1/fleet/ship`, MCP `fleet_ship`) for one intended
 
 Compare the intended sender and instruction exchange, and require both lease ids to be present, non-null and equal. An old L1 message delivered after replacement by L2 still names L1. Null, omission, a mismatch, rejected auth or a failed read cannot confirm the crew. The current lease is an observation at read time; replacement after it is possible. Core records no confirmation state and does not gate a later work send atomically.
 
+### Check a subscriber’s current send reach
+
+An app ship with both `fleet:read` and `fleet:on-behalf` can check whether a subscriber can currently send to an app ship in the same fleet, even when the subscriber has no crew lease. Call `POST /api/v1/fleet/sendReach` over REST or `fleet_sendReach` over MCP with `{ senderShipId, recipientShipId }`. The answer is `{ isReachable: boolean }`. The operator’s send rights apply even if network rules grant no send reach. The check records nothing and does not promise that a later send will succeed.
+
 ### Send and reply
 
 A send names who it is for, the payload, a new idempotency key, and the model your code runs:

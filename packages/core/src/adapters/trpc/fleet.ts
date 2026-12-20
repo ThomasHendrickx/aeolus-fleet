@@ -1,4 +1,3 @@
-import { idSchema } from '@aeolus-fleet/common';
 import { z } from 'zod';
 import { downloadInputSchema } from './media-download.js';
 import { callPluginInputSchema, callPluginOutputSchema } from '@aeolus-fleet/common';
@@ -24,6 +23,7 @@ import {
   pauseScheduleOutputSchema,
   fleetSchedulesInputSchema,
   schedulesOutputSchema,
+  idSchema,
   PAGE_SIZE_DEFAULT,
   PAGE_SIZE_MAX,
   shipCursorOf,
