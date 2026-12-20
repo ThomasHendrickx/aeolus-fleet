@@ -306,6 +306,24 @@ describe('a send naming media at POST /api/v1/ship/send (decision 0076, R6, R18)
   });
 });
 
+it.each([
+  { call: 'send', body: { payload: '' } },
+  { call: 'ask', body: { id: '11111111-1111-4111-8111-111111111111', title: 'Review the board?', context: '', options: [{ key: 1, label: 'Review' }] } },
+])('$call refuses a media id named twice as INVALID_MEDIA without storing a message (#2241)', async ({ call, body }) => {
+  start();
+  const mediaId = mediaIdOf(await put(someBytes(10)));
+
+  const refused = await server.inject({
+    method: 'POST',
+    url: `/api/v1/ship/${call}`,
+    headers: { authorization: `Bearer ${crewToken}` },
+    payload: { ...body, selector: { kind: 'ship', name: 'argo' }, model: 'test-model', idempotencyKey: freshKey(), media: [mediaId, mediaId] },
+  });
+
+  expect(refusalOf(refused)).toEqual({ status: 400, code: 'INVALID_MEDIA', message: 'media names 1 to 10 media files, each once' });
+  expect(core.state.messages).toEqual([]);
+});
+
 describe('a put whose client goes away before its body ends (decision 0076, R4)', () => {
   /** Sends a put that states 1000 bytes and gives 400, then closes the connection once the put is in progress. */
   async function putCutShort(): Promise<void> {

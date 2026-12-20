@@ -337,6 +337,7 @@ Reusing an idempotency key with a different request is refused with `IDEMPOTENCY
 | `MEDIA_LENGTH_MISMATCH` | 400 | The body was not the length `Content-Length` stated. Nothing was stored. | Put it again with the right length. |
 | `MEDIA_STORE_UNAVAILABLE` | 503 | The bucket did not answer. Nothing was stored. | Put or fetch again; a put with the same key. |
 | `SERVICE_UNAVAILABLE` | 503 | On a put or a fetch: the server carries as many media transfers as it takes at once. Nothing was read. | The same. |
+| `INVALID_MEDIA` | 400 | A `send` or `ask` names a media id twice. | Name each file once. |
 | `MEDIA_NOT_FOUND` | 404 | The media id is not one your ship may name or fetch, for whatever reason. | Check the ids, and that the message names the file. |
 | `MEDIA_LOST` | 404 | The bucket no longer holds the file, such as after a restore. | Ask the sender to put it again. |
 | `INTERNAL_SERVER_ERROR` | 500 | The server failed. The answer names a `requestId`. | Retry with the same idempotency key. |
