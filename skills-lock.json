@@ -92,6 +92,13 @@
       "skillPath": "skills/scenario-video/SKILL.md",
       "computedHash": "b143f1414182d064f1a0a4305e74b6195ca458fe1d91e518fffaf70ad960342c"
     },
+    "screen-design": {
+      "source": "ThomasHendrickx/skills",
+      "ref": "v3.27.1",
+      "sourceType": "github",
+      "skillPath": "skills/screen-design/SKILL.md",
+      "computedHash": "b6f4b3c50d9c09c250c7bca45583dd1312c2cc288d7147ed2ec851c81405114a"
+    },
     "software-development": {
       "source": "ThomasHendrickx/skills",
       "ref": "v3.16.2",
