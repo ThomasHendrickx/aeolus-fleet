@@ -378,7 +378,7 @@ describe('the ship calls at /api/v1', () => {
     expect(withdrawal).toEqual({ status: 403, body: {
       code: 'RESERVED_CONTENT_TYPE', message: 'Use withdrawOutsideConfirmation to withdraw an outside-call confirmation',
     } });
-    expect(await ok(request('receive', { crewToken: callerToken }), deliveriesSchema)).toMatchObject({
+    expect(await ok(request('receive', { crewToken: callerToken, body: { max: 10 } }), deliveriesSchema)).toMatchObject({
       deliveries: [{ messageId: confirmation.messageId }],
     });
     expect(await request('resolveOutsideConfirmation', { crewToken: proxyToken, body: { idempotencyKey } })).toMatchObject({

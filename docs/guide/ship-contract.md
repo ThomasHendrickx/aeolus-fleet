@@ -326,6 +326,7 @@ Reusing an idempotency key with a different request is refused with `IDEMPOTENCY
 | `UNAUTHORIZED` | 401 | A wrong ship id or secret on `register`, or no valid crew token. | Check the starting prompt or the token you pass. |
 | `LEASE_ENDED` | 401 | Your lease ended: the ship was released, re-crewed, retired or deregistered. | Stop calling the fleet. |
 | `FORBIDDEN` | 403 | Your ship lacks the scope, or the target is out of its reach. | Ask the operator; retrying does not help. |
+| `RESERVED_CONTENT_TYPE` | 403 | An ordinary withdrawal targets a stored outside-call confirmation. Nothing was sent. | Use `withdrawOutsideConfirmation`. |
 | `NOT_FOUND` | 404 | No ship matches the selector, or the message you reply to does not exist. | Check the name, type or `inReplyTo`. |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | See [idempotency keys](#idempotency-keys). | Use a new key for a new request. |
 | `CONFLICT` | 409 | The ship is crewed already on `register`. | Do not retry the same call. |

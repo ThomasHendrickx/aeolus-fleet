@@ -40,8 +40,9 @@ export type SendFormattedMessage = (caller: ShipCaller, input: FormattedMessageT
  * 256 KB limit on the built JSON, sealing, idempotency and durable commit
  * before the id is answered. Fields are written in one order, defaults
  * included, so a retry with the same fields is the same request. A withdrawal
- * names only the uuid: core looks up no original and tracks no open state;
- * the recipient decides whether it applies.
+ * names only the uuid. Core reserves stored outside-call confirmations for
+ * their dedicated withdrawal procedure. For other questions and steps the
+ * recipient decides whether the withdrawal applies.
  */
 export function createSendFormattedMessage(deps: Parameters<typeof createSendMessage>[0]): SendFormattedMessage {
   const sendMessage = createSendMessage(deps);

@@ -1,4 +1,4 @@
-import { OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE, OUTSIDE_CONFIRMATION_CONTENT_TYPE, isAnswerContentType, isConfirmationRelayReplyContentType, isPingContentType, PING_CONTENT_TYPE, SCHEDULE_IDEMPOTENCY_KEY_PREFIX, type IdGenerator, type MediaId, type MessageId, type ShipId } from '@aeolus-fleet/common';
+import { OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE, OUTSIDE_CONFIRMATION_CONTENT_TYPE, isAnswerContentType, isConfirmationRelayReplyContentType, isPingContentType, isWithdrawalContentType, withdrawalOf, PING_CONTENT_TYPE, SCHEDULE_IDEMPOTENCY_KEY_PREFIX, type IdGenerator, type MediaId, type MessageId, type ShipId } from '@aeolus-fleet/common';
 
 import {
   checkReach,
@@ -250,6 +250,12 @@ export async function sendWithin(
     || (confirmationType === OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE && !isConfirmedWithdrawal)
   ) {
     return refuse('RESERVED_CONTENT_TYPE', 'Use the outside confirmation procedure for this content type');
+  }
+  if (isWithdrawalContentType(send.request.contentType)) {
+    const withdrawal = withdrawalOf(send.request);
+    if (withdrawal && await tx.confirmationSendKeys.hasQuestion(fleetId, withdrawal.questionId.toLowerCase())) {
+      return refuse('RESERVED_CONTENT_TYPE', 'Use withdrawOutsideConfirmation to withdraw an outside-call confirmation');
+    }
   }
   const isAnswer = isAnswerContentType(send.request.contentType);
   const answerTarget = isAnswer && inReplyTo !== undefined ? await tx.messages.find(fleetId, inReplyTo) : undefined;
