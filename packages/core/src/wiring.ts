@@ -1,4 +1,3 @@
-import { createSendReach, type SendReach } from './domain/registry/send-reach.js';
 import { createAdvanceOutsideConfirmation, type AdvanceOutsideConfirmation } from './domain/messaging/advance-outside-confirmation.js';
 import { createChangeOutsideCallDelegation, type ChangeOutsideCallDelegation } from './domain/messaging/change-outside-call-delegation.js';
 import { createWithdrawOutsideConfirmation, type WithdrawOutsideConfirmation } from './domain/messaging/withdraw-outside-confirmation.js';
@@ -12,6 +11,7 @@ import { createOpenCall, type OpenCall } from './domain/messaging/open-call.js';
 import { createPrismaMeetingRepository } from './adapters/prisma/meetings.js';
 import { createEndDueMeetings, type EndDueMeetings } from './domain/messaging/end-due-meetings.js';
 import { type Lookup, createLookup } from './domain/registry/lookup.js';
+import { createSendReach, type SendReach } from './domain/registry/send-reach.js';
 import { createExpireJourneyActivity } from './domain/shared/expire-journey-activity.js';
 import { createReadInstallationJourneys } from './domain/registry/read-installation-journeys.js';
 import { createPrismaInstallationJourneyReads } from './adapters/prisma/fleet-journeys.js';

@@ -22,7 +22,7 @@ export function createSendReach(deps: { uow: UnitOfWork<SendReachTx> }): SendRea
       const settings = await tx.networkSettings.findForShare(fleetId);
       const sender = await tx.ships.find(fleetId, senderShipId);
       const recipient = await tx.ships.find(fleetId, recipientShipId);
-      if (sender?.retiredAt !== null || sender.removedAt !== null || sender.kind === 'operator' || sender.kind === 'viewer' ||
+      if (sender?.retiredAt !== null || sender.removedAt !== null || sender.kind === 'viewer' ||
           !sender.scopes.includes('messages:send') || recipient?.kind !== 'app' || recipient.retiredAt !== null || recipient.removedAt !== null ||
           sender.id === recipient.id) {
         return ok({ isReachable: false });

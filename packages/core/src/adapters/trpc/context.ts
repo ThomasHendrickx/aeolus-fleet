@@ -1,4 +1,3 @@
-import type { SendReach } from '../../domain/registry/send-reach.js';
 import type { AdvanceOutsideConfirmation } from '../../domain/messaging/advance-outside-confirmation.js';
 import type { ChangeOutsideCallDelegation } from '../../domain/messaging/change-outside-call-delegation.js';
 import type { WithdrawOutsideConfirmation } from '../../domain/messaging/withdraw-outside-confirmation.js';
@@ -10,6 +9,7 @@ import type { AcknowledgeMeetingUpTo } from '../../domain/messaging/acknowledge-
 import type { CloseCall } from '../../domain/messaging/close-call.js';
 import type { OpenCall } from '../../domain/messaging/open-call.js';
 import type { Lookup } from '../../domain/registry/lookup.js';
+import type { SendReach } from '../../domain/registry/send-reach.js';
 import type { createReadInstallationJourneys } from '../../domain/registry/read-installation-journeys.js';
 import type { CallPlugin } from '../../domain/registry/call-plugin.js';
 import type { ApproveCommission } from '../../domain/registry/approve-commission.js';
