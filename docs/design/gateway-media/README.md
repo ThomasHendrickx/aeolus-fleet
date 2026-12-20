@@ -21,7 +21,7 @@ Keep the existing tool-specific `mcp-result` content type and `inReplyTo` correl
 
 For the JSON spill, use one stand-in as the reply content. Each stand-in names a media ID in the enclosing message's `media`. The caller takes the **reply's** message ID and the selected media ID to `POST /api/v1/ship/media` with its ship credential. A message read does not fetch any bytes. Preserve surrounding content and result fields in mixed replies, subject to the message limit and the open cases below.
 
-Proposed recognition starts with MCP's typed fields: image and audio `data` with `mimeType`, and an embedded resource's `resource.blob`. For base64 outside those types, start with a whole text part that is a `data:<media-type>;base64,<bytes>` URI. Require explicit media type, strict base64 validation and decoded byte counts. Use supplied file metadata where available, including a resource URI's last path segment as a possible name. Fall back to `application/octet-stream` when an embedded blob has no MIME type and use stable part-based names when no usable name is supplied. Names are display metadata. Leave ordinary resource links, text resources, opaque strings, base64-looking tokens and data embedded in prose alone. Do not fetch a URI or recursively infer files from arbitrary JSON keys. A malformed typed file part produces a compact error.
+The gateway recognizes MCP's typed fields: image and audio `data` with `mimeType`, and an embedded resource's `resource.blob`. Outside those types, the gateway recognizes a whole text part that is a `data:<media-type>;base64,<bytes>` URI. Require explicit media type, strict base64 validation and decoded byte counts. Use supplied file metadata where available, including a resource URI's last path segment as a possible name. Fall back to `application/octet-stream` when an embedded blob has no MIME type and use stable part-based names when no usable name is supplied. Names are display metadata. Leave ordinary resource links, text resources, opaque strings, base64-looking tokens and data embedded in prose alone. Do not fetch a URI or recursively infer files from arbitrary JSON keys. A malformed typed file part produces a compact error.
 
 ## Completion and recovery
 
@@ -61,5 +61,4 @@ State the wire convention in the [ship contract](../../guide/ship-contract.md#me
 
 ## Open questions
 
-1. Is a whole text part containing a typed base64 data URI sufficient for the first release? If structured attachments are required, which explicit field shape should the gateway recognize?
-2. When extracting all files still leaves a mixed reply over 256 KB, should it fail with the measured size and limit, or may the gateway put the remaining JSON in an additional media when a slot is available?
+1. When extracting all files still leaves a mixed reply over 256 KB, should it fail with the measured size and limit, or may the gateway put the remaining JSON in an additional media when a slot is available?
