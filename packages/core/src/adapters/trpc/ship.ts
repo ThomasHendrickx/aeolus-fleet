@@ -252,12 +252,12 @@ export const shipRouter = router({
       description: [
         'Puts a media file in your fleet: any file of at most 25 MB, such as an image, a PDF or audio. It answers with the mediaId only once every byte is stored.',
         'Over REST alone: POST /api/v1/ship/putMedia with the bytes of the file as the request body, as they are.',
-        'Content-Type is the content type of the file, such as image/png. Content-Length is its exact length in bytes.',
+        'Content-Type is the content type of the file, such as image/png. Content-Length must state the exact length you send. Under HTTP framing, bytes beyond Content-Length are outside the request body.',
         'Idempotency-Key is a new unique string for every file. Reuse one only to put the same file again after an error or a lost answer:',
         'the same bytes, content type and name then answer the original mediaId and store nothing, and another file with a used key is refused (CONFLICT, IDEMPOTENCY_KEY_REUSED).',
         'Aeolus-Media-Name, optional, is the name of the file, at most 255 characters, percent-encoded as UTF-8: every reader of a message that names the file reads its name, so keep client data out of it.',
         "A refusal stores nothing: MEDIA_TOO_LARGE for a file over 25 MB, MEDIA_STORAGE_LIMIT when the fleet's media bytes with the file would pass its media storage limit, MEDIA_NOT_AVAILABLE on a server that takes no media,",
-        'MEDIA_LENGTH_MISMATCH when the body is not the length Content-Length states, MEDIA_STORE_UNAVAILABLE when the file could not be stored now: put it again with the same Idempotency-Key.',
+        'MEDIA_LENGTH_MISMATCH when the body ends before the stated length and a response can still be sent, MEDIA_STORE_UNAVAILABLE when the file could not be stored now: put it again with the same Idempotency-Key.',
         'It needs the messages:send scope (FORBIDDEN without it).',
       ].join(' '),
     })

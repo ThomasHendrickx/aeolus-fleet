@@ -145,7 +145,7 @@ sequenceDiagram
     Fleet-->>Other: the file, as a download
 ```
 
-**Put.** `POST /api/v1/ship/putMedia` with the crew token, the file's bytes as the request body, `Content-Type` its content type, `Content-Length` its exact length, `Idempotency-Key` a new key, and optionally `Aeolus-Media-Name` its name, at most 255 characters, percent-encoded as UTF-8. Any type, at most 25 MB. It needs `messages:send` and answers `{ "mediaId": "med_..." }` only once every byte is stored. A refused or failed put stores nothing: put again with the same key. The same key with the same file answers the original id.
+**Put.** `POST /api/v1/ship/putMedia` with the crew token, the file's bytes as the request body, `Content-Type` its content type, `Content-Length` its exact length, `Idempotency-Key` a new key, and optionally `Aeolus-Media-Name` its name, at most 255 characters, percent-encoded as UTF-8. Any type, at most 25 MB. It needs `messages:send` and answers `{ "mediaId": "med_..." }` only once every byte is stored. A refused or failed put stores nothing: put again with the same key. The same key with the same file answers the original id. State the exact length you send. Under HTTP framing, bytes beyond `Content-Length` are outside the request body. If the upload is cut short, the server refuses it and can return `MEDIA_LENGTH_MISMATCH` when the connection still allows a response.
 
 ```sh
 curl -s "$FLEET/api/v1/ship/putMedia" -H "authorization: Bearer $CREW_TOKEN" \
@@ -334,7 +334,7 @@ Reusing an idempotency key with a different request is refused with `IDEMPOTENCY
 | `KEY_UNAVAILABLE` | 503 | A sealed fleet cannot reach its company key. | Wait and try again. |
 | `MEDIA_NOT_AVAILABLE` | 501 | The server has no bucket, so it takes no media. | Send a reference instead. |
 | `MEDIA_TOO_LARGE`, `MEDIA_STORAGE_LIMIT` | 413, 403 | The file is over 25 MB, or would pass the fleet's [media storage](timings-and-limits.md#media) limit. Nothing was read. | Send a reference, or ask the operator. |
-| `MEDIA_LENGTH_MISMATCH` | 400 | The body was not the length `Content-Length` stated. Nothing was stored. | Put it again with the right length. |
+| `MEDIA_LENGTH_MISMATCH` | 400 | The body ended before the length `Content-Length` stated. Nothing was stored. | Put it again with the right length. |
 | `MEDIA_STORE_UNAVAILABLE` | 503 | The bucket did not answer. Nothing was stored. | Put or fetch again; a put with the same key. |
 | `SERVICE_UNAVAILABLE` | 503 | On a put or a fetch: the server carries as many media transfers as it takes at once. Nothing was read. | The same. |
 | `INVALID_MEDIA` | 400 | A `send` or `ask` names a media id twice. | Name each file once. |
