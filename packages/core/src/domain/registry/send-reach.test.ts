@@ -32,34 +32,35 @@ it('checks current subscriber-to-party reach without a subscriber lease', async 
 });
 
 it.each([
-  ['retired subscriber', 'senderShipId', { retiredAt: new Date() }],
-  ['removed subscriber', 'senderShipId', { removedAt: new Date() }],
-  ['retired party ship', 'recipientShipId', { retiredAt: new Date() }],
-  ['subscriber without messages:send', 'senderShipId', { scopes: [] }],
-] as const)('reports no send reach for a %s', async (_scenario, subject, state) => {
+  { scenario: 'retired subscriber', subject: 'senderShipId', state: { retiredAt: new Date(0) } },
+  { scenario: 'removed subscriber', subject: 'senderShipId', state: { removedAt: new Date(0) } },
+  { scenario: 'retired party ship', subject: 'recipientShipId', state: { retiredAt: new Date(0) } },
+  { scenario: 'subscriber without messages:send', subject: 'senderShipId', state: { scopes: [] } },
+] as const)('reports no send reach for a $scenario', async ({ subject, state }) => {
   const { core, caller, input, sendReach } = await aSubscription();
-  const ship = core.state.ships.find(({ id }) => id === input[subject]);
-  if (ship === undefined) throw new Error('Expected the commissioned ship');
-  Object.assign(ship, state);
+  const ships = core.state.ships.filter(({ id }) => id === input[subject]);
+  expect(ships).toHaveLength(1);
+  ships.forEach((ship) => Object.assign(ship, state));
 
   expect(unwrap(await sendReach(caller, input))).toEqual({ isReachable: false });
 });
 
 it('reports no send reach for a subscriber ship id from another fleet', async () => {
   const { core, caller, input, sendReach } = await aSubscription();
-  const subscriber = core.state.ships.find(({ id }) => id === input.senderShipId);
-  if (subscriber === undefined) throw new Error('Expected the commissioned subscriber');
-  const foreign = { ...subscriber, id: core.ids('ship'), fleetId: core.ids('fleet') };
-  core.state.ships.push(foreign);
+  const senderShipId = core.ids('ship');
+  const fleetId = core.ids('fleet');
+  const foreign = core.state.ships.filter(({ id }) => id === input.senderShipId).map((ship) => ({ ...ship, id: senderShipId, fleetId }));
+  expect(foreign).toHaveLength(1);
+  core.state.ships.push(...foreign);
 
-  expect(unwrap(await sendReach(caller, { ...input, senderShipId: foreign.id }))).toEqual({ isReachable: false });
+  expect(unwrap(await sendReach(caller, { ...input, senderShipId }))).toEqual({ isReachable: false });
 });
 
 it.each([
-  ['an agent', 'agent', ['fleet:read', 'fleet:on-behalf']],
-  ['an app without fleet:read', 'app', ['fleet:on-behalf']],
-  ['an app without fleet:on-behalf', 'app', ['fleet:read']],
-] as const)('refuses %s with SCOPE_NOT_HELD', async (_scenario, kind, scopes) => {
+  { scenario: 'an agent', kind: 'agent', scopes: ['fleet:read', 'fleet:on-behalf'] },
+  { scenario: 'an app without fleet:read', kind: 'app', scopes: ['fleet:on-behalf'] },
+  { scenario: 'an app without fleet:on-behalf', kind: 'app', scopes: ['fleet:read'] },
+] as const)('refuses $scenario with SCOPE_NOT_HELD', async ({ kind, scopes }) => {
   const { caller, input, sendReach } = await aSubscription();
 
   expect(await sendReach({ ...caller, kind, scopes }, input)).toMatchObject({
