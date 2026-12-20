@@ -287,7 +287,9 @@ export const AeolusHomeFocus: Story = {
   play: async ({ canvasElement }) => {
     await userEvent.tab();
     await userEvent.tab();
-    await expect(within(canvasElement).getByRole('link', { name: 'Aeolus home' })).toHaveFocus();
+    const home = within(canvasElement).getByRole('link', { name: 'Aeolus home' });
+    await expect(home).toHaveFocus();
+    await expect(home).toHaveStyle({ outlineStyle: 'solid', outlineWidth: '2px' });
   },
 };
 export const AeolusHomeFocusDark = inDark(AeolusHomeFocus);
