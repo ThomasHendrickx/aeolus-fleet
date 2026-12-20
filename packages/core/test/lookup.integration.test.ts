@@ -184,3 +184,31 @@ describe.runIf(process.env.AEOLUS_LOOKUP_SCALE === '1')('lookup acceptance measu
     expect(errorRate).toBeLessThan(0.01);
   }, 120_000);
 });
+
+describe('fleet.sendReach', () => {
+  it('lets a gateway check current send reach for an uncrewed subscriber', async () => {
+    const useCases = createUseCases({ prisma });
+    const gateway = unwrap(await useCases.commissionShip(caller, {
+      name: 'calendar-gateway', type: 'gateway', kind: 'app',
+      scopes: ['fleet:read', 'fleet:on-behalf'], idempotencyKey: newKey(),
+    }));
+    const subscriber = unwrap(await useCases.commissionShip(caller, {
+      name: 'calendar-subscriber', type: 'agent', idempotencyKey: newKey(),
+    }));
+    const registered = await server.inject({ method: 'POST', url: '/api/v1/ship/register', payload: {
+      shipId: gateway.shipId, secret: secretOf(gateway.secret), location: { kind: 'SERVER' },
+    } });
+    expect(registered.statusCode).toBe(200);
+    const gatewayToken = z.object({ crewToken: z.string() }).parse(registered.json()).crewToken;
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/api/v1/fleet/sendReach',
+      headers: { authorization: `Bearer ${gatewayToken}`, 'content-type': 'application/json' },
+      payload: { senderShipId: subscriber.shipId, recipientShipId: targetId },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ isReachable: true });
+  });
+});
