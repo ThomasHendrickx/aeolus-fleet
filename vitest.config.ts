@@ -54,6 +54,8 @@ function withGroupOrder(project: TestProjectInlineConfiguration): TestProjectInl
   return { ...project, test: { ...project.test, sequence: { ...project.test?.sequence, groupOrder } } };
 }
 
+const uiStories = storiesProject('ui:stories', uiStorybook);
+
 export default defineConfig({
   resolve: { conditions },
   ssr: { resolve: { conditions: nodeConditions } },
@@ -133,7 +135,14 @@ export default defineConfig({
       // own Vite config comes from Storybook's, for the browser, so it does not
       // extend the Node one above. CHROMIUM_EXECUTABLE_PATH points at a
       // Chromium a machine has already, as for the end-to-end tests.
-      storiesProject('ui:stories', uiStorybook),
+      {
+        ...uiStories,
+        test: {
+          ...uiStories.test,
+          // Harbour Tile's pressed-state and reduced-motion tests use Chromium CDP.
+          api: { host: '127.0.0.1', allowWrite: true, allowExec: true },
+        },
+      },
       {
         ...storiesProject('console:stories', consoleStorybook),
         // Discovering react-dom after browser startup reloads the Vitest runner (#2249).
