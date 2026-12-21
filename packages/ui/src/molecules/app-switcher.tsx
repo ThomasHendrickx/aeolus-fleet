@@ -87,6 +87,18 @@ type AppIcon = LucideIcon | ComponentType<AeolusMarkProps>;
 
 const APP_ICONS: Record<HeaderApp, AppIcon> = { console: Ship, gateway: DoorOpen, aeolus: AeolusMark, account: Box, admin: Box };
 
+const APP_DISPLAY_ORDER: Record<HeaderApp, number> = {
+  aeolus: 0,
+  console: 1,
+  gateway: 2,
+  account: 3,
+  admin: 4,
+};
+
+function compareAppOrder(left: { app: HeaderApp }, right: { app: HeaderApp }): number {
+  return APP_DISPLAY_ORDER[left.app] - APP_DISPLAY_ORDER[right.app];
+}
+
 /** What a tile with no link says: why it does not open, or that it is configured where no one is signed in. */
 type TileAccess = AppAccess | 'configured';
 
@@ -391,7 +403,8 @@ function Panel({ switcher, state, fleetSwitch, openingApp, isPhone, onOpenApp, o
   const unavailable = apps.find((app) => appAccess[app.app] === 'unavailable');
   const expired = apps.find((app) => appAccess[app.app] === 'sign-in-required');
   const isOnlyFleet = fleets.length === 1;
-  const opens = apps.filter((app) => appAccess[app.app] === undefined);
+  const orderedApps = apps.toSorted(compareAppOrder);
+  const opens = orderedApps.filter((app) => appAccess[app.app] === undefined);
   const tabStop = (opens.find((app) => app.isCurrent) ?? opens[0])?.app;
   // Try again shows only where the app can open the fleet again.
   const { onOpenFleet: openFleet } = state;
@@ -415,7 +428,7 @@ function Panel({ switcher, state, fleetSwitch, openingApp, isPhone, onOpenApp, o
           aria-labelledby="app-switcher-apps-heading"
           className={classNames('grid grid-cols-3 px-1 pb-2', isPhone ? 'gap-2' : 'gap-1')}
         >
-          {apps.map((app) => (
+          {orderedApps.map((app) => (
             <AppTile
               key={app.app}
               app={app}
@@ -504,7 +517,7 @@ function FleetlessPanel({ switcher, limit, isPhone }: { switcher: FleetlessSwitc
       <section aria-labelledby="app-switcher-apps-heading">
         <SectionHead id="app-switcher-apps-heading" Icon={LayoutGrid} label="Apps" context="Apps this installation offers" />
         <div role="group" aria-labelledby="app-switcher-apps-heading" className={classNames('grid grid-cols-3 px-1 pb-2', isPhone ? 'gap-2' : 'gap-1')}>
-          {switcher.apps.map((app) => (
+          {switcher.apps.toSorted(compareAppOrder).map((app) => (
             <AppTile key={app.app} app={{ ...app, url: '', isCurrent: false }} access="configured" isTabStop={false} isOpening={false} isWaiting={false} isPhone={isPhone} onOpen={() => undefined} onChooseCurrent={() => undefined} />
           ))}
         </div>
