@@ -12,7 +12,7 @@ import { accountIdSchema } from './account-token.js';
  */
 
 /** The Aeolus web apps the header switches between (H12: plugin pages are not apps yet). */
-export const HEADER_APPS = ['console', 'gateway', 'aeolus', 'account', 'admin'] as const;
+export const HEADER_APPS = ['aeolus', 'console', 'gateway', 'account', 'admin'] as const;
 export const headerAppSchema = z.enum(HEADER_APPS);
 export type HeaderApp = z.infer<typeof headerAppSchema>;
 
