@@ -66,7 +66,7 @@ interface WaitingElsewhere {
   key: string;
 }
 
-function waitingElsewhereOf(inView: WaitingElsewhere['inView'], fleets: readonly SwitcherFleet[], counts: AppsAndFleetsState['fleetCounts']): WaitingElsewhere {
+function waitingElsewhereOf({ inView, fleets, counts }: { inView: WaitingElsewhere['inView']; fleets: readonly SwitcherFleet[]; counts: AppsAndFleetsState['fleetCounts'] }): WaitingElsewhere {
   const others = fleets.filter((fleet) => !fleet.isCurrent).map((fleet) => ({ id: fleet.id, count: otherFleetCountOf(fleet, counts) ?? 0 }));
   return {
     inView,
@@ -76,7 +76,7 @@ function waitingElsewhereOf(inView: WaitingElsewhere['inView'], fleets: readonly
 }
 
 /** What the polite status says when what waits elsewhere changed: each changed fleet's new total. */
-function waitingChangeOf(seen: WaitingElsewhere, now: WaitingElsewhere, fleets: readonly SwitcherFleet[]): string {
+function waitingChangeOf({ seen, now, fleets }: { seen: WaitingElsewhere; now: WaitingElsewhere; fleets: readonly SwitcherFleet[] }): string {
   return fleets
     .filter((fleet) => !fleet.isCurrent && (seen.counts[fleet.id] ?? 0) !== (now.counts[fleet.id] ?? 0))
     .map((fleet) => {
@@ -647,12 +647,13 @@ export function AppSwitcher({ switcher, home, layout, state = {}, className }: A
   const [announcement, setAnnouncement] = useState('');
   const inView = switcher.fleet?.id ?? 'no fleet';
   // Another fleet's count that changes is said politely (docs/design/conventions.md); arriving in another fleet starts afresh and says nothing.
-  const waitingElsewhere = waitingElsewhereOf(inView, switcher.fleets, state.fleetCounts);
+  const fleets = switcher.fleet === undefined ? [] : switcher.fleets;
+  const waitingElsewhere = waitingElsewhereOf({ inView, fleets, counts: state.fleetCounts });
   const [waitingSeen, setWaitingSeen] = useState(waitingElsewhere);
   const [waitingAnnouncement, setWaitingAnnouncement] = useState('');
   if (waitingSeen.inView !== waitingElsewhere.inView || waitingSeen.key !== waitingElsewhere.key) {
     setWaitingSeen(waitingElsewhere);
-    setWaitingAnnouncement(waitingSeen.inView === waitingElsewhere.inView ? waitingChangeOf(waitingSeen, waitingElsewhere, switcher.fleets) : '');
+    setWaitingAnnouncement(waitingSeen.inView === waitingElsewhere.inView ? waitingChangeOf({ seen: waitingSeen, now: waitingElsewhere, fleets }) : '');
   }
   const isOpen = openedIn === inView;
   const isPhone = layout === 'sheet';
