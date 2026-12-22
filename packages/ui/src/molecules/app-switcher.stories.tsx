@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { MouseEvent } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { expect, fireEvent, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { accountIdSchema, createIdGenerator, type AppsList } from '@aeolus-fleet/common';
@@ -245,19 +245,19 @@ export const CurrentAppNotListed: Story = {
   },
 };
 
-/** A fleet that has something new for the person shows how much on its row; the current fleet and a fleet with nothing new show none. */
+/** A fleet where something waits on the person shows how much on its row, the same total that fleet's Home shows; the current fleet shows none. */
 export const FleetWithCount: Story = {
   args: { state: { fleetCounts: { [AEOLUS]: 4, [HARBOUR]: 2 } } },
   play: async ({ canvasElement }) => {
-    // Given the person has 2 new in Harbour and 4 in Aeolus, the fleet in view
+    // Given 2 wait on the person in Harbour and 4 in Aeolus, the fleet in view
     // When they open Apps and fleets
     await userEvent.click(within(canvasElement).getByTestId('app-switcher-launcher'));
     const panel = await screen.findByTestId('app-switcher-panel');
-    // Then Harbour's row says 2, read as "2 new for you", and Aeolus's row shows no count
+    // Then Harbour's row says 2, read as "2 waiting on you", and Aeolus's row shows no count
     const [aeolus, harbour] = within(panel).getAllByTestId('app-switcher-fleet');
     if (aeolus === undefined || harbour === undefined) throw new Error('Both fleets should show');
     await expect(within(harbour).getByTestId('app-switcher-fleet-count')).toHaveTextContent('2');
-    await expect(harbour).toHaveAccessibleName('Harbour, 2 new for you');
+    await expect(harbour).toHaveAccessibleName('Harbour, 2 waiting on you');
     await expect(within(aeolus).queryByTestId('app-switcher-fleet-count')).toBeNull();
   },
 };
@@ -272,26 +272,35 @@ export const FleetWithCountOverNinetyNine: Story = {
   },
 };
 
-/** The launcher marks that another fleet has something new, so the person sees it without opening the panel. */
+/** The launcher marks that something waits on the person in another fleet, so they see it without opening the panel. */
 export const LauncherMarksAnotherFleet: Story = {
   args: { state: { fleetCounts: { [HARBOUR]: 1 } } },
   play: async ({ canvasElement }) => {
-    // Given 1 new in Harbour while the person is in Aeolus
+    // Given 1 waits on the person in Harbour while they are in Aeolus
     // When the bar shows
     const launcher = within(canvasElement).getByTestId('app-switcher-launcher');
     // Then the launcher carries a mark and says why
     await expect(within(launcher).getByTestId('app-switcher-launcher-new')).toBeInTheDocument();
-    await expect(launcher).toHaveAccessibleName('Apps and fleets, something new in another fleet');
+    await expect(launcher).toHaveAccessibleName('Apps and fleets, something waits on you in another fleet');
   },
 };
 
-/** Only the fleet in view has something new: Home already says so, so the launcher stays plain. */
+/** Only the fleet in view has something waiting: Home already says so, so the launcher stays plain and another fleet at zero shows no count. */
 export const LauncherPlainForTheFleetInView: Story = {
   args: { state: { fleetCounts: { [AEOLUS]: 3, [HARBOUR]: 0 } } },
   play: async ({ canvasElement }) => {
+    // Given 3 wait on the person in Aeolus, the fleet in view, and none in Harbour
+    // When the bar shows and they open Apps and fleets
     const launcher = within(canvasElement).getByTestId('app-switcher-launcher');
     await expect(within(launcher).queryByTestId('app-switcher-launcher-new')).toBeNull();
     await expect(launcher).toHaveAccessibleName('Apps and fleets');
+    await userEvent.click(launcher);
+    const panel = await screen.findByTestId('app-switcher-panel');
+    // Then no row shows a count and Harbour reads as its name alone
+    await expect(within(panel).queryByTestId('app-switcher-fleet-count')).toBeNull();
+    const harbour = within(panel).getAllByTestId('app-switcher-fleet').find((row) => row.dataset.name === 'Harbour');
+    if (harbour === undefined) throw new Error('Harbour should show');
+    await expect(harbour).toHaveAccessibleName('Harbour');
   },
 };
 
@@ -303,6 +312,42 @@ export const SheetFleetWithCount: Story = {
     const panel = await screen.findByTestId('app-switcher-panel');
     const harbour = within(panel).getAllByTestId('app-switcher-fleet').find((row) => row.dataset.name === 'Harbour');
     if (harbour === undefined) throw new Error('Harbour should show');
-    await expect(harbour).toHaveAccessibleName('Harbour, 2 new for you');
+    await expect(harbour).toHaveAccessibleName('Harbour, 2 waiting on you');
+  },
+};
+
+/** A count that changes after the bar shows is said politely, and focus stays where the person left it. */
+export const FleetCountChangeAnnounced: Story = {
+  render: function Render(args) {
+    const [waiting, setWaiting] = useState(1);
+    return (
+      <>
+        <AppSwitcher {...args} state={{ fleetCounts: { [HARBOUR]: waiting } }} />
+        <button type="button" onClick={() => { setWaiting((count) => count + 1); }}>
+          Another waits in Harbour
+        </button>
+        <button type="button" onClick={() => { setWaiting(0); }}>
+          Nothing waits in Harbour
+        </button>
+      </>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    // Given 1 waits on the person in Harbour, and the polite status says nothing yet
+    const canvas = within(canvasElement);
+    const status = canvas.getByTestId('app-switcher-fleet-counts-status');
+    await expect(status).toHaveAttribute('aria-live', 'polite');
+    await expect(status).toHaveTextContent('');
+    const more = canvas.getByRole('button', { name: 'Another waits in Harbour' });
+    more.focus();
+    // When another question comes to wait on them in Harbour
+    await userEvent.click(more);
+    // Then the status says Harbour's new total, and focus stays on what they pressed
+    await expect(status).toHaveTextContent('Harbour, 2 waiting on you');
+    await expect(more).toHaveFocus();
+    await expect(canvas.getByTestId('app-switcher-launcher')).toHaveAccessibleName('Apps and fleets, something waits on you in another fleet');
+    // And when nothing waits there any more, the status says so
+    await userEvent.click(canvas.getByRole('button', { name: 'Nothing waits in Harbour' }));
+    await expect(status).toHaveTextContent('Harbour, nothing waiting on you');
   },
 };
