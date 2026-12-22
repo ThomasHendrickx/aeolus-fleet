@@ -244,3 +244,65 @@ export const CurrentAppNotListed: Story = {
     await expect(stops.map((tile) => tile.dataset.name)).toEqual(['Gateway']);
   },
 };
+
+/** A fleet that has something new for the person shows how much on its row; the current fleet and a fleet with nothing new show none. */
+export const FleetWithCount: Story = {
+  args: { state: { fleetCounts: { [AEOLUS]: 4, [HARBOUR]: 2 } } },
+  play: async ({ canvasElement }) => {
+    // Given the person has 2 new in Harbour and 4 in Aeolus, the fleet in view
+    // When they open Apps and fleets
+    await userEvent.click(within(canvasElement).getByTestId('app-switcher-launcher'));
+    const panel = await screen.findByTestId('app-switcher-panel');
+    // Then Harbour's row says 2, read as "2 new for you", and Aeolus's row shows no count
+    const [aeolus, harbour] = within(panel).getAllByTestId('app-switcher-fleet');
+    if (aeolus === undefined || harbour === undefined) throw new Error('Both fleets should show');
+    await expect(within(harbour).getByTestId('app-switcher-fleet-count')).toHaveTextContent('2');
+    await expect(harbour).toHaveAccessibleName('Harbour, 2 new for you');
+    await expect(within(aeolus).queryByTestId('app-switcher-fleet-count')).toBeNull();
+  },
+};
+
+/** Over 99 the row says 99+, as the app's own indicator does. */
+export const FleetWithCountOverNinetyNine: Story = {
+  args: { state: { fleetCounts: { [HARBOUR]: 150 } } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId('app-switcher-launcher'));
+    const panel = await screen.findByTestId('app-switcher-panel');
+    await expect(within(panel).getByTestId('app-switcher-fleet-count')).toHaveTextContent('99+');
+  },
+};
+
+/** The launcher marks that another fleet has something new, so the person sees it without opening the panel. */
+export const LauncherMarksAnotherFleet: Story = {
+  args: { state: { fleetCounts: { [HARBOUR]: 1 } } },
+  play: async ({ canvasElement }) => {
+    // Given 1 new in Harbour while the person is in Aeolus
+    // When the bar shows
+    const launcher = within(canvasElement).getByTestId('app-switcher-launcher');
+    // Then the launcher carries a mark and says why
+    await expect(within(launcher).getByTestId('app-switcher-launcher-new')).toBeInTheDocument();
+    await expect(launcher).toHaveAccessibleName('Apps and fleets, something new in another fleet');
+  },
+};
+
+/** Only the fleet in view has something new: Home already says so, so the launcher stays plain. */
+export const LauncherPlainForTheFleetInView: Story = {
+  args: { state: { fleetCounts: { [AEOLUS]: 3, [HARBOUR]: 0 } } },
+  play: async ({ canvasElement }) => {
+    const launcher = within(canvasElement).getByTestId('app-switcher-launcher');
+    await expect(within(launcher).queryByTestId('app-switcher-launcher-new')).toBeNull();
+    await expect(launcher).toHaveAccessibleName('Apps and fleets');
+  },
+};
+
+/** Phone: the sheet's fleet row shows the count as the menu does. */
+export const SheetFleetWithCount: Story = {
+  args: { layout: 'sheet', state: { fleetCounts: { [HARBOUR]: 2 } } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByTestId('app-switcher-launcher'));
+    const panel = await screen.findByTestId('app-switcher-panel');
+    const harbour = within(panel).getAllByTestId('app-switcher-fleet').find((row) => row.dataset.name === 'Harbour');
+    if (harbour === undefined) throw new Error('Harbour should show');
+    await expect(harbour).toHaveAccessibleName('Harbour, 2 new for you');
+  },
+};
