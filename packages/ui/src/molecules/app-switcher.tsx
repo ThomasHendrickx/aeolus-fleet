@@ -42,7 +42,7 @@ export interface AppsAndFleetsState {
   /** The existing shared sign-in, for an app whose sign-in expired. */
   onSignIn?: () => void;
   isSigningIn?: boolean;
-  /** What is new for the person in each fleet, as that fleet's own count in the app says it; an app with no such count leaves it unset. The fleet in view shows none: the app already says it. */
+  /** What waits on the person in each fleet, the same total that fleet's Home shows; an app with no such count leaves it unset. The fleet in view shows none: its Home already says it. */
   fleetCounts?: Partial<Record<FleetId, number>>;
 }
 
@@ -53,10 +53,37 @@ function shownCountOf(count: number): string {
   return count > MAX_SHOWN_COUNT ? `${String(MAX_SHOWN_COUNT)}+` : String(count);
 }
 
-/** What is new for the person in a fleet other than the one in view; none when nothing is. */
+/** What waits on the person in a fleet other than the one in view; none when nothing does. */
 function otherFleetCountOf(fleet: SwitcherFleet, counts: AppsAndFleetsState['fleetCounts']): number | undefined {
   const count = counts?.[fleet.id];
   return fleet.isCurrent || count === undefined || count <= 0 ? undefined : count;
+}
+
+/** What waits on the person in each fleet but the one in view, nothing as 0, so a change between two renders can be said. */
+interface WaitingElsewhere {
+  inView: FleetId | 'no fleet';
+  counts: Partial<Record<FleetId, number>>;
+  key: string;
+}
+
+function waitingElsewhereOf(inView: WaitingElsewhere['inView'], fleets: readonly SwitcherFleet[], counts: AppsAndFleetsState['fleetCounts']): WaitingElsewhere {
+  const others = fleets.filter((fleet) => !fleet.isCurrent).map((fleet) => ({ id: fleet.id, count: otherFleetCountOf(fleet, counts) ?? 0 }));
+  return {
+    inView,
+    counts: Object.fromEntries(others.map(({ id, count }) => [id, count])),
+    key: others.map(({ id, count }) => `${id}:${String(count)}`).join(','),
+  };
+}
+
+/** What the polite status says when what waits elsewhere changed: each changed fleet's new total. */
+function waitingChangeOf(seen: WaitingElsewhere, now: WaitingElsewhere, fleets: readonly SwitcherFleet[]): string {
+  return fleets
+    .filter((fleet) => !fleet.isCurrent && (seen.counts[fleet.id] ?? 0) !== (now.counts[fleet.id] ?? 0))
+    .map((fleet) => {
+      const count = now.counts[fleet.id] ?? 0;
+      return count > 0 ? `${fleet.name}, ${String(count)} waiting on you` : `${fleet.name}, nothing waiting on you`;
+    })
+    .join('. ');
 }
 
 /**
@@ -301,7 +328,7 @@ function FleetRow({ fleet, count, isOpening, isWaiting, isPhone, onOpen, onChoos
       aria-current={fleet.isCurrent ? 'page' : undefined}
       aria-disabled={isWaiting || undefined}
       aria-busy={isOpening || undefined}
-      aria-label={isOpening || fleet.isCurrent || count === undefined ? undefined : `${fleet.name}, ${String(count)} new for you`}
+      aria-label={isOpening || fleet.isCurrent || count === undefined ? undefined : `${fleet.name}, ${String(count)} waiting on you`}
       tabIndex={fleet.isCurrent ? 0 : -1}
       onKeyDown={(event) => {
         moveWithin(event, { selector: '[data-testid="app-switcher-fleet"]', stepOf: rowStepOf });
@@ -619,6 +646,14 @@ export function AppSwitcher({ switcher, home, layout, state = {}, className }: A
   const [openingFleet, setOpeningFleet] = useState<FleetId | undefined>(undefined);
   const [announcement, setAnnouncement] = useState('');
   const inView = switcher.fleet?.id ?? 'no fleet';
+  // Another fleet's count that changes is said politely (docs/design/conventions.md); arriving in another fleet starts afresh and says nothing.
+  const waitingElsewhere = waitingElsewhereOf(inView, switcher.fleets, state.fleetCounts);
+  const [waitingSeen, setWaitingSeen] = useState(waitingElsewhere);
+  const [waitingAnnouncement, setWaitingAnnouncement] = useState('');
+  if (waitingSeen.inView !== waitingElsewhere.inView || waitingSeen.key !== waitingElsewhere.key) {
+    setWaitingSeen(waitingElsewhere);
+    setWaitingAnnouncement(waitingSeen.inView === waitingElsewhere.inView ? waitingChangeOf(waitingSeen, waitingElsewhere, switcher.fleets) : '');
+  }
   const isOpen = openedIn === inView;
   const isPhone = layout === 'sheet';
   const fleetSwitch = state.fleetSwitch ?? (openingFleet === undefined ? undefined : { fleetId: openingFleet, state: 'opening' as const });
@@ -676,12 +711,12 @@ export function AppSwitcher({ switcher, home, layout, state = {}, className }: A
       }}
     />
     );
-  const hasNewElsewhere = switcher.fleet !== undefined && switcher.fleets.some((fleet) => otherFleetCountOf(fleet, state.fleetCounts) !== undefined);
-  const launcherLabel = hasNewElsewhere ? 'Apps and fleets, something new in another fleet' : 'Apps and fleets';
+  const isWaitingElsewhere = switcher.fleet !== undefined && switcher.fleets.some((fleet) => otherFleetCountOf(fleet, state.fleetCounts) !== undefined);
+  const launcherLabel = isWaitingElsewhere ? 'Apps and fleets, something waits on you in another fleet' : 'Apps and fleets';
   const launcherMark = (
     <>
       <LayoutGrid aria-hidden />
-      {hasNewElsewhere ? <span aria-hidden data-testid="app-switcher-launcher-new" className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-background" /> : null}
+      {isWaitingElsewhere ? <span aria-hidden data-testid="app-switcher-launcher-new" className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-background" /> : null}
     </>
   );
   const launcherClass = classNames(
@@ -718,6 +753,9 @@ export function AppSwitcher({ switcher, home, layout, state = {}, className }: A
       <WhereYouAre switcher={switcher} home={home} isSwitching={isSwitching} isPhone={isPhone} />
       <span role="status" className="sr-only">
         {announcement}
+      </span>
+      <span role="status" aria-live="polite" data-testid="app-switcher-fleet-counts-status" className="sr-only">
+        {waitingAnnouncement}
       </span>
     </div>
   );
