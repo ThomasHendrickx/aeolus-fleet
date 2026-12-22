@@ -42,6 +42,21 @@ export interface AppsAndFleetsState {
   /** The existing shared sign-in, for an app whose sign-in expired. */
   onSignIn?: () => void;
   isSigningIn?: boolean;
+  /** What is new for the person in each fleet, as that fleet's own count in the app says it; an app with no such count leaves it unset. The fleet in view shows none: the app already says it. */
+  fleetCounts?: Partial<Record<FleetId, number>>;
+}
+
+/** Above this a count says 99+. */
+const MAX_SHOWN_COUNT = 99;
+
+function shownCountOf(count: number): string {
+  return count > MAX_SHOWN_COUNT ? `${String(MAX_SHOWN_COUNT)}+` : String(count);
+}
+
+/** What is new for the person in a fleet other than the one in view; none when nothing is. */
+function otherFleetCountOf(fleet: SwitcherFleet, counts: AppsAndFleetsState['fleetCounts']): number | undefined {
+  const count = counts?.[fleet.id];
+  return fleet.isCurrent || count === undefined || count <= 0 ? undefined : count;
 }
 
 /**
@@ -276,7 +291,7 @@ function AppTile({ app, access, isTabStop, isOpening, isWaiting, isPhone, onOpen
   );
 }
 
-function FleetRow({ fleet, isOpening, isWaiting, isPhone, onOpen, onChooseCurrent }: { fleet: SwitcherFleet; isOpening: boolean; isWaiting: boolean; isPhone: boolean; onOpen: (event: MouseEvent) => void; onChooseCurrent: () => void }) {
+function FleetRow({ fleet, count, isOpening, isWaiting, isPhone, onOpen, onChooseCurrent }: { fleet: SwitcherFleet; count: number | undefined; isOpening: boolean; isWaiting: boolean; isPhone: boolean; onOpen: (event: MouseEvent) => void; onChooseCurrent: () => void }) {
   return (
     <a
       href={fleet.url}
@@ -286,6 +301,7 @@ function FleetRow({ fleet, isOpening, isWaiting, isPhone, onOpen, onChooseCurren
       aria-current={fleet.isCurrent ? 'page' : undefined}
       aria-disabled={isWaiting || undefined}
       aria-busy={isOpening || undefined}
+      aria-label={isOpening || fleet.isCurrent || count === undefined ? undefined : `${fleet.name}, ${String(count)} new for you`}
       tabIndex={fleet.isCurrent ? 0 : -1}
       onKeyDown={(event) => {
         moveWithin(event, { selector: '[data-testid="app-switcher-fleet"]', stepOf: rowStepOf });
@@ -318,7 +334,11 @@ function FleetRow({ fleet, isOpening, isWaiting, isPhone, onOpen, onChooseCurren
           <span aria-hidden>Current</span>
           <span className="sr-only">Current fleet</span>
         </span>
-      ) : null}
+      ) : count === undefined ? null : (
+        <span aria-hidden data-testid="app-switcher-fleet-count" className="ml-auto min-w-5 shrink-0 rounded-full bg-primary px-1.5 text-center text-caption font-semibold text-primary-foreground tabular-nums">
+          {shownCountOf(count)}
+        </span>
+      )}
     </a>
   );
 }
@@ -479,6 +499,7 @@ function Panel({ switcher, state, fleetSwitch, openingApp, isPhone, onOpenApp, o
               <FleetRow
                 key={choice.id}
                 fleet={choice}
+                count={otherFleetCountOf(choice, state.fleetCounts)}
                 isOpening={isOpening}
                 isWaiting={(isSwitching && !isOpening) || openingApp !== undefined}
                 isPhone={isPhone}
@@ -655,8 +676,16 @@ export function AppSwitcher({ switcher, home, layout, state = {}, className }: A
       }}
     />
     );
+  const hasNewElsewhere = switcher.fleet !== undefined && switcher.fleets.some((fleet) => otherFleetCountOf(fleet, state.fleetCounts) !== undefined);
+  const launcherLabel = hasNewElsewhere ? 'Apps and fleets, something new in another fleet' : 'Apps and fleets';
+  const launcherMark = (
+    <>
+      <LayoutGrid aria-hidden />
+      {hasNewElsewhere ? <span aria-hidden data-testid="app-switcher-launcher-new" className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-background" /> : null}
+    </>
+  );
   const launcherClass = classNames(
-    'grid shrink-0 place-items-center rounded-md text-foreground outline-none transition-colors duration-(--duration-fast) hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-accent [&_svg]:size-(--size-icon)',
+    'relative grid shrink-0 place-items-center rounded-md text-foreground outline-none transition-colors duration-(--duration-fast) hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-accent [&_svg]:size-(--size-icon)',
     isPhone ? 'size-(--size-control-touch)' : 'size-(--size-control)',
   );
 
@@ -664,8 +693,8 @@ export function AppSwitcher({ switcher, home, layout, state = {}, className }: A
     <div data-testid="app-switcher" className={classNames('flex min-w-0 items-center', isPhone ? 'gap-1' : 'gap-3', className)}>
       {isPhone ? (
         <Sheet open={isOpen} onOpenChange={onOpenChange}>
-          <SheetTrigger data-testid="app-switcher-launcher" aria-label="Apps and fleets" title="Apps and fleets" className={launcherClass}>
-            <LayoutGrid aria-hidden />
+          <SheetTrigger data-testid="app-switcher-launcher" aria-label={launcherLabel} title={launcherLabel} className={launcherClass}>
+            {launcherMark}
           </SheetTrigger>
           <SheetContent side="bottom" data-testid="app-switcher-panel" className="gap-1 overflow-y-auto">
             <SheetTitle className="in-data-[side=bottom]:text-heading-touch">Apps and fleets</SheetTitle>
@@ -675,8 +704,8 @@ export function AppSwitcher({ switcher, home, layout, state = {}, className }: A
         </Sheet>
       ) : (
         <DropdownMenu open={isOpen} onOpenChange={onOpenChange}>
-          <DropdownMenuTrigger data-testid="app-switcher-launcher" aria-label="Apps and fleets" title="Apps and fleets" className={launcherClass}>
-            <LayoutGrid aria-hidden />
+          <DropdownMenuTrigger data-testid="app-switcher-launcher" aria-label={launcherLabel} title={launcherLabel} className={launcherClass}>
+            {launcherMark}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" sideOffset={8} role="dialog" aria-labelledby="app-switcher-title" data-testid="app-switcher-panel" className="w-86 p-2">
             <h2 id="app-switcher-title" className="p-2 text-body font-semibold text-foreground">
