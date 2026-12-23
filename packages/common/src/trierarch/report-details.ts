@@ -31,7 +31,7 @@ const byteCountSchema = z.int().nonnegative();
 const tokenCountSchema = z.int().nonnegative();
 
 /** A share of a whole, from 0 to 100. */
-const percentSchema = z.number().min(0).max(100);
+export const percentSchema = z.number().min(0).max(100);
 
 /**
  * The machine's load as the trierarch last read it (#400): memory, swap, CPU
@@ -47,11 +47,17 @@ const machineLoadSchema = z.strictObject({
   disk: z.strictObject({ totalBytes: byteCountSchema, freeBytes: byteCountSchema }),
 });
 
+/** Which subscription it is: a SHA-256 in lowercase hex the trierarch makes, the same on every trierarch of the fleet on that subscription. */
+export const subscriptionIdSchema = z.string().regex(/^[0-9a-f]{64}$/, 'A subscription id is a SHA-256 in lowercase hex');
+
 /** How much of one harness's subscription is used, per window, as the trierarch read it. */
 export const subscriptionReadingSchema = z.strictObject({
   harness: harnessSchema,
-  /** When the trierarch read it (ISO 8601 in UTC). */
+  /** None when the trierarch cannot tell. */
+  subscriptionId: subscriptionIdSchema.optional(),
+  /** When the numbers were true (ISO 8601 in UTC), so for Codex when Codex wrote the count; with no windows, when the trierarch last tried. */
   readAt: z.iso.datetime(),
+  /** Empty with a subscriptionId: the subscription exists, its use is not known. */
   windows: z.array(z.strictObject({ windowMinutes: z.int().positive(), usedPercent: percentSchema, resetsAt: z.iso.datetime() })),
 });
 
