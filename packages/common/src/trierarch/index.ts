@@ -6,3 +6,4 @@ export * from './names.js';
 export * from './guard-rules.js';
 export * from './report-details.js';
 export * from './usage-message.js';
+export * from './usage-status.js';
