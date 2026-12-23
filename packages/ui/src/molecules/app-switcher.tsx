@@ -42,6 +42,48 @@ export interface AppsAndFleetsState {
   /** The existing shared sign-in, for an app whose sign-in expired. */
   onSignIn?: () => void;
   isSigningIn?: boolean;
+  /** What waits on the person in each fleet, the same total that fleet's Home shows; an app with no such count leaves it unset. The fleet in view shows none: its Home already says it. */
+  fleetCounts?: Partial<Record<FleetId, number>>;
+}
+
+/** Above this a count says 99+. */
+const MAX_SHOWN_COUNT = 99;
+
+function shownCountOf(count: number): string {
+  return count > MAX_SHOWN_COUNT ? `${String(MAX_SHOWN_COUNT)}+` : String(count);
+}
+
+/** What waits on the person in a fleet other than the one in view; none when nothing does. */
+function otherFleetCountOf(fleet: SwitcherFleet, counts: AppsAndFleetsState['fleetCounts']): number | undefined {
+  const count = counts?.[fleet.id];
+  return fleet.isCurrent || count === undefined || count <= 0 ? undefined : count;
+}
+
+/** What waits on the person in each fleet but the one in view, nothing as 0, so a change between two renders can be said. */
+interface WaitingElsewhere {
+  inView: FleetId | 'no fleet';
+  counts: Partial<Record<FleetId, number>>;
+  key: string;
+}
+
+function waitingElsewhereOf({ inView, fleets, counts }: { inView: WaitingElsewhere['inView']; fleets: readonly SwitcherFleet[]; counts: AppsAndFleetsState['fleetCounts'] }): WaitingElsewhere {
+  const others = fleets.filter((fleet) => !fleet.isCurrent).map((fleet) => ({ id: fleet.id, count: otherFleetCountOf(fleet, counts) ?? 0 }));
+  return {
+    inView,
+    counts: Object.fromEntries(others.map(({ id, count }) => [id, count])),
+    key: others.map(({ id, count }) => `${id}:${String(count)}`).join(','),
+  };
+}
+
+/** What the polite status says when what waits elsewhere changed: each changed fleet's new total. */
+function waitingChangeOf({ seen, now, fleets }: { seen: WaitingElsewhere; now: WaitingElsewhere; fleets: readonly SwitcherFleet[] }): string {
+  return fleets
+    .filter((fleet) => !fleet.isCurrent && (seen.counts[fleet.id] ?? 0) !== (now.counts[fleet.id] ?? 0))
+    .map((fleet) => {
+      const count = now.counts[fleet.id] ?? 0;
+      return count > 0 ? `${fleet.name}, ${String(count)} waiting on you` : `${fleet.name}, nothing waiting on you`;
+    })
+    .join('. ');
 }
 
 /**
@@ -276,7 +318,7 @@ function AppTile({ app, access, isTabStop, isOpening, isWaiting, isPhone, onOpen
   );
 }
 
-function FleetRow({ fleet, isOpening, isWaiting, isPhone, onOpen, onChooseCurrent }: { fleet: SwitcherFleet; isOpening: boolean; isWaiting: boolean; isPhone: boolean; onOpen: (event: MouseEvent) => void; onChooseCurrent: () => void }) {
+function FleetRow({ fleet, count, isOpening, isWaiting, isPhone, onOpen, onChooseCurrent }: { fleet: SwitcherFleet; count: number | undefined; isOpening: boolean; isWaiting: boolean; isPhone: boolean; onOpen: (event: MouseEvent) => void; onChooseCurrent: () => void }) {
   return (
     <a
       href={fleet.url}
@@ -286,6 +328,7 @@ function FleetRow({ fleet, isOpening, isWaiting, isPhone, onOpen, onChooseCurren
       aria-current={fleet.isCurrent ? 'page' : undefined}
       aria-disabled={isWaiting || undefined}
       aria-busy={isOpening || undefined}
+      aria-label={isOpening || fleet.isCurrent || count === undefined ? undefined : `${fleet.name}, ${String(count)} waiting on you`}
       tabIndex={fleet.isCurrent ? 0 : -1}
       onKeyDown={(event) => {
         moveWithin(event, { selector: '[data-testid="app-switcher-fleet"]', stepOf: rowStepOf });
@@ -318,7 +361,11 @@ function FleetRow({ fleet, isOpening, isWaiting, isPhone, onOpen, onChooseCurren
           <span aria-hidden>Current</span>
           <span className="sr-only">Current fleet</span>
         </span>
-      ) : null}
+      ) : count === undefined ? null : (
+        <span aria-hidden data-testid="app-switcher-fleet-count" className="ml-auto min-w-5 shrink-0 rounded-full bg-primary px-1.5 text-center text-caption font-semibold text-primary-foreground tabular-nums">
+          {shownCountOf(count)}
+        </span>
+      )}
     </a>
   );
 }
@@ -479,6 +526,7 @@ function Panel({ switcher, state, fleetSwitch, openingApp, isPhone, onOpenApp, o
               <FleetRow
                 key={choice.id}
                 fleet={choice}
+                count={otherFleetCountOf(choice, state.fleetCounts)}
                 isOpening={isOpening}
                 isWaiting={(isSwitching && !isOpening) || openingApp !== undefined}
                 isPhone={isPhone}
@@ -598,6 +646,15 @@ export function AppSwitcher({ switcher, home, layout, state = {}, className }: A
   const [openingFleet, setOpeningFleet] = useState<FleetId | undefined>(undefined);
   const [announcement, setAnnouncement] = useState('');
   const inView = switcher.fleet?.id ?? 'no fleet';
+  // Another fleet's count that changes is said politely (docs/design/conventions.md); arriving in another fleet starts afresh and says nothing.
+  const fleets = switcher.fleet === undefined ? [] : switcher.fleets;
+  const waitingElsewhere = waitingElsewhereOf({ inView, fleets, counts: state.fleetCounts });
+  const [waitingSeen, setWaitingSeen] = useState(waitingElsewhere);
+  const [waitingAnnouncement, setWaitingAnnouncement] = useState('');
+  if (waitingSeen.inView !== waitingElsewhere.inView || waitingSeen.key !== waitingElsewhere.key) {
+    setWaitingSeen(waitingElsewhere);
+    setWaitingAnnouncement(waitingSeen.inView === waitingElsewhere.inView ? waitingChangeOf({ seen: waitingSeen, now: waitingElsewhere, fleets }) : '');
+  }
   const isOpen = openedIn === inView;
   const isPhone = layout === 'sheet';
   const fleetSwitch = state.fleetSwitch ?? (openingFleet === undefined ? undefined : { fleetId: openingFleet, state: 'opening' as const });
@@ -655,8 +712,16 @@ export function AppSwitcher({ switcher, home, layout, state = {}, className }: A
       }}
     />
     );
+  const isWaitingElsewhere = switcher.fleet !== undefined && switcher.fleets.some((fleet) => otherFleetCountOf(fleet, state.fleetCounts) !== undefined);
+  const launcherLabel = isWaitingElsewhere ? 'Apps and fleets, something waits on you in another fleet' : 'Apps and fleets';
+  const launcherMark = (
+    <>
+      <LayoutGrid aria-hidden />
+      {isWaitingElsewhere ? <span aria-hidden data-testid="app-switcher-launcher-new" className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary ring-2 ring-background" /> : null}
+    </>
+  );
   const launcherClass = classNames(
-    'grid shrink-0 place-items-center rounded-md text-foreground outline-none transition-colors duration-(--duration-fast) hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-accent [&_svg]:size-(--size-icon)',
+    'relative grid shrink-0 place-items-center rounded-md text-foreground outline-none transition-colors duration-(--duration-fast) hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring aria-expanded:bg-accent [&_svg]:size-(--size-icon)',
     isPhone ? 'size-(--size-control-touch)' : 'size-(--size-control)',
   );
 
@@ -664,8 +729,8 @@ export function AppSwitcher({ switcher, home, layout, state = {}, className }: A
     <div data-testid="app-switcher" className={classNames('flex min-w-0 items-center', isPhone ? 'gap-1' : 'gap-3', className)}>
       {isPhone ? (
         <Sheet open={isOpen} onOpenChange={onOpenChange}>
-          <SheetTrigger data-testid="app-switcher-launcher" aria-label="Apps and fleets" title="Apps and fleets" className={launcherClass}>
-            <LayoutGrid aria-hidden />
+          <SheetTrigger data-testid="app-switcher-launcher" aria-label={launcherLabel} title={launcherLabel} className={launcherClass}>
+            {launcherMark}
           </SheetTrigger>
           <SheetContent side="bottom" data-testid="app-switcher-panel" className="gap-1 overflow-y-auto">
             <SheetTitle className="in-data-[side=bottom]:text-heading-touch">Apps and fleets</SheetTitle>
@@ -675,8 +740,8 @@ export function AppSwitcher({ switcher, home, layout, state = {}, className }: A
         </Sheet>
       ) : (
         <DropdownMenu open={isOpen} onOpenChange={onOpenChange}>
-          <DropdownMenuTrigger data-testid="app-switcher-launcher" aria-label="Apps and fleets" title="Apps and fleets" className={launcherClass}>
-            <LayoutGrid aria-hidden />
+          <DropdownMenuTrigger data-testid="app-switcher-launcher" aria-label={launcherLabel} title={launcherLabel} className={launcherClass}>
+            {launcherMark}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" sideOffset={8} role="dialog" aria-labelledby="app-switcher-title" data-testid="app-switcher-panel" className="w-86 p-2">
             <h2 id="app-switcher-title" className="p-2 text-body font-semibold text-foreground">
@@ -689,6 +754,9 @@ export function AppSwitcher({ switcher, home, layout, state = {}, className }: A
       <WhereYouAre switcher={switcher} home={home} isSwitching={isSwitching} isPhone={isPhone} />
       <span role="status" className="sr-only">
         {announcement}
+      </span>
+      <span role="status" aria-live="polite" data-testid="app-switcher-fleet-counts-status" className="sr-only">
+        {waitingAnnouncement}
       </span>
     </div>
   );
