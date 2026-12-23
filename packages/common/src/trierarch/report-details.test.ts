@@ -223,6 +223,34 @@ describe('trierarchReportDetailsSchema', () => {
     expect(trierarchReportDetailsSchema.parse(details)).toEqual(details);
   });
 
+  describe('which subscription a reading is of (usage status design, 4.1)', () => {
+    const SUBSCRIPTION_ID = '3f1c'.repeat(16);
+
+    function detailsWithReading(reading: Record<string, unknown>): unknown {
+      return {
+        ...trierarchReportDetailsSchema.parse(documentedDetails()),
+        usage: { subscriptions: [{ harness: 'codex', readAt: '2026-12-25T09:05:00.000Z', windows: [], ...reading }], ships: [] },
+      };
+    }
+
+    it('takes a reading with the id of its subscription, and one without', () => {
+      const named = detailsWithReading({ subscriptionId: SUBSCRIPTION_ID });
+      const unnamed = detailsWithReading({});
+
+      expect(trierarchReportDetailsSchema.safeParse(named)).toEqual({ success: true, data: named });
+      expect(trierarchReportDetailsSchema.safeParse(unnamed)).toEqual({ success: true, data: unnamed });
+    });
+
+    it.each([
+      ['an email', 'someone@example.com'],
+      ['a short id', '3f1c'],
+    ])('refuses %s as the id of a subscription', (_, subscriptionId) => {
+      expect(trierarchReportDetailsSchema.safeParse(detailsWithReading({ subscriptionId })).error?.issues).toMatchObject([
+        { code: 'invalid_format', path: ['usage', 'subscriptions', 0, 'subscriptionId'] },
+      ]);
+    });
+  });
+
   it('takes the harnesses the trierarch cannot serve now, each with why, up to a reason of 280 characters (#1212)', () => {
     const details = {
       harnesses: [{ harness: 'claude-code', options: {}, flags: [] }],
