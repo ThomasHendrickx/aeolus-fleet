@@ -1,94 +1,235 @@
 # Usage status: how much of each subscription is used, and how far its window is
 
-Purpose, lessons and questions only. The detailed design follows once Thomas agrees the purpose and answers the questions; nothing is built before that.
+Status: Thomas answered every question on 23 December 2026. The detailed design below awaits his approval; nothing is built.
 
 ## 1. Purpose
 
 In Thomas's words: "i want the trierarch plugin to be able to report the usage status, for each subscription. Goal is that a ship that can, can see how much is used up already and how far we are in that usage window. --> 90% of claude is used, 70% of codex is used, but claude is already at 98% of its window and codex only at 50%. That clearly shows that claude usage is the one to use up now."
 
-A ship that chooses what work runs on can ask one place how much of each subscription's weekly window is used and how much of that week has passed. The two numbers together tell it what one alone cannot: Claude at 90% used with 2% of its week left has usage that is lost at the reset, while Codex at 70% used with half its week left has to last. Only the weekly window counts, as Thomas said both Claude Code and Codex use only that one. The ship makes the choice; the trierarch plugin only reports.
+A ship that chooses what work runs on asks one place how much of each subscription's weekly window is used and how much of that week has passed. The ship makes the choice; the trierarch plugin only reports ([0016](../decisions/0016-no-policy.md)). Only the weekly window counts, as Thomas said both Claude Code and Codex use only that one.
 
-## 2. Lessons to check against
+## 2. Decisions
 
-| # | Lesson | Source |
+| # | Question | Thomas's answer |
 | --- | --- | --- |
-| L1 | The numbers exist. Each trierarch reports, per harness, `readAt` and `windows[]` with `windowMinutes`, `usedPercent` and `resetsAt`. The start is `resetsAt` minus `windowMinutes`, which Thomas confirmed for both: Claude's week starts Wednesday 00:00 UTC, Codex's at first use after a reset. | `packages/common/src/trierarch/report-details.ts`, `subscriptionReadingSchema` |
-| L2 | The same reading goes two ways. The trierarch's report holds only the latest one, as status. A usage message carries the readings to the trierarch plugin once an hour, and the plugin keeps them as history. So the history can be an hour behind the report. | [0028](../decisions/0028-report-details.md); [usage design](usage/usage.md), U12 and U13 |
-| L3 | Every fact has one source of truth; everything else points to it. The start and the elapsed percent follow from L1, so nobody needs to report or store them. | [AGENTS.md](../../AGENTS.md), "Source of truth" |
-| L4 | A reading names a harness and comes from one computer. It does not name the subscription, so two computers on one subscription report the same windows twice, and nothing tells that apart from two subscriptions. | `subscriptionReadingSchema`; [usage design](usage/usage.md), L6 |
-| L5 | A reading can be old. The trierarch reads at start, then only when 30 minutes have passed and its ships did work since. Use elsewhere does not trigger a read. Each Claude Code read costs a short turn. | aeolus-fleet-trierarch `go/internal/usage/usage.go`, `SubscriptionReadEvery` |
-| L6 | `readAt` can look newer than the numbers. Codex's come from the last count in its newest session logs, but `readAt` is when the trierarch read the log, not when Codex wrote it. | aeolus-fleet-trierarch `go/internal/codex/usage.go`, `go/internal/usage/usage.go` |
-| L7 | A reading can outlive its window. The trierarch's docs say it reads again once `resetsAt` has passed, without needing work. The Go code does not do that: until its ships work again, the report keeps last week's percent. | aeolus-fleet-trierarch `docs/trierarch.md`, "What a trierarch reports", against `go/internal/usage/usage.go`, `readSubscription` |
-| L8 | A ship can already call a plugin. `fleet.callPlugin` (REST and MCP) passes the caller and its scopes to a procedure the plugin exposes, and core knows nothing of what it means. The trierarch plugin already exposes its repository procedures this way. Core's `PLUGIN_TARGETS` must name the plugin. | [Plugin calls](../plugin-calls.md); [actor contract](plugin-actor-contract.md) |
-| L9 | A ship can also ask a plugin by message. The trierarch plugin answers an ask for the fleet's rule set names that way. An ask and its answer are two messages, both under the daily message limit, and the asker waits for the answer to be delivered. | aeolus-fleet-trierarch-plugin `src/core/guard/answer-rule-sets-asks.ts`; [0020](../decisions/0020-installation.md) |
-| L10 | Scope says what, reach says where. A plugin enforces its own scopes. `fleet:read` on core is filtered by read reach: outside it, a ship sees only another ship's name, type and status, not its report details. | [0034](../decisions/0034-network-rules.md), [0046](../decisions/0046-scope-catalogue.md) |
-| L11 | Thomas settled who sees usage on the Usage page: everyone who holds `fleet:read`, for the whole fleet. | [usage design](usage/usage.md), U1 |
-| L12 | Aeolus adds no policy: it does not choose for a ship. | [0016](../decisions/0016-no-policy.md) |
-| L13 | Release order is core, then the trierarch plugin, then the trierarch. Common's report schemas are strict, so a new reported field is refused until core and the plugin know it. | [Compatibility](../compatibility.md); [0049](../decisions/0049-release-trains.md) |
-| L14 | Before 1.0.0: minimal designs, no compatibility work. | [0013](../decisions/0013-breaking-changes-before-1-0.md) |
+| Q1 | Where a ship reads it | One new read procedure of the trierarch plugin, through `fleet.callPlugin` |
+| Q2 | Which reading the plugin answers from | The latest reading in each trierarch's report |
+| Q3 | Which ships may read it | Ships holding `fleet:read` |
+| Q4 | What a ship sees | Every subscription of the fleet |
+| Q5 | What one entry is | One real subscription, in his words below |
+| Q6 | How fresh a reading must be | Any age within its window, always with its read time. Codex's read time becomes when Codex wrote the count |
+| Q7 | No reading, or its window already reset | The entry stays, marked unknown |
+| Q8 | What an entry holds | Used percent, elapsed percent, the window's start and reset, and the read time |
+| Token logins | How a stored setup token names its subscription | The operator names it, the same name on every server; the trierarch reports that name hashed, like the ids |
 
-## 3. Questions
+Q5, verbatim: "A trierarch should be able to identify the login. For example, there are people (with allot of money) that have 20 ultra subscriptions and power many many sessions that way. If we map that to an example of 4 subscriptions, they then have 16 trierarchs, across 4 VPS'es. So each subscription is available on each VPS. In the report I then would want to have just 4 subscriptions with usage. That is what matters, not the 16, and you cant just add them all up or not."
 
-The order matters: Q1 decides what the others apply to.
+So trierarchs on one login report one subscription, and the answer holds it once. Its readings are never added up: each already states the use of the whole subscription, so the newest one is the answer.
 
-### Q1. Where does a ship read the usage status?
+## 3. How it works
 
-1. **A call to the trierarch plugin (recommended).** The ship calls one new read procedure through `fleet.callPlugin` and gets the answer at once.
-2. **The trierarchs' reports.** The ship reads each trierarch ship's report details itself. This works today for a ship that can read them.
-3. **A message.** The ship asks the plugin's ship and receives the answer as a message.
+```mermaid
+flowchart TD
+  subgraph T[Each trierarch, on its own]
+    T1[Read the login of the harness's sessions] --> T2{What login?}
+    T2 -- "API key only" --> T3[Report no subscription for this harness]
+    T2 -- "/login or ChatGPT login" --> T4[Hash the two ids]
+    T2 -- "setup token with a name" --> T5[Hash the operator's name]
+    T2 -- "subscription, but no id or name" --> T6[Report the reading without an id]
+    T4 --> T7{Did the harness say its windows?}
+    T5 --> T7
+    T7 -- yes --> T8[Report id, read time and windows]
+    T7 -- no --> T9[Report id with no windows]
+  end
+  T6 --> R[(Latest report of each trierarch, in core)]
+  T8 --> R
+  T9 --> R
 
-Why 1: it is what Thomas asked for, the plugin reporting. Every ship gets the same calculation, and only the trierarch plugin changes (L8). With 2, each ship has to find every trierarch and work out the week itself. With 3, a simple read costs two messages and a wait (L9).
+  A[Ship calls fleet.callPlugin, usage.status] --> C{Core: lease valid, plugin reachable by the ship?}
+  C -- no --> CX[Core refuses; the plugin is not called]
+  C -- yes --> D{Plugin: serves the fleet and is connected?}
+  D -- no --> DX[FORBIDDEN or PRECONDITION_FAILED]
+  D -- yes --> E{Input empty?}
+  E -- no --> EX[BAD_REQUEST]
+  E -- yes --> F{Ship holds fleet:read?}
+  F -- no --> FX[FORBIDDEN]
+  F -- yes --> G[Read every trierarch's latest report]
+  R -.-> G
+  G -- "a read fails" --> GX[BAD_GATEWAY, no partial list]
+  G -- "all read" --> H{Reading has an id?}
+  H -- no --> HX[List its trierarch and harness under unidentified]
+  H -- yes --> I[Group by id]
+  I --> J{A weekly reading whose reset is still ahead?}
+  J -- no --> JX[Entry marked unknown]
+  J -- yes --> K[Entry from the newest one; work out start and elapsed percent]
+  HX --> Z[Answer to the ship]
+  JX --> Z
+  K --> Z
+```
 
-### Q2. Which reading does the plugin answer from?
+If the answer is lost or late, core says `BAD_GATEWAY` or `TIMEOUT`, as for any plugin call. This is a read, so the ship can safely ask again.
 
-1. **The latest one in each trierarch's report (recommended).**
-2. **The latest one in the plugin's usage history.**
+## 4. The parts, in release order
 
-Why 1: the report is where the latest reading lives, and the plugin already reads every trierarch's report to place crews. The history can be an hour behind (L2).
+The order is core with common, then the trierarch plugin, then the trierarch. It is not optional: common's report schema refuses unknown fields. A plugin built on the older common would drop the whole report of a trierarch that sends the new one, and place no crews on it. The trierarch checks only core's version at start, so the operator upgrades the plugin first.
 
-### Q3. Which ships may read it?
+### 4.1 Common
 
-1. **Ships holding `fleet:read` (recommended).**
-2. **Ships holding a new scope of the plugin, such as `trierarch:usage`.**
-3. **Every ship of the fleet.**
+**The report.** `subscriptionReadingSchema` (`packages/common/src/trierarch/report-details.ts`) gains one optional field:
 
-Why 1: it is the rule Thomas already set for the same numbers on the Usage page (L11), and it adds nothing to grant. The catch: a ship that needs only this also gets everything else `fleet:read` allows. If such ships should see it, 2 is the better pick.
+```ts
+/** Which subscription it is: a SHA-256 in hex the trierarch makes, the same on every trierarch of the fleet on that subscription. None when the trierarch cannot tell. */
+subscriptionId: subscriptionIdSchema.optional(), // z.string().regex(/^[0-9a-f]{64}$/)
+```
 
-### Q4. Does a ship see every computer's subscriptions, or only those in its read reach?
+- `readAt` changes meaning: when the numbers were true, so for Codex when Codex wrote the count. With empty `windows` it says when the trierarch last tried.
+- Empty `windows` with a `subscriptionId` means: this subscription exists, its use is not known. The schema already accepts an empty list.
+- The hourly usage message uses the same schema, so it carries the id too. The plugin's usage history and the Usage page ignore it and stay per computer and harness.
+- One id adds about 90 bytes to a report, within its 16 KB ([0028](../decisions/0028-report-details.md)).
 
-1. **Every computer of the fleet (recommended).**
-2. **Only computers whose trierarch ship the asking ship can read.**
+**The answer.** A new `packages/common/src/trierarch/usage-status.ts`, so the plugin and any reader share one shape:
 
-Why 1: the Usage page already shows them all to whoever holds `fleet:read` (L11). The catch: it shows a ship numbers that core would keep from it when it reads that trierarch's report directly (L10). 2 closes that, but the plugin needs a way to check the asking ship's read reach, which it does not have today.
+```ts
+export const usageStatusSchema = z.strictObject({
+  subscriptions: z.array(
+    z.discriminatedUnion('state', [
+      z.strictObject({
+        state: z.literal('known'),
+        subscriptionId: subscriptionIdSchema,
+        harness: harnessSchema,
+        usedPercent: percentSchema,
+        elapsedPercent: percentSchema,
+        startsAt: z.iso.datetime(),
+        resetsAt: z.iso.datetime(),
+        readAt: z.iso.datetime(),
+      }),
+      z.strictObject({
+        state: z.literal('unknown'),
+        subscriptionId: subscriptionIdSchema,
+        harness: harnessSchema,
+        /** The last weekly reading's time, null when there was none. */
+        readAt: z.iso.datetime().nullable(),
+      }),
+    ]),
+  ),
+  /** Trierarchs that run a harness on a subscription they cannot name. */
+  unidentified: z.array(z.strictObject({ trierarchShipId: idSchema('ship'), harness: harnessSchema })),
+});
+```
 
-### Q5. What is one subscription when several computers share it?
+Thomas's own example, asked on Friday 25 December at 12:00 UTC, with a third subscription not read since its reset:
 
-1. **One entry per computer and harness, naming the computer (recommended).** A shared subscription appears once per computer.
-2. **One entry per harness for the fleet.** The newest reading counts for all computers.
-3. **One entry per real subscription.** The trierarch also reports which subscription it is signed in to, as an id that shows no email.
+```json
+{
+  "subscriptions": [
+    { "state": "known", "subscriptionId": "3f1c...", "harness": "claude-code", "usedPercent": 90, "elapsedPercent": 98, "startsAt": "2026-12-18T15:21:36.000Z", "resetsAt": "2026-12-25T15:21:36.000Z", "readAt": "2026-12-25T11:42:00.000Z" },
+    { "state": "unknown", "subscriptionId": "77d0...", "harness": "claude-code", "readAt": "2026-12-23T22:10:00.000Z" },
+    { "state": "known", "subscriptionId": "a92b...", "harness": "codex", "usedPercent": 70, "elapsedPercent": 50, "startsAt": "2026-12-22T00:00:00.000Z", "resetsAt": "2026-12-29T00:00:00.000Z", "readAt": "2026-12-25T09:05:00.000Z" }
+  ],
+  "unidentified": []
+}
+```
 
-Why 1: it says only what is known (L4) and needs no change to the trierarch. Entries of a shared subscription still point to the same choice. 2 gives the shortest answer but is silently wrong once two computers use different subscriptions. 3 matches "for each subscription" best, but it changes all three releases (L13), and whether both harnesses offer such an id on every computer is not checked yet. It can follow later.
+`unidentified` is the one part of the answer Thomas has not seen. Without it, a setup token nobody named would be missing without a word. Counting it as an entry of its own could show one subscription twice, which Q5 rules out.
 
-### Q6. How fresh must a reading be?
+### 4.2 Core
 
-1. **Any age within its window, always with `readAt` (recommended).** The ship judges the age.
-2. **At most a set age, such as 6 hours.** Older counts as unknown.
-3. **Read again when a ship asks.**
+Core's code does not change. It stores report details without meaning and passes plugin calls on without knowing what they are for ([plugin calls](../plugin-calls.md)). Its release carries the new common, and [compatibility](../compatibility.md) names that release as the minimum for both packages below. `PLUGIN_TARGETS` must name the trierarch plugin, as its repository procedures already need.
 
-Why 1: used percent only rises within a window unless the vendor resets it early, so an old reading still says "at least this much". 2 needs a limit nobody has a basis for yet, and would hide the numbers of a computer whose ships were idle. 3 costs a Claude Code turn per read, makes the ship wait on a computer, and cannot refresh Codex, whose numbers change only when Codex runs (L5, L6). With 1, `readAt` for Codex should become the time Codex wrote the count, a small fix in the trierarch.
+### 4.3 The trierarch plugin
 
-### Q7. What does a ship see when there is no reading, or its window has already reset?
+**The procedure.** `usage.status`, input `{}`, exposed on the plugin's internal dispatch next to `repositories.list`. It changes nothing and keeps nothing.
 
-1. **The entry stays, marked unknown (recommended).** It has no percentages, and keeps `readAt` if there was a reading.
-2. **The entry is left out.**
-3. **The last numbers stay, marked old.** After a reset, that is last week's percent.
+**Who may call it.** The plugin checks `fleet:read` in the scopes core verified for this call. The asking ship's read reach does not narrow the answer (Q4).
 
-Why 1: a ship can tell "not known" from "does not exist", and never acts on last week's number or on a guessed 0%. 2 hides a subscription that may be completely unused, the one most worth knowing about. 3 invites the wrong choice (L7).
+**What it does:**
 
-### Q8. What does each entry hold?
+1. It reads the fleet's trierarchs and their latest reports with the existing `ListMachines`. Retired ships are left out. A silent trierarch counts, since a reading of any age within its window does (Q6).
+2. If the fleet refuses any of these reads, the call answers `BAD_GATEWAY`. A partial list would look complete.
+3. Readings without a `subscriptionId` go to `unidentified`.
+4. The others are grouped by `subscriptionId`.
+5. In each group it looks only at the weekly window (`windowMinutes` 10,080) of each reading, and only where `resetsAt` is after now. The one with the newest `readAt` wins; at the same `readAt`, the higher used percent. Nothing is added up or averaged. The newest wins even when an older one says more, as after an early reset by the vendor.
+6. From that reading:
+   - start = `resetsAt` minus the window's length
+   - elapsed percent = (now minus start) / the window's length x 100, held between 0 and 100 and rounded to one decimal, worked out when it answers
+   - used percent, `resetsAt` and `readAt` as reported
+7. A group with no such reading is `unknown`, with the newest `readAt` of its weekly readings that have reset, or null. It never shows last week's percent or a guessed 0%.
+8. The list is sorted by harness, then `subscriptionId`, so two answers compare easily.
 
-1. **Used percent, elapsed percent, the window's start and reset, and `readAt` (recommended).** The plugin works out the start, and the elapsed percent at the moment it answers.
-2. **Only what the trierarch reports.** Used percent, window length, reset and `readAt`; the ship works out the rest.
-3. **Option 1 plus which subscription to use up first.**
+A trierarch with no report, or a harness on an API key only, adds nothing.
 
-Why 1: it is exactly the comparison in Thomas's example, readable without arithmetic. 2 leaves the same sum to every ship. 3 makes the choice for the ship, which Aeolus does not do (L12).
+**Cost.** One fleet read for the list and one per trierarch, over the internal network. Core gives the call at most 30 seconds.
+
+### 4.4 The trierarch
+
+**The subscription id.** SHA-256, in lowercase hex, over these parts as UTF-8, joined by a newline:
+
+| Login of the harness's sessions | Parts |
+| --- | --- |
+| Claude Code `/login` | fleet id, `claude-code`, the organisation id (`orgId`), `oauthAccount.accountUuid` from `.claude.json` |
+| Codex ChatGPT login | fleet id, `codex`, account id, user id |
+| Setup token | fleet id, `claude-code`, the operator's name for the subscription |
+| API key | none: it is not a subscription |
+
+- The fleet id makes one subscription's id differ between fleets, so nobody can follow it from one to another. Every trierarch of one fleet makes the same id.
+- Two ids, not one: one organisation can hold several people's subscriptions, and one person can be in several organisations.
+- The trierarch reads only the named fields. It never reads, logs or reports an email or a person's name, and never puts the unhashed ids in the report or a log.
+- `.claude.json` is the one in `CLAUDE_CONFIG_DIR` when that is set, else in the home folder.
+
+**Id and numbers belong together.** The trierarch reads the id with each reading and keeps the two together. On each pass it compares the current login's id with the kept one. When they differ, it reads the subscription again at once, without waiting for 30 minutes or for work, and never reports the old numbers under the new id. A failed read keeps the previous reading only when the id is the same.
+
+**When the harness says nothing.** Today such a harness is left out of the report. With a subscription login whose id is known, it is reported with that id and empty `windows`.
+
+**The token name.** A new setting in the trierarch's `config.json`: `logins.tokenSubscription`, a trierarch name such as `claude-1`. `aeolus-trierarch login claude-code --token-subscription <name>` sets it, keeps every other key and restarts the service, as `login --default` does.
+
+- It is used only for the setup token in `model-token`, never for a `/login`.
+- The operator gives the same subscription the same name on every server. The trierarch cannot check that: two names for one subscription show as two entries, and one name for two shows as one.
+- When the token is stored but has no name, sessions run as before, the reading goes out without an id, and `config check` and `status` say which command names it.
+- A name can be guessed from its hash by trying likely names, so the setup guide says not to use an email.
+- A subscription reached by `/login` on one server and by a setup token on another shows as two entries, since the token gives no ids to match. The setup guide says to use one kind of login per subscription.
+
+**Codex's read time.** `readAt` becomes the time on the token count the numbers come from. Without this, "newest" in 4.3 would pick whichever trierarch last opened an old log. The 30-minute interval keeps its own clock.
+
+**Prerequisites.** Both are wrong numbers today, and under a subscription id they would be wrong numbers with a name on them:
+
+- [#761](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/761): the Claude Code reading runs on the login its sessions use. Where sessions run on the setup token, the reading's own turn gets that token too, and the id comes from the token's name.
+- [#763](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/763): the Codex reading takes only session logs whose `creator_account_id` and `creator_user_id` in `session_meta` are the current login's. A log without them is skipped. Of the logs left, the newest token count wins.
+
+Which login host sessions get is open in [#762](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/762), where the doc and the code disagree. This design holds either way: the id follows the login the sessions use.
+
+[#760](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/760), reading again after a reset without waiting for work, is not needed first: until it is fixed, an idle subscription shows as unknown after its reset. The trierarch's doc also says Codex reports 0% used after a reset. That goes against Q7, so the build removes it from the doc.
+
+## 5. Tests that prove it
+
+**Common** (unit)
+
+1. A report with a valid `subscriptionId` parses, one without it parses, and one with an email or a short id there is refused.
+2. A `known` entry without a percent is refused, and so is an `unknown` entry with one.
+
+**The trierarch plugin** (unit with in-memory ports, except 10 and 11)
+
+1. Thomas's example: 16 trierarchs on 4 servers, each server with one trierarch per subscription, each with its own read time and percent. The answer holds exactly 4 entries, each with the numbers of its newest reading and none with a sum.
+2. Claude at 90% used and 98% elapsed, Codex at 70% and 50%: the answer shows exactly those numbers.
+3. An older reading at 80% and a newer one at 5% with a later reset: the entry says 5%.
+4. The newest reading has no windows and an older one is still in its window: the entry is `known`, from the older one.
+5. Every reading's window has reset: `unknown`, with the last `readAt`. One second before the reset it is still `known`.
+6. An id with no windows on any trierarch: `unknown`, `readAt` null.
+7. A reading with only a 5-hour window: `unknown`.
+8. A reading without an id: in `unidentified`, not in `subscriptions`.
+9. One trierarch's report cannot be read: `BAD_GATEWAY`, no list. A silent trierarch still counts, a retired one does not.
+10. Without `fleet:read`: `FORBIDDEN`. With it, a ship that cannot read any trierarch's report itself still gets every subscription. A non-empty input: `BAD_REQUEST`. (integration)
+11. A crewed ship calls `usage.status` through core's `fleet.callPlugin` over REST and gets the answer. A second fleet's subscriptions never appear in it. (integration)
+
+**The trierarch** (unit on captured files, except 9)
+
+1. The same login on two trierarchs of one fleet gives the same id; in another fleet, a different one.
+2. Two people in one organisation, and one person in two, give different ids. So do Claude Code and Codex with the same two ids.
+3. A login file with an email and names: neither they nor the unhashed ids appear in the report or the log.
+4. A setup token with a name gives that name's id, the same on two trierarchs. Without a name, the reading goes out with no id, and `config check` names the command.
+5. A harness on an API key only reports no subscription.
+6. #761: with sessions on the setup token and the operator signed in to another subscription, the reading's turn runs on the token.
+7. #763: the newest log is another login's: its numbers are not used. With no log of the current login, the id goes out with empty `windows`.
+8. A login switch: the next pass reads again at once, and no report ever pairs the old numbers with the new id. `readAt` for Codex is the time on its token count.
+9. Contract test: the report as the trierarch sends it parses with common's schema, with and without an id.
+
+Before the trierarch's release, one check by hand on a real computer: a turn on a real setup token states the subscription's weekly window. Unit tests on captured output cannot show that. Without it, subscriptions on a setup token stay `unknown`.
