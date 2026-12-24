@@ -109,3 +109,12 @@ The message content type is `application/vnd.aeolus.trierarch.guard-rules+json`.
 ## MCP servers not signed in
 
 The core/common release carrying #2112 adds optional `mcpServersNotSignedIn: string[]` beside `mcpServers` in each harness offer of the common trierarch report-details schema: the names of listed MCP servers that need a sign-in the harness has not done. They are trierarch names and a subset of the offered `mcpServers`: a name may appear in both lists ([trierarch #669](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/669)). An omitted field means the trierarch does not say. The report schema is strict, so a report carrying the field is refused by common before this release. Roll out in order: this common version, then the trierarch plugin raising its minimum to it ([trierarch #669](https://github.com/ThomasHendrickx/aeolus-fleet-trierarch/issues/669)), and only then a trierarch that sends the field. Core only preserves the report contract.
+
+## Usage status
+
+The core/common release carrying the usage status schemas is required by the trierarch plugin before it serves `usage.status`, and by the trierarch before it reports a subscription's id. No released version is assigned yet. It adds two things to common:
+
+- An optional `subscriptionId` in each subscription reading, of the trierarch's report details and of its usage message: a SHA-256 in lowercase hex that names the subscription. An omitted field means the trierarch cannot tell which subscription it is. `readAt` is when the numbers were true.
+- `usageStatusSchema` and `UsageStatus`, the plugin's answer: `subscriptions` holds each subscription once, `known` or `unknown`, and `unidentified` holds the trierarchs whose reading has no id.
+
+The report schema is strict, so common before this release refuses a report carrying the field. Roll out in order: this common version, then the trierarch plugin raising its minimum to it, and only then a trierarch that sends the field. Core only preserves the report contract. `PLUGIN_TARGETS` must name the trierarch plugin ([Serving authenticated plugin calls](plugin-calls.md)).
