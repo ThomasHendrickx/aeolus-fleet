@@ -1082,3 +1082,24 @@ describe('errors Fastify raises itself', () => {
     expect(response.json()).toEqual({ code: 'NOT_FOUND', message: 'Nothing is served at this path' });
   });
 });
+
+describe('startup', () => {
+  it('emits no deprecation warning while the server is built', async () => {
+    const warnings: NodeJS.ErrnoException[] = [];
+    const collect = (warning: NodeJS.ErrnoException) => {
+      warnings.push(warning);
+    };
+    process.on('warning', collect);
+    try {
+      start();
+      // Node emits warnings on the next tick: wait for one turn of the event loop.
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      process.off('warning', collect);
+    }
+
+    // Fastify's deprecations carry the name FastifyDeprecation and a FSTDEP code; Node's own are DeprecationWarning.
+    const deprecations = warnings.filter((warning) => warning.name.includes('Deprecation') || (warning.code ?? '').startsWith('FSTDEP'));
+    expect(deprecations.map((warning) => `${warning.code}: ${warning.message}`)).toEqual([]);
+  });
+});
