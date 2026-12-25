@@ -29,6 +29,7 @@ import { idempotencyKey } from '../shared/idempotency-key.js';
 import { acceptContribution, acceptLabelMessage, acceptMessage, repeatOf, type AcceptRefusal, type RepeatRefusal, type ScheduledFor } from './message.js';
 import { checkFormattedMessage } from './formatted-message.js';
 import { answerQuestionId, lockConfirmationAnswer, readConfirmationQuestion, type ConfirmationAnswerTx } from './confirmation-answer-send.js';
+import { checkOutsideConfirmationRelay } from './outside-confirmation-relay.js';
 import { payload } from './payload.js';
 import type { DeliveryRepository, FleetSealingRepository, MeetingRepository, MessageRepository, RequestHasher } from './ports.js';
 import { sealedMessage, unsealed, withDataKeys, type DataKeysNeeded, type HeldDataKeys, type PayloadSealing } from './data-keys.js';
@@ -277,10 +278,8 @@ export async function sendWithin(
   if (isRelayReply) {
     const format = checkFormattedMessage(send.request);
     if (!format.isOk) return format;
-    if (!relayTarget || confirmationContentType(relayTarget.contentType) !== OUTSIDE_CONFIRMATION_CONTENT_TYPE
-      || selector.kind !== 'ship' || send.caller.kind !== 'agent') {
-      return refuse('MESSAGE_NOT_FOUND', 'No open outside-call confirmation matches this reply');
-    }
+    const target = checkOutsideConfirmationRelay({ kind: 'replyTarget', target: relayTarget, selector, senderKind: send.caller.kind });
+    if (!target.isOk) return target;
   }
   const senderKey = { fleetId, senderShipId, idempotencyKey: send.request.idempotencyKey };
   await tx.messages.lockIdempotencyKey(senderKey);
@@ -311,25 +310,24 @@ export async function sendWithin(
 
   if (relayTarget) {
     const questionId = answerQuestionId(send.request.payload);
-    const previous = questionId && await tx.confirmationSendKeys.findQuestionForUpdate(fleetId, {
+    const previous = questionId ? await tx.confirmationSendKeys.findQuestionForUpdate(fleetId, {
       senderShipId: relayTarget.senderShipId, messageId: relayTarget.id, questionId,
-    });
-    if (!previous || previous.recipientShipId !== senderShipId || previous.isWithdrawn || previous.acceptedAnswer) {
-      return refuse('MESSAGE_NOT_FOUND', 'No open outside-call confirmation matches this reply');
-    }
+    }) : undefined;
+    const open = checkOutsideConfirmationRelay({ kind: 'replyQuestion', previous, senderShipId });
+    if (!open.isOk) return open;
     const question = readConfirmationQuestion(deps.held, relayTarget);
     if (!question.isOk) return question;
-    if (new Date(question.value.deadline) <= clock.now()) {
-      return refuse('MESSAGE_NOT_FOUND', 'No open outside-call confirmation matches this reply');
-    }
+    const deadline = checkOutsideConfirmationRelay({ kind: 'replyDeadline', deadline: new Date(question.value.deadline), at: clock.now() });
+    if (!deadline.isOk) return deadline;
   }
 
   const recipient = await resolveSelector(tx, { fleetId, selector });
   if (!recipient.isOk) {
     return recipient;
   }
-  if (relayTarget && (recipient.value.kind !== 'ship' || recipient.value.shipId !== relayTarget.senderShipId)) {
-    return refuse('MESSAGE_NOT_FOUND', 'No open outside-call confirmation matches this reply');
+  if (relayTarget) {
+    const addressed = checkOutsideConfirmationRelay({ kind: 'replyRecipient', recipient: recipient.value, proxyShipId: relayTarget.senderShipId });
+    if (!addressed.isOk) return addressed;
   }
   if (confirmation.value && (recipient.value.kind !== 'ship' || recipient.value.shipId !== confirmation.value.senderShipId)) {
     return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this reply');

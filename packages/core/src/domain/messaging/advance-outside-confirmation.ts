@@ -1,13 +1,14 @@
-import { OUTSIDE_CONFIRMATION_CONTENT_TYPE, isConfirmationRelayReplyContentType, type MessageId, type ShipId } from '@aeolus-fleet/common';
+import { OUTSIDE_CONFIRMATION_CONTENT_TYPE, type MessageId, type ShipId } from '@aeolus-fleet/common';
 
 import { findResponsiblePerson } from '../registry/public.js';
-import type { ShipCaller } from '../shared/caller.js';
+import { actorOf, type ShipCaller } from '../shared/caller.js';
 import { refuse, type DomainError } from '../shared/errors.js';
 import { ok, type Result } from '../shared/result.js';
 import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { readConfirmationQuestion } from './confirmation-answer-send.js';
 import { acceptConfirmationSend } from './confirmation-send-key.js';
 import { withDataKeys, type DataKeysNeeded } from './data-keys.js';
+import { checkOutsideConfirmationRelay } from './outside-confirmation-relay.js';
 import { checkedSend, sendWithin, type SendDeps, type SendMessageRefusal, type createSendMessage } from './send-message.js';
 import type { SendOutsideConfirmation, SendOutsideConfirmationTx } from './send-outside-confirmation.js';
 import { readAcceptedConfirmationAnswer, withdrawOpenConfirmation, type NextConfirmation, type WithdrawOutsideConfirmationTx, type WithdrawalReceipt } from './withdraw-outside-confirmation.js';
@@ -53,14 +54,10 @@ async function advanceWithin(
   if (!call) return refuse('DELIVERY_NOT_FOUND', 'No outside call is registered for this sender');
   const person = await findResponsiblePerson(ships, { fleetId, shipId: call.callingShipId });
   const previous = await confirmationSendKeys.findQuestionForUpdate(fleetId, identity);
-  const addressedShipId = previous?.recipientShipId;
   const deadline = new Date(input.deadline);
-  if (!previous || !addressedShipId) {
-    return refuse('MESSAGE_NOT_FOUND', 'No previous confirmation matches this call and deadline');
-  }
-  let previousCallId = previous.callId;
-  let previousDeadline = previous.deadline;
-  if (!previousCallId || !previousDeadline) {
+  let previousCallId = previous?.callId;
+  let previousDeadline = previous?.deadline;
+  if (previous?.recipientShipId && (!previousCallId || !previousDeadline)) {
     const original = await messages.find(fleetId, identity.messageId);
     if (original) {
       const question = readConfirmationQuestion(deps.held, original);
@@ -69,39 +66,37 @@ async function advanceWithin(
       previousDeadline = new Date(question.value.deadline);
     }
   }
-  if (previousCallId !== callId || previousDeadline?.getTime() !== deadline.getTime()) {
-    return refuse('MESSAGE_NOT_FOUND', 'No previous confirmation matches this call and deadline');
-  }
-  if (previous.acceptedAnswer) return readAcceptedConfirmationAnswer(deps, { fleetId, acceptedAnswer: previous.acceptedAnswer });
-  if (previous.isWithdrawn || deadline <= deps.clock.now() || identity.questionId === input.question.id.toLowerCase()) {
-    return refuse('INVALID_FORMATTED_MESSAGE', 'A relay requires an open confirmation and a new question ID');
-  }
+  const matched = checkOutsideConfirmationRelay({
+    kind: 'previous', previous, previousCallId, previousDeadline, callId, deadline,
+    questionId: identity.questionId, nextQuestionId: input.question.id, at: deps.clock.now(),
+  });
+  if (!matched.isOk) return matched;
+  const { addressedShipId, acceptedAnswer } = matched.value;
+  if (acceptedAnswer) return readAcceptedConfirmationAnswer(deps, { fleetId, acceptedAnswer });
+
   const addressed = await ships.find(fleetId, addressedShipId);
   const owner = await ships.find(fleetId, input.recipientShipId);
-  if (addressed?.kind !== 'agent' || addressed.owner !== owner?.id || owner.retiredAt !== null || owner.removedAt !== null || (owner.kind !== 'agent' && owner.kind !== 'person')) {
-    return refuse('FORBIDDEN', 'No permitted immediate owner matches this relay');
-  }
   const isDelegated = person !== undefined && await outsideCallDelegations.hasGrant(fleetId, {
     proxyShipId, callId, agentShipId: addressedShipId, grantorShipId: person,
   });
-  if (input.relayReplyMessageId !== undefined || isDelegated) {
-    const reply = input.relayReplyMessageId && await messages.find(fleetId, input.relayReplyMessageId);
-    if (!reply || !isConfirmationRelayReplyContentType(reply.contentType) || reply.inReplyToMessageId !== identity.messageId
-      || reply.senderShipId !== addressedShipId || reply.selector.kind !== 'ship' || reply.selector.shipId !== proxyShipId) {
-      return refuse('FORBIDDEN', 'The addressed agent must request this relay');
-    }
-  }
+  const reply = input.relayReplyMessageId === undefined ? undefined : await messages.find(fleetId, input.relayReplyMessageId);
+  const relay = checkOutsideConfirmationRelay({
+    kind: 'advance', addressed, owner, isDelegated, hasReplyId: input.relayReplyMessageId !== undefined,
+    reply, addressedShipId, identity, fleetId, actor: actorOf(caller),
+  });
+  if (!relay.isOk) return relay;
+  const { recipientShipId, event } = relay.value;
 
   const request = checkedSend({
-    selector: { kind: 'ship', shipId: owner.id }, contentType: OUTSIDE_CONFIRMATION_CONTENT_TYPE,
+    selector: { kind: 'ship', shipId: recipientShipId }, contentType: OUTSIDE_CONFIRMATION_CONTENT_TYPE,
     payload, idempotencyKey: input.idempotencyKey, model: input.model,
   }, deps.hasher);
   if (!request.isOk) return request;
   const sent = await sendWithin(deps, { caller, request: request.value, outsideConfirmation: 'question' });
   if (!sent.isOk) return sent;
   const nextQuestion = { messageId: sent.value.messageId, questionId: input.question.id };
-  const closed = await withdrawOpenConfirmation(deps, { caller, identity, question: previous, model: input.model, nextQuestion });
+  const closed = await withdrawOpenConfirmation(deps, { caller, identity, recipientShipId: addressedShipId, model: input.model, relay: { nextQuestion, event } });
   if (!closed.isOk) return closed;
-  await confirmationSendKeys.store(key, { state: 'stored', ...nextQuestion, requestHash, callId, deadline, recipientShipId: owner.id });
+  await confirmationSendKeys.store(key, { state: 'stored', ...nextQuestion, requestHash, callId, deadline, recipientShipId });
   return ok({ state: 'stored', ...nextQuestion });
 }

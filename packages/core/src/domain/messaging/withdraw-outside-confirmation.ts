@@ -1,4 +1,4 @@
-import { OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE, type FleetId, type MessageId, type StoredOutsideConfirmationAnswer } from '@aeolus-fleet/common';
+import { OUTSIDE_CONFIRMATION_WITHDRAWAL_CONTENT_TYPE, type FleetId, type MessageId, type ShipId, type StoredOutsideConfirmationAnswer } from '@aeolus-fleet/common';
 
 import type { ShipRepository } from '../registry/public.js';
 import { recordEvent } from '../shared/events.js';
@@ -9,6 +9,7 @@ import type { UnitOfWork } from '../shared/unit-of-work.js';
 import type { StoredConfirmationSend } from './confirmation-send-key.js';
 import { readConfirmationAnswer, type ConfirmationIdentity } from './confirmation-answer-send.js';
 import { withDataKeys, type DataKeysNeeded } from './data-keys.js';
+import { outsideConfirmationWithdrawalEvent, type RelayWithdrawalEvent } from './outside-confirmation-relay.js';
 import { checkedSend, sendWithin, type createSendMessage, type SendDeps, type SendMessageRefusal, type SendMessageTx } from './send-message.js';
 
 export interface WithdrawOutsideConfirmationTx extends SendMessageTx {
@@ -51,7 +52,7 @@ export function createWithdrawOutsideConfirmation(deps: Omit<Parameters<typeof c
           return ok({ state: 'withdrawn', withdrawalMessageId: question.withdrawalMessageId ?? null });
         }
 
-        const closed = await withdrawOpenConfirmation({ ...deps, tx, held }, { caller, identity, question, model });
+        const closed = await withdrawOpenConfirmation({ ...deps, tx, held }, { caller, identity, recipientShipId: question.recipientShipId, model });
         return !closed.isOk && closed.error.kind === 'NOT_REACHABLE' ? ok({ prevented: closed.error }) : closed;
       }),
     );
@@ -63,14 +64,14 @@ export function createWithdrawOutsideConfirmation(deps: Omit<Parameters<typeof c
 /** Store a withdrawal while the caller still holds the previous question lock. */
 export async function withdrawOpenConfirmation(
   deps: SendDeps & { tx: WithdrawOutsideConfirmationTx },
-  input: { caller: ShipCaller; identity: ConfirmationIdentity; question: StoredConfirmationSend; model?: string | undefined; nextQuestion?: NextConfirmation },
+  input: { caller: ShipCaller; identity: ConfirmationIdentity; recipientShipId: ShipId | undefined; model?: string | undefined; relay?: { nextQuestion: NextConfirmation; event: RelayWithdrawalEvent } },
 ): Promise<Result<Extract<WithdrawalReceipt, { state: 'withdrawn' }>, WithdrawalRefusal | DataKeysNeeded>> {
-  const { caller, identity, question, model, nextQuestion } = input;
-  const { fleetId, shipId: senderShipId } = caller;
+  const { caller, identity, recipientShipId, model, relay } = input;
+  const { fleetId } = caller;
   const { messageId } = identity;
   const { tx } = deps;
   const { confirmationSendKeys, messages, ships } = tx;
-  const recipient = question.recipientShipId === undefined ? undefined : await ships.findForUpdate(fleetId, question.recipientShipId);
+  const recipient = recipientShipId === undefined ? undefined : await ships.findForUpdate(fleetId, recipientShipId);
   let withdrawalMessageId: MessageId | null = null;
   if (recipient?.retiredAt === null && recipient.removedAt === null) {
     const original = await messages.find(fleetId, messageId);
@@ -87,15 +88,9 @@ export async function withdrawOpenConfirmation(
     if (!sent.isOk) return sent;
     withdrawalMessageId = sent.value.messageId;
   }
-  await confirmationSendKeys.recordWithdrawal(fleetId, { ...identity, withdrawalMessageId, ...(nextQuestion && { nextQuestion }) });
-  await recordEvent({ events: tx.events, ids: deps.ids }, {
-    type: 'OutsideConfirmationWithdrawn',
-    fleetId,
-    shipId: senderShipId,
-    actor: actorOf(caller),
-    occurredAt: deps.clock.now(),
-    details: { messageId, questionId: identity.questionId, ...(withdrawalMessageId && { withdrawalMessageId }) },
-  });
+  await confirmationSendKeys.recordWithdrawal(fleetId, { ...identity, withdrawalMessageId, ...(relay && { nextQuestion: relay.nextQuestion }) });
+  const event = relay?.event ?? outsideConfirmationWithdrawalEvent({ fleetId, actor: actorOf(caller), identity });
+  await recordEvent({ events: tx.events, ids: deps.ids }, event({ at: deps.clock.now(), withdrawalMessageId }));
   return ok({ state: 'withdrawn', withdrawalMessageId });
 }
 

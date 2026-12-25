@@ -8,6 +8,7 @@ import type { ChangeOutsideCallDelegationTx } from './change-outside-call-delega
 import type { AcceptedConfirmationAnswer, StoredConfirmationSend } from './confirmation-send-key.js';
 import { unsealed, type DataKeysNeeded, type HeldDataKeys } from './data-keys.js';
 import type { Message } from './message.js';
+import { checkOutsideCallDelegation } from './outside-call-delegation.js';
 import { checkOutsideConfirmationAnswer } from './outside-confirmation-answer.js';
 
 export interface ConfirmationIdentity {
@@ -74,11 +75,9 @@ export async function lockConfirmationAnswer(
   const addressedShipId = confirmation?.recipientShipId;
   if (!confirmation || !addressedShipId) return refuse('MESSAGE_NOT_FOUND', 'No outside confirmation matches this reply');
 
-  const isDelegated = caller.kind === 'agent' && person !== undefined
+  const hasGrant = caller.kind === 'agent' && person !== undefined
     && await outsideCallDelegations.hasGrant(fleetId, { proxyShipId, callId, agentShipId: caller.shipId, grantorShipId: person });
-  const hasAuthority = person !== undefined && (
-    caller.kind === 'person' && caller.shipId === person || isDelegated
-  );
+  const { hasAuthority } = checkOutsideCallDelegation({ kind: 'answer', caller, responsiblePerson: person, hasGrant });
   const checked = checkOutsideConfirmationAnswer({
     ...identity,
     addressedShipId,
