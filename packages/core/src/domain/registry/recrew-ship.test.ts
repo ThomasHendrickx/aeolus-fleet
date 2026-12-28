@@ -146,6 +146,26 @@ describe('the trierarch a crew request is assigned to re-crews its ship (decisio
     expect(unwrap(await messaging.receiveDeliveries(next, {})).deliveries).toMatchObject([{ deliveryId, attempts: 2 }]);
   });
 
+  it('re-crews a running ship whose request was written again with another ref: the request stands as written again, the crew before ends and the new secret registers', async () => {
+    // Given the running ship's request written again with another ref.
+    const withAnotherRef = aCrewSettings({ workspace: { kind: 'repositories', main: { repository: 'notes', ref: 'next' }, subRepositories: [] } });
+    unwrap(await registry.requestCrew(argo, { shipId: keeperId, settings: withAnotherRef }));
+
+    // When its trierarch re-crews the ship.
+    const issued = unwrap(await registry.recrewShip(trierarch, { shipId: keeperId }));
+
+    // Then the request stands as written again, assigned to that trierarch.
+    expect(core.state.crewRequests.find((request) => request.shipId === keeperId)).toMatchObject({
+      settings: withAnotherRef,
+      settingsVersion: 2,
+      assignedTo: trierarch.shipId,
+      status: 'running',
+    });
+    // And the crew before is ended, and the new secret registers the next.
+    expect(core.state.leases.find((lease) => lease.id === keeper.leaseId)?.endedAt).toEqual(core.clock.now());
+    await expect(registered(secretOf(issued.secret))).resolves.toMatchObject({ shipId: keeperId });
+  });
+
   it('is refused to a trierarch the crew request is not assigned to, and nothing changes', async () => {
     const before = structuredClone(core.state);
 
