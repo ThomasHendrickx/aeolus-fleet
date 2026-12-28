@@ -33,7 +33,8 @@ export type RecrewShip = (
  * failure leaves the ship crewed as it was. The caller's scope (fleet:manage or
  * crew:run) is checked before this runs; crew:run reaches only the ships whose
  * crew requests are assigned to the caller's ship (decision 0029), and
- * fleet:manage the ships in its manage reach (decision 0034).
+ * fleet:manage the ships in its manage reach (decision 0034): an assignment
+ * reaches no ship for a caller without crew:run.
  */
 export function createRecrewShip(deps: {
   uow: UnitOfWork<RecrewShipTx>;
@@ -49,7 +50,7 @@ export function createRecrewShip(deps: {
         return refuse('SHIP_NOT_FOUND', `Ship ${shipId} does not exist`);
       }
       const at = deps.clock.now();
-      const reaches = await checkManagedOrAssigned({ tx, ids: deps.ids }, { caller, ship, at });
+      const reaches = await checkManagedOrAssigned({ tx, ids: deps.ids }, { caller, ship, at, assignmentNeeds: 'crew:run' });
       if (!reaches.isOk) {
         return reaches;
       }

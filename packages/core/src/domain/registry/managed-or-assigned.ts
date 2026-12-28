@@ -1,4 +1,4 @@
-import type { IdGenerator } from '@aeolus-fleet/common';
+import type { IdGenerator, Scope } from '@aeolus-fleet/common';
 
 import { hasScope, isShipCaller, type Caller } from '../shared/caller.js';
 import { refuse } from '../shared/errors.js';
@@ -29,18 +29,21 @@ export function checkOwnPersonShip(caller: Caller, ship: Ship): Result<undefined
  * fleet:manage or crew:run (decision 0029): an account's own person ship; a
  * ship whose crew request is assigned to the caller's ship, by crew:run; else,
  * with fleet:manage, a ship in its manage reach (decision 0034), a refusal
- * recorded as the reach check records it.
+ * recorded as the reach check records it. A call that names the scope its
+ * assignment needs counts the assignment only for a caller that holds it: a
+ * ship without it is held to its manage reach, also over a ship assigned to it.
  */
 export async function checkManagedOrAssigned(
   deps: { tx: ManagedOrAssignedTx; ids: IdGenerator },
-  call: { caller: Caller; ship: Ship; at: Date },
+  call: { caller: Caller; ship: Ship; at: Date; assignmentNeeds?: Scope },
 ): Promise<Result<undefined, NotTheCallers | NotReachable>> {
   const { tx, ids } = deps;
-  const { caller, ship, at } = call;
+  const { caller, ship, at, assignmentNeeds } = call;
   if (isOwnPersonShip(caller, ship)) {
     return ok(undefined);
   }
-  if (isShipCaller(caller) && (await tx.crewRequests.find(ship.fleetId, ship.id))?.assignedTo === caller.shipId) {
+  const isAssignmentCounted = isShipCaller(caller) && (assignmentNeeds === undefined || hasScope(caller, assignmentNeeds));
+  if (isAssignmentCounted && (await tx.crewRequests.find(ship.fleetId, ship.id))?.assignedTo === caller.shipId) {
     return ok(undefined);
   }
   if (!hasScope(caller, 'fleet:manage')) {
