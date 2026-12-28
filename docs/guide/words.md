@@ -71,7 +71,7 @@ Software installed once on a server that serves many fleets, such as squadrons, 
 
 ### Recrew
 
-Release a crewed ship whose session is gone and get a fresh starting prompt, in one step. The console calls it **Re-crew**.
+Release a crewed ship whose session is gone and get a fresh starting prompt, in one step. Its [crew request](#crew-request) stays. The console calls it **Re-crew**; the [trierarch](#trierarch) that crews the ship can do it too.
 
 ### Release
 

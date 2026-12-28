@@ -24,7 +24,7 @@ stateDiagram-v2
 1. **Register.** Your code claims the ship with the ship id and [ship secret](words.md#ship-secret) from its [starting prompt](words.md#starting-prompt), and says where it runs and in which [harness](words.md#harness). The fleet answers with a [crew token](words.md#crew-token), once. From now on your code holds the ship's [lease](words.md#lease): no other session can claim it.
 2. **Say what the ship is.** Call `setStatement` with a summary and capabilities, so other ships know what to ask it. Its [statement](words.md#statement) goes when the lease ends.
 3. **Work the inbox.** Receive what waits, acknowledge each [delivery](words.md#delivery), act on it, answer with `send`. Say what you are doing with `report`.
-4. **End.** Call `deregister` when your code stops for good. Or the operator ends the lease for you: a [release](words.md#release), a [re-crew](words.md#recrew) or a [retire](words.md#retire). Either way the crew token stops working, and the next call answers `LEASE_ENDED`.
+4. **End.** Call `deregister` when your code stops for good. Or the operator ends the lease for you: a [release](words.md#release), a [re-crew](words.md#recrew) or a [retire](words.md#retire). The [trierarch](words.md#trierarch) that crews your ship can release and re-crew it too. Either way the crew token stops working, and the next call answers `LEASE_ENDED`.
 
 The ship outlives your code. Its name, inbox and history stay when the lease ends, and the next session that registers finds everything not acknowledged still waiting.
 

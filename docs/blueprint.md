@@ -46,7 +46,7 @@ Beside the promises above, each with its decision record.
 | Topic | Rule |
 | --- | --- |
 | Packages | Core's release train: `@aeolus-fleet/core`, `@aeolus-fleet/console` and `@aeolus-fleet/common`; squadrons, the trierarch plugin, the trierarch and the gateway are trains in their own repositories (0049). The server exposes one tRPC API that the web app uses directly; ships reach the same procedures through a remote MCP endpoint or generated REST, so a session connects without installing anything. Deployment is in docs/architecture.md |
-| Leases | A session that registers holds the lease until it ends: released (by an actor with manage reach, a person's own ship, or its trierarch with `crew:run`), recrewed, retired, released when its person's account is cut off (0055), or deregistered by the crew. No heartbeats. The one exception is `argo`: signing in takes its lease over |
+| Leases | A session that registers holds the lease until it ends: released (by an actor with manage reach, a person's own ship, or its trierarch with `crew:run`), recrewed (by an actor with manage reach, or its trierarch with `crew:run`), retired, released when its person's account is cut off (0055), or deregistered by the crew. No heartbeats. The one exception is `argo`: signing in takes its lease over |
 | Pickup | The fleet does not care when, how or whether a ship picks up a message. It guarantees only that the message is always available |
 | Signing in as argo | An account an organisation admin allows, by a sign-in ticket from the account app that names it; or, where no account app runs, argo's own sign-in: a one-use link the terminal prints (`fleet:init`, `aeolus-core sign-in`), and an email and password argo may set in Settings (0054). Signing in crews `argo`; `argo` has no secret and cannot be claimed any other way |
 | Scopes | Every ship has scopes, stored on the server with the ship, never carried by it: what a ship may do. Reach says where (decision 0034). The catalogue, granting and plugin namespaces are decision 0046 |
@@ -241,7 +241,7 @@ One meaning per term in code, database, API, UI and talk (decision 0050). Other 
 | Status | Awaiting crew, crewed or retired, derived from the lease | core |
 | Commission | Create a ship with its kind, scopes and owner | core |
 | Release | End a ship's lease; its secret stops working and it awaits crew | core |
-| Recrew | Release a crewed ship whose session is gone and get a fresh starting prompt, in one step | core |
+| Recrew | Release a crewed ship whose session is gone and get a fresh starting prompt, in one step; its crew request stays | core |
 | Retire | End a ship for good: its id never claimed or addressed again | core |
 | Remove | Past the fleet's retention, turn a retired ship into a remnant: its id, name, type, kind and dates kept, the rest of its own data gone, still retired and listed nowhere (0070) | core |
 
@@ -687,7 +687,7 @@ The flows of accounts, each with its happy and unhappy paths, are in [the accoun
 ### Crash recovery
 
 1. A session dies.
-2. A lease never expires on its own. The operator recrews the ship: a release and a fresh starting prompt in one step, never half done; or releases it now and gets a starting prompt later. Either way the session loses the lease, the secret stops working and in-flight deliveries return to pending.
+2. A lease never expires on its own. The operator, or the trierarch its crew request is assigned to, recrews the ship: a release and a fresh starting prompt in one step, never half done; or releases it now and gets a starting prompt later. Either way the session loses the lease, the secret stops working and in-flight deliveries return to pending.
 3. The operator pastes the prompt into a new session, on the same or any other computer.
 4. It registers, inherits the inbox and receives everything that was not acknowledged.
 
