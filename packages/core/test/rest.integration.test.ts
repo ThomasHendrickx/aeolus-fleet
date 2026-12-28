@@ -1711,7 +1711,7 @@ describe('the fleet actions at /api/v1/fleet', () => {
     const nextToken = await register({ shipId: scout.shipId, secret: issued.secret });
     const received = await ok(request('receive', { crewToken: nextToken }), deliveriesSchema);
     expect(received.deliveries.map((delivery) => delivery.deliveryId)).toEqual(held.deliveries.map((delivery) => delivery.deliveryId));
-    expect(unwrap(await useCases.getShip(argo, { shipId: scout.shipId }))).toMatchObject({ crewedBy: { id: trierarch.shipId } });
+    expect(unwrap(await useCases.getShip(argo, { shipId: scout.shipId }))).toMatchObject({ crewRequest: { crewedBy: { id: trierarch.shipId } } });
   });
 
   it('refuse a trierarch with only crew:run to re-crew a crewed ship not assigned to it, with 403, and leave its crew', async () => {

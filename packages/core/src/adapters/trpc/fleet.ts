@@ -745,11 +745,12 @@ export const fleetRouter = router({
   /**
    * A new crew for a crewed ship whose session is gone: a release and a new
    * starting prompt in one transaction. Its prompt, crew lines and secret are shown once.
+   * Its crew request stays, so the trierarch it is assigned to crews it again.
    */
-  recrew: actorScopedProcedure('fleet:manage')
+  recrew: actorAnyScopeProcedure('fleet:manage', 'crew:run')
     .meta({
       description: [
-        'Needs fleet:manage. A new crew for a crewed ship whose session is gone: releases it and answers a fresh starting prompt, one crew line per harness and the secret, shown once. Never argo.',
+        'Needs fleet:manage, or crew:run for a ship whose crew request is assigned to yours. A new crew for a crewed ship whose session is gone: releases it and answers a fresh starting prompt, one crew line per harness and the secret, shown once. Its crew request stays, with its assignment. Never argo.',
       ].join(' '),
     })
     .input(recrewShipInputSchema)

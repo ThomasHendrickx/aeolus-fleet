@@ -4,15 +4,17 @@ import { createIdGenerator } from '@aeolus-fleet/common';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createPrismaClientTellingStatements } from '../src/adapters/prisma/client.js';
+import { cryptoRandomTokens, sha256Hasher } from '../src/adapters/crypto/secrets.js';
 import { createPrismaCrewRequestRepository } from '../src/adapters/prisma/registry.js';
 import { assertIndexedPlan } from './support/assert-indexed-plan.js';
 import { createPrismaUnitOfWork } from '../src/adapters/prisma/unit-of-work.js';
 import { createAssignCrew } from '../src/domain/registry/assign-crew.js';
 import { createRequestCrew } from '../src/domain/registry/request-crew.js';
+import { createRecrewShip } from '../src/domain/registry/recrew-ship.js';
 import { createReportCrewStatus } from '../src/domain/registry/report-crew-status.js';
 import { createChangeLabelValues } from '../src/domain/registry/change-label-values.js';
 import type { ShipCaller } from '../src/domain/shared/caller.js';
-import { operatorCaller } from './support/core-fixtures.js';
+import { operatorCaller, secretOf } from './support/core-fixtures.js';
 import { createPostgresCore, heldUnitOfWork, type PostgresCore } from './support/postgres-core.js';
 import { OPERATOR } from '../src/testing/fleet.js';
 import { unwrap } from '../src/testing/result.js';
@@ -176,6 +178,37 @@ describe('a crew request on Postgres', () => {
         expect(plan).toContain('Index');
         expect(plan).toContain('fleet_id');
       }
+    } finally {
+      await client.$disconnect();
+    }
+  });
+
+  it('is found through its fleet and ship index when its trierarch re-crews the ship, and stays', async () => {
+    // Given a ship crewed by the trierarch its crew request is assigned to.
+    const { shipId } = unwrap(await core.useCases.commissionShip(argo, { idempotencyKey: newKey(), name: 'computer', type: 'trierarch', scopes: ['crew:run'] }));
+    const trierarch: ShipCaller = { fleetId: argo.fleetId, shipId, kind: 'trierarch', scopes: ['crew:run'] };
+    unwrap(await core.useCases.requestCrew(argo, { shipId: scoutId, settings: aCrewSettings() }));
+    unwrap(await core.useCases.assignCrew(argo, { shipId: scoutId, trierarchShipId: shipId, settingsVersion: 1 }));
+    const { secret } = unwrap(await core.useCases.getStartingPrompt(trierarch, { shipId: scoutId }));
+    unwrap(await core.useCases.claimShip({ shipId: scoutId, secret: secretOf(secret), location: { kind: 'CLOUD' }, harness: 'claude-code' }));
+    const before = await crewRequests();
+    const statements: { query: string; params: string }[] = [];
+    const client = createPrismaClientTellingStatements(core.databaseUrl, (query, params) => statements.push({ query, params }));
+    const recrewShip = createRecrewShip({ uow: createPrismaUnitOfWork(client), clock: core.clock, ids: newId, secrets: { hasher: sha256Hasher, random: cryptoRandomTokens } });
+    try {
+      // When that trierarch re-crews it.
+      unwrap(await recrewShip(trierarch, { shipId: scoutId }));
+
+      // Then the request is read once, by its index, and stays as it was.
+      const reads = statements.filter(({ query }) => query.startsWith('SELECT') && query.includes('FROM "public"."crew_requests"'));
+      expect(reads).toHaveLength(1);
+      for (const read of reads) {
+        const plan = await assertIndexedPlan(core.prisma, read);
+        expect(plan).toContain('Index');
+        expect(plan).toContain('fleet_id');
+      }
+      expect(before).toMatchObject([{ assignedTo: shipId }]);
+      await expect(crewRequests()).resolves.toEqual(before);
     } finally {
       await client.$disconnect();
     }
