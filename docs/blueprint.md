@@ -266,7 +266,7 @@ One meaning per term in code, database, API, UI and talk (decision 0050). Other 
 | Crew line | The same in one line per harness with the Aeolus Fleet plugin: `/aeolus-fleet:crew <fleetUrl> <shipId> <secret>`, `$aeolus-fleet-crew …` for Codex, `/aeolus-fleet:crew …` again for Copilot (0019) | core |
 | Ship protocol | How a crew works a ship from register to the end of its turn, sent by the fleet to every connecting session | core |
 | Location | Where the session runs: `DEVICE`, `CLOUD`, `SERVER`, or `OTHER` with a description; never interpreted | core |
-| Harness | What the session runs in: free text, known `claude-code`, `claude-chat`, `codex`, `copilot`; read with the location (0018). A session that cannot tell it states none, and it stays unknown, never a default: the console shows an agent ship crewed with no harness as Harness unknown, a fault (aeolus-fleet#1408) | core |
+| Harness | What the session runs in: free text, known `claude-code`, `claude-code-cloud`, `claude-chat`, `codex`, `copilot`; read with the location (0018). A session that cannot tell it states none, and it stays unknown, never a default: the console shows an agent ship crewed with no harness as Harness unknown, a fault (aeolus-fleet#1408) | core |
 | Model | The exact model id stated on every agent send, or `auto` when the harness chooses the model per request, never on a ping or resend; self-reported, the last stated is the ship's (0018) | core |
 | Report | A crew's latest word: working, blocked or idle, a short note, an optional task and step, optional details; on the lease (0028) | core |
 | Task | What a crew works on, in its report: a typed reference to where the work lives (a URL, a message), never its content (0028) | core |
