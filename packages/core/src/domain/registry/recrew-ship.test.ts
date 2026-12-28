@@ -92,6 +92,7 @@ describe('re-crewing a ship', () => {
 });
 
 describe('the trierarch a crew request is assigned to re-crews its ship (decision 0029)', () => {
+  let plugin: ShipCaller;
   let trierarch: ShipCaller;
   let otherTrierarch: ShipCaller;
   let keeperId: ShipId;
@@ -105,7 +106,7 @@ describe('the trierarch a crew request is assigned to re-crews its ship (decisio
   }
 
   beforeEach(async () => {
-    const plugin = await shipWithScopes({ registry, argo }, { name: 'trierarch-plugin', type: 'plugin', scopes: ['crew:assign'] });
+    plugin = await shipWithScopes({ registry, argo }, { name: 'trierarch-plugin', type: 'plugin', scopes: ['crew:assign'] });
     trierarch = await shipWithScopes({ registry, argo }, { name: 'mac-host-1', type: 'trierarch', scopes: ['crew:run'] });
     otherTrierarch = await shipWithScopes({ registry, argo }, { name: 'mac-host-2', type: 'trierarch', scopes: ['crew:run'] });
     ({ shipId: keeperId } = unwrap(await registry.commissionShip(argo, { idempotencyKey: newKey(), name: 'keeper', type: 'writer' })));
@@ -163,6 +164,24 @@ describe('the trierarch a crew request is assigned to re-crews its ship (decisio
       error: { kind: 'CREW_REQUEST_NOT_ASSIGNED_TO_CALLER' },
     });
     expect(core.state).toEqual(before);
+  });
+
+  it('is refused to a ship without crew:run that the crew request is assigned to, when no rule lets it manage the ship, and only the refusal is recorded', async () => {
+    // Given a crewed ship whose crew request is assigned to a ship that holds fleet:manage and not crew:run.
+    const manager = await shipWithScopes({ registry, argo }, { name: 'manager-1', type: 'manager', scopes: ['fleet:manage'] });
+    const { shipId: ledgerId } = unwrap(await registry.commissionShip(argo, { idempotencyKey: newKey(), name: 'ledger', type: 'writer' }));
+    unwrap(await registry.requestCrew(argo, { shipId: ledgerId, settings: aCrewSettings() }));
+    unwrap(await registry.assignCrew(plugin, { shipId: ledgerId, trierarchShipId: manager.shipId, settingsVersion: 1 }));
+    crewAboard(core, { fleetId, shipId: ledgerId });
+    const before = structuredClone(core.state);
+
+    // When it re-crews the ship, which no rule lets it manage.
+    const answer = await registry.recrewShip(manager, { shipId: ledgerId });
+
+    // Then its manage reach refuses it: the assignment reaches the ship only with crew:run.
+    expect(answer).toMatchObject({ isOk: false, error: { kind: 'NOT_REACHABLE' } });
+    expect(core.state.reachRefusals).toHaveLength(before.reachRefusals.length + 1);
+    expect({ ...core.state, reachRefusals: before.reachRefusals }).toEqual(before);
   });
 });
 
