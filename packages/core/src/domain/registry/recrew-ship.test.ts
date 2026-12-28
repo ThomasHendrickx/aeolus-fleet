@@ -1,4 +1,4 @@
-import type { FleetId, ShipId } from '@aeolus-fleet/common';
+import { accountIdSchema, type FleetId, type ShipId } from '@aeolus-fleet/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -16,7 +16,7 @@ import {
 import { aCrewSettings, shipWithScopes } from '../../../test/support/crew-fixtures.js';
 import { createInMemoryCore, type InMemoryCore } from '../../../test/support/in-memory.js';
 import { unwrap } from '../../testing/result.js';
-import type { ShipCaller, Crew } from '../shared/caller.js';
+import type { AccountCaller, ShipCaller, Crew } from '../shared/caller.js';
 import { newKey } from '../../testing/keys.js';
 
 let core: InMemoryCore;
@@ -159,6 +159,45 @@ describe('the trierarch a crew request is assigned to re-crews its ship (decisio
     const before = structuredClone(core.state);
 
     await expect(registry.recrewShip(trierarch, { shipId: scoutId })).resolves.toMatchObject({
+      isOk: false,
+      error: { kind: 'CREW_REQUEST_NOT_ASSIGNED_TO_CALLER' },
+    });
+    expect(core.state).toEqual(before);
+  });
+});
+
+describe("an account's own person ship (decision 0052)", () => {
+  const MATHILDE = accountIdSchema.parse('acc-mathilde');
+
+  /** A person ship crewed by a session, as the gateway crews it. */
+  async function aCrewedPersonShip(name: string): Promise<{ shipId: ShipId; crew: Crew }> {
+    const { shipId } = unwrap(await registry.commissionShip(argo, { idempotencyKey: newKey(), name, type: 'person', kind: 'person' }));
+    return { shipId, crew: crewAboard(core, { fleetId, shipId }) };
+  }
+
+  /** Mathilde with crew:run and no rule that lets her manage a ship. */
+  function mathildeWith(personShipId: ShipId): AccountCaller {
+    return { kind: 'account', accountId: MATHILDE, fleetId, scopes: ['crew:run'], groupValues: [], personShipId, throughShipId: null };
+  }
+
+  it('re-crews it with no manage reach over it: its crew ends and the new secret registers', async () => {
+    const own = await aCrewedPersonShip('person-mathilde');
+
+    const issued = unwrap(await registry.recrewShip(mathildeWith(own.shipId), { shipId: own.shipId }));
+
+    expect(issued.shipId).toBe(own.shipId);
+    expect(core.state.leases.find((lease) => lease.id === own.crew.leaseId)?.endedAt).toEqual(core.clock.now());
+    await expect(
+      registry.claimShip({ shipId: own.shipId, secret: secretOf(issued.secret), location: { kind: 'CLOUD' }, harness: 'claude-code' }),
+    ).resolves.toMatchObject({ isOk: true });
+  });
+
+  it('is refused for a person ship not its own, and nothing changes', async () => {
+    const own = await aCrewedPersonShip('person-mathilde');
+    const other = await aCrewedPersonShip('person-burak');
+    const before = structuredClone(core.state);
+
+    await expect(registry.recrewShip(mathildeWith(own.shipId), { shipId: other.shipId })).resolves.toMatchObject({
       isOk: false,
       error: { kind: 'CREW_REQUEST_NOT_ASSIGNED_TO_CALLER' },
     });
