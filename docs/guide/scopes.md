@@ -63,7 +63,7 @@ Beyond those two, the fleet offers these. Each is `<namespace>:<action>`, and co
 | Scope | What it allows |
 | --- | --- |
 | `crew:assign` | Assign crew requests to [trierarchs](words.md#trierarch), and explain why none fits. |
-| `crew:run` | Crew the ships whose crew requests are assigned to its ship, and report how that crew goes. |
+| `crew:run` | Crew, [release](words.md#release) and [re-crew](words.md#recrew) the ships whose crew requests are assigned to its ship, and report how that crew goes. |
 
 ### Labels
 
@@ -93,7 +93,7 @@ flowchart LR
     read(["fleet:read"]) --> c3["fleet_list, fleet_ship,<br/>fleet_labels, fleet_scopes, fleet_limits"]
     comm(["fleet:commission"]) --> c4["fleet_commission"]
     man(["fleet:manage"]) --> c5["fleet_release, fleet_recrew, fleet_retire,<br/>fleet_getStartingPrompt, fleet_ping,<br/>fleet_crewRequest, fleet_clearWorktree"]
-    run(["crew:run"]) --> c6["fleet_assignedCrewRequests,<br/>fleet_reportCrewStatus, fleet_confirmCrewRelease"]
+    run(["crew:run"]) --> c6["fleet_assignedCrewRequests,<br/>fleet_reportCrewStatus, fleet_confirmCrewRelease,<br/>for its assigned ships fleet_getStartingPrompt,<br/>fleet_release, fleet_recrew"]
     net(["fleet:network"]) --> c7["fleet_networkRules,<br/>fleet_applyNetworkRules"]
     grant(["scopes:grant"]) --> c8["fleet_grantScopes,<br/>fleet_approveCommission"]
 ```

@@ -5,6 +5,7 @@ import { crewLineHarnessWord, harnessDetection, harnessKind, harnessWord } from 
 describe('harnessWord', () => {
   it.each([
     ['claude-code', 'Claude Code'],
+    ['claude-code-cloud', 'Claude Code cloud'],
     ['codex', 'Codex'],
     ['copilot', 'Copilot'],
     ['claude-chat', 'Claude chat'],
@@ -24,6 +25,7 @@ describe('harnessWord', () => {
 describe('harnessKind', () => {
   it.each([
     ['claude-code', 'coding'],
+    ['claude-code-cloud', 'coding'],
     ['codex', 'coding'],
     ['copilot', 'coding'],
     ['claude-chat', 'chat'],

@@ -6,6 +6,7 @@ export type HarnessKind = 'coding' | 'chat' | 'bot' | 'console';
 /** The harnesses the console names (docs/blueprint.md, "Harness"); any other shows as stated. */
 const KNOWN_HARNESSES: Readonly<Record<string, { word: string; kind: HarnessKind }>> = {
   'claude-code': { word: 'Claude Code', kind: 'coding' },
+  'claude-code-cloud': { word: 'Claude Code cloud', kind: 'coding' },
   codex: { word: 'Codex', kind: 'coding' },
   copilot: { word: 'Copilot', kind: 'coding' },
   'claude-chat': { word: 'Claude chat', kind: 'chat' },

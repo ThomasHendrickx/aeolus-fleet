@@ -1562,7 +1562,7 @@ describe('the fleet actions at /api/v1/fleet', () => {
   it('refuse every fleet route but its own with 403 to a ship with only crew:run', async () => {
     const trierarch = await crewedWithFleetScopes(['crew:run']);
     const others = SHIP_CALLS.filter(
-      (each) => each.route.startsWith('/fleet/') && !['/fleet/ship', '/fleet/getStartingPrompt', '/fleet/release', '/fleet/reportCrewStatus', '/fleet/reportActivity', '/fleet/confirmCrewRelease', '/fleet/giveBackCrewRequest', '/fleet/assignedCrewRequests', '/fleet/clearRequests', '/fleet/confirmWorktreeCleared', '/fleet/checkManage', '/fleet/withdrawCommissionApproval'].includes(each.route),
+      (each) => each.route.startsWith('/fleet/') && !['/fleet/ship', '/fleet/getStartingPrompt', '/fleet/release', '/fleet/recrew', '/fleet/reportCrewStatus', '/fleet/reportActivity', '/fleet/confirmCrewRelease', '/fleet/giveBackCrewRequest', '/fleet/assignedCrewRequests', '/fleet/clearRequests', '/fleet/confirmWorktreeCleared', '/fleet/checkManage', '/fleet/withdrawCommissionApproval'].includes(each.route),
     );
 
     const answers = await Promise.all(
@@ -1680,6 +1680,50 @@ describe('the fleet actions at /api/v1/fleet', () => {
     await expect(
       request('fleet/clearWorktree', { crewToken: manager.crewToken, body: { trierarchShipId: scout.shipId, shipId: scout.shipId, repository: 'aeolus-fleet' } }),
     ).resolves.toMatchObject({ status: 400, body: { code: 'BAD_REQUEST', message: `${scout.name} is no trierarch: only a trierarch clears a worktree it kept` } });
+  });
+
+  it('re-crew a ship for the trierarch its crew request is assigned to, with only crew:run: the request stays, the lost crew ends and the new secret registers', async () => {
+    // Given a ship its trierarch crews, a message in flight with that crew.
+    const plugin = await crewedWithFleetScopes(['crew:assign']);
+    const trierarch = await crewedWithFleetScopes(['crew:run']);
+    const scout = await commissioned();
+    const useCases = createUseCases({ prisma: database });
+    unwrap(await useCases.requestCrew(argo, { shipId: scout.shipId, settings: aCrewSettings({ harness: 'claude-code' }) }));
+    await ok(request('fleet/assignCrew', { crewToken: plugin.crewToken, body: { shipId: scout.shipId, trierarchShipId: trierarch.shipId, settingsVersion: 1 } }), z.strictObject({}));
+    const issuedSchema = z.object({ shipId: z.string(), prompt: z.string(), crewLines: z.array(z.object({ harness: z.string(), line: z.string() })), secret: z.string() });
+    const first = await ok(request('fleet/getStartingPrompt', { crewToken: trierarch.crewToken, body: { shipId: scout.shipId } }), issuedSchema);
+    const lostToken = await register({ shipId: scout.shipId, secret: first.secret });
+    await ok(request('fleet/reportCrewStatus', { crewToken: trierarch.crewToken, body: { shipId: scout.shipId, status: 'running' } }), z.strictObject({}));
+    await ok(request('send', { crewToken: plugin.crewToken, body: { selector: { kind: 'ship', name: scout.name }, payload: 'Review', model: 'claude-code', idempotencyKey: freshKey() } }), z.object({ messageId: z.string() }));
+    const held = await ok(request('receive', { crewToken: lostToken }), deliveriesSchema);
+
+    // When the trierarch re-crews it.
+    const issued = await ok(request('fleet/recrew', { crewToken: trierarch.crewToken, body: { shipId: scout.shipId } }), issuedSchema);
+
+    // Then the crew request stands, still assigned to it, and the lost crew's token and secret are ended.
+    expect(issued.shipId).toBe(scout.shipId);
+    await expect(database.crewRequest.findUniqueOrThrow({ where: { shipId: scout.shipId } })).resolves.toMatchObject({ assignedTo: trierarch.shipId, status: 'running', settingsVersion: 1 });
+    await expect(request('receive', { crewToken: lostToken })).resolves.toMatchObject({ status: 401, body: { code: 'LEASE_ENDED' } });
+    await expect(request('register', { body: { shipId: scout.shipId, secret: first.secret, location: { kind: 'CLOUD' }, harness: 'claude-code' } })).resolves.toMatchObject({ status: 401 });
+    // And what it held is pending again, for the crew the new secret registers, crewed by the trierarch.
+    expect(held.deliveries).toHaveLength(1);
+    await expect(database.delivery.findUniqueOrThrow({ where: { id: held.deliveries[0]?.deliveryId ?? '' }, select: { state: true } })).resolves.toEqual({ state: 'pending' });
+    const nextToken = await register({ shipId: scout.shipId, secret: issued.secret });
+    const received = await ok(request('receive', { crewToken: nextToken }), deliveriesSchema);
+    expect(received.deliveries.map((delivery) => delivery.deliveryId)).toEqual(held.deliveries.map((delivery) => delivery.deliveryId));
+    expect(unwrap(await useCases.getShip(argo, { shipId: scout.shipId }))).toMatchObject({ crewRequest: { crewedBy: { id: trierarch.shipId } } });
+  });
+
+  it('refuse a trierarch with only crew:run to re-crew a crewed ship not assigned to it, with 403, and leave its crew', async () => {
+    const trierarch = await crewedWithFleetScopes(['crew:run']);
+    const scout = await commissioned();
+    const crewToken = await register(scout);
+
+    await expect(request('fleet/recrew', { crewToken: trierarch.crewToken, body: { shipId: scout.shipId } })).resolves.toEqual({
+      status: 403,
+      body: { code: 'FORBIDDEN', message: `${scout.name}'s crew request is not assigned to your ship` },
+    });
+    await expect(request('whoami', { crewToken, method: 'GET' })).resolves.toMatchObject({ status: 200 });
   });
 
   it('refuse a ship with crew:run a ship not assigned to it, with 403', async () => {

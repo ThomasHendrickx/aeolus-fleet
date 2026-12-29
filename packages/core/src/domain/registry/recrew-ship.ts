@@ -7,15 +7,16 @@ import { refuse, type DomainError } from '../shared/errors.js';
 import { ok, type Result } from '../shared/result.js';
 import type { UnitOfWork } from '../shared/unit-of-work.js';
 import { endLease, type LeaseTx } from './leases.js';
-import { checkManage, keepingReachRefusal, type CheckManageTx, type NotReachable } from './check-reach.js';
+import { keepingReachRefusal, type NotReachable } from './check-reach.js';
+import { checkManagedOrAssigned } from './managed-or-assigned.js';
 import type { ShipRepository } from './ports.js';
 import type { ReleaseShipTx } from './release-ship.js';
 import { checkCanRelease, type ReleaseRefusal } from './ship.js';
 import { issueStartingPrompt, type IssuedStartingPrompt, type StartingPromptTx } from './starting-prompt.js';
 
-export type RecrewShipTx = ReleaseShipTx & StartingPromptTx & LeaseTx & CheckManageTx & { ships: ShipRepository };
+export type RecrewShipTx = ReleaseShipTx & StartingPromptTx & LeaseTx & { ships: ShipRepository };
 
-export type RecrewShipRefusal = DomainError<'SHIP_NOT_FOUND'> | NotReachable | ReleaseRefusal;
+export type RecrewShipRefusal = DomainError<'SHIP_NOT_FOUND' | 'CREW_REQUEST_NOT_ASSIGNED_TO_CALLER'> | NotReachable | ReleaseRefusal;
 
 export type RecrewShip = (
   caller: Caller,
@@ -27,8 +28,13 @@ export type RecrewShip = (
  * release, then a new starting prompt, in one unit of work. No rule of its
  * own: the session crewing the ship loses it, its crew token and secret stop
  * working, what it held in flight returns to pending, and a new secret is
- * issued, shown once. Never half done: a refusal or a failure leaves the ship crewed as it was. The caller's scope
- * (fleet:manage) is checked before this runs.
+ * issued, shown once. Its crew request, if any, stays as it is, assigned to the
+ * same trierarch, where a release removes it. Never half done: a refusal or a
+ * failure leaves the ship crewed as it was. The caller's scope (fleet:manage or
+ * crew:run) is checked before this runs; crew:run reaches only the ships whose
+ * crew requests are assigned to the caller's ship (decision 0029), and
+ * fleet:manage the ships in its manage reach (decision 0034): an assignment
+ * reaches no ship for a caller without crew:run.
  */
 export function createRecrewShip(deps: {
   uow: UnitOfWork<RecrewShipTx>;
@@ -43,12 +49,12 @@ export function createRecrewShip(deps: {
       if (!ship) {
         return refuse('SHIP_NOT_FOUND', `Ship ${shipId} does not exist`);
       }
-      const managed = await checkManage({ tx, ids: deps.ids }, { manager: caller, shipId: ship.id, at: deps.clock.now() });
-      if (!managed.isOk) {
-        return managed;
+      const at = deps.clock.now();
+      const reaches = await checkManagedOrAssigned({ tx, ids: deps.ids }, { caller, ship, at, assignmentNeeds: 'crew:run' });
+      if (!reaches.isOk) {
+        return reaches;
       }
       const actor = actorOf(caller);
-      const at = deps.clock.now();
 
       await revokeShipSecret({ tx, ids: deps.ids }, { fleetId, shipId, actor, at });
       const lease = checkCanRelease(ship, await tx.leases.findOpenForUpdate(fleetId, shipId));

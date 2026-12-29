@@ -58,7 +58,7 @@ export const CORE_SCOPE_DESCRIPTIONS: Readonly<Record<Scope, string>> = {
   'fleet:commission': 'Commission agent ships, granting only what its ship may grant',
   'fleet:manage': 'Rename, release, recrew and retire the ships it manages; starting prompts, pings, crew requests and worktree clears',
   'crew:assign': 'Assign crew requests to trierarchs and explain why none fits',
-  'crew:run': 'Crew the ships whose crew requests are assigned to its ship',
+  'crew:run': 'Crew, release and recrew the ships whose crew requests are assigned to its ship',
   'labels:define': 'Define labels, change their values and declare network rules on them',
   'labels:assign': 'Assign and unassign the values of labels its ship owns',
   'fleet:network': "The networking plugin's calls: the fleet's network rules",

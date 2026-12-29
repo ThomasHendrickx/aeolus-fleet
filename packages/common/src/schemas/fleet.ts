@@ -151,7 +151,8 @@ export const retireShipOutputSchema = z.object({ abandonedDeliveries: z.int().mi
 
 /**
  * Input of `fleet.recrew`: a crewed ship whose session is gone. The answer is
- * a new starting prompt, as from `fleet.getStartingPrompt`.
+ * a new starting prompt, as from `fleet.getStartingPrompt`; its crew request
+ * stays.
  */
 export const recrewShipInputSchema = z.object({ shipId: idSchema('ship') });
 
